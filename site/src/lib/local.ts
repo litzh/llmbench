@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { useEffect, useRef, useState } from 'react'
 import type { ScoredRun } from './data'
+import type { Experiment } from '../../../packages/engine/types.ts'
 
 interface Base {
   id: string
@@ -24,7 +25,12 @@ export interface Artifact extends Base {
   caseId: string
   html: string
 }
-export type Local = Replay | Artifact
+export interface Live extends Base {
+  kind: 'live'
+  experiment: Experiment
+  scored: ScoredRun
+}
+export type Local = Replay | Artifact | Live
 export function complete(r: Replay, now: number) {
   return Math.min(
     r.ids.length,
@@ -76,6 +82,7 @@ export function useLocal() {
     })
     return true
   }
-  return { records, now, update, error }
+  const find = (id: string) => store.current?.get(id)
+  return { records, now, update, error, find }
 }
 export type Library = ReturnType<typeof useLocal>

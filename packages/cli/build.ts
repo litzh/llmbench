@@ -1,0 +1,340 @@
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  cpSync,
+  copyFileSync,
+  mkdtempSync,
+  lstatSync,
+} from 'node:fs'
+import { resolve, join, dirname } from 'node:path'
+import { parse } from 'yaml'
+import { zipSync } from 'fflate'
+import { z } from 'zod'
+import { generate } from '../generator/index.ts'
+import {
+  slug,
+  sha,
+  bankHash,
+  digest,
+  ENGINE,
+  ensure,
+  type Bank,
+  type Dataset,
+  type Experiment,
+} from '../engine/types.ts'
+import { verify, score, usage } from '../engine/score.ts'
+
+export const root = resolve(import.meta.dirname, '../..')
+export const dataDir = join(root, 'site/public/data')
+export const content = join(root, 'content')
+export const text = (file: string) => readFileSync(file, 'utf8').trim()
+export const read = (file: string) => JSON.parse(text(file))
+export const yaml = (file: string) => parse(text(file))
+export function write(file: string, obj: unknown) {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify(obj, null, 2) + '\n')
+}
+const existsText = (file: string) => (existsSync(file) ? text(file) : '')
+const children = (path: string) =>
+  existsSync(path)
+    ? readdirSync(path)
+        .filter((f) => !f.startsWith('.'))
+        .sort()
+    : []
+const desc = z.string().trim().min(1)
+const model = z.strictObject({ name: desc, example: z.boolean().default(false) })
+const config = z.strictObject({
+  id: slug,
+  title: desc,
+  description: z.string().default(''),
+  topic: slug,
+  version: z.number().int().positive().default(1),
+  execution: z.enum(['browser', 'external']),
+  scoring: z.enum(['manual', 'exact', 'mrbench']),
+  output: z.enum(['html', 'text']).default('text'),
+  images: z
+    .array(
+      z.strictObject({
+        file: z.string().regex(/^[a-z0-9-]+\.png$/),
+        title: desc,
+      }),
+    )
+    .min(1)
+    .optional(),
+  sources: z.array(z.strictObject({ title: desc, url: z.url({ protocol: /^https$/ }) })).optional(),
+  dataset: z.strictObject({ id: slug, hash: digest.optional() }).optional(),
+  suites: z
+    .record(
+      slug,
+      z.strictObject({ title: desc, ability: z.array(slug).optional(), variant: slug.optional() }),
+    )
+    .optional(),
+})
+type Spec = z.infer<typeof config>
+async function prepareImages(folder: string, out: string, images: NonNullable<Spec['images']>) {
+  const files: Record<string, Uint8Array> = {}
+  const result = []
+  mkdirSync(join(out, 'images'), { recursive: true })
+  for (const { file, title } of images) {
+    ensure(!files[file], '重复的参考图 ' + file)
+    const bytes = readFileSync(join(folder, 'images', file))
+    ensure(bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a', '请提供 PNG 参考图')
+    files[file] = bytes
+    writeFileSync(join(out, 'images', file), bytes)
+    result.push({ file, title, hash: await sha(bytes) })
+  }
+  // Only the declared images belong in the model input. Keep source material separate.
+  writeFileSync(join(out, 'images.zip'), zipSync(files, { level: 0, mtime: new Date(2000, 0, 1) }))
+  return result
+}
+function plain(folder: string, spec: Spec) {
+  const cases = join(folder, 'cases'),
+    single = join(folder, 'prompt.md'),
+    files = children(cases)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => join(cases, f))
+  ensure(!!files.length !== existsSync(single), '请提供 prompt.md 或 cases/*.md，二选一')
+  const bank: Bank = { questions: [], keys: {} }
+  for (const file of files.length ? files : [single]) {
+    const raw = text(file).replaceAll('\r\n', '\n'),
+      header = raw.match(/^---\n([\s\S]+?)\n---\n/)
+    ensure(!raw.startsWith('---\n') || header, '题目头部不完整')
+    const meta = z
+      .strictObject({
+        id: slug,
+        title: desc,
+        answer: desc.optional(),
+        difficulty: z.string().optional(),
+      })
+      .parse(
+        header
+          ? parse(header[1])
+          : {
+              id: file === single ? 'default' : file.slice(cases.length + 1, -3),
+              title: file === single ? spec.title : file.slice(cases.length + 1, -3),
+            },
+      )
+    const { answer, ...q } = meta
+    ensure(!bank.keys[q.id] && (spec.scoring === 'manual' || answer), '题号重复或缺少答案')
+    bank.questions.push({
+      ...q,
+      type: spec.output,
+      prompt: desc.parse(raw.slice(header?.[0].length ?? 0)),
+    })
+    bank.keys[q.id] = { answer: answer ?? '' }
+  }
+  return bank
+}
+async function diagnostic(folder: string, spec: Spec, out: string) {
+  ensure(spec.dataset && spec.suites, '缺少题库或题组')
+  const cfg = z
+    .strictObject({
+      seed: z.number().int().min(0).max(4294967295),
+      groups: z.number().int().min(1).max(100),
+    })
+    .parse(yaml(join(folder, 'datasets', spec.dataset.id, 'config.yaml')))
+  const inputs = [
+    'packages/generator/index.ts',
+    'packages/generator/render.ts',
+    'packages/engine/geometry.ts',
+    'packages/engine/types.ts',
+    'package-lock.json',
+  ]
+  const cache = join(
+    root,
+    '.generated/datasets/ts',
+    await sha([cfg, ...inputs.map((f) => text(join(root, f)))]),
+  )
+  const wanted = spec.dataset.hash
+  mkdirSync(join(out, 'images'), { recursive: true })
+  async function valid(bank: Bank) {
+    if (!wanted || (await sha(bank)) !== wanted) return false
+    for (const q of bank.questions) {
+      if (
+        q.image !== 'images/' + q.id + '.png' ||
+        !slug.safeParse(q.id).success ||
+        (await sha(readFileSync(join(cache, q.image)))) !== q.imageHash
+      )
+        return false
+    }
+    return true
+  }
+  if (existsSync(join(cache, 'bank.json'))) {
+    try {
+      const bank: Bank = read(join(cache, 'bank.json'))
+      if (await valid(bank)) {
+        for (const q of bank.questions) copyFileSync(join(cache, q.image!), join(out, q.image!))
+        return bank
+      }
+    } catch {
+      /* Regenerate an incomplete or corrupt cache. */
+    }
+  }
+  const bank = await generate(cfg.seed, cfg.groups, (name, bytes) =>
+    writeFileSync(join(out, name), bytes),
+  )
+  const actual = await sha(bank)
+  ensure(!wanted || wanted === actual, '题库内容发生变化，请新建题库版本。实际摘要 ' + actual)
+  console.log(spec.dataset.id, 'bank hash', actual)
+  cpSync(join(out, 'images'), join(cache, 'images'), { recursive: true })
+  write(join(cache, 'bank.json'), bank)
+  return bank
+}
+export function metadata(r: Experiment, bank: Bank) {
+  const scores = score(bank, r),
+    values = Object.values(scores.results)
+  return {
+    correct: values.filter((g) => g.correct).length,
+    valid: values.filter((g) => g.valid).length,
+    total: values.length,
+    suite: r.suite,
+    protocol: r.config.protocol,
+    timeout_seconds: r.config.timeout,
+    usage: usage(r),
+    config: r.config,
+  }
+}
+async function compile(id: string, staging: string) {
+  const folder = join(content, 'benchmarks', slug.parse(id)),
+    out = join(staging, id)
+  const spec = config.parse(yaml(join(folder, 'benchmark.yaml')))
+  ensure(id === spec.id, '目录应与评测 ID 一致')
+  ensure(
+    spec.scoring === 'manual'
+      ? spec.execution === 'external' && spec.output === 'html'
+      : spec.execution === 'browser' && spec.output === 'text',
+    '执行方式与输出类型不符',
+  )
+  ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
+  const topic = z
+    .strictObject({ name: desc })
+    .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
+  const dataset = spec.dataset?.id ?? 'v' + spec.version
+  const bank = spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec)
+  if (spec.images) {
+    ensure(spec.execution === 'external', '参考图附件仅适用于外部执行的评测')
+    const images = await prepareImages(folder, out, spec.images)
+    for (const q of bank.questions) q.images = images
+  }
+  const hash = await bankHash(id, dataset, bank)
+  const suites = []
+  for (const [key, filter] of Object.entries(spec.suites ?? { all: { title: '全部' } })) {
+    const ids = bank.questions
+      .filter(
+        (q) =>
+          (!filter.ability || filter.ability.includes(q.ability!)) &&
+          (!filter.variant || q.variant === filter.variant),
+      )
+      .map((q) => q.id)
+    ensure(ids.length, '空题组 ' + key)
+    suites.push({ id: key, title: filter.title, ids, hash: await sha(ids) })
+  }
+  ensure(suites.length, '请至少定义一个题组')
+  write(join(out, 'questions.json'), bank.questions)
+  write(join(out, 'scoring.json'), bank.keys)
+  const runs = []
+  for (const key of children(join(folder, 'runs'))) {
+    const path = join(folder, 'runs', slug.parse(key))
+    const info = z
+      .strictObject({
+        model: slug,
+        date: z.iso.date(),
+        example: z.boolean().default(false),
+        reference: z.boolean().optional(),
+        tool: desc.optional(),
+        effort: desc.optional(),
+        dataset_hash: digest.optional(),
+      })
+      .parse(yaml(join(path, 'run.yaml')))
+    const m = model.parse(yaml(join(content, 'models', info.model + '.yaml')))
+    ensure(
+      info.example === m.example && (!info.dataset_hash || info.dataset_hash === hash),
+      '模型示例标记或题库摘要不符',
+    )
+    const meta = { ...info, id: key, name: m.name }
+    const review = existsText(join(path, 'review.md'))
+    const dest = join(out, 'runs', key + '.json')
+    if (spec.scoring === 'manual') {
+      ensure(!info.reference || (!info.example && review), '请为参考实现单独说明生成条件')
+      const results: Record<string, { html: string }> = {}
+      for (const q of bank.questions) {
+        const html = readFileSync(
+          join(path, bank.questions.length === 1 ? 'artifact.html' : 'artifacts/' + q.id + '.html'),
+          'utf8',
+        )
+        ensure(html.trim() && Buffer.byteLength(html) <= 3145728, '作品应为 3 MiB 以内的 HTML')
+        results[q.id] = { html }
+      }
+      write(dest, { results, review })
+      runs.push({ ...meta, suite: 'all', protocol: 'external' })
+    } else {
+      ensure(!info.reference && !info.tool && !info.effort, '推理评测的运行配置由实验文件提供')
+      const r = await verify(read(join(path, 'experiment.json')), { id, hash, suites }, true)
+      ensure(r.suiteHash === suites.find((s) => s.id === r.suite)?.hash, '公开实验必须完成整个题组')
+      write(dest, { ...score(bank, r), review })
+      runs.push({ ...meta, ...metadata(r, bank) })
+    }
+  }
+  const cover = existsSync(join(folder, 'cover.svg'))
+  if (cover) copyFileSync(join(folder, 'cover.svg'), join(out, 'cover.svg'))
+  console.log(
+    id,
+    bank.questions.length,
+    '题',
+    runs.filter((r) => !r.reference).length,
+    '项公开结果',
+    hash.slice(0, 12),
+  )
+  return {
+    id,
+    title: spec.title,
+    description: spec.description,
+    sources: spec.sources,
+    execution: spec.execution,
+    scoring: spec.scoring,
+    topic,
+    dataset,
+    hash,
+    suites,
+    runs,
+    count: bank.questions.length,
+    cover,
+    method: existsText(join(folder, 'README.md')),
+  }
+}
+export async function build() {
+  for (const name of readdirSync(content, { recursive: true, encoding: 'utf8' }))
+    ensure(!lstatSync(join(content, name)).isSymbolicLink(), '内容目录禁止符号链接')
+  const tmp = mkdtempSync(join(dirname(dataDir), '.build-')),
+    next = join(tmp, 'data')
+  try {
+    const benchmarks = []
+    for (const name of children(join(content, 'benchmarks'))) benchmarks.push(await compile(name, next))
+    ensure(benchmarks.length, '没有评测')
+    benchmarks.sort((a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'))
+    const catalog = { version: 2, scorer: ENGINE, benchmarks }
+    write(join(next, 'catalog.json'), catalog)
+    if (existsSync(dataDir)) {
+      ensure(existsSync(join(dataDir, 'catalog.json')), '拒绝覆盖非生成目录')
+      renameSync(dataDir, join(tmp, 'old'))
+    }
+    try {
+      renameSync(next, dataDir)
+    } catch (e) {
+      if (existsSync(join(tmp, 'old'))) renameSync(join(tmp, 'old'), dataDir)
+      throw e
+    }
+    return catalog
+  } finally {
+    if (existsSync(dataDir)) rmSync(tmp, { recursive: true, force: true })
+  }
+}
+export function bankFor(b: Dataset): Bank {
+  const dir = join(dataDir, slug.parse(b.id))
+  return { questions: read(join(dir, 'questions.json')), keys: read(join(dir, 'scoring.json')) }
+}

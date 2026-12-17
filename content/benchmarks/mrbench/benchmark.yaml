@@ -5,23 +5,16 @@ topic: spatial
 execution: browser
 scoring: mrbench
 dataset:
-  id: diagnostic-v1
-  source: frozen
-  hash: 28bdf694ed1b5a47baf3d4e455c50dccde6be1811a1e791ab6ad207f7782edbd
+  id: diagnostic-v2
+  hash: 23fe480bd4d488e97e6cdc7ab2d52acb591b27c2ea2139b12f8e6dfd396a1132
 suites:
   quick-png:
     title: Quick PNG
-    suite: quick
-    modality: png
   rotation:
     title: 心理旋转专项
-    suite: quick
-    modality: png
-    ability: rotation,chirality,discrimination
+    ability: [rotation, chirality, discrimination]
     variant: base
   sample:
     title: 精选体验
-    suite: quick
-    modality: png
-    ability: discrimination
+    ability: [discrimination]
     variant: base

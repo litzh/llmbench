@@ -1,0 +1,196 @@
+import { z } from 'zod'
+
+export const ENGINE = 'llmbench-ts/1'
+export const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(100)
+  .refine((s) => !Object.hasOwn(Object.prototype, s))
+export const digest = z.string().regex(/^[0-9a-f]{64}$/)
+export const optionsSchema = z
+  .strictObject({
+    model: z.string().trim().min(1).max(160),
+    protocol: z.enum(['strict', 'checkpoint']).default('strict'),
+    timeout: z.number().int().min(1).max(3600).default(600),
+    concurrency: z.number().int().min(1).max(16).default(1),
+    retries: z.number().int().min(0).max(5).default(0),
+    rpm: z.number().int().min(0).max(6000).default(0),
+    effort: z
+      .string()
+      .trim()
+      .max(40)
+      .regex(/^[a-zA-Z0-9_-]*$/)
+      .default(''),
+    thinking: z.enum(['default', 'enabled', 'disabled']).default('default'),
+    stream: z.boolean().default(true),
+    streamUsage: z.boolean().default(true),
+    maxTokens: z.number().int().min(0).max(1000000).default(0),
+    tokenField: z.enum(['max_tokens', 'max_completion_tokens']).default('max_completion_tokens'),
+    temperature: z.number().min(0).max(2).optional(),
+    inputPrice: z.number().nonnegative().optional(),
+    outputPrice: z.number().nonnegative().optional(),
+  })
+  .refine((o) => !(o.thinking === 'disabled' && o.effort), '关闭思考时请使用默认档位')
+export type Options = z.infer<typeof optionsSchema>
+export interface Question {
+  id: string
+  type: string
+  prompt: string
+  image?: string
+  imageHash?: string
+  images?: { file: string; title: string; hash: string }[]
+  title?: string
+  difficulty?: string
+  ability?: string
+  variant?: string
+  modality?: string
+}
+export interface Key {
+  answer: string
+  labels?: string[]
+  points?: [number, number, number][]
+}
+export interface Bank {
+  questions: Question[]
+  keys: Record<string, Key>
+}
+export interface Suite {
+  id: string
+  title: string
+  ids: string[]
+  hash: string
+}
+export interface Dataset {
+  id: string
+  hash: string
+  suites: Suite[]
+}
+export const eventSchema = z.strictObject({
+  elapsed_seconds: z.number().nonnegative(),
+  answer: z
+    .string()
+    .max(32768)
+    .refine((v) => !!v.trim())
+    .nullable(),
+})
+export type Event = z.infer<typeof eventSchema>
+const attempt = z.strictObject({
+  input: z.number().int().nonnegative().nullable(),
+  output: z.number().int().nonnegative().nullable(),
+})
+export type Attempt = z.infer<typeof attempt>
+const progress = z.strictObject({
+  id: slug,
+  started: z.number().nonnegative(),
+  checkpoints: z.array(eventSchema).max(8),
+  // Resuming an interrupted request adds an attempt without consuming a checkpoint.
+  attempts: z.array(attempt),
+  requiresContext: z.boolean(),
+})
+export type Progress = z.infer<typeof progress>
+export const predictionSchema = progress.extend({
+  status: z.enum([
+    'ok',
+    'api_error',
+    'timeout',
+    'tool_call',
+    'empty_response',
+    'truncated',
+    'invalid_response',
+  ]),
+  response: z.string().max(1000000),
+  latency_seconds: z.number().nonnegative(),
+  error: z.string().max(200).optional(),
+})
+export type Prediction = z.infer<typeof predictionSchema>
+export const experimentSchema = z.strictObject({
+  version: z.literal(ENGINE),
+  id: z.string().uuid(),
+  created: z.number().nonnegative(),
+  benchmark: slug,
+  hash: digest,
+  suite: slug,
+  suiteHash: digest,
+  ids: z.array(slug).min(1),
+  config: optionsSchema,
+  endpointHash: digest,
+  state: z.enum(['paused', 'running', 'stopped', 'completed']),
+  predictions: z.array(predictionSchema),
+  active: z.array(progress),
+  elapsed: z.number().nonnegative(),
+})
+export type Experiment = z.infer<typeof experimentSchema>
+export interface Grade {
+  correct: boolean
+  valid: boolean
+  status: string
+  predicted?: string[]
+  iou?: number
+  mirror_iou?: number
+}
+export interface Answer extends Grade {
+  seconds: number
+  response: string
+  recovered?: boolean
+  timed_out?: boolean
+  checkpoints?: (Event & Partial<Grade>)[]
+}
+export interface ScoredRun {
+  results: Record<string, Answer>
+  checkpoint?: {
+    budget_curve: { seconds: number; correct: number; accuracy: number }[]
+    checkpoint_coverage: number
+    first_answer_seconds: number | null
+    timeouts: number
+    recovered: number
+    revision_count: number
+    revision_gain: number | null
+    final_accuracy: number
+    budget_accuracy: number
+  }
+}
+export function ensure(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Error(message)
+}
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  if (value !== null && typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    return (
+      '{' +
+      Object.keys(obj)
+        .sort()
+        .filter((k) => obj[k] !== undefined)
+        .map((k) => JSON.stringify(k) + ':' + canonical(obj[k]))
+        .join(',') +
+      '}'
+    )
+  }
+  return JSON.stringify(value)
+}
+export async function sha(value: unknown) {
+  const bytes =
+    value instanceof Uint8Array ? new Uint8Array(value) : new TextEncoder().encode(canonical(value))
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+}
+export async function bankHash(benchmark: string, dataset: string, bank: Bank) {
+  return sha({ benchmark, dataset, bank })
+}
+export function endpoint(raw: string) {
+  const url = new URL(raw.trim())
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  ensure(
+    (url.protocol === 'https:' || (local && url.protocol === 'http:')) &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash,
+    '请输入不含凭据、查询参数或片段的 HTTPS 地址，本机可用 HTTP',
+  )
+  url.pathname = url.pathname.replace(/\/+$/, '')
+  if (!url.pathname.endsWith('/chat/completions'))
+    url.pathname = url.pathname.replace(/\/$/, '') + '/chat/completions'
+  return url.href
+}

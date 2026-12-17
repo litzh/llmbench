@@ -25,3 +25,8 @@ dist/
 /mrbench/runs/
 /mrbench/configs/models.yaml
 /mrbench/configs/*.local.yaml
+/runs/
+/models.local.yaml
+*.local.json
+/playwright-report/
+/test-results/

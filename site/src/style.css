@@ -1007,6 +1007,113 @@ body:has(#progress:not(:empty)) #foot {
   margin-top: 12px;
   max-width: 95ch;
 }
+.promptWithImages {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 32px;
+}
+.attachments {
+  padding-left: 28px;
+  border-left: 1px solid var(--line);
+}
+.attachments .row {
+  min-height: 34px;
+  font-size: 13px;
+}
+.thumbnails {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+.thumbnails button {
+  display: grid;
+  padding: 0 0 4px;
+  gap: 3px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: zoom-in;
+}
+.thumbnails img {
+  width: 100%;
+  aspect-ratio: 3/2;
+  object-fit: contain;
+  background: white;
+}
+.promptBody {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.promptBody summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--accent);
+}
+.promptBody:not([open]) summary span:last-child,
+.promptBody[open] summary span:first-child {
+  display: none;
+}
+.promptBody h4 {
+  margin: 24px 0 0;
+  font-size: 16px;
+}
+.promptBody ul {
+  padding-left: 20px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.promptBody table {
+  margin-top: 14px;
+  border-collapse: collapse;
+  width: min(100%, 620px);
+}
+.promptBody td,
+.promptBody th {
+  text-align: left;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+}
+.promptBody th {
+  background: var(--soft);
+}
+.sourceLinks {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--accent);
+  margin: 14px 0 24px;
+}
+.sourceLinks a {
+  width: fit-content;
+}
+.sourceLinks a:hover,
+.attachments a:hover {
+  text-decoration: underline;
+}
+.work .sourceLinks {
+  margin: 14px 17px 0;
+}
+.illustrated iframe,
+.illustrated .locked {
+  height: clamp(490px, 68dvh, 650px);
+}
+@media (max-width: 860px) {
+  .promptWithImages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .attachments {
+    border: 0;
+    padding: 0;
+  }
+  .thumbnails {
+    max-width: 480px;
+  }
+}
 .work {
   overflow: hidden;
 }
@@ -2024,7 +2131,8 @@ small .lucide,
   white-space: pre-wrap;
 }
 .review {
-  padding: 12px 18px;
+  padding: 0 17px 13px;
+  font-size: 13px;
 }
 .actionLink {
   color: var(--accent);
@@ -2082,4 +2190,125 @@ dialog:focus {
   .record .square {
     width: 31px;
   }
+}
+
+.liveForm fieldset,
+.liveForm details[open],
+.runPanel,
+.liveStats {
+  display: grid;
+  gap: 16px;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.liveForm h3,
+.liveStats h3,
+.liveTask pre,
+.liveForm p {
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.liveForm .pairFields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.liveForm label {
+  min-width: 0;
+}
+.liveForm .check {
+  flex-direction: row;
+  align-items: center;
+}
+.liveForm .check input {
+  min-height: 0;
+  width: auto;
+}
+.liveForm details {
+  cursor: pointer;
+  padding: 0 0 8px;
+}
+.liveForm summary {
+  color: var(--accent);
+  font-weight: 550;
+}
+.liveForm details[open] summary {
+  margin-bottom: 14px;
+}
+.liveForm .actions select {
+  flex: 1;
+}
+.liveForm .actions,
+.runPanel .actions,
+.labMenu {
+  flex-wrap: wrap;
+}
+.liveForm .actions button {
+  white-space: nowrap;
+}
+.liveForm [role='status'] {
+  color: var(--accent);
+}
+.runPanel .section,
+.liveStats .section {
+  margin: 6px 0 0;
+}
+.liveTask {
+  padding: 14px 16px;
+  background: var(--soft);
+  border-radius: 10px;
+  min-width: 0;
+}
+.liveTask pre {
+  max-height: 95px;
+  overflow: auto;
+}
+.labMenu {
+  margin-bottom: 14px;
+  justify-content: flex-start;
+}
+.importRun {
+  cursor: pointer;
+  position: relative;
+  color: var(--accent);
+  font-weight: 600;
+}
+.importRun input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.compareSelect select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+.record .name {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .compareSelect select {
+    flex-basis: 100%;
+  }
+  .liveForm .pairFields {
+    gap: 8px;
+  }
+  .liveForm .pairFields label {
+    font-size: 13px;
+  }
+  .liveForm .actions {
+    gap: 8px;
+  }
+  .liveForm .actions button {
+    padding: 8px 10px;
+  }
+}
+
+.bankFilter,
+.compareSelect {
+  margin-top: 18px;
 }

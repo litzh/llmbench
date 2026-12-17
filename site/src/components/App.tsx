@@ -1,5 +1,5 @@
 import { Intro, Badge } from './ui'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,15 +24,17 @@ import {
   assets,
   base,
   benchUrl,
-  load,
   pct,
   protocolName,
+  publishedResults,
+  workSettings,
   type Benchmark,
   type Catalog,
   type Item,
 } from '../lib/data'
 import { complete, useLocal, type Library } from '../lib/local'
 import { Lab, NewExperiment, type Start } from './Experiments'
+import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
 
@@ -48,8 +50,7 @@ function Home({ list }: { list: Benchmark[] }) {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   )
-  const recent = list
-    .flatMap((b) => b.runs.filter((r) => !r.example).map((r) => ({ b, r })))
+  const recent = publishedResults(list)
     .sort((a, b) => b.r.date.localeCompare(a.r.date))
     .slice(0, 5)
   return (
@@ -95,7 +96,7 @@ function Home({ list }: { list: Benchmark[] }) {
       <div className={'catalog ' + (grid ? 'grid' : 'list')}>
         {entries.map((b) => {
           const ext = b.execution === 'external'
-          const models = new Set(b.runs.map((r) => r.model)).size
+          const models = new Set(b.runs.filter((r) => !r.reference).map((r) => r.model)).size
           return (
             <a key={b.id} className={'benchmark ' + (ext ? 'html' : 'mr')} href={benchUrl(b.id)}>
               <div className="art">
@@ -171,18 +172,25 @@ function Home({ list }: { list: Benchmark[] }) {
   )
 }
 function Models({ list }: { list: Benchmark[] }) {
-  const results = list
-    .flatMap((b) => b.runs.filter((r) => !r.example).map((r) => ({ b, r })))
-    .sort((x, y) => x.r.model.localeCompare(y.r.model))
+  const results = publishedResults(list).sort((x, y) => x.r.model.localeCompare(y.r.model))
   return (
     <>
-      <Intro title="模型" desc="按实验查看已收录的模型表现，模拟作品不计入。" />
+      <Intro title="模型" desc="按实验查看已收录的模型表现，模拟作品和参考实现不计入。" />
       <div className="panel">
+        {!results.length && (
+          <div className="empty">
+            <h3>尚无公开成绩</h3>
+            <p>真实测试保存在「我的实验」，仅作者提交的公开实验显示在此处。</p>
+            <a href={base}>
+              选择评测 <ArrowRight />
+            </a>
+          </div>
+        )}
         {results.map(({ b, r }) => (
           <a className="modelrow" key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
             <Badge name={r.name} />
             <div>
-              <b>{r.name}</b>
+              <b>{[r.name, workSettings(r)].filter(Boolean).join(' · ')}</b>
               <small className="sub">
                 {b.title} · {r.date}
               </small>
@@ -202,11 +210,30 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   const [items, setItems] = useState<Item[]>([]),
     [error, setError] = useState(false)
   useEffect(() => {
-    load<Item[]>(assets(b, 'cases.json'))
-      .then(setItems)
+    loadBank(b)
+      .then(({ questions, keys }) =>
+        setItems(questions.map((q) => ({ ...q, answer: keys[q.id].answer }))),
+      )
       .catch(() => setError(true))
   }, [b])
   const external = b.execution === 'external'
+  const current = useMemo(
+    () => ({
+      ...b,
+      runs: [
+        ...lib.records.flatMap((r) =>
+          r.kind === 'live' &&
+          r.hash === b.hash &&
+          r.benchmark === b.id &&
+          r.experiment.predictions.length
+            ? [asRun(r)]
+            : [],
+        ),
+        ...b.runs,
+      ],
+    }),
+    [b, lib.records],
+  )
   return (
     <>
       <div className="crumb">
@@ -216,7 +243,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
       </div>
       <Intro
         title={b.title}
-        desc={`${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '离线实验记录'}`}
+        desc={`${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地 API 测试'}`}
       >
         {external ? (
           <button className="primary" onClick={() => start(b)}>
@@ -224,12 +251,10 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
             导入我的作品
           </button>
         ) : (
-          b.runs.length > 0 && (
-            <button className="primary" onClick={() => start(b)}>
-              <Play />
-              模拟测试
-            </button>
-          )
+          <button className="primary" onClick={() => start(b)}>
+            <Play />
+            开始测试
+          </button>
         )}
       </Intro>
       {error ? (
@@ -239,7 +264,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
       ) : external ? (
         <Works b={b} items={items} lib={lib} />
       ) : (
-        <Reasoning b={b} items={items} lib={lib} start={start} />
+        <Reasoning key={current.runs.length ? 1 : 0} b={current} items={items} lib={lib} start={start} />
       )}
     </>
   )
@@ -319,7 +344,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
         </span>
         <small>
           <Laptop />
-          本地实验 · 无 API 调用
+          实验仅保存在本机
         </small>
       </footer>
       {active.length > 0 && page !== 'lab' && (

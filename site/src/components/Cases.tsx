@@ -71,13 +71,13 @@ function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
   const file = assets(b, q.image!)
   const count =
     q.ability === 'discrimination' ? 5 : ['chirality', 'rotation'].includes(q.ability || '') ? 2 : 1
-  if (count === 1 || b.dataset !== 'diagnostic-v1')
+  if (count === 1 || b.dataset !== 'diagnostic-v2')
     return (
       <button className="questionImg" onClick={zoom}>
         <img alt="原始题图" src={file} />
       </button>
     )
-  // The historical diagnostic-v1 composite is 542 px wide. Keep both 256 px views together.
+  // The diagnostic-v2 composite is 542 px wide. Keep both 256 px views together.
   const labels = count === 5 ? ['目标', 'A', 'B', 'C', 'D'] : ['A', 'B']
   return (
     <div className={'views views' + count}>
@@ -200,6 +200,19 @@ export default function Cases({
           </button>
         )}
         <span className="actions push">
+          {filtered.length > 1 && (
+            <button
+              className="compact"
+              onClick={() =>
+                start(
+                  b,
+                  filtered.map((q) => q.id),
+                )
+              }
+            >
+              测试所选 {filtered.length} 题
+            </button>
+          )}
           <button
             className="square"
             disabled={index <= 0}
@@ -281,12 +294,12 @@ export default function Cases({
                     查看答案
                   </button>
                 </div>
-                {columns.length > 0 && (
-                  <button className="compact" onClick={() => start(b, [q.id], columns[0].run.id)}>
+                {
+                  <button className="compact" onClick={() => start(b, [q.id])}>
                     <Play />
-                    模拟本题
+                    测试本题
                   </button>
-                )}
+                }
               </div>
             </section>
             <div className="two answergrid">

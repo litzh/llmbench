@@ -10,17 +10,10 @@ import {
   Download,
   FlaskConical as Flask,
 } from 'lucide-react'
-import {
-  base,
-  benchUrl,
-  download,
-  pct,
-  protocolName,
-  runData,
-  type Benchmark,
-  type ScoredRun,
-} from '../lib/data'
+import { benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { complete, type Library, type Local } from '../lib/local'
+import { importRecord } from '../lib/live'
+import LiveSetup, { Progress } from './Live'
 import { Dialog, Intro } from './ui'
 
 export type Start = (b?: Benchmark, ids?: string[], run?: string) => void
@@ -43,31 +36,18 @@ export function NewExperiment({
   const [b, select] = useState(config.b)
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
-  const [source, setSource] = useState(
-    config.run || new URLSearchParams(location.search).get('run') || '',
-  )
-  const [scope, setScope] = useState(config.ids ? 'current' : '')
-  const [speed, setSpeed] = useState(1500)
   const [filename, setFilename] = useState('')
   if (!b)
     return (
       <Dialog title="新建实验" close={close}>
         <div className="choices">
           {list.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => select(item)}
-              disabled={item.execution !== 'external' && !item.runs.length}
-            >
+            <button key={item.id} onClick={() => select(item)}>
               {item.execution === 'external' ? <Code2 /> : <Box />}
               <span>
                 <b>{item.title}</b>
                 <small className="sub">
-                  {item.execution === 'external'
-                    ? '导入本地 HTML 作品'
-                    : item.runs.length
-                      ? '回放历史答卷'
-                      : '尚无答卷'}
+                  {item.execution === 'external' ? '导入本地 HTML 作品' : '连接模型 API 测试'}
                 </small>
               </span>
               <ChevronRight />
@@ -76,17 +56,9 @@ export function NewExperiment({
         </div>
       </Dialog>
     )
-  const target = b
-  const external = b.execution === 'external'
-  const run = b.runs.find((x) => x.id === source) ?? b.runs[0]
-  const original = b.suites.find((g) => g.id === run?.suite) ?? b.suites[0]
-  const available = b.suites
-    .filter((g) => g.ids.every((id) => original.ids.includes(id)))
-    .sort((x, y) => x.ids.length - y.ids.length)
-  const allowed = config.ids?.every((id) => original.ids.includes(id))
-  const group = available.find((s) => s.id === scope) ?? available[0]
-  const custom = scope === 'current' && allowed
-  const ids = custom ? config.ids! : group.ids
+  if (b.execution === 'browser') return <LiveSetup b={b} ids={config.ids} lib={lib} close={close} />
+  const target = b,
+    original = b.suites[0]
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
@@ -101,7 +73,7 @@ export function NewExperiment({
         created: Date.now(),
       }
       let record: Local
-      if (external) {
+      {
         const file = fd.get('file') as File
         if (!file.size || file.size > 3145728 || !/[.]html?$/i.test(file.name))
           throw new Error('请选择不超过 3 MiB 的 HTML 文件')
@@ -112,42 +84,24 @@ export function NewExperiment({
           html: await file.text(),
           caseId: String(fd.get('case')),
         }
-      } else {
-        const data = await runData<ScoredRun>(target, run.id)
-        if (!ids.every((id) => Object.hasOwn(data.results, id))) throw new Error('题目与答卷不一致')
-        record = {
-          ...common,
-          name: name || run.name + ' · ' + (custom ? '当前题目' : group.title),
-          kind: 'replay',
-          source: run.id,
-          ids,
-          step: speed,
-          started: Date.now(),
-          elapsed: 0,
-          values: Object.fromEntries(ids.map((id) => [id, data.results[id]])),
-        }
       }
       if (!(await lib.update(record))) throw new Error('浏览器无法保存此记录，请检查存储空间')
-      location.assign(external ? benchUrl(target.id) + '?local=' + record.id : base + 'lab/')
+      location.assign(benchUrl(target.id) + '?local=' + record.id)
     } catch (err) {
       setError(String(err))
       setBusy(false)
     }
   }
   return (
-    <Dialog title={external ? '导入我的作品' : '模拟在线测试'} kind="drawer" close={close}>
+    <Dialog title="导入我的作品" kind="drawer" close={close}>
       <form id="runForm" onSubmit={submit}>
         <h3>{target.title}</h3>
-        <p>
-          {external
-            ? '导入自包含 HTML，仅保存在当前浏览器。'
-            : '加速回放已有答卷，不请求第三方模型，不产生费用。'}
-        </p>
+        <p>导入自包含 HTML，仅保存在当前浏览器。</p>
         <label>
           实验名称
           <input name="title" maxLength={60} placeholder="可选，留空自动命名" />
         </label>
-        {external ? (
+        {
           <>
             <label>
               题目
@@ -172,73 +126,41 @@ export function NewExperiment({
               />
             </label>
           </>
-        ) : (
-          <>
-            <label>
-              回放模型和协议
-              <select value={run.id} onChange={(e) => setSource(e.target.value)}>
-                {target.runs.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} · {protocolName[r.protocol]} · {r.date}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              测试范围
-              <select value={custom ? 'current' : group.id} onChange={(e) => setScope(e.target.value)}>
-                {allowed && <option value="current">当前选择 · {config.ids!.length} 题</option>}
-                {available.map((g) => (
-                  <option value={g.id} key={g.id}>
-                    {g.title} · {g.ids.length} 题
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              回放速度
-              <select value={speed} onChange={(e) => setSpeed(+e.target.value)}>
-                {[450, 1500, 3000].map((t) => (
-                  <option key={t} value={t}>
-                    每题 {t / 1000} 秒
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="summarybox">
-              <div className="row">
-                <b>{ids.length} 道题</b>约 {Math.ceil((ids.length * speed) / 1000)} 秒
-              </div>
-              <div className="row">
-                原题时限<span>{run.timeout_seconds} 秒</span>
-              </div>
-              <div className="row">
-                本次实际请求<span>0 次</span>
-              </div>
-            </div>
-          </>
-        )}
+        }
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary full" disabled={busy}>
-          {external ? '导入并对比' : '开始回放'}
+          导入并对比
         </button>
       </form>
     </Dialog>
   )
 }
 function state(r: Local, now: number) {
+  if (r.kind === 'live')
+    return r.experiment.state === 'completed'
+      ? '已完成'
+      : r.experiment.state === 'paused'
+        ? '已暂停'
+        : '已中断'
   if (r.kind === 'html') return 'HTML 作品'
   if (complete(r, now) === r.ids.length) return '已完成'
   return r.started ? '回放中' : '已暂停'
 }
 export function Lab({ lib, list, start }: Props & { start: Start }) {
   const { records, update, now } = lib
+  const [notice, notify] = useState(''),
+    [resuming, resume] = useState('')
+  const active = records.find((x) => x.id === resuming)
+  const bench = list.find((b) => b.hash === active?.hash && b.id === active?.benchmark)
   const [filter, choose] = useState('全部'),
     [detail, open] = useState(''),
     [deleting, setDeleting] = useState(false)
+  if (active?.kind === 'live' && bench)
+    return <LiveSetup resume={active} lib={lib} b={bench} close={() => resume('')} />
   const r = records.find((x) => x.id === detail)
   const filtered = records.filter((r) => filter === '全部' || state(r, now) === filter)
   function exportLocal(x: Local) {
+    if (x.kind === 'live') return download(x.id + '.json', JSON.stringify(x.experiment, null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
     const done = x.ids.slice(0, complete(x, now))
     download(
@@ -259,14 +181,39 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   }
   return (
     <>
-      <Intro title="我的实验" desc="实验保存在当前浏览器。回放按经过的时间推进，离开页面也计时。">
+      <Intro title="我的实验" desc="记录保存在当前浏览器。可以导出或导入完整的 JSON 实验。">
         <button onClick={() => start()}>
           <Play />
           新建实验
         </button>
       </Intro>
+      <div className="row labMenu">
+        <label className="importRun">
+          <Upload />
+          导入实验
+          <input
+            type="file"
+            accept=".json"
+            aria-label="导入实验"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              try {
+                if (file.size > 32 * 1024 * 1024) throw new Error('文件过大')
+                await importRecord(JSON.parse(await file.text()), list, lib)
+                choose('全部')
+                notify('已校验题库并重新评分。')
+              } catch {
+                notify('导入失败，请检查实验是否已存在、题库版本及完成状态。')
+              }
+            }}
+          />
+        </label>
+        {notice && <small role="status">{notice}</small>}
+      </div>
       <div className="filters labFilters">
-        {['全部', '回放中', '已完成', '已暂停', 'HTML 作品'].map((k) => (
+        {['全部', '已完成', '已暂停', '已中断', 'HTML 作品'].map((k) => (
           <button key={k} className={filter === k ? 'active' : ''} onClick={() => choose(k)}>
             {k}
             <span>{records.filter((r) => k === '全部' || state(r, now) === k).length}</span>
@@ -278,16 +225,25 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
           <div className="empty">
             <Flask />
             <h3>暂无{filter === '全部' ? '本地' : filter}记录</h3>
-            <p>回放历史答卷，或导入自己的 HTML 作品。</p>
+            <p>连接自己的模型，或导入 HTML 作品。</p>
           </div>
         )}
         {filtered.map((x) => {
-          const done = x.kind === 'html' ? 1 : complete(x, now),
-            total = x.kind === 'html' ? 1 : x.ids.length
+          const done =
+              x.kind === 'live'
+                ? x.experiment.predictions.length
+                : x.kind === 'html'
+                  ? 1
+                  : complete(x, now),
+            total = x.kind === 'live' ? x.experiment.ids.length : x.kind === 'html' ? 1 : x.ids.length
           const current = list.find((a) => a.id === x.benchmark && a.hash === x.hash)
           const status = state(x, now)
           const score =
-            x.kind === 'replay' ? x.ids.slice(0, done).filter((id) => x.values[id].correct).length : 0
+            x.kind === 'live'
+              ? Object.values(x.scored.results).filter((v) => v.correct).length
+              : x.kind === 'replay'
+                ? x.ids.slice(0, done).filter((id) => x.values[id].correct).length
+                : 0
           return (
             <div className="record" key={x.id}>
               <div>
@@ -298,7 +254,12 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   {x.name}
                 </button>
                 <small className="sub">
-                  {current?.title || '历史版本'} · {x.kind === 'html' ? '本地导入' : '回放'}
+                  {current?.title || '历史版本'} ·{' '}
+                  {x.kind === 'live'
+                    ? x.experiment.config.protocol
+                    : x.kind === 'html'
+                      ? '本地导入'
+                      : '回放'}
                 </small>
               </div>
               <small>
@@ -346,8 +307,16 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     {x.started ? <Pause /> : <Play />}
                   </button>
                 )}
+                {x.kind === 'live' && current && status !== '已完成' && (
+                  <button className="compact" onClick={() => resume(x.id)}>
+                    继续
+                  </button>
+                )}
                 {done > 0 && current && (
-                  <a className="actionLink" href={benchUrl(x.benchmark) + '?local=' + x.id}>
+                  <a
+                    className="actionLink"
+                    href={benchUrl(x.benchmark) + (x.kind === 'live' ? '?run=' : '?local=') + x.id}
+                  >
                     对比
                   </a>
                 )}
@@ -386,6 +355,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
             </label>
             <button>保存名称</button>
           </form>
+          {r.kind === 'live' && <Progress record={r} />}
           {r.kind === 'replay' && (
             <div className="history">
               {r.ids

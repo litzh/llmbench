@@ -1,0 +1,493 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { parse } from 'yaml'
+import { generate } from '../packages/generator/index.ts'
+import {
+  shape,
+  mirror,
+  rotations,
+  parseVox,
+  reconstruct,
+  type Vec,
+} from '../packages/engine/geometry.ts'
+import { scoreOne, grade, score, verify, usage } from '../packages/engine/score.ts'
+import { feedback, parseTool, payload, readChat } from '../packages/engine/chat.ts'
+import { runExperiment, createRun, type Host } from '../packages/engine/runner.ts'
+import {
+  endpoint,
+  optionsSchema,
+  sha,
+  type Bank,
+  type Prediction,
+  type Options,
+  type Experiment,
+} from '../packages/engine/types.ts'
+
+const key = { answer: 'A', labels: ['A', 'B', 'C', 'D'] }
+const bank: Bank = { questions: [{ id: 'one', type: 'choice', prompt: 'pick one' }], keys: { one: key } }
+const b = {
+  id: 'bench',
+  hash: await sha(bank),
+  suites: [{ id: 'all', title: 'all', ids: ['one'], hash: await sha(['one']) }],
+}
+const base = 'https://gateway.example/v1'
+const make = (overrides: Partial<Options> = {}) =>
+  createRun(b, 'all', ['one'], optionsSchema.parse({ model: 'model', ...overrides }), base)
+const host = (send: typeof fetch, extra: Partial<Host> = {}): Host => ({
+  base,
+  key: 'TEST-SECRET',
+  send,
+  image: async () => {
+    throw Error('no image')
+  },
+  signal: new AbortController().signal,
+  paused: () => false,
+  save: async () => {},
+  ...extra,
+})
+const chat = (message: unknown, finish_reason = 'stop') =>
+  Response.json({
+    choices: [{ message, finish_reason }],
+    usage: { prompt_tokens: 5, completion_tokens: 3 },
+  })
+const call = (args = '{}', id = 'id') => ({
+  type: 'function',
+  id,
+  function: { name: 'checkpoint', arguments: args },
+})
+const prediction = (extra: Partial<Prediction> = {}): Prediction => ({
+  id: 'one',
+  started: 1,
+  attempts: [],
+  checkpoints: [],
+  requiresContext: false,
+  status: 'ok',
+  response: 'ANSWER: A',
+  latency_seconds: 2,
+  ...extra,
+})
+
+test('锁定的 v2 题库逐题可验证，包含四个非镜像等价的重建结构', async () => {
+  const raw = readFileSync('content/benchmarks/mrbench/benchmark.yaml', 'utf8')
+  const cfg = parse(raw)
+  const images = new Map<string, Uint8Array>()
+  const result = await generate(20261217, 4, (name, bytes) => images.set(name, bytes))
+  assert.equal(await sha(result), cfg.dataset.hash)
+  assert.equal(result.questions.length, 48)
+  assert.equal(images.size, 48)
+  let n = 0
+  for (const q of result.questions) {
+    assert.equal(await sha(images.get(q.image!)), q.imageHash)
+    assert.ok(!('answer' in q))
+    const k = result.keys[q.id]
+    assert.ok(grade(k, k.answer).correct)
+    if (k.points) {
+      n++
+      assert.equal(reconstruct(k.points, k.answer).iou, 1)
+      assert.equal(reconstruct(mirror(k.points), k.answer).status, 'mirror_error')
+    }
+  }
+  assert.equal(n, 4)
+})
+test('24 种旋转和平移保持同一形状，拒绝非法锚点和重叠', () => {
+  const ps: Vec[] = [
+    [1, 2, 3],
+    [2, 2, 3],
+    [2, 3, 3],
+    [2, 3, 4],
+  ]
+  assert.equal(new Set(rotations.map((r) => String(r([1, 2, 3])))).size, 24)
+  for (const r of rotations)
+    assert.equal(shape(ps.map((p) => r([p[0] + 2, p[1] - 3, p[2] + 4]))), shape(ps))
+  assert.equal(parseVox('START\nR 1\nL 1'), 'geometry_error')
+  for (const text of ['', 'START\nMARK x\nMARK x', 'START\nGOTO y', 'START\nU 256', 'START\nR 1e9'])
+    assert.equal(parseVox(text), 'syntax_error')
+})
+test('评分只看末行，错答与无效回答区分', () => {
+  assert.equal(grade(key, 'B\n答案：a。').status, 'correct')
+  assert.equal(grade(key, 'A\nANSWER: B').status, 'incorrect')
+  assert.equal(grade(key, 'A or B').status, 'ambiguous_answer')
+  assert.equal(grade(key, 'maybe').valid, false)
+  assert.ok(grade({ answer: '3' }, ' 3 ').correct)
+})
+test('严格检查连接、配置和候选参数', () => {
+  assert.equal(endpoint(base + '/chat/completions/'), base + '/chat/completions')
+  for (const addr of [
+    'https://user:pw@host',
+    'http://remote',
+    'https://host/?secret=x',
+    'https://host/#token',
+  ])
+    assert.throws(() => endpoint(addr))
+  assert.throws(() => optionsSchema.parse({ model: 'X', apiKey: 'secret' }))
+  assert.throws(() => optionsSchema.parse({ model: 'X', concurrency: 0 }))
+  for (const raw of [
+    '{"answer":"a","answer":"b"}',
+    '{"answer":1}',
+    '{"answer":""}',
+    '{"foo":1}',
+    '{"answer":null,}',
+    '{"answer":"\\ud800"}',
+  ])
+    assert.equal(parseTool([call(raw)]), null)
+  assert.equal(parseTool([call(), call()]), null)
+  assert.equal(parseTool([{ ...call(), function: { name: 'other', arguments: '{}' } }]), null)
+  assert.equal(parseTool([call('{"answer":"你好"}')])?.answer, '你好')
+})
+test('时间阈值及第八次检查点后关闭工具', () => {
+  assert.deepEqual(
+    [0, 300, 480, 570].map((t) => feedback(t, 600, null, 1).status),
+    ['normal', 'reminder', 'warning', 'urgent'],
+  )
+  assert.equal(feedback(0, 600, null, 8).status, 'urgent')
+  const history = Array.from({ length: 8 }, (_, i) => ({
+    id: String(i),
+    event: { elapsed_seconds: i, answer: i === 0 ? 'B' : null },
+  }))
+  const { body, allow } = payload(
+    optionsSchema.parse({ model: 'x', protocol: 'checkpoint' }),
+    'text',
+    undefined,
+    history,
+  )
+  assert.equal(allow, false)
+  assert.equal(body.tool_choice, 'none')
+  const last = JSON.parse((body.messages.at(-1) as { content: string }).content)
+  assert.equal(last.saved_answer, 'B')
+  assert.ok(!('correct' in last))
+})
+test('只在超时后使用最后一个有效候选，不能择优或改写原始记录', async () => {
+  const p = prediction({
+    response: '',
+    latency_seconds: 120,
+    status: 'timeout',
+    checkpoints: [
+      { elapsed_seconds: 5, answer: 'A' },
+      { elapsed_seconds: 40, answer: 'B' },
+      { elapsed_seconds: 80, answer: 'bad' },
+    ],
+  })
+  const r = await make({ protocol: 'checkpoint', timeout: 120 })
+  r.predictions = [p]
+  const result = score(bank, r)
+  assert.equal(result.results.one.recovered, true)
+  assert.equal(result.results.one.correct, false)
+  assert.equal(result.results.one.response, 'B')
+  assert.equal(p.status, 'timeout')
+  assert.deepEqual(
+    result.checkpoint?.budget_curve.map((v) => v.correct),
+    [1, 0, 0],
+  )
+  for (const status of [
+    'truncated',
+    'api_error',
+    'tool_call',
+    'empty_response',
+    'invalid_response',
+    'ok',
+  ] as const)
+    assert.equal(
+      scoreOne(key, { ...p, status, latency_seconds: 100 }, 'checkpoint', 120).recovered,
+      false,
+    )
+  assert.throws(() => scoreOne(key, { ...p, status: 'ok' }, 'checkpoint', 120))
+  assert.throws(() => scoreOne(key, p, 'strict', 120))
+  assert.throws(() =>
+    scoreOne(
+      key,
+      {
+        ...p,
+        checkpoints: [
+          { elapsed_seconds: 115, answer: null },
+          { elapsed_seconds: 116, answer: null },
+        ],
+      },
+      'checkpoint',
+      120,
+    ),
+  )
+})
+test('Strict 禁止工具和泄露，独立处理长度限制和空回答', async () => {
+  for (const [res, status] of [
+    [chat({ tool_calls: [call()] }, 'tool_calls'), 'tool_call'],
+    [chat({ content: 'A', tool_calls: [] }), 'ok'],
+    [chat({ content: 'A', tool_calls: [] }, 'tool_calls'), 'tool_call'],
+    [chat({ content: 'A' }, 'length'), 'truncated'],
+    [chat({ content: '  ' }), 'empty_response'],
+    [chat({ content: 'TEST-SECRET' }), 'ok'],
+  ] as const) {
+    const r = await runExperiment(
+      await make({ effort: 'high' }),
+      b,
+      bank.questions,
+      host(async (url, init) => {
+        assert.equal(url, base + '/chat/completions')
+        assert.equal(init?.redirect, 'error')
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.messages.length, 1)
+        assert.equal(body.tools, undefined)
+        assert.equal(body.reasoning_effort, 'high')
+        assert.equal(body.messages[0].content, 'pick one')
+        return res
+      }),
+    )
+    assert.equal(r.predictions[0].status, status)
+    assert.ok(!JSON.stringify(r).includes('TEST-SECRET'))
+  }
+})
+test('SSE 可跨字节片段合并调用并单独计量 usage', async () => {
+  const chunks = [
+    { index: 0, id: 'id', type: 'function', function: { name: 'check', arguments: '{"ans' } },
+    { index: 0, function: { name: 'point', arguments: 'wer":"答案"}' } },
+  ]
+  const parts = chunks.map((c, i) => ({
+    choices: [{ delta: { tool_calls: [c] }, finish_reason: i ? 'tool_calls' : null }],
+  }))
+  const raw =
+    [...parts, { choices: [], usage: { prompt_tokens: 9, completion_tokens: 10 } }]
+      .map((p) => 'data: ' + JSON.stringify(p) + '\r\n\r\n')
+      .join('') + 'data: [DONE]\n\n'
+  const stream = new ReadableStream({
+    start(c) {
+      for (const n of new TextEncoder().encode(raw)) c.enqueue(Uint8Array.of(n))
+      c.close()
+    },
+  })
+  const usage = { input: null, output: null }
+  const x = await readChat(
+    new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+    true,
+    usage,
+    () => {},
+  )
+  assert.ok(x.status === 'checkpoint' && x.call.answer === '答案')
+  assert.deepEqual(usage, { input: 9, output: 10 })
+})
+test('确认暂存后才续轮，临时推理字段不写入实验', async () => {
+  let requests = 0
+  const records: Experiment[] = []
+  const run = await runExperiment(
+    await make({ protocol: 'checkpoint' }),
+    b,
+    bank.questions,
+    host(
+      async (_, init) => {
+        const body = JSON.parse(String(init!.body))
+        if (!requests++)
+          return chat(
+            { tool_calls: [call('{"answer":"B"}')], reasoning_content: 'private-context' },
+            'tool_calls',
+          )
+        assert.equal(records.at(-1)?.active[0].checkpoints.length, 1)
+        assert.equal(body.messages[1].reasoning_content, 'private-context')
+        return chat({ content: 'A' })
+      },
+      {
+        save: async (r) => {
+          records.push(r)
+        },
+      },
+    ),
+  )
+  assert.equal(requests, 2)
+  assert.equal(usage(run).total_tokens, 16)
+  assert.ok(!JSON.stringify(records).includes('private-context'))
+  assert.ok(score(bank, run).results.one.correct)
+})
+test('SSE 中断后不会自动重问', async () => {
+  let count = 0
+  const r = await runExperiment(
+    await make({ retries: 2 }),
+    b,
+    bank.questions,
+    host(async () => {
+      count++
+      return new Response('data: {"choices":[{"delta":{"content":"A"}}]}\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    }),
+  )
+  assert.equal(count, 1)
+  assert.equal(r.predictions[0].status, 'api_error')
+})
+test('多次手动中断后可以继续计量并导入完成的答卷', async () => {
+  let run = await make({ protocol: 'checkpoint' })
+  for (let i = 0; i < 54; i++) {
+    const stop = new AbortController()
+    run = await runExperiment(
+      run,
+      b,
+      bank.questions,
+      host(
+        async () => {
+          stop.abort()
+          throw stop.signal.reason
+        },
+        { signal: stop.signal },
+      ),
+    )
+    assert.equal(run.state, 'stopped')
+  }
+  const result = await runExperiment(
+    run,
+    b,
+    bank.questions,
+    host(async () => chat({ content: 'A' })),
+  )
+  const imported = await verify(result, b, true)
+  assert.equal(usage(imported).requests, 55)
+  assert.equal(usage(imported).unmetered_requests, 54)
+  assert.ok(score(bank, imported).results.one.correct)
+})
+test('过期续跑使用原时限，不重新调用模型', async () => {
+  const r = await make({ protocol: 'checkpoint', timeout: 1 })
+  r.active.push({
+    id: 'one',
+    started: Date.now() - 2000,
+    requiresContext: false,
+    attempts: [],
+    checkpoints: [{ elapsed_seconds: 0.2, answer: 'A' }],
+  })
+  let called = 0
+  const result = await runExperiment(
+    r,
+    b,
+    bank.questions,
+    host(async () => {
+      called++
+      return chat({ content: 'B' })
+    }),
+  )
+  assert.equal(called, 0)
+  assert.equal(result.predictions[0].status, 'timeout')
+  assert.ok(score(bank, result).results.one.correct)
+})
+test('拒绝题库、选题、版本和隐藏字段被篡改的导入', async () => {
+  const r = await make()
+  for (const incorrect of [
+    { hash: 'a'.repeat(64) },
+    { suiteHash: 'e'.repeat(64) },
+    { ids: ['one', 'one'] },
+    { version: 'other' },
+    { predictions: [prediction(), prediction()] },
+    { state: 'completed' },
+    { api_key: 'private' },
+  ]) {
+    await assert.rejects(verify({ ...r, ...incorrect }, b))
+  }
+})
+
+test('同一题不重置计时，过期自动终止并恢复暂存答案', async () => {
+  let n = 0
+  const run = await runExperiment(
+    await make({ protocol: 'checkpoint', timeout: 1 }),
+    b,
+    bank.questions,
+    host(async (_, init) => {
+      if (!n++) return chat({ tool_calls: [call('{"answer":"A"}')] }, 'tool_calls')
+      return new Promise<Response>((_, reject) =>
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)),
+      )
+    }),
+  )
+  assert.equal(run.predictions[0].status, 'timeout')
+  assert.equal(run.predictions[0].latency_seconds, 1)
+  assert.equal(score(bank, run).checkpoint?.recovered, 1)
+})
+test('鉴权失败后自动暂停后续题目', async () => {
+  const data = {
+    ...b,
+    suites: [{ id: 'all', title: 'all', ids: ['one', 'two'], hash: await sha(['one', 'two']) }],
+  }
+  const r = await createRun(data, 'all', ['one', 'two'], optionsSchema.parse({ model: 'x' }), base)
+  let n = 0
+  const result = await runExperiment(
+    r,
+    data,
+    [...bank.questions, { ...bank.questions[0], id: 'two' }],
+    host(async () => {
+      n++
+      return new Response('', { status: 401 })
+    }),
+  )
+  assert.equal(n, 1)
+  assert.equal(result.state, 'paused')
+  assert.equal(result.predictions[0].error, 'HTTP 401')
+})
+test('并发限制、题目隔离以及有序结果', async () => {
+  const ids = ['one', 'two', 'three', 'four']
+  const d = { ...b, suites: [{ id: 'all', title: 'all', ids, hash: await sha(ids) }] }
+  const r = await createRun(d, 'all', ids, optionsSchema.parse({ model: 'x', concurrency: 2 }), base)
+  let active = 0,
+    high = 0
+  const questions = ids.map((id) => ({ id, type: 'text', prompt: id }))
+  const result = await runExperiment(
+    r,
+    d,
+    questions,
+    host(async (_, init) => {
+      const messages = JSON.parse(String(init?.body)).messages
+      high = Math.max(high, ++active)
+      await new Promise((resolve) => setTimeout(resolve, messages[0].content === 'one' ? 30 : 5))
+      active--
+      return chat({ content: messages[0].content })
+    }),
+  )
+  assert.equal(high, 2)
+  assert.deepEqual(
+    result.predictions.map((p) => p.response),
+    ids,
+  )
+  assert.equal(result.state, 'completed')
+})
+test('重复调用、未知工具、每轮多次请求、超限调用一律拒绝', async () => {
+  for (const scenario of ['duplicate', 'unknown', 'multiple', 'limit']) {
+    let n = 0
+    const result = await runExperiment(
+      await make({ protocol: 'checkpoint' }),
+      b,
+      bank.questions,
+      host(async () => {
+        n++
+        const c = call('{}', scenario === 'duplicate' ? 'again' : String(n))
+        if (scenario === 'unknown') c.function.name = 'other'
+        return chat({ tool_calls: scenario === 'multiple' ? [c, c] : [c] }, 'tool_calls')
+      }),
+    )
+    assert.equal(result.predictions[0].status, 'tool_call')
+    assert.equal(
+      result.predictions[0].checkpoints.length,
+      scenario === 'limit' ? 8 : scenario === 'duplicate' ? 1 : 0,
+    )
+  }
+})
+test('重试只发生在尚未接收正文的网络错误中', async () => {
+  let n = 0
+  const r = await runExperiment(
+    await make({ retries: 1 }),
+    b,
+    bank.questions,
+    host(async () => (!n++ ? new Response('', { status: 503 }) : chat({ content: 'A' }))),
+  )
+  assert.equal(usage(r).requests, 2)
+  assert.equal(usage(r).unmetered_requests, 1)
+  assert.equal(r.predictions[0].status, 'ok')
+})
+test('已经恢复的实验不能切换目的地或更换图片', async () => {
+  const r = await make()
+  const offline = host(async () => {
+    throw Error('不得请求')
+  })
+  await assert.rejects(
+    runExperiment(r, b, bank.questions, { ...offline, base: 'https://other.example' }),
+    /服务地址/,
+  )
+  await assert.rejects(
+    runExperiment(r, b, [{ ...bank.questions[0], image: 'file.png', imageHash: 'xyz' }], {
+      ...offline,
+      image: async () => new Uint8Array([1]),
+    }),
+    /题图摘要/,
+  )
+})

@@ -1,0 +1,27 @@
+{
+  "name": "llmbench",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "site",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "npm run dev -w site",
+    "build": "npm run build -w site",
+    "check": "tsc --noEmit && npm run check -w site",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "npm test -w site",
+    "preview": "npm run preview -w site",
+    "bench": "node packages/cli/main.ts",
+    "data": "node packages/cli/main.ts generate"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "prettier": "3.10.3",
+    "typescript": "~5.9.3"
+  }
+}

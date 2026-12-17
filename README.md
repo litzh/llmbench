@@ -1,132 +1,132 @@
 # LLMBench
 
-个人 AI 评测站。作者通过 Git 维护公开题目、实验和作品，访客的回放记录与 HTML 文件保存在当前浏览器的 IndexedDB。第一版可以回放历史实验，未接入模型 API，也没有上传服务。
+个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、OpenAI Chat Completions 适配器、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客的实验和 HTML 作品只保存在当前浏览器。
 
-## 本地启动
+## 运行网站
 
-在仓库根目录使用 Node.js 24、npm 和 uv。Python 项目锁定在 3.13。
+使用 Node.js 24 和 npm，在仓库根目录执行以下命令。
 
 ```sh
-uv sync --project tools --locked
-npm ci --prefix site --ignore-scripts
-npm --prefix site run dev
+npm ci --ignore-scripts
+npm run dev
 ```
 
-打开 [本地首页](http://127.0.0.1:4321/llmbench/)。开发时前端代码会热更新。修改 `content/` 后重启开发服务，重新生成静态数据与路由。
+打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
-| 路径 | 用途 |
-| --- | --- |
-| `content/topics/`、`content/models/` | 一个主题或模型一个 YAML 文件，文件名去掉扩展名就是 ID |
-| `content/benchmarks/<id>/` | 评测声明、题面、可选说明与封面、题库、公开实验 |
-| `mrbench/` | 原有 Python CLI、生成、选择、验证、评分和运行工具，见 [MRBench 文档](mrbench/README.md) |
-| `tools/` | 通过 uv 引用本地 mrbench 包，校验内容、导入答卷、编译网站数据 |
-| `site/` | Astro 静态路由、React 交互、TypeScript、CSS 和 Dexie 本地存储 |
-| `site/public/data/`、`site/dist/` | 可重新生成的目录，分别存放前端数据和最终网站 |
+## 用自己的模型测试
 
-首页、模型页、我的实验和评测详情是四种页面。每个评测会生成自己的详情地址。单提示词和多题评测共用「评测 → 题组 → 题目 → 实验答卷」结构，单提示词默认只有一题 `default`。推理评测按共同题目比较同一题组、协议和时限下的答卷，作品评测按题目并排展示 HTML。
+1. 进入 MRBench，点击「开始测试」。也可以在逐题页测试单题或筛选出的题目。
+2. 填入服务地址、API Key 和模型 ID。服务地址可填 `https://example.com/v1` 或完整的 `/chat/completions` 地址。本机服务可使用回环 HTTP 地址。
+3. 从「精选体验」4 题开始。Strict 每题单轮，Checkpoint 允许模型调用计时和暂存工具。思考档位留空时不发送 `reasoning_effort`，具体值由模型决定。部分网关支持高级设置中的 `thinking`。没有确认兼容性时请保留默认值。
+4. 「检测连接」会用独立的微型请求检查服务是否接受图片、指定参数和工具消息。检测也可能计费。服务接受请求无法证明它实际使用了指定思考档位。
+5. 测试期间请保持页面打开。暂停只停止后续派题。停止会取消浏览器请求，服务商仍可能计费。「我的实验」支持继续、下载 JSON、导入已完成的实验、删除和对比。
 
-## 新增评测与题目
+**密钥与网络**　浏览器直连要求供应商允许当前来源的 CORS 请求和 Authorization 请求头。密钥只用于本次操作，不保存在预设、IndexedDB、实验文件或构建产物中。保存预设会在本机保留地址和模型设置，不要在服务地址、名称或自定义参数里嵌入凭据。建议使用临时限额密钥。长期密钥、禁止跨域的网关和无人值守任务建议使用 CLI。
 
-ID 用小写英文字母、数字和中划线。主题和模型都用 `name` 指定显示名，例如 `content/models/my-model.yaml` 写入 `name: My Model`。演示用的虚构模型和对应实验都要加 `example: true`，模型页和最近更新会排除这些数据。
+## 命令行
 
-### 一个提示词，外部执行
+先查看可用题组或在不调用模型的情况下检查设置。
 
-新建 `content/benchmarks/solar-system/benchmark.yaml`。
+```sh
+npm run bench -- list
+npm run bench -- inspect mrbench --suite sample
+npm run bench -- run mrbench --model example-model --suite sample --dry-run
+```
+
+真实运行前由当前终端或密钥管理器提供 `OPENAI_API_KEY`，可用 `OPENAI_BASE_URL` 和 `OPENAI_MODEL` 指定默认参数。API Key 不接受命令行参数。只有回环服务允许不提供密钥。
+
+```sh
+npm run bench -- run mrbench --model example-model --suite sample \
+  --protocol checkpoint --reasoning-effort high \
+  --timeout 600 --concurrency 2 --max-retries 0 \
+  --out runs/sample.json
+
+npm run bench -- resume runs/sample.json
+npm run bench -- score runs/sample.json --out runs/report.json
+npm run bench -- compare runs/sample.json runs/another.json
+```
+
+- 题组可选 `sample`、`rotation`、`quick-png`。默认是声明中的首个题组。`--case` 可以传入该题组内一个或多个逗号分隔的题号。
+- `--base-url` 指定服务地址，`--no-stream` 关闭 SSE，`--no-stream-usage` 兼容不支持流式计量的服务。
+- `--thinking enabled|disabled`、`--reasoning-effort`、`--temperature` 按需设置。`--max-tokens` 与 `--max-completion-tokens` 二选一。`--rpm` 按请求限流。
+- `--input-price` 和 `--output-price` 以美元每百万 Token 为单位。只有用量完整且提供价格时才显示费用估计。缺失的计量不会按免费计算。
+- 不指定 `--out` 时自动写入 `runs/<UUID>.json`。Ctrl+C 会中断并保存进度。若进程被强制终止，先确认没有运行中的同一实验，再清理对应的 `.lock` 文件。请勿在多个进程中同时操作同一个文件。
+- `resume` 读取原实验参数，需要重新提供同一服务地址及密钥。已完成的题目保留原结果。中断时未收到完整响应的请求可能再次计费。Checkpoint 续跑沿用原截止时间，已过期的题目直接离线结算。如果供应商需要无法持久化的临时会话内容，中断后该题会记为接口错误。
+- `compare` 使用相同题库、协议和时间预算下的共同题号。`score` 可直接读取网页导出的 JSON，网页也可导入 CLI 完成的原始实验 JSON。请保留原始实验，评分报告仅用于阅读。
+
+## 新增内容与发布结果
+
+ID 使用小写字母、数字和中划线。主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
+
+### 单条提示词和多题评测
+
+在 `content/benchmarks/<id>/` 中提供 `benchmark.yaml`，同目录放 `prompt.md` 或按文件名排序的 `cases/*.md`。可选 `cover.svg` 作为封面，`README.md` 支持空行分段和独立的二级标题。
 
 ```yaml
-id: solar-system
-title: 太阳系演示
-topic: visual
-description: 观察天体轨迹和时间控制。
-execution: external
-scoring: manual
-output: html
+id: arithmetic
+title: 算术推理
+topic: spatial
+execution: browser
+scoring: exact
 ```
 
-同目录新建 `prompt.md`，直接写入给模型的提示词。到这里就能生成页面。可选的 `cover.svg` 用于首页，`README.md` 用于评测说明，支持空行分段和单独成段的 `## 二级标题`。完整样例见 [双摆](content/benchmarks/double-pendulum/)。
-
-要公开某次作品，在该评测下新建 `runs/20261217-my-model/`，放入 `artifact.html` 和 `run.yaml`。也可以加 `review.md` 写简评。
-
-```yaml
-model: my-model
-date: 2026-12-17
-```
-
-多题评测用 `cases/*.md` 代替 `prompt.md`，按文件名排序。多题实验每题一份 `artifacts/<题号>.html`。作品需为自包含的单文件 HTML，最大 3 MiB。页面用沙箱 iframe 运行内联脚本，限制外部资源。公开作品会自动预览，提交前应检查源码。访客导入的文件需主动点击才运行，请只打开可信文件。
-
-### 手写推理题
-
-在另一个评测的 `benchmark.yaml` 中设置 `execution: browser`、`scoring: exact`，省略 `output`。`prompt.md` 或 `cases/01.md` 的头部填写题号、标题和字符串答案。
+手写精确匹配题在题面头部声明字符串答案。自动生成 `all` 题组。
 
 ```markdown
 ---
-id: addition
-title: 加法
-difficulty: easy
+id: first
+title: 第一题
 answer: "3"
 ---
-1 + 2 等于多少？只输出数字。
+1 + 2 等于多少？只返回数字。
 ```
 
-系统自动生成 `all` 题组。先运行 `uv run --project tools llmbench inspect <评测ID>` 查看题号和两项摘要，再添加 `runs/<实验ID>/run.yaml`。将下面的占位值替换为实际摘要。
+外部作品评测参考 [双摆示例](content/benchmarks/double-pendulum/)，使用 `execution: external`、`scoring: manual` 和 `output: html`。单一提示词可以省略头部。作品目录 `runs/<实验ID>/` 包括 `run.yaml` 中的 `model`、`date` 和一份 `artifact.html`。多题使用 `artifacts/<题号>.html`。HTML 需自包含且不超过 3 MiB，构建后仅以 JSON 形式发布。公开作品会在沙箱中自动运行，导入的本地作品需主动点击预览。请只预览可信文件。
 
-```yaml
-model: my-model
-date: 2026-12-17
-protocol: strict
-timeout_seconds: 60
-dataset_hash: "<题库摘要>"
-suite_hash: "<题组摘要>"
-```
+[魔金永](content/benchmarks/cast-infinity/) 展示了带外观图和独立参考实现的评测。
 
-同目录的 `predictions.jsonl` 每题一行。构建时会去掉作答和答案的首尾空白再精确比较，检查漏题、重复题号和版本不符。
+- 在 `benchmark.yaml` 的 `images` 中列出共享的 PNG 文件名 `file` 和图名 `title`。原图放在 `images/` 下。构建时按清单生成下载包，图片摘要计入题库版本。
+- 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
+- 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
 
-```json
-{"id":"addition","status":"ok","response":"3","latency_seconds":1.2}
-```
+### 通过 Git 发布模型实验
 
-题目和顺序会影响摘要。已有公开答卷后若要改题，建议创建新的评测 ID 保留历史版本。不要把旧实验的摘要改成新题库的摘要。
-
-## MRBench 与 GitHub Actions
-
-[MRBench 声明](content/benchmarks/mrbench/benchmark.yaml) 定义了 Quick PNG、心理旋转专项、精选体验三个题组。网站复用 Python 的 `select_diagnostic` 和 `score_items`。公开数据保存模型回答和耗时，正确率、逐题结果、检查点恢复和限时曲线在构建时重新计算。
-
-### 导入一次本地实验
-
-先注册模型，再指定本地运行目录和一个新的实验 ID。示例中的实验已经收录，实际使用时请换成自己的目录和 ID。
+先注册模型，再将网页或 CLI 的完整实验转换成公开数据。
 
 ```sh
-uv run --project tools llmbench inspect mrbench --suite quick-png
-uv run --project tools llmbench import-mrbench mrbench/runs/20261216-164502-027766-diagnostic \
-  --model deepseek-v4-flash --id 20261216-deepseek-strict
+npm run bench -- publish-run runs/sample.json --model-id my-model --id 20261217-first
+npm run check
+npm run build
 ```
 
-导入器读取 `config.json`、`predictions.jsonl` 和 `summary.json`，检查题库摘要和有序题号，复算并核对原报告后才写入新目录。支持 diagnostic 的 Strict 和 Checkpoint。默认取运行目录前八位作为日期，可传 `--date YYYY-MM-DD`，导入到其他评测用 `--benchmark <id>`。导入时只取指定字段，请在提交前复核模型原文、评语及 HTML 中是否含有隐私信息。
+此命令校验题库、题号、版本和完成状态，在评测的 `runs/<实验ID>/` 下写入 `run.yaml` 和 `experiment.json`。正式发布要求完整题组。请核对模型归属、回答原文和检查点是否适合公开，再提交 Git。只写入本地文件，不会自动推送。网站每次构建都由共享评分器重新计算结果。
 
-### 冻结旧题与生成新题
+## MRBench 与复现
 
-- 现有 `diagnostic-v1` 使用 `source: frozen`。题号依赖题面和原始像素，不同系统字体可能改变图像。仓库只保存历史 Quick PNG 的 48 题快照。每次构建核对快照摘要、题号和像素。`llmbench freeze <原始题库目录> <新快照目录>` 可从完整 diagnostic 题库提取该子集。
-- 新评测可以复用 MRBench 声明，将 `dataset` 改成下方配置，再写入 `datasets/diagnostic-v2/config.yaml`。可从 [生成参数](mrbench/configs/diagnostic.yaml) 复制一份并更新 `name`。初次生成可先把 `count` 设为 4、`candidates` 设为 1 验证流程。用 `inspect` 获取摘要，在生成环境一致时可用 `dataset.hash` 锁定题库。
-- 缓存位于 `.generated/datasets/`。内容键包含生成配置、平台、Python 版本、依赖锁和 MRBench 源码。缓存命中后仍会检查题库完整性。CI 会运行一次小规模的生成与缓存复用测试。完整题库、原始日志、私有模型配置和生成目录都不提交。
+[diagnostic-v2](content/benchmarks/mrbench/benchmark.yaml) 使用固定的 32 位随机序列、整数几何、双视角正交投影和内置字形。默认生成 48 张题图，涵盖四档难度。题库会验证可见性、镜像、选项唯一性及重建答案。`questions.json` 和 `scoring.json` 分离，网站可以查看参考答案，发送给模型的内容只取提示词和原始 PNG。
 
-```yaml
-dataset:
-  id: diagnostic-v2
-  source: generate
-```
+- `dataset.hash` 锁定生成器输出，包括每张 PNG 的 SHA-256。实验另外保存题库、题号顺序、服务地址摘要和引擎版本。缓存由生成配置、源代码和锁文件决定，命中后仍验证摘要。
+- 首次创建新题库可暂时省略 `dataset.hash`，将 `npm run data` 打印的 `bank hash` 写回声明。已经发布的题库应保留原声明，改题另建评测 ID。勿通过替换旧摘要让新题与旧答卷混合。
+- Strict 单轮不使用工具。Checkpoint 提示模型尽早暂存，每轮最多一次，单题合计最多 8 次。所有续轮、后续限流和重试共享同一个时限。按 50%、80%、95% 给出不同提醒，最后阶段或第 8 次工具调用后只允许交卷。工具不会提供判题反馈。正常终答优先，只有超时可以恢复最后一个格式有效的候选。超时恢复和各时间点曲线由评分器复算。
+- 旧版 Python 的开发答卷不计入新版本。新格式使用单个带版本的 JSON 文件。旧版程序及原始数据格式可查阅 Git 提交 `ed9b5e9`。
 
-## 校验和发布
+## 目录与验证
+
+| 目录 | 分工 |
+| --- | --- |
+| `packages/engine/` | 双端共享协议、请求、流式处理、评分、几何和实验记录 |
+| `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
+| `packages/cli/` | Node.js 构建、本地实验、续跑、比较和发布导入 |
+| `site/` | Astro、React、Web Worker 和 Dexie |
+| `tests/`、`site/tests/` | 核心测试和使用本地模拟 API 的跨端测试 |
 
 ```sh
-uv run --project tools ruff check tools/src tools/tests
-uv run --project tools pytest -q tools/tests
-npm --prefix site run check
-npm --prefix site run build
-npm --prefix site run preview
+npm run check
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+npm run preview
 ```
 
-浏览器测试使用构建好的 `site/dist/`，在另一个终端进入 `site/` 后运行 `npx playwright install chromium` 和 `npm test`。可用 `CHROMIUM_BIN` 指向本机 Chromium。原有 MRBench 测试在 `mrbench/` 中执行 `uv run pytest -q`。
-
-[Pages 工作流](.github/workflows/pages.yml) 在推送、PR 或手动触发时校验并构建。首次发布时，在仓库 Settings → Pages → Build and deployment 中选择 GitHub Actions。只有默认分支的推送或手动运行会部署 `site/dist/`。默认站点为 `https://litzh.github.io/llmbench/`，可通过 `SITE_URL` 和 `BASE_PATH` 调整。
-
-**公开范围**　`content/` 中的参考答案、模型最终回答、检查点和作品都是公开资料。网站没有密钥配置和社区投稿入口。访客在“我的实验”中可以暂停、继续、导出、改名和删除本地记录。清除站点数据会丢失记录，切换域名或端口也会切换存储空间。
+[GitHub Actions](.github/workflows/pages.yml) 使用 Node.js 安装锁定依赖、缓存生成资源、运行类型检查及自动化测试，默认分支通过后发布 `site/dist/`。测试只使用本机模拟服务，无需设置模型密钥。

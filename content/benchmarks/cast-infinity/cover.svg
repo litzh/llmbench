@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0V26" fill="none" stroke="#345f96" opacity=".13"/>
+    </pattern>
+    <linearGradient id="edge">
+      <stop stop-color="#364866"/><stop offset=".08" stop-color="#8a9db7"/>
+      <stop offset=".22" stop-color="#ccd7e6"/><stop offset=".42" stop-color="#526684"/>
+      <stop offset=".5" stop-color="#27354e"/><stop offset=".64" stop-color="#8294ae"/>
+      <stop offset=".78" stop-color="#e7edf6"/><stop offset=".94" stop-color="#637699"/>
+      <stop offset="1" stop-color="#293950"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2=".78" y2="1">
+      <stop stop-color="#f9fcff"/><stop offset=".34" stop-color="#bfcee1"/>
+      <stop offset=".49" stop-color="#f7faff"/><stop offset=".7" stop-color="#dae4f0"/>
+      <stop offset="1" stop-color="#8498b4"/>
+    </linearGradient>
+    <linearGradient id="inner" x2=".9" y2=".2">
+      <stop stop-color="#20314b"/><stop offset=".48" stop-color="#697f9d"/><stop offset="1" stop-color="#35455f"/>
+    </linearGradient>
+    <path id="outline" d="M0-49A90 90 0 1 1 0 49A90 90 0 1 1 0-49Z"/>
+    <path id="wall" d="M-165 0v50a90 90 0 0 0 165 49a90 90 0 0 0 165-49V0Z"/>
+    <g id="ring">
+      <circle r="82" fill="url(#chrome)" stroke="#5a6a87" stroke-width="1.6"/>
+      <circle r="80" fill="none" stroke="#fff" stroke-width="1.4"/>
+      <circle r="45" fill="url(#inner)" stroke="white" stroke-width="2"/>
+      <path d="M-36 25A44 44 0 0 0 36 25A44 44 0 0 0-36 25Z" fill="#d8e7fb"/>
+    </g>
+  </defs>
+  <path fill="#e2ecff" d="M0 0H560V236H0z"/>
+  <path fill="url(#grid)" d="M0 0H560V236H0z"/>
+  <path d="M22 208h8m-4-4v8M516 26h8m-4-4v8M516 208h8m-4-4v8" stroke="#486699" opacity=".65"/>
+  <g transform="translate(280 120) rotate(-12) scale(.93 .71)">
+    <ellipse cy="82" rx="167" ry="55" fill="#385884" opacity=".1"/>
+    <g transform="translate(0 -25)">
+      <use href="#wall" fill="url(#edge)" stroke="#596d86"/>
+      <use href="#outline" fill="url(#chrome)" stroke="#72839d" stroke-width="1.4"/>
+      <use href="#ring" x="-75"/>
+      <use href="#ring" x="75"/>
+      <path d="M75-63c-7-11-19-9-19 0s12 11 19 0 19-9 19 0-12 11-19 0z" fill="none" stroke="#546782" stroke-width="2.5"/>
+    </g>
+  </g>
+</svg>

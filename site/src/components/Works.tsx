@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Code2, Columns2, Copy, Download, Expand, RotateCcw } from 'lucide-react'
-import { Dialog, Tabs, Method } from './ui'
-import { download, runData, type Benchmark, type Item, type Work } from '../lib/data'
+import { Code2, Columns2, Download, Expand, RotateCcw } from 'lucide-react'
+import { Dialog, Tabs, Method, Sources } from './ui'
+import WorkPrompt from './WorkPrompt'
+import { download, runData, workSettings, type Benchmark, type Item, type Work } from '../lib/data'
 import type { Library } from '../lib/local'
 
 interface Entry {
@@ -11,6 +12,8 @@ interface Entry {
   review: string
   html: string
   local: boolean
+  example?: boolean
+  reference?: boolean
 }
 const sandboxPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; worker-src 'none'">`
 function Preview({ work }: { work: Entry }) {
@@ -29,7 +32,7 @@ function Preview({ work }: { work: Entry }) {
       sandbox="allow-scripts"
       title="交互作品"
       referrerPolicy="no-referrer"
-      srcDoc={sandboxPolicy + work.html}
+      srcDoc={'<!doctype html>' + sandboxPolicy + work.html}
     />
   )
 }
@@ -47,7 +50,6 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
   const [blind, hide] = useState(false),
     [epoch, reset] = useState(0)
   const [modal, show] = useState<{ entry: Entry; source: boolean } | null>(null)
-  const [copied, setCopied] = useState('')
   useEffect(() => {
     let active = true
     setWorks([])
@@ -57,7 +59,9 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
         return {
           id: r.id,
           name: r.name,
-          tag: r.example ? '模拟' : '作者',
+          tag: r.reference ? '参考实现' : r.example ? '模拟' : workSettings(r) || '参评作品',
+          reference: r.reference,
+          example: r.example,
           review: data.review,
           html: data.results[q.id].html,
           local: false,
@@ -79,7 +83,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
       ? [{ id: r.id, name: r.name, tag: '本地', review: '', html: r.html, local: true }]
       : [],
   )
-  const entries = [...publicWorks, ...local]
+  const entries: Entry[] = [...publicWorks, ...local]
   const first = entries.find((x) => x.id === pair[0]) ?? entries[0]
   const second = entries.find((x) => x.id === pair[1] && x !== first) ?? entries.find((x) => x !== first)
   const focus = [first, second].filter((e): e is Entry => !!e)
@@ -88,12 +92,6 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
     view === 'compare'
       ? focus
       : entries.slice().sort((a, c) => Number(c === first) - Number(a === first))
-  function copy() {
-    navigator.clipboard
-      ?.writeText(q.prompt)
-      .then(() => setCopied('已复制'))
-      .catch(() => setCopied('请手动复制正文'))
-  }
   return (
     <>
       <Tabs
@@ -105,32 +103,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
         <Method b={b} />
       ) : (
         <>
-          <section className="panel prompt">
-            <div className="row">
-              <h3>测试提示词</h3>
-              {items.length > 1 && (
-                <select
-                  value={q.id}
-                  aria-label="切换题目"
-                  onChange={(e) => {
-                    choose(e.target.value)
-                    setCopied('')
-                  }}
-                >
-                  {items.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      {q.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button className="compact" onClick={copy}>
-                <Copy />
-                {copied || '复制提示词'}
-              </button>
-            </div>
-            <p className="verbatim">{q.prompt}</p>
-          </section>
+          <WorkPrompt key={q.id} b={b} items={items} q={q} choose={choose} />
           <div className="row section">
             <h2>
               {view === 'compare' ? '并排对比' : '全部作品'}{' '}
@@ -148,7 +121,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
             </div>
           </div>
           {error && <p role="alert">{error}</p>}
-          <div className="two works">
+          <div className={'two works' + (q.images ? ' illustrated' : '')}>
             {visible.map((entry, i) => (
               <article className="panel work" key={entry.id}>
                 <div className="row">
@@ -173,7 +146,9 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
                     ) : (
                       name(entry)
                     )}
-                    <span className={'pill ' + (entry.local ? 'teal' : 'warm')}>{entry.tag}</span>
+                    <span className={'pill ' + (entry.reference || entry.example ? 'warm' : 'teal')}>
+                      {blind && !entry.reference ? '作品' : entry.tag}
+                    </span>
                   </h3>
                   <button
                     className="square ghost"
@@ -183,8 +158,9 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
                     <Expand />
                   </button>
                 </div>
-                <Preview key={entry.id + epoch + q.id} work={entry} />
                 {entry.review && !blind && <p className="review">{entry.review}</p>}
+                <Preview key={entry.id + epoch + q.id} work={entry} />
+                {entry.reference && <Sources b={b} />}
                 <div className="row">
                   <button className="text" onClick={() => show({ entry, source: true })}>
                     <Code2 />
@@ -216,7 +192,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
           </div>
           {modal && (
             <Dialog
-              title={name(modal.entry)}
+              title={name(modal.entry) + (modal.entry.reference ? ' · 参考实现' : '')}
               close={() => show(null)}
               kind={modal.source ? 'wide' : 'large preview'}
             >

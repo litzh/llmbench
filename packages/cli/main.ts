@@ -1,0 +1,221 @@
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  mkdirSync,
+  writeFileSync,
+  unlinkSync,
+  openSync,
+  closeSync,
+} from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { stringify } from 'yaml'
+import { build, bankFor, content, dataDir, read, root, yaml } from './build.ts'
+import { ensure, endpoint, optionsSchema, slug, type Experiment } from '../engine/types.ts'
+import { createRun, runExperiment } from '../engine/runner.ts'
+import { verify, score, usage } from '../engine/score.ts'
+
+const string = { type: 'string' } as const,
+  bool = { type: 'boolean' } as const
+const {
+  positionals: [cmd, target, other],
+  values: f,
+} = parseArgs({
+  allowPositionals: true,
+  options: {
+    model: string,
+    'base-url': string,
+    suite: string,
+    case: string,
+    protocol: string,
+    'reasoning-effort': string,
+    thinking: string,
+    'max-tokens': string,
+    'max-completion-tokens': string,
+    temperature: string,
+    'max-retries': string,
+    rpm: string,
+    concurrency: string,
+    'no-stream': bool,
+    'no-stream-usage': bool,
+    timeout: string,
+    out: string,
+    'dry-run': bool,
+    id: string,
+    'model-id': string,
+    'input-price': string,
+    'output-price': string,
+  },
+})
+const num = (s?: string) => (s === undefined ? undefined : Number(s))
+function atomic(file: string, value: unknown) {
+  const tmp = file + '.' + crypto.randomUUID() + '.tmp'
+  writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+  renameSync(tmp, file)
+}
+async function main() {
+  if (!cmd || cmd === 'help') {
+    console.log(
+      'npm run bench -- list | inspect <id> | generate | run <id> --model <model> | resume <file> | score <file> | compare <file> <file> | publish-run <file> --id <id> --model-id <id>',
+    )
+    return
+  }
+  const catalog = await build()
+  if (cmd === 'generate' || cmd === 'list') return
+  const get = (id: string) => {
+    const b = catalog.benchmarks.find((b) => b.id === id)
+    ensure(b && b.execution === 'browser', '请选择可执行的推理评测')
+    return b
+  }
+  async function load(path: string, complete = false) {
+    const raw = read(path),
+      b = get(raw.benchmark)
+    return { raw, r: await verify(raw, b, complete), b, bank: bankFor(b) }
+  }
+  if (cmd === 'inspect') {
+    const b = get(target)
+    console.log(
+      JSON.stringify(
+        { hash: b.hash, suites: b.suites.filter((s) => !f.suite || f.suite === s.id) },
+        null,
+        2,
+      ),
+    )
+    return
+  }
+  if (cmd === 'score' || cmd === 'compare' || cmd === 'publish-run') {
+    const { b, r, bank } = await load(target, cmd !== 'score')
+    const scored = score(bank, r)
+    if (cmd === 'score') {
+      const result = { ...scored, usage: usage(r), total: r.ids.length, completed: r.predictions.length }
+      if (f.out) writeFileSync(f.out, JSON.stringify(result, null, 2), { flag: 'wx' })
+      else console.log(JSON.stringify(result, null, 2))
+    } else if (cmd === 'compare') {
+      const second = (await load(other, true)).r
+      ensure(
+        second.hash === r.hash &&
+          second.config.protocol === r.config.protocol &&
+          second.config.timeout === r.config.timeout,
+        '请比较同一题库、协议及时限',
+      )
+      const otherScores = score(bank, second)
+      const ids = r.ids.filter((id) => second.ids.includes(id))
+      ensure(ids.length, '没有共同题目')
+      const counts = [0, 0, 0, 0]
+      for (const id of ids)
+        counts[(scored.results[id].correct ? 0 : 2) + (otherScores.results[id].correct ? 0 : 1)]++
+      console.log(
+        JSON.stringify({
+          ids,
+          both: counts[0],
+          onlyFirst: counts[1],
+          onlySecond: counts[2],
+          neither: counts[3],
+        }),
+      )
+    } else {
+      const id = slug.parse(f.id),
+        model = slug.parse(f['model-id'])
+      ensure(!yaml(join(content, 'models', model + '.yaml')).example, '请指定公开模型')
+      ensure(r.suiteHash === b.suites.find((s) => s.id === r.suite)?.hash, '只能发布完整题组')
+      const dest = join(content, 'benchmarks', b.id, 'runs', id)
+      ensure(!existsSync(dest), '实验 ID 已存在')
+      mkdirSync(dirname(dest), { recursive: true })
+      const tmp = join(dirname(dest), '.new-' + crypto.randomUUID())
+      mkdirSync(tmp)
+      atomic(join(tmp, 'experiment.json'), r)
+      writeFileSync(
+        join(tmp, 'run.yaml'),
+        stringify({ model, date: new Date(r.created).toISOString().slice(0, 10), dataset_hash: r.hash }),
+      )
+      renameSync(tmp, dest)
+      console.log('已写入', dest, '请核对模型和回答再提交 Git')
+    }
+    return
+  }
+  ensure(cmd === 'run' || cmd === 'resume', '未知命令')
+  const resume = cmd === 'resume'
+  const old = resume ? await load(target) : null
+  const b = old?.b ?? get(target)
+  const base = f['base-url'] ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
+  const suite = b.suites.find((s) => s.id === (f.suite ?? b.suites[0].id))
+  ensure(suite, '未知题组')
+  ensure(!f['max-tokens'] || !f['max-completion-tokens'], '输出上限选项不能同时指定')
+  const r =
+    old?.r ??
+    (await createRun(
+      b,
+      suite.id,
+      f.case ? f.case.split(',') : suite.ids,
+      optionsSchema.parse({
+        model: f.model ?? process.env.OPENAI_MODEL,
+        effort: f['reasoning-effort'],
+        thinking: f.thinking,
+        protocol: f.protocol,
+        timeout: num(f.timeout),
+        concurrency: num(f.concurrency),
+        rpm: num(f.rpm),
+        retries: num(f['max-retries']),
+        stream: !f['no-stream'],
+        streamUsage: !f['no-stream-usage'],
+        temperature: num(f.temperature),
+        maxTokens: num(f['max-completion-tokens'] ?? f['max-tokens']),
+        tokenField: f['max-tokens'] ? 'max_tokens' : 'max_completion_tokens',
+        inputPrice: num(f['input-price']),
+        outputPrice: num(f['output-price']),
+      }),
+      base,
+    ))
+  const file = resume ? resolve(target) : resolve(f.out ?? join(root, 'runs', r.id + '.json'))
+  ensure(resume || !existsSync(file), '文件已存在')
+  console.log(endpoint(base), r.config, r.ids.length, '题', file)
+  if (f['dry-run']) return
+  const key = process.env.OPENAI_API_KEY ?? ''
+  ensure(
+    key ||
+      new URL(base).hostname === 'localhost' ||
+      ['127.0.0.1', '[::1]'].includes(new URL(base).hostname),
+    '请设置 OPENAI_API_KEY',
+  )
+  ensure(!key || !JSON.stringify(r).includes(key), '实验参数不能包含密钥')
+  mkdirSync(dirname(file), { recursive: true })
+  const lock = file + '.lock'
+  const fd = openSync(lock, 'wx')
+  const controller = new AbortController()
+  process.once('SIGINT', () => controller.abort())
+  let last = -1
+  try {
+    if (old) ensure(JSON.stringify(read(file)) === JSON.stringify(old.raw), '实验已经变化，请重新读取')
+    const result = await runExperiment(r, b, bankFor(b).questions, {
+      base,
+      key,
+      signal: controller.signal,
+      paused: () => false,
+      image: async (q) => readFileSync(join(dataDir, b.id, q.image!)),
+      save: async (record: Experiment) => {
+        atomic(file, record)
+        if (last !== record.predictions.length) {
+          last = record.predictions.length
+          console.log(last + '/' + r.ids.length, record.predictions.at(-1)?.error ?? '')
+        }
+      },
+    })
+    const scored = score(bankFor(b), result)
+    console.log(
+      result.state,
+      '答对',
+      Object.values(scored.results).filter((g) => g.correct).length,
+      '题',
+      usage(result),
+    )
+    if (result.predictions.some((p) => p.status === 'api_error')) process.exitCode = 2
+  } finally {
+    closeSync(fd)
+    unlinkSync(lock)
+  }
+}
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : '运行失败')
+  process.exitCode = 1
+})

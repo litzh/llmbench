@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
 import type { Benchmark } from '../lib/data'
 export function Dialog({
   title,
@@ -21,7 +21,10 @@ export function Dialog({
       ref={dialog}
       className={kind}
       aria-label={title}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -78,12 +81,31 @@ export function Tabs({
     </div>
   )
 }
+export function Sources({ b }: { b: Benchmark }) {
+  if (!b.sources?.length) return null
+  return (
+    <div className="sourceLinks">
+      {b.sources.map(({ url, title }) => (
+        <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+          {title}
+          <ExternalLink size={14} />
+        </a>
+      ))}
+    </div>
+  )
+}
 export function Method({ b }: { b: Benchmark }) {
   return (
     <article className="panel prose">
       {(b.method || b.description)
         .split('\n\n')
         .map((s, i) => (s.startsWith('## ') ? <h3 key={i}>{s.slice(3)}</h3> : <p key={i}>{s}</p>))}
+      {b.sources?.length && (
+        <>
+          <h3>资料来源</h3>
+          <Sources b={b} />
+        </>
+      )}
       <small>题库摘要　{b.hash}</small>
     </article>
   )

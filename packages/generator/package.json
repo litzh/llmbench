@@ -1,0 +1,10 @@
+{
+  "name": "@llmbench/generator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@llmbench/engine": "*",
+    "fflate": "0.8.2"
+  }
+}

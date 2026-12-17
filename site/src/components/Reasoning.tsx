@@ -27,7 +27,15 @@ interface Props {
 }
 const match = (x: Run, y: Run) =>
   x.protocol === y.protocol && x.timeout_seconds === y.timeout_seconds && x.suite === y.suite
-const runTitle = (r: Run) => r.name + ' · ' + r.date + ' · ' + r.id
+const runTitle = (r: Run) =>
+  (r.local ? '本地 · ' : '公开 · ') +
+  r.name +
+  ' · ' +
+  protocolName[r.protocol] +
+  ' · ' +
+  r.date +
+  ' · ' +
+  r.id.slice(0, 6)
 function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number }) {
   const { run, data } = col
   const [open, set] = useState(false)
@@ -85,6 +93,14 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
             <dd>
               {protocolName[run.protocol]} · {run.timeout_seconds} 秒
             </dd>
+            {run.config && (
+              <>
+                <dt>模型</dt>
+                <dd>{run.config.model}</dd>
+                <dt>思考档位</dt>
+                <dd>{run.config.effort || '服务商默认'}</dd>
+              </>
+            )}
             <dt>答对</dt>
             <dd>
               {run.correct} / {run.total}
@@ -223,15 +239,29 @@ function Summary({
 
 export default function Reasoning({ b, items, lib, start }: Props) {
   const query = new URLSearchParams(location.search)
+  const browseBank = query.has('bank')
   const local = lib.records.find(
     (r) => r.id === query.get('local') && r.benchmark === b.id && r.hash === b.hash,
   )
   const replay = local?.kind === 'replay' ? local : null
   const [selection, select] = useState<string[]>([])
-  const source =
-    b.runs.find((r) => r.id === (selection[0] || replay?.source || query.get('run'))) ?? b.runs[0]
-  const peers = b.runs.filter((r) => match(source, r) && source.id !== r.id)
-  const other = peers.find((r) => r.id === (selection[1] || query.get('compare'))) ?? peers[0]
+  const source = browseBank
+    ? undefined
+    : (b.runs.find((r) => r.id === (selection[0] || replay?.source || query.get('run'))) ?? b.runs[0])
+  const scope = (run: Run) => run.ids ?? b.suites.find((s) => s.id === run.suite)!.ids
+  const peers = source
+    ? b.runs.filter(
+        (r) =>
+          match(source, r) && source.id !== r.id && scope(r).some((id) => scope(source).includes(id)),
+      )
+    : []
+  const compareId = selection[1] || query.get('compare')
+  // A one-question trial must not silently narrow a full report to one question.
+  const other =
+    compareId === '-'
+      ? undefined
+      : (peers.find((r) => r.id === compareId) ??
+        peers.find((r) => source && scope(source).every((id) => scope(r).includes(id))))
   const [view, tab] = useState(query.has('case') || !source ? 'cases' : 'summary')
   const [initial, filters] = useState({ filter: '', ability: '' })
   const [data, setData] = useState<Record<string, ScoredRun>>({})
@@ -239,7 +269,8 @@ export default function Reasoning({ b, items, lib, start }: Props) {
   useEffect(() => {
     let active = true
     setError('')
-    const selected = [source, other].filter(Boolean)
+    const selected = [source, other].filter((r): r is Run => !!r && !r.local)
+    if (!selected.length) return
     Promise.all(selected.map(async (r) => [r.id, await runData<ScoredRun>(b, r.id)] as const))
       .then((pairs) => {
         if (active) setData(Object.fromEntries(pairs))
@@ -252,15 +283,19 @@ export default function Reasoning({ b, items, lib, start }: Props) {
     }
   }, [b, source, other])
   const columns = [source, other]
-    .filter((r) => r && data[r.id])
-    .map((run) => ({ run, data: data[run.id] }))
+    .filter((r): r is Run => !!(r && (r.local || data[r.id])))
+    .map((run) => ({ run, data: run.local ?? data[run.id] }))
   const [emptySuite, chooseSuite] = useState(b.suites[0].id)
   const suite = b.suites.find((s) => s.id === (source?.suite || emptySuite)) ?? b.suites[0]
   const localRange =
     replay && source?.id === replay.source && complete(replay, lib.now) > 0 ? replay : null
-  const ids = localRange ? localRange.ids.slice(0, complete(localRange, lib.now)) : suite.ids
+  const ids = localRange
+    ? localRange.ids.slice(0, complete(localRange, lib.now))
+    : source
+      ? scope(source).filter((id) => !other || scope(other).includes(id))
+      : suite.ids
   if (localRange && columns[0]?.run.id === localRange.source)
-    columns[0] = { run: source, data: { results: localRange.values } }
+    columns[0] = { run: columns[0].run, data: { results: localRange.values } }
   const selectedIDs = new Set(ids)
   const questions = items.filter((q) => selectedIDs.has(q.id))
   function browse(filter = '', ability = '') {
@@ -302,8 +337,13 @@ export default function Reasoning({ b, items, lib, start }: Props) {
         <Method b={b} />
       ) : (
         <>
+          {browseBank && (
+            <a className="text" href={benchUrl(b.id)}>
+              返回实验结果 <ArrowRight />
+            </a>
+          )}
           {!source && b.suites.length > 1 && (
-            <div className="caseFilters">
+            <div className="caseFilters bankFilter">
               <select
                 value={suite.id}
                 aria-label="浏览题组"
@@ -315,6 +355,12 @@ export default function Reasoning({ b, items, lib, start }: Props) {
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+          {source?.local && (
+            <div className="banner">
+              本地实验 · {source.config?.model} ·{' '}
+              {other ? ids.length + ' 道共同题目' : ids.length + ' 道已完成题目'}
             </div>
           )}
           {localRange && (
@@ -344,36 +390,34 @@ export default function Reasoning({ b, items, lib, start }: Props) {
                   ))}
                 </div>
               </div>
+              <a className="text" href={benchUrl(b.id) + '?bank=1'}>
+                完整题库 <ArrowRight />
+              </a>
               <small>
                 <Clock3 />
                 {suite.title} · 每题 {source.timeout_seconds} 秒 · {ids.length} 题
               </small>
             </div>
           )}
-          {peers.length > 1 && (
-            <div className="caseFilters">
-              {[source, other].map((r, i) => (
+          {source && b.runs.length > 1 && (
+            <div className="caseFilters compareSelect">
+              {(peers.length ? [source, other] : [source]).map((r, i) => (
                 <select
                   aria-label={'对比实验 ' + (i + 1)}
                   key={i}
-                  value={r.id}
+                  value={r?.id ?? '-'}
                   onChange={(e) => {
+                    if (i === 1) return change(source, e.target.value)
                     const next = b.runs.find((r) => r.id === e.target.value)!
-                    if (i === 0) change(next, other.id)
-                    else change(source, next.id)
+                    change(next, compareId === '-' ? '-' : other?.id === next.id ? source.id : undefined)
                   }}
                 >
-                  {b.runs
-                    .filter((r) => match(r, source))
-                    .map((r) => (
-                      <option
-                        key={r.id}
-                        value={r.id}
-                        disabled={r.id === (i === 0 ? other.id : source.id)}
-                      >
-                        {runTitle(r)}
-                      </option>
-                    ))}
+                  {i === 1 && <option value="-">仅看本次</option>}
+                  {(i === 0 ? b.runs : peers).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {runTitle(r)}
+                    </option>
+                  ))}
                 </select>
               ))}
             </div>
@@ -386,7 +430,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
             <Summary columns={columns} questions={questions} browse={browse} />
           ) : (
             <Cases
-              key={suite.id + source?.id + initial.ability + initial.filter}
+              key={[suite.id, source?.id, other?.id, initial.ability, initial.filter].join(':')}
               b={b}
               items={questions}
               columns={columns}

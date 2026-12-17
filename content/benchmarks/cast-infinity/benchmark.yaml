@@ -1,0 +1,19 @@
+id: cast-infinity
+title: 魔金永 · Cast Infinity
+description: 从外观图和五层槽位表推导零件结构，在单个 HTML 中实现可拆装的三维机械谜题。
+topic: spatial
+execution: external
+scoring: manual
+output: html
+images:
+  - file: 01-front.png
+    title: 正面
+  - file: 02-oblique.png
+    title: 斜前方
+  - file: 03-side.png
+    title: 侧面
+sources:
+  - title: Huzzle · Cast Infinity 说明书（PDF）
+    url: https://www.huzzle.eu/wp-content/uploads/2017/12/515117-Huzzle-Cast-Infinity-Oct-2017.pdf
+  - title: 哔哩哔哩 · 魔金永建模讲解（视频，04:04 起）
+    url: https://www.bilibili.com/video/BV1hv411i7fS

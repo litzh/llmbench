@@ -6,11 +6,17 @@ export interface Suite {
   ids: string[]
 }
 export interface Run {
+  config?: import('../../../packages/engine/types.ts').Options
+  local?: ScoredRun
+  ids?: string[]
   id: string
   model: string
   name: string
   date: string
   example: boolean
+  reference?: boolean
+  tool?: string
+  effort?: string
   suite: string
   protocol: Protocol
   timeout_seconds?: number
@@ -30,6 +36,7 @@ export interface Benchmark {
   topic: string
   description: string
   method: string
+  sources?: { title: string; url: string }[]
   cover: boolean
   dataset: string
   hash: string
@@ -40,7 +47,7 @@ export interface Benchmark {
   count: number
 }
 export interface Catalog {
-  version: 1
+  version: 2
   scorer: string
   benchmarks: Benchmark[]
 }
@@ -54,6 +61,7 @@ export interface Item {
   modality?: string
   prompt: string
   image?: string
+  images?: { file: string; title: string; hash: string }[]
   answer: string | string[] | null
 }
 export interface Answer {
@@ -82,6 +90,9 @@ export interface Work {
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 export const benchUrl = (id: string) => base + 'benchmarks/' + id + '/'
 export const assets = (b: Benchmark, path: string) => base + 'data/' + b.id + '/' + path
+export const workSettings = (r: Run) => [r.tool, r.effort].filter(Boolean).join(' · ')
+export const publishedResults = (list: Benchmark[]) =>
+  list.flatMap((b) => b.runs.filter((r) => !r.example && !r.reference).map((r) => ({ b, r })))
 export async function load<T>(url: string): Promise<T> {
   const response = await fetch(url)
   if (!response.ok) throw new Error('读取评测文件失败 ' + response.status)

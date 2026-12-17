@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "data": "cd .. && uv run --project tools --locked llmbench build",
+    "data": "node ../packages/cli/main.ts generate",
     "dev": "npm run data && astro dev --host 127.0.0.1",
     "build": "npm run data && astro build",
     "check": "npm run data && astro check",
@@ -16,7 +16,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "lucide-react": "^0.577.0",
-    "dexie": "^4.2.1"
+    "dexie": "^4.2.1",
+    "@llmbench/engine": "*"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",
