@@ -1,0 +1,132 @@
+export type Protocol = 'external' | 'strict' | 'checkpoint'
+export interface Suite {
+  id: string
+  title: string
+  hash: string
+  ids: string[]
+}
+export interface Run {
+  id: string
+  model: string
+  name: string
+  date: string
+  example: boolean
+  suite: string
+  protocol: Protocol
+  timeout_seconds?: number
+  total?: number
+  correct?: number
+  valid?: number
+  usage?: {
+    requests: number
+    total_tokens: number | null
+    unmetered_requests: number
+    elapsed_seconds: number
+  }
+}
+export interface Benchmark {
+  id: string
+  title: string
+  topic: string
+  description: string
+  method: string
+  cover: boolean
+  dataset: string
+  hash: string
+  execution: 'browser' | 'external'
+  scoring: 'exact' | 'manual' | 'mrbench'
+  runs: Run[]
+  suites: Suite[]
+  count: number
+}
+export interface Catalog {
+  version: 1
+  scorer: string
+  benchmarks: Benchmark[]
+}
+export interface Item {
+  id: string
+  title?: string
+  ability?: string
+  difficulty?: string
+  variant?: string
+  type: string
+  modality?: string
+  prompt: string
+  image?: string
+  answer: string | string[] | null
+}
+export interface Answer {
+  seconds: number
+  valid: boolean
+  correct: boolean
+  status: string
+  predicted?: string[]
+  response: string | null
+  iou?: number
+  recovered?: boolean
+  checkpoints?: { answer: string | null; elapsed_seconds: number; correct?: boolean; valid?: boolean }[]
+}
+export interface ScoredRun {
+  results: Record<string, Answer>
+  checkpoint?: {
+    budget_curve: { seconds: number; correct: number; accuracy: number }[]
+    checkpoint_coverage: number
+    first_answer_seconds: number | null
+  }
+}
+export interface Work {
+  results: Record<string, { html: string }>
+  review: string
+}
+export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+export const benchUrl = (id: string) => base + 'benchmarks/' + id + '/'
+export const assets = (b: Benchmark, path: string) => base + 'data/' + b.id + '/' + path
+export async function load<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('读取评测文件失败 ' + response.status)
+  return response.json()
+}
+export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/' + id + '.json'))
+export const pct = (value: number, total = 1) =>
+  total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
+export const protocolName = { strict: 'Strict', checkpoint: 'Checkpoint', external: '外部执行' }
+export const fmt = (val: number) => val.toLocaleString('zh-CN')
+export const sec = (n: number) => n.toFixed(1) + ' s'
+export const names: Record<string, string> = {
+  color: '颜色识别',
+  count: '方块计数',
+  adjacency: '相邻判断',
+  distance: '路径距离',
+  topology: '拓扑计数',
+  direction: '方向辨别',
+  rotation: '心理旋转',
+  chirality: '镜像辨别',
+  discrimination: '近似辨别',
+  reconstruct: '结构重建',
+  easy: '简单',
+  medium: '中等',
+  hard: '困难',
+  expert: '专家',
+  correct: '正确',
+  exact_match: '完全一致',
+  incorrect: '错误',
+  api_error: '接口错误',
+  timeout: '超时',
+  geometry_error: '几何错误',
+  empty_response: '空回答',
+  structural_mismatch: '结构不符',
+  mirror_error: '镜像错误',
+  syntax_error: '格式错误',
+  ambiguous_answer: '答案有歧义',
+  truncated: '截断',
+  tool_call: '工具调用违规',
+}
+export const label = (s: string) => (Object.hasOwn(names, s) ? names[s] : s)
+export function download(file: string, text: string, type = 'application/json') {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([text], { type }))
+  link.download = file
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+}

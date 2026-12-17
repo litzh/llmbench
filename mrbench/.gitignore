@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+dist/
+runs/
+configs/models.yaml
+.env
+.env.*
+!.env.example

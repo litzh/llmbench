@@ -1,0 +1,27 @@
+# Local scratch, test files and dependencies
+.DS_Store
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+node_modules/
+.astro/
+dist/
+*.tsbuildinfo
+/.generated/
+/site/public/data/
+/site/src/generated/
+/site/test-results/
+/site/playwright-report/
+# Historical prototype kept locally. Website inputs live under content/.
+/prototype/
+/mrbench/datasets/
+/mrbench/reports/
+/mrbench/runs/
+/mrbench/configs/models.yaml
+/mrbench/configs/*.local.yaml

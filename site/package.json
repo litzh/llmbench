@@ -1,0 +1,29 @@
+{
+  "name": "llmbench-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "cd .. && uv run --project tools --locked llmbench build",
+    "dev": "npm run data && astro dev --host 127.0.0.1",
+    "build": "npm run data && astro build",
+    "check": "npm run data && astro check",
+    "preview": "astro preview --host 127.0.0.1",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "astro": "7.5.2",
+    "@astrojs/react": "7.1.10",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.577.0",
+    "dexie": "^4.2.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/node": "^24",
+    "typescript": "~5.9.3",
+    "@playwright/test": "^1.61.1"
+  }
+}

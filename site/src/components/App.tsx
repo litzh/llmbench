@@ -1,0 +1,347 @@
+import { Intro, Badge } from './ui'
+import { useState, useEffect } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Layers,
+  Box,
+  ChevronRight,
+  LayoutGrid,
+  FileText,
+  Code2,
+  FlaskConical,
+  Plus,
+  Moon,
+  Sun,
+  Search,
+  List,
+  Laptop,
+  Upload,
+  Play,
+  Clock3,
+} from 'lucide-react'
+import {
+  assets,
+  base,
+  benchUrl,
+  load,
+  pct,
+  protocolName,
+  type Benchmark,
+  type Catalog,
+  type Item,
+} from '../lib/data'
+import { complete, useLocal, type Library } from '../lib/local'
+import { Lab, NewExperiment, type Start } from './Experiments'
+import Reasoning from './Reasoning'
+import Works from './Works'
+
+function Home({ list }: { list: Benchmark[] }) {
+  const [topic, setTopic] = useState(''),
+    [search, setSearch] = useState(''),
+    [grid, setGrid] = useState(true)
+  const entries = list.filter(
+    (b) =>
+      (!topic || b.topic === topic) &&
+      [b.title, b.description, b.topic, b.id, b.execution === 'external' ? 'html' : '']
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  )
+  const recent = list
+    .flatMap((b) => b.runs.filter((r) => !r.example).map((r) => ({ b, r })))
+    .sort((a, b) => b.r.date.localeCompare(a.r.date))
+    .slice(0, 5)
+  return (
+    <>
+      <Intro title="探索评测" desc="选择你感兴趣的问题，比较不同模型的实际表现。">
+        <label className="search">
+          <Search size={18} />
+          <input
+            type="search"
+            aria-label="搜索评测"
+            placeholder="搜索评测…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </Intro>
+      <div className="row filter">
+        <div className="filters">
+          {['', ...new Set(list.map((b) => b.topic))].map((t) => (
+            <button key={t} className={topic === t ? 'active' : ''} onClick={() => setTopic(t)}>
+              {t || '全部'}
+              <span>{list.filter((b) => !t || b.topic === t).length}</span>
+            </button>
+          ))}
+        </div>
+        <div className="switch">
+          <button
+            className={'square ' + (grid ? 'active' : '')}
+            aria-label="卡片视图"
+            onClick={() => setGrid(true)}
+          >
+            <LayoutGrid />
+          </button>
+          <button
+            className={'square ' + (!grid ? 'active' : '')}
+            aria-label="列表视图"
+            onClick={() => setGrid(false)}
+          >
+            <List />
+          </button>
+        </div>
+      </div>
+      <div className={'catalog ' + (grid ? 'grid' : 'list')}>
+        {entries.map((b) => {
+          const ext = b.execution === 'external'
+          const models = new Set(b.runs.map((r) => r.model)).size
+          return (
+            <a key={b.id} className={'benchmark ' + (ext ? 'html' : 'mr')} href={benchUrl(b.id)}>
+              <div className="art">
+                {b.cover ? (
+                  <img className="cover" alt="" src={assets(b, 'cover.svg')} />
+                ) : (
+                  <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
+                )}
+                <span className="label">
+                  {ext ? <Code2 /> : <Box />}
+                  {ext ? '外部执行' : '推理题库'}
+                </span>
+              </div>
+              <div className="caption">
+                <div className="row">
+                  <h2>{b.title}</h2>
+                  <ArrowUpRight />
+                </div>
+                <p>{b.description}</p>
+                <div className="meta">
+                  <span className={'pill ' + (ext ? 'warm' : 'teal')}>{b.topic}</span>
+                  <span>
+                    <FileText />
+                    {b.count} 道题
+                  </span>
+                  <span>
+                    <Layers />
+                    {models} {models && b.runs.every((r) => r.example) ? '个模拟模型' : '个模型'}
+                  </span>
+                </div>
+              </div>
+            </a>
+          )
+        })}
+        {!entries.length && (
+          <div className="empty">
+            没有匹配的评测
+            <button
+              onClick={() => {
+                setTopic('')
+                setSearch('')
+              }}
+            >
+              清除筛选
+            </button>
+          </div>
+        )}
+      </div>
+      {recent.length > 0 && (
+        <>
+          <div className="row section">
+            <h2>最近更新</h2>
+            <a href={base + 'models/'}>
+              查看模型 <ArrowRight />
+            </a>
+          </div>
+          <div className="feed">
+            {recent.map(({ b, r }) => (
+              <a key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
+                <time>{r.date.slice(5).replace('-', ' 月 ')} 日</time>
+                <span className="updateType">{protocolName[r.protocol]}</span>
+                <strong>
+                  {r.name} · {b.title}
+                </strong>
+                <small className="push">{r.total ? `${r.correct} / ${r.total} 正确` : '查看作品'}</small>
+                <ChevronRight />
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+function Models({ list }: { list: Benchmark[] }) {
+  const results = list
+    .flatMap((b) => b.runs.filter((r) => !r.example).map((r) => ({ b, r })))
+    .sort((x, y) => x.r.model.localeCompare(y.r.model))
+  return (
+    <>
+      <Intro title="模型" desc="按实验查看已收录的模型表现，模拟作品不计入。" />
+      <div className="panel">
+        {results.map(({ b, r }) => (
+          <a className="modelrow" key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
+            <Badge name={r.name} />
+            <div>
+              <b>{r.name}</b>
+              <small className="sub">
+                {b.title} · {r.date}
+              </small>
+            </div>
+            <span>
+              <span className="pill">{protocolName[r.protocol]}</span>
+            </span>
+            <b>{r.total ? pct(r.correct!, r.total) : '作品'}</b>
+            <ChevronRight />
+          </a>
+        ))}
+      </div>
+    </>
+  )
+}
+function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start }) {
+  const [items, setItems] = useState<Item[]>([]),
+    [error, setError] = useState(false)
+  useEffect(() => {
+    load<Item[]>(assets(b, 'cases.json'))
+      .then(setItems)
+      .catch(() => setError(true))
+  }, [b])
+  const external = b.execution === 'external'
+  return (
+    <>
+      <div className="crumb">
+        <a href={base}>评测</a>
+        <ChevronRight />
+        {b.topic}
+      </div>
+      <Intro
+        title={b.title}
+        desc={`${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '离线实验记录'}`}
+      >
+        {external ? (
+          <button className="primary" onClick={() => start(b)}>
+            <Upload />
+            导入我的作品
+          </button>
+        ) : (
+          b.runs.length > 0 && (
+            <button className="primary" onClick={() => start(b)}>
+              <Play />
+              模拟测试
+            </button>
+          )
+        )}
+      </Intro>
+      {error ? (
+        <p role="alert">题目加载失败，请刷新页面重试。</p>
+      ) : !items.length ? (
+        <p>正在加载题目…</p>
+      ) : external ? (
+        <Works b={b} items={items} lib={lib} />
+      ) : (
+        <Reasoning b={b} items={items} lib={lib} start={start} />
+      )}
+    </>
+  )
+}
+export default function App({ catalog, page }: { catalog: Catalog; page: string }) {
+  const list = catalog.benchmarks,
+    b = list.find((b) => page === 'benchmarks/' + b.id)
+  const [dark, setDark] = useState(false),
+    [config, setConfig] = useState<{ b?: Benchmark; ids?: string[]; run?: string } | null>(null)
+  const lib = useLocal()
+  const start: Start = (b, ids, run) => setConfig({ b, ids, run })
+  useEffect(() => setDark(document.documentElement.dataset.theme === 'dark'), [])
+  function toggle() {
+    const theme = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDark(!dark)
+    try {
+      localStorage.setItem('llmbench-theme', theme)
+    } catch {}
+  }
+  const active = lib.records.filter(
+    (r) => r.kind === 'replay' && r.started && complete(r, lib.now) < r.ids.length,
+  )
+  return (
+    <>
+      <header id="top">
+        <div className="top wrap">
+          <a className="brand" href={base}>
+            <img alt="" src={base + 'mark.svg'} />
+            LLMBench
+          </a>
+          <nav>
+            {(
+              [
+                ['index', '评测', LayoutGrid],
+                ['models', '模型', Box],
+                ['lab', '我的实验', FlaskConical],
+              ] as const
+            ).map(([key, title, Icon]) => (
+              <a
+                key={key}
+                className={(b ? 'index' : page) === key ? 'on' : ''}
+                href={base + (key === 'index' ? '' : key + '/')}
+              >
+                <Icon />
+                {title}
+              </a>
+            ))}
+          </nav>
+          <div className="actions push">
+            <button className="square ghost" aria-label="切换明暗" onClick={toggle}>
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            <span className="sep" />
+            <button className="primary" onClick={() => start()}>
+              <Plus />
+              新建实验
+            </button>
+          </div>
+        </div>
+      </header>
+      <main id="main" className="wrap">
+        {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存实验。</p>}
+        {b ? (
+          <Detail b={b} start={start} lib={lib} />
+        ) : page === 'models' ? (
+          <Models list={list} />
+        ) : page === 'lab' ? (
+          <Lab list={list} lib={lib} start={start} />
+        ) : (
+          <Home list={list} />
+        )}
+      </main>
+      <footer id="foot" className="wrap">
+        <span>
+          LLMBench <i>/</i> 个人 AI 评测实验室
+        </span>
+        <small>
+          <Laptop />
+          本地实验 · 无 API 调用
+        </small>
+      </footer>
+      {active.length > 0 && page !== 'lab' && (
+        <aside id="progress">
+          <div className="row wrap">
+            <a href={base + 'lab/'}>
+              <Clock3 />
+              {active.length} 项实验回放中 · 查看进度
+              <ChevronRight />
+            </a>
+          </div>
+        </aside>
+      )}
+      {config && (
+        <NewExperiment
+          key={config.b?.id}
+          list={list}
+          config={config}
+          lib={lib}
+          close={() => setConfig(null)}
+        />
+      )}
+    </>
+  )
+}

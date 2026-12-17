@@ -1,0 +1,7 @@
+id: double-pendulum
+title: 双摆物理模拟
+description: 用一段提示词生成可交互的双摆，比较运动轨迹与操作体验。
+topic: visual
+execution: external
+scoring: manual
+output: html

@@ -1,0 +1,7 @@
+suite: diagnostic
+name: diagnostic-v1
+seed: 2026
+count: 96
+difficulty: mixed
+resolution: 256
+candidates: 4
