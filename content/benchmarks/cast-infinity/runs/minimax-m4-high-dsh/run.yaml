@@ -1,0 +1,17 @@
+model: MiniMax-M4
+date: 2026-12-17
+tool: DeepSeek Harness 0.3.0-rc.3
+effort: high
+
+usage:
+  elapsed_seconds: 4468
+  input_tokens: 158517
+  cached_input_tokens: 37235480
+  output_tokens: 316599
+  total_tokens: 37710596
+  cost_usd: 1.5
+  note: 缓存命中量由总量减去未命中输入和输出推算。
+
+execution:
+  turns: 1
+  human_interventions: 0

@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>魔金永 · Cast Infinity —— 三维机械解谜玩具</title>
+<style>
+:root{
+  --bg:#0c0f14; --panel:#141922; --line:#273142; --txt:#e1e7f0; --dim:#8d99ab;
+  --acc:#f2b84b; --ok:#4cc38a; --bad:#ff6b6b; --blue:#6aa9ff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+#app{display:flex;height:100vh}
+#stage{position:relative;flex:1;min-width:0;background:radial-gradient(120% 90% at 50% 42%,#2b3342 0%,#171c25 55%,#0a0d12 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#gl.drag{cursor:grabbing}
+#title{position:absolute;left:18px;top:14px;pointer-events:none}
+#title h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em}
+#title h1 span{font-size:13px;font-weight:500;color:var(--dim);letter-spacing:.12em;margin-left:8px}
+#chips{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.chip{background:rgba(12,15,20,.62);border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-size:12.5px;color:var(--dim);backdrop-filter:blur(6px)}
+.chip b{color:var(--txt);font-weight:600;margin:0 2px}
+.chip.ok{border-color:#2f7d5a;color:#9fe3c2}
+.chip.warn{border-color:#8a6a2a;color:#f6d28b}
+#viewbar{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.seg{display:flex;align-items:center;gap:0;background:rgba(12,15,20,.62);border:1px solid var(--line);border-radius:9px;padding:3px;backdrop-filter:blur(6px)}
+.seg span{font-size:12px;color:var(--dim);padding:0 8px 0 6px}
+.seg button{background:transparent;border:0;border-radius:6px;padding:3px 10px;font-size:12.5px;color:var(--dim);cursor:pointer}
+.seg button:hover{color:var(--txt)}
+.seg button.on{background:#2b3547;color:var(--txt)}
+.rng{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);background:rgba(12,15,20,.62);border:1px solid var(--line);border-radius:9px;padding:4px 10px;backdrop-filter:blur(6px)}
+.rng input{width:110px;accent-color:var(--acc)}
+#toast{position:absolute;left:50%;bottom:176px;transform:translateX(-50%);max-width:min(640px,92%);background:rgba(40,16,18,.92);border:1px solid #7a3036;color:#ffd3d3;border-radius:10px;padding:8px 14px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.show{opacity:1}
+#toast.info{background:rgba(16,32,28,.92);border-color:#2f7d5a;color:#c9f3de}
+#banner{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:rgba(16,32,28,.9);border:1px solid #2f7d5a;color:#c9f3de;border-radius:12px;padding:10px 18px;font-size:15px;display:none;text-align:center}
+#banner.show{display:block}
+#banner small{display:block;color:#8fd4b2;font-size:12.5px}
+#pad{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 20px)}
+.grp{background:rgba(12,15,20,.72);border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;backdrop-filter:blur(8px);min-width:196px}
+.grp h3{margin:0 0 6px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.grp h3 small{margin-left:auto;font-weight:500;color:var(--dim);font-size:12px}
+.grp .row{display:flex;gap:6px;margin-top:6px}
+.grp .row button{flex:1}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.a{background:#b9c6d8}.dot.b{background:#d8cdb9}
+button.act{background:#1f2733;border:1px solid #364258;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;white-space:nowrap;transition:background .12s,border-color .12s,transform .05s}
+button.act:hover{background:#2a3445;border-color:#4a5b78}
+button.act:active{transform:translateY(1px)}
+button.act kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);border:1px solid #3a475c;border-radius:4px;padding:1px 4px;margin-left:5px}
+button.act.hint{border-color:var(--acc);box-shadow:0 0 0 2px rgba(242,184,75,.35);animation:pulse 1.1s ease-in-out infinite}
+button.act.bad{border-color:var(--bad);box-shadow:0 0 0 2px rgba(255,107,107,.35)}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(242,184,75,.12)}}
+.tools{width:100%;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;align-items:center}
+.tools select{background:#1f2733;border:1px solid #364258;border-radius:8px;padding:5px 6px}
+.tools label{font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:5px;background:rgba(12,15,20,.72);border:1px solid var(--line);border-radius:9px;padding:3px 8px}
+button.act[disabled]{opacity:.4;cursor:default}
+#panel{width:440px;flex:none;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:12px 16px 48px}
+#panel h2{font-size:15px;margin:18px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}
+#panel h2:first-child{margin-top:2px}
+#panel h2 small{font-weight:400;color:var(--dim);font-size:12px}
+#panel h3{font-size:13.5px;margin:12px 0 4px;color:#cfd8e6}
+#layerMap{width:100%;height:212px;display:block;background:#0f131a;border:1px solid var(--line);border-radius:10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:7px 0 4px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#readout{font-size:12.5px;line-height:1.7;margin-top:6px}
+#readout .ok{color:var(--ok)}#readout .no{color:var(--bad)}
+table.ov{border-collapse:collapse;width:100%;margin:6px 0 2px;font-size:12px;text-align:center}
+table.ov th,table.ov td{border:1px solid var(--line);padding:2px 3px}
+table.ov th{color:var(--dim);font-weight:500;background:#10151d}
+table.ov td.e{color:#5f6b7d}
+table.ov td.a{background:rgba(185,198,216,.16)}table.ov td.b{background:rgba(216,205,185,.16)}
+.prose{font-size:13.5px;color:#cdd6e3}
+.prose p{margin:6px 0}
+.prose ul{margin:4px 0 8px;padding-left:20px}
+.prose li{margin:2px 0}
+.prose code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#0f131a;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.prose b{color:#fff}
+svg.schema{width:100%;display:block;background:#0f131a;border:1px solid var(--line);border-radius:10px;margin:6px 0}
+table.stats{border-collapse:collapse;width:100%;font-size:12.5px;margin:6px 0}
+table.stats td{border-bottom:1px solid var(--line);padding:3px 4px}
+table.stats td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+table.stats tr.hi td{color:var(--acc)}
+ol.phases{margin:6px 0;padding-left:0;list-style:none;font-size:12.5px}
+ol.phases li{display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed #222b39}
+ol.phases li .n{flex:none;width:54px;color:var(--dim);font-variant-numeric:tabular-nums}
+ol.phases li.cur{color:var(--acc)}
+#solNow{font-size:12.5px;color:var(--dim);word-break:break-all;line-height:1.9}
+#solNow span{display:inline-block;background:#10151d;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin:1px 2px 1px 0;color:#cdd6e3}
+#solNow span:first-child{border-color:var(--acc);color:var(--acc)}
+.hintline{font-size:12.5px;color:var(--acc);min-height:1.6em;margin-top:4px}
+@media (max-width:980px){
+  body{overflow:auto}
+  #app{flex-direction:column;height:auto}
+  #stage{height:74vh;min-height:520px;flex:none}
+  #panel{width:auto;border-left:0;border-top:1px solid var(--line)}
+  #viewbar{top:auto;bottom:190px;right:10px}
+  .grp{min-width:160px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<main id="stage">
+  <canvas id="gl"></canvas>
+  <header id="title">
+    <h1>魔金永<span>CAST INFINITY</span></h1>
+    <div id="chips">
+      <span class="chip" id="chipMoves">已走 <b>0</b> 步</span>
+      <span class="chip" id="chipLeft">最少还需 <b>–</b> 步</span>
+      <span class="chip" id="chipState">已装好</span>
+    </div>
+  </header>
+  <div id="viewbar">
+    <div class="seg" id="segMode"><span>显示</span><button data-v="solid">实体</button><button data-v="xray" class="on">透视</button><button data-v="layer">分层</button><button data-v="ghost">X 光</button></div>
+    <div class="seg" id="segPeel"><span>剥层</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5" class="on">5</button></div>
+    <label class="rng">爆炸<input type="range" id="rngExplode" min="0" max="100" value="0"></label>
+    <div class="seg" id="segCam"><span>视角</span><button data-v="iso">斜视</button><button data-v="front">正面</button><button data-v="side">侧视</button><button data-v="back">背面</button></div>
+  </div>
+  <div id="banner"></div>
+  <div id="toast"></div>
+  <section id="pad">
+    <div class="grp" data-ring="A">
+      <h3><i class="dot a"></i>A 环<small id="posA"></small></h3>
+      <div class="row"><button class="act" data-mv="[-1,0,0,0]">⟲ 逆时针<kbd>Q</kbd></button><button class="act" data-mv="[1,0,0,0]">顺时针 ⟳<kbd>E</kbd></button></div>
+      <div class="row"><button class="act" data-mv="[0,1,0,0]">朝正面推<kbd>W</kbd></button><button class="act" data-mv="[0,-1,0,0]">朝背面拉<kbd>S</kbd></button></div>
+    </div>
+    <div class="grp">
+      <h3>同时推拉<small>A / B</small></h3>
+      <div class="row"><button class="act" data-mv="[0,1,0,1]">A 正 · B 正</button><button class="act" data-mv="[0,1,0,-1]">A 正 · B 背</button></div>
+      <div class="row"><button class="act" data-mv="[0,-1,0,1]">A 背 · B 正</button><button class="act" data-mv="[0,-1,0,-1]">A 背 · B 背</button></div>
+    </div>
+    <div class="grp" data-ring="B">
+      <h3><i class="dot b"></i>B 环<small id="posB"></small></h3>
+      <div class="row"><button class="act" data-mv="[0,0,-1,0]">⟲ 逆时针<kbd>J</kbd></button><button class="act" data-mv="[0,0,1,0]">顺时针 ⟳<kbd>L</kbd></button></div>
+      <div class="row"><button class="act" data-mv="[0,0,0,1]">朝正面推<kbd>I</kbd></button><button class="act" data-mv="[0,0,0,-1]">朝背面拉<kbd>K</kbd></button></div>
+    </div>
+    <div class="tools">
+      <button class="act" id="btnUndo">撤销<kbd>Z</kbd></button>
+      <button class="act" id="btnRedo">重做<kbd>Y</kbd></button>
+      <button class="act" id="btnReset">重置<kbd>R</kbd></button>
+      <button class="act" id="btnHint">提示<kbd>H</kbd></button>
+      <button class="act" id="btnAuto">自动解<kbd>空格</kbd></button>
+      <button class="act" id="btnBack">装回</button>
+      <label>速度<select id="selSpeed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+    </div>
+  </section>
+</main>
+<aside id="panel">
+  <section>
+    <h2>层切图<small>环体坐标 · 0 号方位朝右 · 顺时针编号</small></h2>
+    <canvas id="layerMap"></canvas>
+    <div class="legend">
+      <span><i style="background:#c9ced6"></i>实体</span>
+      <span><i style="background:#2a2f3a;border:1px solid #56617a"></i>月牙缺口</span>
+      <span><i style="background:#3f6ea8"></i>弧槽</span>
+      <span><i style="background:#f2b84b"></i>外壳凸起</span>
+      <span><i style="background:transparent;border:1.5px solid #ff6b6b"></i>重叠区（另一环所在）</span>
+    </div>
+    <div id="readout"></div>
+  </section>
+  <section>
+    <h2>机械原理</h2>
+    <div class="prose" id="prose"></div>
+  </section>
+  <section>
+    <h2>解法</h2>
+    <div class="prose" id="solIntro"></div>
+    <ol class="phases" id="solPhases"></ol>
+    <h3>从当前状态出发</h3>
+    <div id="solNow"></div>
+    <div class="hintline" id="hintLine"></div>
+  </section>
+</aside>
+</div>
+<script>
+/* =====================================================================
+ * 魔金永 Cast Infinity —— 几何规则引擎
+ * 所有运动限制都由这里的几何函数算出：零件的实体范围 = { r : RIN ≤ r < c(φ) }。
+ * 长度以 R 为单位；角度 φ 为"顺时针方位角"（从正面观察）。
+ * ===================================================================== */
+const ENGINE = (() => {
+  'use strict';
+  const D = Math.sqrt(3);      // 圆心距 √3R
+  const RG = D - 1;            // 月牙最深处的半径 (√3−1)R，也是弧槽的槽底半径
+  const RIN = 0.54;            // 内环内半径
+  const NL = 5;                // 每个环的层数
+  const DEG = Math.PI / 180, TAU = Math.PI * 2;
+  const EPS = 1e-7;
+
+  // ---- 挖空表（来自规格）----
+  // NOTCH[环][方位] = 该方位月牙缺口挖掉的层；GROOVE[环][k] = 方位 k 与 k+1 之间弧槽挖掉的层
+  const NOTCH = {
+    A: [[4, 5], [2, 3, 4], [2, 3, 4], [2, 3, 4], [2, 3, 4], [2, 3, 4]],
+    B: [[1, 2, 3, 4], [3, 4], [2, 3, 4], [2, 3, 4], [2, 3, 4], [2, 3, 4]],
+  };
+  const GROOVE = {
+    A: [[], [3], [2], [4], [2], [4]],
+    B: [[4], [3, 4], [2, 3], [3, 4], [2, 3], [3, 4]],
+  };
+  // 外壳上两个固定的月牙形凸起：位于各环的 1 号方位（外壳坐标），占据的世界层
+  const FIN = { A: { az: 1, layers: [2] }, B: { az: 1, layers: [3, 4] } };
+  // 轴向位移范围：A 移到 −5 即从背面完全脱出，B 移到 +5 即从正面完全脱出
+  const SMIN = -5, SMAX = 5;
+
+  const mod = (x, m) => ((x % m) + m) % m;
+  const notchSet = { A: [], B: [] }, grooveSet = { A: [], B: [] };
+  for (const r of ['A', 'B']) for (let l = 1; l <= NL; l++) {
+    const ns = new Set(), gs = new Set();
+    for (let k = 0; k < 6; k++) {
+      if (NOTCH[r][k].includes(l)) ns.add(k);
+      if (GROOVE[r][k].includes(l)) gs.add(k);
+    }
+    notchSet[r][l] = ns; grooveSet[r][l] = gs;
+  }
+
+  // 从环心出发、与"圆心在距离 D 处、半径 1 的圆"沿方位角 d 的射线的近交点半径
+  // 月牙缺口内弧 r = rNear(φ − k·60°)，在 ±30° 处收尖到 r = 1
+  function rNear(d) {
+    const s = Math.sin(d);
+    return D * Math.cos(d) - Math.sqrt(Math.max(0, 1 - 3 * s * s));
+  }
+
+  // 第 l 层在方位角 phi 处的切割半径：实体为 RIN ≤ r < c；c = 1 表示该处未挖空
+  function cExact(ring, l, phi) {
+    let p = phi % TAU; if (p < 0) p += TAU;
+    let c = 1;
+    for (const k of notchSet[ring][l]) {
+      let d = p - k * 60 * DEG; d = mod(d + Math.PI, TAU) - Math.PI;
+      if (Math.abs(d) <= 30 * DEG) c = Math.min(c, rNear(d));
+    }
+    for (const k of grooveSet[ring][l]) {
+      let d = p - k * 60 * DEG; d = mod(d + Math.PI, TAU) - Math.PI;
+      if (d >= 0 && d <= 60 * DEG) c = Math.min(c, RG);
+    }
+    return c;
+  }
+  // 查表插值（0.05° 分辨率），供碰撞检测高频调用
+  const TAB_N = 7200, tab = { A: [null], B: [null] };
+  for (const r of ['A', 'B']) for (let l = 1; l <= NL; l++) {
+    const t = new Float64Array(TAB_N + 1);
+    for (let i = 0; i <= TAB_N; i++) t[i] = cExact(r, l, i * TAU / TAB_N);
+    tab[r][l] = t;
+  }
+  function c(ring, l, phi) {
+    let x = phi * (TAB_N / TAU); x %= TAB_N; if (x < 0) x += TAB_N;
+    const i = Math.floor(x), f = x - i, t = tab[ring][l];
+    return t[i] + (t[i + 1] - t[i]) * f;
+  }
+  // 把一圈分成 12 个 30° 片段：0 = 未挖空，1 = 弧槽，2 = 月牙缺口
+  const PNOTCH = new Int8Array(12);
+  for (let m = 0; m < 12; m++) PNOTCH[m] = Math.ceil(m / 2) % 6;
+  const PTYPE = { A: [null], B: [null] };
+  for (const r of ['A', 'B']) for (let l = 1; l <= NL; l++) {
+    const a = new Int8Array(12);
+    for (let m = 0; m < 12; m++) {
+      a[m] = grooveSet[r][l].has(Math.floor(m / 2)) ? 1 : (notchSet[r][l].has(PNOTCH[m]) ? 2 : 0);
+    }
+    PTYPE[r][l] = a;
+  }
+
+  // ---------------- 外壳凸起与环 ----------------
+  // 凸起（完整月牙形）能否停在环体第 l 层的 k 号方位
+  function bumpFits(ring, l, k) {
+    k = mod(k, 6);
+    return notchSet[ring][l].has(k) || (grooveSet[ring][l].has(mod(k - 1, 6)) && grooveSet[ring][l].has(k));
+  }
+  // 凸起能否在第 l 层从 kFrom 转到相邻方位（dir = ±1）
+  function rotFits(ring, l, kFrom, dir) {
+    kFrom = mod(kFrom, 6);
+    const kTo = mod(kFrom + dir, 6);
+    return bumpFits(ring, l, kFrom) && bumpFits(ring, l, kTo) && grooveSet[ring][l].has(dir > 0 ? kFrom : kTo);
+  }
+  // 位移为 s 时，与凸起处于同一高度范围的环体层
+  function finLayers(ring, s) {
+    const out = [];
+    for (const z of FIN[ring].layers) { const l = z - s; if (l >= 1 && l <= NL) out.push(l); }
+    return out;
+  }
+
+  // ---------------- 环与环（只在月牙重叠区内可能相撞）----------------
+  // 世界坐标：A 心 (0,0)，B 心 (D,0)。重叠区内一点 p：
+  //   A 实体 ⟺ rA < c(A, lA, ψA − αA)，ψA 为 p 相对 A 的 0 号方位的顺时针角
+  //   B 实体 ⟺ rB < c(B, lB, ψB − αB)，ψB 为 p 相对 B 的 0 号方位的顺时针角
+  // 沿 A 心的每条射线（|θ| ≤ 30°）求两段实体区间的交；θ 以 0.25° 步进。
+  const NTH = 241;
+  const TH = new Float64Array(NTH), RN = new Float64Array(NTH), CT = new Float64Array(NTH), ST = new Float64Array(NTH),
+    PSI1 = new Float64Array(NTH), PSI2 = new Float64Array(NTH);
+  for (let i = 0; i < NTH; i++) {
+    const th = (-30 + 60 * i / (NTH - 1)) * DEG;
+    TH[i] = th; CT[i] = Math.cos(th); ST[i] = Math.sin(th);
+    const rn = rNear(th); RN[i] = rn;
+    PSI1[i] = Math.atan2(rn * Math.sin(th), D - rn * Math.cos(th)); // 射线起点（在 B 圆上）相对 B 的方位
+    PSI2[i] = Math.atan2(Math.sin(th), D - Math.cos(th));           // 射线终点（在 A 圆上）相对 B 的方位
+  }
+  const rOfPsi = (i, b) => D * Math.sin(b) / Math.sin(TH[i] + b);   // 射线上 ψB = b 处的半径
+  const qx = new Float64Array(6), qy = new Float64Array(6), q2 = new Float64Array(6);
+  const memo = new Map();
+  // lA、lB 为两环的层号；aA、aB 为顺时针转角（度）
+  function collide(lA, lB, aA, aB) {
+    // 几何以 360° 为周期，先归一化再作键（否则 360° 会与下一层的 0° 撞键）
+    const key = ((lA * 5 + lB) * 360 + mod(Math.round(aA), 360)) * 360 + mod(Math.round(aB), 360);
+    let v = memo.get(key);
+    if (v === undefined) { v = collideRaw(lA, lB, aA * DEG, aB * DEG); memo.set(key, v); }
+    return v;
+  }
+  function collideRaw(lA, lB, aA, aB) {
+    // B 的第 k 号缺口圆（半径 1、圆心距 B 心 D）在世界坐标中的圆心
+    for (let k = 0; k < 6; k++) {
+      const ang = k * 60 * DEG + aB;
+      qx[k] = D - D * Math.cos(ang); qy[k] = D * Math.sin(ang); q2[k] = qx[k] * qx[k] + qy[k] * qy[k] - 1;
+    }
+    const pt = PTYPE.B[lB];
+    for (let i = 0; i < NTH; i++) {
+      const rn = RN[i], th = TH[i];
+      const cA = c('A', lA, -th - aA);
+      if (cA <= rn + EPS) continue;                 // A 在这条射线上没有实体
+      const lo = PSI1[i] - aB, hi = PSI2[i] - aB;   // 沿射线 B 的体方位角扫过的范围
+      if (Math.abs(hi - lo) < 1e-12) {
+        const m = mod(Math.floor(lo / (30 * DEG)), 12), type = pt[m];
+        if (type === 1) continue;
+        if (type === 0) { if (rn < cA - EPS) return true; continue; }
+        const k = PNOTCH[m], bq = CT[i] * qx[k] + ST[i] * qy[k], disc = bq * bq - q2[k];
+        if (disc <= 0) { if (rn < cA - EPS) return true; continue; }
+        const s = Math.sqrt(disc);
+        if (!(rn >= bq - s - EPS && cA <= bq + s + EPS)) return true;
+        continue;
+      }
+      const bLo = Math.min(lo, hi), bHi = Math.max(lo, hi);
+      const m0 = Math.floor(bLo / (30 * DEG)), m1 = Math.floor(bHi / (30 * DEG));
+      for (let m = m0; m <= m1; m++) {
+        const mm = mod(m, 12), type = pt[mm];
+        if (type === 1) continue;                    // 弧槽：重叠区内没有实体
+        const b1 = Math.max(bLo, m * 30 * DEG), b2 = Math.min(bHi, (m + 1) * 30 * DEG);
+        let ra = rOfPsi(i, b1 + aB), rb = rOfPsi(i, b2 + aB);
+        if (ra > rb) { const t = ra; ra = rb; rb = t; }
+        if (ra < rn) ra = rn; if (rb > 1) rb = 1;
+        const L = Math.max(rn, ra), U = Math.min(cA, rb);
+        if (L >= U - EPS) continue;
+        if (type === 0) return true;
+        // 月牙缺口：实体在缺口圆之外，即 r ∉ (bq−s, bq+s)
+        const k = PNOTCH[mm], bq = CT[i] * qx[k] + ST[i] * qy[k], disc = bq * bq - q2[k];
+        if (disc <= 0) return true;
+        const s = Math.sqrt(disc);
+        if (!(L >= bq - s - EPS && U <= bq + s + EPS)) return true;
+      }
+    }
+    return false;
+  }
+  // 环的第 l 层转过 a 度后，在重叠区内是否还有实体（以及占比），用于读数与层切图
+  function lensSolid(ring, l, aDeg) {
+    const a = aDeg * DEG; let solid = 0, total = 0;
+    for (let i = 0; i <= 240; i++) {
+      const psi = (-30 + 60 * i / 240) * DEG, rn = rNear(psi), cv = c(ring, l, psi - a);
+      for (let j = 0; j < 40; j++) {
+        const r = rn + (1 - rn) * (j + 0.5) / 40;
+        total++; if (r < cv - 1e-6) solid++;
+      }
+    }
+    return { solid: solid > 0, frac: solid / total };
+  }
+
+  // ---------------- 状态与走法 ----------------
+  // 状态 [aA, sA, aB, sB]：a = 顺时针转过的格数 (0..5)，s = 轴向位移（层厚为单位）
+  // 走法 [da, dA, db, dB]：转动一格或推拉一层；两环可以同时推拉
+  const MOVES = [];
+  for (const da of [-1, 1]) MOVES.push([da, 0, 0, 0]);
+  for (const db of [-1, 1]) MOVES.push([0, 0, db, 0]);
+  for (const dA of [-1, 1]) MOVES.push([0, dA, 0, 0]);
+  for (const dB of [-1, 1]) MOVES.push([0, 0, 0, dB]);
+  for (const dA of [-1, 1]) for (const dB of [-1, 1]) MOVES.push([0, dA, 0, dB]);
+
+  function isSolved(st) { return st[1] <= SMIN && st[3] >= SMAX; }
+
+  // 检查一次走法；不合法时返回阻碍原因列表（供界面解释）
+  // opt 可用来做对照实验：{ shell: false } 去掉外壳凸起，{ rr: false } 去掉两环互锁
+  function checkMove(st, mv, opt = {}) {
+    const [aA, sA, aB, sB] = st, [da, dA, db, dB] = mv;
+    const blockers = [];
+    if (opt.single && dA !== 0 && dB !== 0) return { ok: false, blockers: [{ type: 'bound' }] };
+    if (sA + dA < SMIN || sA + dA > SMAX || sB + dB < SMIN || sB + dB > SMAX) {
+      return { ok: false, blockers: [{ type: 'bound' }] };
+    }
+    // --- 外壳凸起 ---
+    if (opt.shell !== false) for (const [ring, a, s, d, dr] of [['A', aA, sA, dA, da], ['B', aB, sB, dB, db]]) {
+      const fin = FIN[ring];
+      if (dr !== 0) {
+        const k = mod(fin.az - a, 6), k2 = mod(k - dr, 6);
+        for (const l of finLayers(ring, s)) {
+          if (!bumpFits(ring, l, k)) blockers.push({ type: 'fin', ring, layer: l, k, move: 'rot' });
+          if (!bumpFits(ring, l, k2)) blockers.push({ type: 'fin', ring, layer: l, k: k2, move: 'rot' });
+          const gap = k2 === mod(k + 1, 6) ? k : k2;                 // k 与 k2 之间的弧槽编号
+          if (!grooveSet[ring][l].has(gap)) blockers.push({ type: 'fin', ring, layer: l, k, k2, move: 'rot', why: 'groove' });
+        }
+      }
+      if (d !== 0) {
+        for (let l = 1; l <= NL; l++) {
+          const x0 = l + s, x1 = x0 + d, lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+          let hit = false;
+          for (const z of fin.layers) if (hi > z - 1 && lo < z + 1) hit = true;   // 该层在途中扫过凸起所在高度
+          if (hit && !bumpFits(ring, l, mod(fin.az - a, 6))) {
+            blockers.push({ type: 'fin', ring, layer: l, k: mod(fin.az - a, 6), move: 'axial' });
+          }
+        }
+      }
+    }
+    // --- 环与环 ---
+    if (opt.rr !== false) for (let lA = 1; lA <= NL; lA++) for (let lB = 1; lB <= NL; lB++) {
+      const x0 = (lA + sA) - (lB + sB), x1 = x0 + dA - dB;
+      if (Math.max(x0, x1) <= -1 || Math.min(x0, x1) >= 1) continue;   // 全程不在同一高度
+      if (da !== 0) {
+        for (let t = 0; t <= 60; t++) if (collide(lA, lB, aA * 60 + da * t, aB * 60)) {
+          blockers.push({ type: 'rr', lA, lB, move: 'rot', t }); break;
+        }
+      } else if (db !== 0) {
+        for (let t = 0; t <= 60; t++) if (collide(lA, lB, aA * 60, aB * 60 + db * t)) {
+          blockers.push({ type: 'rr', lA, lB, move: 'rot', t }); break;
+        }
+      } else if (collide(lA, lB, aA * 60, aB * 60)) {
+        blockers.push({ type: 'rr', lA, lB, move: 'axial' });
+      }
+    }
+    return { ok: blockers.length === 0, blockers };
+  }
+
+  function apply(st, mv) {
+    return [mod(st[0] + mv[0], 6), st[1] + mv[1], mod(st[2] + mv[2], 6), st[3] + mv[3]];
+  }
+
+  // 广度优先搜索：从 st 出发到满足 goal 的状态的最短走法序列
+  const keyOf = s => ((s[0] * 11 + (s[1] - SMIN)) * 6 + s[2]) * 11 + (s[3] - SMIN);
+  function solve(st, goal = isSolved, opt = {}, maxStates = 20000) {
+    const prev = new Map([[keyOf(st), null]]);
+    const q = [st];
+    for (let h = 0; h < q.length && prev.size <= maxStates; h++) {
+      const s = q[h];
+      if (goal(s)) {
+        const path = [];
+        for (let k = keyOf(s); prev.get(k); k = keyOf(prev.get(k).s)) path.push(prev.get(k).mv);
+        return path.reverse();
+      }
+      for (const mv of MOVES) {
+        if (!checkMove(s, mv, opt).ok) continue;
+        const n = apply(s, mv), k = keyOf(n);
+        if (prev.has(k)) continue;
+        prev.set(k, { s, mv }); q.push(n);
+      }
+    }
+    return null;
+  }
+  // 从初始状态出发可达的状态数（用于说明）
+  function countReachable(st = [0, 0, 0, 0]) {
+    const seen = new Set([keyOf(st)]), q = [st];
+    for (let h = 0; h < q.length; h++) {
+      for (const mv of MOVES) {
+        if (!checkMove(q[h], mv).ok) continue;
+        const n = apply(q[h], mv), k = keyOf(n);
+        if (!seen.has(k)) { seen.add(k); q.push(n); }
+      }
+    }
+    return seen.size;
+  }
+
+  return {
+    D, RG, RIN, NL, DEG, TAU, EPS, NOTCH, GROOVE, FIN, SMIN, SMAX, MOVES,
+    notchSet, grooveSet, PTYPE, PNOTCH,
+    rNear, cExact, c, bumpFits, rotFits, finLayers, collide, lensSolid,
+    isSolved, checkMove, apply, solve, countReachable, keyOf,
+  };
+})();
+/* =====================================================================
+ * 网格生成：直接用引擎里的切割半径函数 c(φ) 造零件，
+ * 所以画面上看到的缺口、弧槽和碰撞判定用的是同一套几何。
+ * 每个零件按"层"生成封闭薄板（网格 z ∈ [0,1]，由模型矩阵缩放到层厚 H）。
+ * ===================================================================== */
+const MESH = (() => {
+  'use strict';
+  const E = ENGINE;
+  const DEG = E.DEG;
+  const H = 0.3;        // 层厚
+  const W = 0.24;       // 外壳壁厚
+  const ROUND = 0.12;   // 外壳上下棱的圆角半径
+  const RC = 1.002;     // 外壳内腔半径（比环外径略大，避免共面闪烁）
+  const GAP = 0.002;    // 凸起与缺口内弧之间的间隙
+
+  function builder() {
+    const pos = [], nor = [], idx = [];
+    function quad(P, N, inner = 0) {
+      const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], uz = P[1][2] - P[0][2];
+      const vx = P[2][0] - P[0][0], vy = P[2][1] - P[0][1], vz = P[2][2] - P[0][2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      const d = cx * (N[0][0] + N[1][0] + N[2][0] + N[3][0]) + cy * (N[0][1] + N[1][1] + N[2][1] + N[3][1]) + cz * (N[0][2] + N[1][2] + N[2][2] + N[3][2]);
+      const base = pos.length / 3;
+      for (let i = 0; i < 4; i++) { pos.push(P[i][0], P[i][1], P[i][2]); nor.push(N[i][0], N[i][1], N[i][2], inner); }
+      // 让三角形绕向与法线一致（着色器用 gl_FrontFacing 区分正反面）
+      if (d >= 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+    function done() {
+      return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint32Array(idx) };
+    }
+    return { quad, done };
+  }
+  const P = (r, g, z) => [r * Math.cos(g), r * Math.sin(g), z];
+  const ZP = s => [0, 0, s];
+
+  // ---------------- 内环的一层 ----------------
+  // 网格画在世界朝向：数学角 g（逆时针）。A 的 0 号方位朝 +x；B 的 0 号方位朝 −x。
+  function ringLayer(ring, l) {
+    const b = builder();
+    const N = 60;                       // 每个 30° 片段取 60 段（0.5°）
+    const pts = [];
+    for (let m = 0; m < 12; m++) {
+      const type = E.PTYPE[ring][l][m];
+      for (let j = 0; j <= N; j++) {
+        const g = (m * 30 + 30 * j / N) * DEG;
+        const phi = ring === 'A' ? -g : Math.PI - g;          // 环体顺时针方位角
+        const r = E.cExact(ring, l, phi);
+        let nx = Math.cos(g), ny = Math.sin(g);
+        if (type === 2) {                                     // 缺口内弧：法线指向缺口圆的圆心
+          const k = E.PNOTCH[m];
+          const gk = ring === 'A' ? -k * 60 * DEG : Math.PI - k * 60 * DEG;
+          const dx = E.D * Math.cos(gk) - r * Math.cos(g), dy = E.D * Math.sin(gk) - r * Math.sin(g);
+          const len = Math.hypot(dx, dy) || 1;
+          nx = dx / len; ny = dy / len;
+        }
+        pts.push({ g, r, nx, ny });
+      }
+    }
+    const RIN = E.RIN, n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], c = pts[(i + 1) % n];
+      let dg = Math.abs(a.g - c.g); if (dg > Math.PI) dg = 2 * Math.PI - dg;   // 首尾相接处角度相差 2π
+      if (dg > 1e-9) {
+        const na = [a.nx, a.ny, 0], nc = [c.nx, c.ny, 0];
+        b.quad([P(RIN, a.g, 1), P(a.r, a.g, 1), P(c.r, c.g, 1), P(RIN, c.g, 1)], [ZP(1), ZP(1), ZP(1), ZP(1)]);
+        b.quad([P(RIN, a.g, 0), P(a.r, a.g, 0), P(c.r, c.g, 0), P(RIN, c.g, 0)], [ZP(-1), ZP(-1), ZP(-1), ZP(-1)]);
+        b.quad([P(a.r, a.g, 0), P(c.r, c.g, 0), P(c.r, c.g, 1), P(a.r, a.g, 1)], [na, nc, nc, na]);
+      } else if (Math.abs(a.r - c.r) > 1e-9) {
+        // 相邻片段切割深度不同：补一个径向台阶面，法线朝向空的一侧
+        const lo = Math.min(a.r, c.r), hi = Math.max(a.r, c.r);
+        const s = a.r > c.r ? 1 : -1;
+        const nn = [-Math.sin(a.g) * s, Math.cos(a.g) * s, 0];
+        b.quad([P(lo, a.g, 0), P(hi, a.g, 0), P(hi, a.g, 1), P(lo, a.g, 1)], [nn, nn, nn, nn]);
+      }
+    }
+    for (let j = 0; j < 360; j++) {     // 内孔壁
+      const g0 = j * DEG, g1 = (j + 1) * DEG;
+      const n0 = [-Math.cos(g0), -Math.sin(g0), 0], n1 = [-Math.cos(g1), -Math.sin(g1), 0];
+      b.quad([P(RIN, g0, 0), P(RIN, g1, 0), P(RIN, g1, 1), P(RIN, g0, 1)], [n0, n1, n1, n0]);
+    }
+    return b.done();
+  }
+
+  // ---------------- 外壳筒壁的一层 ----------------
+  const TOP = E.NL * H;
+  function rOut(z) {                   // 外壁母线：上下棱带圆角
+    if (z < ROUND) return 1 + W - ROUND + Math.sqrt(Math.max(0, ROUND * ROUND - (ROUND - z) * (ROUND - z)));
+    if (z > TOP - ROUND) return 1 + W - ROUND + Math.sqrt(Math.max(0, ROUND * ROUND - (z - (TOP - ROUND)) * (z - (TOP - ROUND))));
+    return 1 + W;
+  }
+  function nOut(z) {                   // 外壁法线的 (径向, 轴向) 分量
+    if (z < ROUND) { const s = (ROUND - z) / ROUND; return [Math.sqrt(Math.max(0, 1 - s * s)), -s]; }
+    if (z > TOP - ROUND) { const s = (z - (TOP - ROUND)) / ROUND; return [Math.sqrt(Math.max(0, 1 - s * s)), s]; }
+    return [1, 0];
+  }
+  function shellLayer(l) {
+    const b = builder();
+    const z0 = (l - 1) * H, z1 = l * H;
+    const Z = z => (z - z0) / H;                             // 网格 z 归一化到 [0,1]，与内环、凸起一致
+    const rows = [];
+    if (l === 1) { for (let i = 0; i <= 8; i++) rows.push(ROUND * (1 - Math.cos(i / 8 * Math.PI / 2))); rows.push(z1); }
+    else if (l === E.NL) { rows.push(z0); for (let i = 0; i <= 8; i++) rows.push(TOP - ROUND + ROUND * Math.sin(i / 8 * Math.PI / 2)); }
+    else rows.push(z0, z1);
+    // 两个内腔圆的交点方位（度）：内壁圆弧从这里开始
+    const GC = Math.acos(E.D / (2 * RC)) / DEG;
+    // 靠近中线处，端面的外沿被另一侧的内腔圆截断：返回该方位上端面的外半径
+    const rimOuter = (ro, gDeg) => {
+      const s = E.D * Math.sin(gDeg * DEG), c = E.D * Math.cos(gDeg * DEG);
+      if (Math.abs(s) >= RC || c <= 0) return ro;
+      return Math.min(ro, c - Math.sqrt(RC * RC - s * s));
+    };
+    // 方位采样：中线附近加密，其余每 2°
+    const base = [];
+    for (let a = GC; a < 36; a += 0.5) base.push(a);
+    for (let a = 36; a < 324; a += 2) base.push(a);
+    for (let a = 324; a < 360 - GC; a += 0.5) base.push(a);
+    base.push(360 - GC);
+    for (const X of ['A', 'B']) {
+      const cx = X === 'A' ? 0 : E.D, off = X === 'A' ? 0 : 180;
+      const finEnd = X === 'A' ? 270 : 450;                 // 凸起占据 [finEnd, 360−GC+off] 这段内壁圆弧
+      const hasFin = E.FIN[X].layers.includes(l);
+      const T = (r, g, z) => [cx + r * Math.cos(g), r * Math.sin(g), Z(z)];
+      const angs = base.map(a => a + off);
+      // 内壁（凸起所在处留给凸起）
+      for (let i = 0; i + 1 < angs.length; i++) {
+        if (hasFin && angs[i] >= finEnd) break;
+        const g0 = angs[i] * DEG, g1 = angs[i + 1] * DEG;
+        const n0 = [-Math.cos(g0), -Math.sin(g0), 0], n1 = [-Math.cos(g1), -Math.sin(g1), 0];
+        b.quad([T(RC, g0, z0), T(RC, g1, z0), T(RC, g1, z1), T(RC, g0, z1)], [n0, n1, n1, n0]);
+      }
+      // 外壁：每一行的圆弧起止角随该高度的外径变化，两段圆弧在中线处交汇成尖角
+      const n = 150;
+      for (let j = 0; j + 1 < rows.length; j++) {
+        const za = rows[j], zb = rows[j + 1], ra = rOut(za), rb = rOut(zb), na = nOut(za), nb = nOut(zb);
+        const tha = Math.acos((E.D / 2) / ra), thb = Math.acos((E.D / 2) / rb);
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n, u1 = (i + 1) / n;
+          const a0 = tha + (2 * Math.PI - 2 * tha) * u0, a1 = tha + (2 * Math.PI - 2 * tha) * u1;
+          const c0 = thb + (2 * Math.PI - 2 * thb) * u0, c1 = thb + (2 * Math.PI - 2 * thb) * u1;
+          const o = off * DEG;
+          const g0 = a0 + o, g1 = a1 + o, h0 = c0 + o, h1 = c1 + o;
+          const N00 = [na[0] * Math.cos(g0), na[0] * Math.sin(g0), na[1]], N01 = [na[0] * Math.cos(g1), na[0] * Math.sin(g1), na[1]];
+          const N10 = [nb[0] * Math.cos(h0), nb[0] * Math.sin(h0), nb[1]], N11 = [nb[0] * Math.cos(h1), nb[0] * Math.sin(h1), nb[1]];
+          b.quad([T(ra, g0, za), T(ra, g1, za), T(rb, h1, zb), T(rb, h0, zb)], [N00, N01, N11, N10]);
+        }
+      }
+      // 上下端面（层与层之间的端面是内部面，不爆炸时不画，免得半透明外壳里出现一圈圈隔板）
+      for (const [z, s, hidden] of [[z1, 1, l < E.NL], [z0, -1, l > 1]]) {
+        const ro = rOut(z);
+        for (let i = 0; i + 1 < angs.length; i++) {
+          const g0 = angs[i] * DEG, g1 = angs[i + 1] * DEG;
+          const r0 = rimOuter(ro, angs[i] - off), r1 = rimOuter(ro, angs[i + 1] - off);
+          b.quad([T(RC, g0, z), T(r0, g0, z), T(r1, g1, z), T(RC, g1, z)], [ZP(s), ZP(s), ZP(s), ZP(s)], hidden ? 1 : 0);
+        }
+      }
+    }
+    return b.done();
+  }
+
+  // ---------------- 外壳凸起（月牙形鳍）的一层 ----------------
+  function finLayer(X, l) {
+    const b = builder();
+    const g0 = (X === 'A' ? -60 : 120) * DEG;               // 1 号方位的数学角
+    const qx = E.D * Math.cos(g0), qy = E.D * Math.sin(g0);
+    const N = 60, pts = [];
+    const fl = E.FIN[X].layers, topInner = l < fl[fl.length - 1], botInner = l > fl[0];
+    for (let j = 0; j <= N; j++) {
+      const g = g0 + (-30 + 60 * j / N) * DEG;
+      pts.push({ g, rin: Math.min(RC, E.rNear(g - g0) + GAP) });
+    }
+    for (let j = 0; j < N; j++) {
+      const a = pts[j], c = pts[j + 1];
+      const na = [a.rin * Math.cos(a.g) - qx, a.rin * Math.sin(a.g) - qy, 0], nc = [c.rin * Math.cos(c.g) - qx, c.rin * Math.sin(c.g) - qy, 0];
+      const la = Math.hypot(na[0], na[1]) || 1, lc = Math.hypot(nc[0], nc[1]) || 1;
+      na[0] /= la; na[1] /= la; nc[0] /= lc; nc[1] /= lc;
+      b.quad([P(a.rin, a.g, 0), P(c.rin, c.g, 0), P(c.rin, c.g, 1), P(a.rin, a.g, 1)], [na, nc, nc, na]);
+      const oa = [Math.cos(a.g), Math.sin(a.g), 0], oc = [Math.cos(c.g), Math.sin(c.g), 0];
+      b.quad([P(RC, a.g, 0), P(RC, c.g, 0), P(RC, c.g, 1), P(RC, a.g, 1)], [oa, oc, oc, oa]);
+      b.quad([P(a.rin, a.g, 1), P(RC, a.g, 1), P(RC, c.g, 1), P(c.rin, c.g, 1)], [ZP(1), ZP(1), ZP(1), ZP(1)], topInner ? 1 : 0);
+      b.quad([P(a.rin, a.g, 0), P(RC, a.g, 0), P(RC, c.g, 0), P(c.rin, c.g, 0)], [ZP(-1), ZP(-1), ZP(-1), ZP(-1)], botInner ? 1 : 0);
+    }
+    return b.done();
+  }
+
+  // 所有零件：id、种类、所属环、层
+  function buildAll() {
+    const parts = [];
+    for (const X of ['A', 'B']) for (let l = 1; l <= E.NL; l++) parts.push({ id: X + l, kind: 'ring', ring: X, layer: l, data: ringLayer(X, l) });
+    for (let l = 1; l <= E.NL; l++) parts.push({ id: 'S' + l, kind: 'shell', layer: l, data: shellLayer(l) });
+    for (const X of ['A', 'B']) for (const l of E.FIN[X].layers) parts.push({ id: 'F' + X + l, kind: 'fin', ring: X, layer: l, data: finLayer(X, l) });
+    return parts;
+  }
+
+  return { H, W, ROUND, RC, buildAll };
+})();
+/* =====================================================================
+ * WebGL2 渲染器（无第三方库）
+ * 金属着色：菲涅耳 + 程序化摄影棚环境反射；端面带车削细纹。
+ * ===================================================================== */
+const RENDER = (() => {
+  'use strict';
+  let gl = null, canvas = null, prog = null, decalTex = null;
+  const U = {}, meshes = new Map();
+
+  const VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec4 aNor;      // xyz = 法线，w = 1 表示层间内部面
+uniform mat4 uModel;
+uniform mat4 uViewProj;
+uniform mat3 uNormalMat;
+uniform vec2 uShift;
+out vec3 vWorld;
+out vec3 vNor;
+out vec3 vLocal;
+out vec3 vObjN;
+out float vInner;
+void main() {
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vWorld = w.xyz;
+  vNor = uNormalMat * aNor.xyz;
+  vLocal = aPos;
+  vObjN = aNor.xyz;
+  vInner = aNor.w;
+  gl_Position = uViewProj * w;
+  gl_Position.xy += uShift * gl_Position.w;   // 画面整体上移，给底部操作区让位
+}`;
+
+  const FS = `#version 300 es
+precision highp float;
+in vec3 vWorld;
+in vec3 vNor;
+in vec3 vLocal;
+in vec3 vObjN;
+in float vInner;
+uniform float uExplode;
+uniform vec3 uCam;
+uniform vec3 uColor;
+uniform vec3 uTint;
+uniform float uTintAmt;
+uniform float uOpacity;
+uniform float uXray;
+uniform float uDecal;
+uniform float uRough;
+uniform sampler2D uDecalTex;
+out vec4 outColor;
+
+
+// 程序化摄影棚：暗地面到亮顶棚的渐变 + 三盏柔光灯（方向空间里的宽瓣高光）
+vec3 env(vec3 d, float rough) {
+  float p = mix(46.0, 6.0, rough);
+  vec3 c = mix(vec3(0.010, 0.012, 0.016), vec3(0.26, 0.28, 0.32), smoothstep(-0.85, 1.0, d.y));
+  c += vec3(0.10, 0.11, 0.13) * smoothstep(-0.3, 1.0, d.z);
+  c += vec3(1.00, 0.97, 0.93) * 1.7 * pow(max(dot(d, normalize(vec3(-0.35, 0.80, 0.50))), 0.0), p);
+  c += vec3(0.75, 0.86, 1.00) * 0.9 * pow(max(dot(d, normalize(vec3(0.85, 0.25, -0.45))), 0.0), p * 1.5);
+  c += vec3(1.00, 1.00, 1.00) * 0.26 * pow(max(dot(d, normalize(vec3(0.30, -0.55, 0.78))), 0.0), p * 0.6);
+  return c;
+}
+void main() {
+  if (vInner > 0.5 && uExplode < 0.01) discard;   // 未爆炸时不画层间内部面
+  vec3 N = normalize(vNor);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(uCam - vWorld);
+  // 端面（法线沿轴向）的车削细纹：沿径向给法线一点周期性扰动
+  float face = smoothstep(0.80, 0.98, abs(vObjN.z));
+  float rr = length(vLocal.xy);
+  vec2 rd = vLocal.xy / max(rr, 1e-4);
+  N = normalize(N + vec3(rd, 0.0) * face * 0.035 * sin(rr * 120.0));
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  vec3 F = uColor + (1.0 - uColor) * pow(1.0 - ndv, 5.0);
+  vec3 R = reflect(-V, N);
+  vec3 col = uColor * (0.04 + 0.20 * max(dot(N, normalize(vec3(-0.35, 0.80, 0.50))), 0.0)) + F * env(R, uRough);
+  // B 环正面的刻字
+  if (uDecal > 0.5 && vObjN.z > 0.9 && vLocal.z > 0.5) {
+    float a = texture(uDecalTex, vec2(vLocal.x * 0.5 + 0.5, 0.5 - vLocal.y * 0.5)).r;
+    col *= 1.0 - 0.8 * a;
+  }
+  col = mix(col, uTint * (0.30 + 0.70 * ndv), uTintAmt);
+  col = col * 1.25 / (col + vec3(0.60));
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  if (uXray > 0.5) {
+    float fr = pow(1.0 - ndv, 1.5);
+    outColor = vec4(col * (0.018 + 0.26 * fr) * uOpacity, 0.0);   // 叠加混合：每层只贡献很淡的亮度，轮廓处最亮
+  } else {
+    // 半透明零件：掠射角处更不透明，像玻璃一样勾出轮廓
+    float a = uOpacity >= 0.999 ? 1.0 : clamp(uOpacity * (0.7 + 1.3 * pow(1.0 - ndv, 2.0)), 0.0, 1.0);
+    outColor = vec4(col, a);
+  }
+}`;
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+
+  // B 环正面刻字贴图（白字黑底，着色器里按亮度压暗）
+  function makeDecal() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const arcText = (text, radius, mid, inward, font) => {
+      g.font = font;
+      const chars = [...text], ws = chars.map(ch => g.measureText(ch).width), sp = 14;
+      const total = ws.reduce((a, b) => a + b, 0) + sp * (chars.length - 1);
+      let ang = mid + (inward ? 1 : -1) * total / radius / 2;
+      chars.forEach((ch, i) => {
+        const a = ang + (inward ? -1 : 1) * (ws[i] / 2) / radius;
+        g.save();
+        g.translate(512 + radius * Math.cos(a), 512 + radius * Math.sin(a));
+        g.rotate(a + (inward ? -Math.PI / 2 : Math.PI / 2));
+        g.fillText(ch, 0, 0);
+        g.restore();
+        ang += (inward ? -1 : 1) * (ws[i] + sp) / radius;
+      });
+    };
+    arcText('INFINITY ∞', 512 * 0.775, -Math.PI / 2, false, '600 76px "Times New Roman", "Songti SC", serif');
+    arcText('魔金永', 512 * 0.775, Math.PI / 2, true, '600 84px "Songti SC", "STSong", "SimSun", serif');
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  function init(cv) {
+    canvas = cv;
+    gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+    if (!gl) return false;
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    for (const n of ['uModel', 'uViewProj', 'uNormalMat', 'uCam', 'uColor', 'uTint', 'uTintAmt', 'uOpacity', 'uXray', 'uDecal', 'uRough', 'uDecalTex', 'uExplode', 'uShift']) {
+      U[n] = gl.getUniformLocation(prog, n);
+    }
+    gl.uniform1i(U.uDecalTex, 0);
+    decalTex = makeDecal();
+    return true;
+  }
+
+  function addMesh(id, data) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, data.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const nb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, data.nor, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    meshes.set(id, { vao, count: data.idx.length });
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+
+  // ---- 矩阵（列主序）----
+  function perspective(o, fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    o.fill(0); o[0] = f / aspect; o[5] = f; o[10] = (far + near) * nf; o[11] = -1; o[14] = 2 * far * near * nf;
+  }
+  function lookAt(o, e, c, u) {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2];
+    let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx;
+    l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0;
+    o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0;
+    o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
+    o[12] = -(xx * e[0] + xy * e[1] + xz * e[2]);
+    o[13] = -(yx * e[0] + yy * e[1] + yz * e[2]);
+    o[14] = -(zx * e[0] + zy * e[1] + zz * e[2]);
+    o[15] = 1;
+  }
+  function mul(o, a, b) {
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+  }
+
+  const proj = new Float32Array(16), viewM = new Float32Array(16), vp = new Float32Array(16);
+  const model = new Float32Array(16), nmat = new Float32Array(9);
+
+  function drawPart(p, H) {
+    const c = Math.cos(p.rot), s = Math.sin(p.rot);
+    model[0] = c; model[1] = s; model[2] = 0; model[3] = 0;
+    model[4] = -s; model[5] = c; model[6] = 0; model[7] = 0;
+    model[8] = 0; model[9] = 0; model[10] = H; model[11] = 0;
+    model[12] = p.tx; model[13] = p.ty; model[14] = p.tz; model[15] = 1;
+    nmat[0] = c; nmat[1] = s; nmat[2] = 0; nmat[3] = -s; nmat[4] = c; nmat[5] = 0; nmat[6] = 0; nmat[7] = 0; nmat[8] = 1 / H;
+    gl.uniformMatrix4fv(U.uModel, false, model);
+    gl.uniformMatrix3fv(U.uNormalMat, false, nmat);
+    gl.uniform3fv(U.uColor, p.color);
+    gl.uniform3fv(U.uTint, p.tint || [1, 0.25, 0.25]);
+    gl.uniform1f(U.uTintAmt, p.tintAmt || 0);
+    gl.uniform1f(U.uOpacity, p.opacity);
+    gl.uniform1f(U.uXray, p.xray ? 1 : 0);
+    gl.uniform1f(U.uDecal, p.decal ? 1 : 0);
+    gl.uniform1f(U.uRough, p.rough === undefined ? 0.32 : p.rough);
+    const m = meshes.get(p.id);
+    gl.bindVertexArray(m.vao);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+  }
+
+  // frame: { cam: {az, el, dist, target}, parts: [...], H }
+  function draw(frame) {
+    resize();
+    const w = canvas.width, h = canvas.height;
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    const cam = frame.cam, ce = Math.cos(cam.el), se = Math.sin(cam.el), ca = Math.cos(cam.az), sa = Math.sin(cam.az);
+    const eye = [cam.target[0] + cam.dist * sa * ce, cam.target[1] + cam.dist * se, cam.target[2] + cam.dist * ca * ce];
+    const up = [-sa * se, ce, -ca * se];
+    perspective(proj, 34 * Math.PI / 180, w / h, 0.1, 100);
+    lookAt(viewM, eye, cam.target, up);
+    mul(vp, proj, viewM);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(U.uViewProj, false, vp);
+    gl.uniform3fv(U.uCam, eye);
+    gl.uniform1f(U.uExplode, frame.explode || 0);
+    gl.uniform2f(U.uShift, 0, frame.shiftY || 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, decalTex);
+
+    const solid = [], trans = [];
+    for (const p of frame.parts) {
+      if (p.opacity >= 0.999 && !p.xray) solid.push(p);
+      else {
+        const cx = p.cx === undefined ? p.tx : p.cx, cz = p.tz + frame.H / 2;
+        p._d = (cx - eye[0]) ** 2 + (p.ty - eye[1]) ** 2 + (cz - eye[2]) ** 2;
+        trans.push(p);
+      }
+    }
+    trans.sort((a, b) => b._d - a._d);
+    for (const p of solid) drawPart(p, frame.H);
+    if (trans.length) {
+      gl.enable(gl.BLEND); gl.depthMask(false);
+      let cur = null;
+      for (const p of trans) {
+        const mode = p.xray ? 'x' : 'a';
+        if (mode !== cur) {
+          cur = mode;
+          if (mode === 'x') gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+          else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        }
+        drawPart(p, frame.H);
+      }
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  return { init, addMesh, draw, resize };
+})();
+/* =====================================================================
+ * 交互、界面与原理解析
+ * ===================================================================== */
+(() => {
+  'use strict';
+  const E = ENGINE, M = MESH, R = RENDER;
+  const DEG = E.DEG, TAU = E.TAU, D = E.D, H = M.H;
+  const $ = id => document.getElementById(id);
+  const mod = (x, m) => ((x % m) + m) % m;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const START = [0, 0, 0, 0];
+
+  const canvas = $('gl');
+  let toastTimer = 0;
+  function toast(msg, info) {
+    const t = $('toast');
+    t.textContent = msg; t.className = 'show' + (info ? ' info' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, info ? 2200 : 3600);
+  }
+
+  if (!R.init(canvas)) { toast('此浏览器不支持 WebGL2，无法显示三维模型。'); return; }
+  const PARTS = M.buildAll();
+  for (const p of PARTS) R.addMesh(p.id, p.data);
+
+  // ------------------------------------------------------------------
+  // 预计算：最短解、对照实验、状态数
+  // ------------------------------------------------------------------
+  const SOL = E.solve(START);
+  const N_ALL = SOL.length;
+  const N_SINGLE = E.solve(START, E.isSolved, { single: true }).length;
+  const N_NOSHELL = E.solve(START, E.isSolved, { shell: false }).length;
+  const N_NORR = E.solve(START, E.isSolved, { rr: false }).length;
+  const N_STATES = E.countReachable();
+
+  // ------------------------------------------------------------------
+  // 游戏状态
+  // ------------------------------------------------------------------
+  const game = { st: START.slice(), hist: [], redo: [], path: null };
+  const view = {
+    mode: 'xray', peel: 5, explode: 0,
+    cam: { az: -22 * DEG, el: 30 * DEG, dist: 7.9 },
+    camGoal: null, tz: 2.5 * H,
+  };
+  const anim = { on: false, from: null, mv: null, t0: 0, dur: 360, done: null };
+  const cur = { aA: 0, sA: 0, aB: 0, sB: 0 };       // 画面上的连续状态（动画插值）
+  let queue = [], autoMode = null, speed = 1;
+  let flashes = [], hintMv = null;
+  let outA = 0, outB = 0;                            // 脱出后的展示位移（层）
+
+  // ------------------------------------------------------------------
+  // 走法名称与阻挡原因
+  // ------------------------------------------------------------------
+  function mvName(mv) {
+    const [da, dA, db, dB] = mv, p = [];
+    if (da) p.push(`A ${da > 0 ? '顺' : '逆'}时针转 60°`);
+    if (db) p.push(`B ${db > 0 ? '顺' : '逆'}时针转 60°`);
+    if (dA) p.push(`A ${dA > 0 ? '朝正面推' : '朝背面拉'}一层`);
+    if (dB) p.push(`B ${dB > 0 ? '朝正面推' : '朝背面拉'}一层`);
+    return p.join('，');
+  }
+  function mvShort(mv) {
+    const [da, dA, db, dB] = mv, p = [];
+    if (da) p.push('A' + (da > 0 ? '↻' : '↺'));
+    if (db) p.push('B' + (db > 0 ? '↻' : '↺'));
+    if (dA) p.push('A' + (dA > 0 ? '▲' : '▼'));
+    if (dB) p.push('B' + (dB > 0 ? '▲' : '▼'));
+    return p.join(' ');
+  }
+  const mvKey = mv => mv.join(',');
+  function explain(blockers) {
+    const msgs = [];
+    for (const b of blockers) {
+      if (b.type === 'bound') msgs.push('已经到头了');
+      else if (b.type === 'fin') {
+        if (b.why === 'groove') msgs.push(`${b.ring} 环第 ${b.layer} 层在 ${b.k} 号与 ${b.k2} 号方位之间没有弧槽，外壳凸起转不过去`);
+        else if (b.move === 'rot') msgs.push(`${b.ring} 环第 ${b.layer} 层在 ${b.k} 号方位没有缺口，外壳凸起进不去`);
+        else msgs.push(`${b.ring} 环第 ${b.layer} 层在 ${b.k} 号方位没有缺口，外壳凸起挡住了`);
+      } else if (b.type === 'rr') {
+        msgs.push(`A 环第 ${b.lA} 层与 B 环第 ${b.lB} 层会在重叠区相撞` + (b.move === 'rot' ? `（转到约 ${b.t}° 时）` : ''));
+      }
+    }
+    return [...new Set(msgs)].join('；');
+  }
+  function showBlocked(mv, res) {
+    toast('不能这样动：' + explain(res.blockers));
+    const now = performance.now();
+    for (const b of res.blockers) {
+      if (b.type === 'fin') {
+        flashes.push({ kind: 'fin', ring: b.ring, t0: now });
+        flashes.push({ kind: 'ring', ring: b.ring, layer: b.layer, t0: now });
+      } else if (b.type === 'rr') {
+        flashes.push({ kind: 'ring', ring: 'A', layer: b.lA, t0: now });
+        flashes.push({ kind: 'ring', ring: 'B', layer: b.lB, t0: now });
+      }
+    }
+    const btn = document.querySelector(`button[data-mv="${mvKey(mv)}"]`);
+    if (btn) { btn.classList.add('bad'); setTimeout(() => btn.classList.remove('bad'), 650); }
+  }
+
+  // ------------------------------------------------------------------
+  // 走法执行
+  // ------------------------------------------------------------------
+  function animate(from, mv, dur, done) {
+    anim.on = true; anim.from = from; anim.mv = mv; anim.t0 = performance.now(); anim.dur = dur; anim.done = done;
+  }
+  function doMove(mv, record) {
+    if (anim.on) return false;
+    const res = E.checkMove(game.st, mv);
+    if (!res.ok) { showBlocked(mv, res); return false; }
+    const from = game.st.slice();
+    animate(from, mv, ((mv[0] || mv[2]) ? 430 : 300) / speed, () => {
+      game.st = E.apply(from, mv);
+      if (record) { game.hist.push({ st: from, mv }); game.redo.length = 0; }
+      refresh();
+      if (queue.length) playNext();
+    });
+    return true;
+  }
+  function userMove(mv) {
+    if (anim.on) return;
+    stopAuto(); setHint(null);
+    doMove(mv, true);
+  }
+  function undo() {
+    if (anim.on || !game.hist.length) return;
+    stopAuto(); setHint(null);
+    const h = game.hist.pop(); game.redo.push(h);
+    const from = game.st.slice(), inv = h.mv.map(x => -x);
+    animate(from, inv, 220, () => { game.st = E.apply(from, inv); refresh(); });
+  }
+  function redo() {
+    if (anim.on || !game.redo.length) return;
+    stopAuto(); setHint(null);
+    const h = game.redo.pop();
+    const from = game.st.slice();
+    game.hist.push(h);
+    animate(from, h.mv, 220, () => { game.st = E.apply(from, h.mv); refresh(); });
+  }
+  function reset() {
+    stopAuto(); setHint(null); anim.on = false;
+    game.st = START.slice(); game.hist.length = 0; game.redo.length = 0;
+    cur.aA = 0; cur.sA = 0; cur.aB = 0; cur.sB = 0;
+    refresh();
+  }
+  function playNext() {
+    if (anim.on || !queue.length) return;
+    const mv = queue.shift();
+    if (!doMove(mv, true)) { queue = []; }
+    if (!queue.length) { autoMode = null; updateAutoBtn(); }
+  }
+  function startAuto(moves, mode) {
+    if (anim.on || !moves || !moves.length) return;
+    queue = moves.slice(); autoMode = mode; setHint(null); updateAutoBtn();
+    playNext();
+  }
+  function stopAuto() { if (queue.length || autoMode) { queue = []; autoMode = null; updateAutoBtn(); } }
+  function updateAutoBtn() { $('btnAuto').firstChild.textContent = autoMode ? '停止' : '自动解'; }
+  function setHint(mv) {
+    hintMv = mv;
+    document.querySelectorAll('button.act.hint').forEach(b => b.classList.remove('hint'));
+    $('hintLine').textContent = mv ? '提示：下一步 ' + mvName(mv) : '';
+    if (mv) { const b = document.querySelector(`button[data-mv="${mvKey(mv)}"]`); if (b) b.classList.add('hint'); }
+  }
+
+  // ------------------------------------------------------------------
+  // 画面：零件列表
+  // ------------------------------------------------------------------
+  const LAYER_COL = [[0.93, 0.36, 0.33], [0.96, 0.64, 0.22], [0.38, 0.78, 0.45], [0.30, 0.58, 0.97], [0.70, 0.47, 0.93]];
+  const STEEL = { A: [0.80, 0.82, 0.86], B: [0.86, 0.83, 0.78] };
+  const SHELL_COL = [0.60, 0.64, 0.70], FIN_COL = [1.0, 0.76, 0.34];
+  function buildParts(now) {
+    const parts = [], ex = view.explode, gap = ex * 0.5, mode = view.mode;
+    const shellOp = mode === 'solid' ? 1 : mode === 'xray' ? 0.22 : mode === 'layer' ? 0.12 : 0.4;
+    const pulse = f => {
+      const age = now - f.t0;
+      return age < 1100 ? (1 - age / 1100) * (0.55 + 0.45 * Math.sin(age / 55)) : 0;
+    };
+    for (const p of PARTS) {
+      if (p.layer > view.peel) continue;
+      const dz = gap * (p.layer - 3.5);
+      let tint = 0;
+      for (const f of flashes) {
+        if ((f.kind === 'fin' && p.kind === 'fin' && f.ring === p.ring) ||
+            (f.kind === 'ring' && p.kind === 'ring' && f.ring === p.ring && f.layer === p.layer)) tint = Math.max(tint, pulse(f));
+      }
+      if (p.kind === 'ring') {
+        const X = p.ring, a = X === 'A' ? cur.aA : cur.aB, s = X === 'A' ? cur.sA : cur.sB, out = X === 'A' ? outA : outB;
+        parts.push({
+          id: p.id, tx: X === 'A' ? 0 : D, ty: 0, tz: (s + out + p.layer - 1) * H + dz, rot: -a * 60 * DEG,
+          color: mode === 'layer' ? LAYER_COL[p.layer - 1] : STEEL[X],
+          opacity: mode === 'ghost' ? 0.7 : 1, xray: mode === 'ghost', rough: 0.32,
+          decal: X === 'B' && p.layer === 5, tintAmt: tint,
+        });
+      } else if (p.kind === 'shell') {
+        parts.push({
+          id: p.id, tx: 0, ty: 0, tz: (p.layer - 1) * H + dz, rot: 0, cx: D / 2, color: SHELL_COL,
+          opacity: shellOp * (1 - 0.55 * ex), xray: mode === 'ghost', rough: 0.42,
+        });
+      } else {
+        parts.push({
+          id: p.id, tx: p.ring === 'A' ? 0 : D, ty: 0, tz: (p.layer - 1) * H + dz, rot: 0, color: FIN_COL,
+          opacity: 1, xray: false, rough: 0.24, tintAmt: tint,
+        });
+      }
+    }
+    flashes = flashes.filter(f => now - f.t0 < 1100);
+    return parts;
+  }
+
+  // ------------------------------------------------------------------
+  // 层切图（环体坐标）
+  // ------------------------------------------------------------------
+  function drawLayerMap() {
+    const cv = $('layerMap'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = cv.clientWidth, Hh = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
+    const R0 = Math.min(33, (W / 5 - 16) / 2), colW = W / 5, st = game.st;
+    const lensPath = (cx, cy, k) => {
+      g.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const d = (-30 + i) * DEG, r = E.rNear(d), a = k * 60 * DEG + d;
+        const x = cx + R0 * r * Math.cos(a), y = cy + R0 * r * Math.sin(a);
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      for (let i = 60; i >= 0; i--) { const a = (k * 60 - 30 + i) * DEG; g.lineTo(cx + R0 * Math.cos(a), cy + R0 * Math.sin(a)); }
+      g.closePath();
+    };
+    ['A', 'B'].forEach((X, row) => {
+      const cy = row === 0 ? 54 : 158;
+      const a = row === 0 ? st[0] : st[2], s = row === 0 ? st[1] : st[3];
+      const kFin = mod(E.FIN[X].az - a, 6), kLens = mod(-a, 6), finLs = E.finLayers(X, s);
+      g.fillStyle = '#aab4c4'; g.font = '600 12px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(X + ' 环', 6, cy - R0 - 9);
+      for (let l = 1; l <= 5; l++) {
+        const cx = colW * (l - 0.5);
+        g.beginPath(); g.arc(cx, cy, R0, 0, TAU); g.arc(cx, cy, R0 * E.RIN, 0, TAU, true);
+        g.fillStyle = '#c9ced6'; g.fill('evenodd');
+        g.fillStyle = '#3f6ea8';
+        for (const k of E.grooveSet[X][l]) {
+          g.beginPath(); g.arc(cx, cy, R0, k * 60 * DEG, (k + 1) * 60 * DEG);
+          g.arc(cx, cy, R0 * E.RG, (k + 1) * 60 * DEG, k * 60 * DEG, true); g.closePath(); g.fill();
+        }
+        g.fillStyle = '#2a2f3a';
+        for (const k of E.notchSet[X][l]) { lensPath(cx, cy, k); g.fill(); }
+        const ls = E.lensSolid(X, l, a * 60);
+        lensPath(cx, cy, kLens);
+        if (ls.solid) { g.fillStyle = `rgba(255,107,107,${(0.10 + 0.32 * ls.frac).toFixed(3)})`; g.fill(); }
+        g.strokeStyle = '#ff6b6b'; g.lineWidth = 1.3; g.stroke();
+        const hit = finLs.includes(l);
+        lensPath(cx, cy, kFin);
+        if (hit) { g.fillStyle = E.bumpFits(X, l, kFin) ? 'rgba(242,184,75,0.78)' : 'rgba(255,107,107,0.85)'; g.fill(); }
+        g.strokeStyle = '#f2b84b'; g.lineWidth = hit ? 1.6 : 1; g.setLineDash(hit ? [] : [3, 3]); g.stroke(); g.setLineDash([]);
+        g.fillStyle = '#8d99ab'; g.font = '11px sans-serif'; g.textAlign = 'center';
+        g.fillText('第 ' + l + ' 层', cx, cy + R0 + 14);
+        g.fillStyle = '#5f6b7d'; g.fillText('0', cx + R0 + 7, cy + 4);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 读数：凸起与重叠区
+  // ------------------------------------------------------------------
+  function readoutHTML() {
+    const st = game.st;
+    let h = '';
+    for (const X of ['A', 'B']) {
+      const a = X === 'A' ? st[0] : st[2], s = X === 'A' ? st[1] : st[3];
+      const k = mod(E.FIN[X].az - a, 6), ls = E.finLayers(X, s), fin = E.FIN[X];
+      if (!ls.length) h += `<div>${X} 环：外壳凸起（第 ${fin.layers.join('、')} 层）已不与环接触。</div>`;
+      else h += `<div>${X} 环：外壳凸起正卡在 <b>${k} 号方位</b> → ` +
+        ls.map(l => `第 ${l} 层` + (E.bumpFits(X, l, k) ? '<span class="ok">有缺口 ✓</span>' : '<span class="no">无缺口 ✗</span>')).join('，') + '</div>';
+    }
+    const cell = (z, X) => { const l = z - (X === 'A' ? st[1] : st[3]); return l >= 1 && l <= 5 ? `<td class="${X.toLowerCase()}">${l}</td>` : '<td class="e">—</td>'; };
+    h += '<table class="ov"><tr><th>高度</th>' + [1, 2, 3, 4, 5].map(z => `<th>第 ${z} 层</th>`).join('') + '</tr>';
+    h += '<tr><th>A 环</th>' + [1, 2, 3, 4, 5].map(z => cell(z, 'A')).join('') + '</tr>';
+    h += '<tr><th>B 环</th>' + [1, 2, 3, 4, 5].map(z => cell(z, 'B')).join('') + '</tr>';
+    h += '<tr><th>重叠区</th>' + [1, 2, 3, 4, 5].map(z => {
+      const lA = z - st[1], lB = z - st[3];
+      if (lA < 1 || lA > 5 || lB < 1 || lB > 5) return '<td class="e">—</td>';
+      const sA = E.lensSolid('A', lA, st[0] * 60).solid, sB = E.lensSolid('B', lB, st[2] * 60).solid;
+      return sA && sB ? '<td class="no">相撞</td>' : sA ? '<td class="a">A 占</td>' : sB ? '<td class="b">B 占</td>' : '<td class="e">空</td>';
+    }).join('') + '</tr></table>';
+    return h;
+  }
+
+  // ------------------------------------------------------------------
+  // 原理解析（文字 + 俯视示意图）
+  // ------------------------------------------------------------------
+  function schemaSVG() {
+    const pad = 0.38, w = D + 2 + 2 * pad, hh = 2 + 2 * pad;
+    const X = x => (x + 1 + pad).toFixed(3), Y = y => (pad + 1 - y).toFixed(3);
+    const pt = (x, y) => `${X(x)},${Y(y)}`;
+    const lens = (cx, g0) => {
+      let d = '';
+      for (let i = 0; i <= 40; i++) { const dl = (-30 + 60 * i / 40) * DEG, r = E.rNear(dl), g = g0 + dl; d += (i ? 'L' : 'M') + pt(cx + r * Math.cos(g), r * Math.sin(g)); }
+      for (let i = 40; i >= 0; i--) { const g = g0 + (-30 + 60 * i / 40) * DEG; d += 'L' + pt(cx + Math.cos(g), Math.sin(g)); }
+      return d + 'Z';
+    };
+    let s = `<svg class="schema" viewBox="0 0 ${w.toFixed(3)} ${hh.toFixed(3)}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="0.115">`;
+    s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(D)}" y2="${Y(0)}" stroke="#3a465a" stroke-width="0.01" stroke-dasharray="0.04 0.04"/>`;
+    s += `<circle cx="${X(0)}" cy="${Y(0)}" r="1" fill="none" stroke="#b9c6d8" stroke-width="0.014"/>`;
+    s += `<circle cx="${X(D)}" cy="${Y(0)}" r="1" fill="none" stroke="#d8cdb9" stroke-width="0.014"/>`;
+    s += `<path d="${lens(0, 0)}" fill="rgba(255,107,107,0.30)" stroke="#ff6b6b" stroke-width="0.012"/>`;
+    s += `<path d="${lens(0, -60 * DEG)}" fill="rgba(242,184,75,0.55)" stroke="#f2b84b" stroke-width="0.012"/>`;
+    s += `<path d="${lens(D, 120 * DEG)}" fill="rgba(242,184,75,0.55)" stroke="#f2b84b" stroke-width="0.012"/>`;
+    for (const [cx, col, base] of [[0, '#b9c6d8', 0], [D, '#d8cdb9', Math.PI]]) {
+      for (let k = 0; k < 6; k++) {
+        const g = base - k * 60 * DEG;
+        s += `<line x1="${X(cx + Math.cos(g))}" y1="${Y(Math.sin(g))}" x2="${X(cx + 1.08 * Math.cos(g))}" y2="${Y(1.08 * Math.sin(g))}" stroke="${col}" stroke-width="0.014"/>`;
+        s += `<text x="${X(cx + 1.2 * Math.cos(g))}" y="${Y(1.2 * Math.sin(g))}" fill="${col}" text-anchor="middle" dominant-baseline="central">${k}</text>`;
+      }
+    }
+    s += `<text x="${X(0)}" y="${Y(0.12)}" fill="#b9c6d8" text-anchor="middle" font-size="0.17">A</text>`;
+    s += `<text x="${X(D)}" y="${Y(0.12)}" fill="#d8cdb9" text-anchor="middle" font-size="0.17">B</text>`;
+    s += '</svg>';
+    return s;
+  }
+  $('prose').innerHTML = `
+<p>三个刚性零件：<b>∞ 形外壳</b>、<b>左内环 A</b>、<b>右内环 B</b>。外壳是前后开口的筒壁，内壁上有两个固定的月牙形凸起；每个内环沿轴向分成五层，<b>第 1 层在背面，第 5 层在正面</b>。</p>
+${schemaSVG()}
+<p style="font-size:12px;color:var(--dim);margin-top:-2px">俯视示意图（从正面看）：红色是两环的重叠区，金色是外壳上的两个凸起，数字是各方位的编号。</p>
+<h3>1. 月牙缺口与弧槽</h3>
+<p>两环外半径都是 R，圆心距 √3R ≈ 1.732R，两个外圆因此相交。从任一环的圆心看，重叠区恰好张开 60°，正是 0 号方位那一格；中线处最深，半径从 (√3−1)R ≈ 0.732R 到外缘 R，两端在 ±30° 处收尖。<b>月牙缺口</b>就是这个形状。</p>
+<p><b>弧槽</b>把相邻两个缺口连起来：槽底半径同为 0.732R，沿外缘跨过两个方位中线之间的 60°。缺口和弧槽只挖掉指定的层，所以每一层都能画成一张"切割半径图"，也就是上面的层切图。</p>
+<h3>2. 凸起怎样卡住环</h3>
+<ul>
+<li>凸起是月牙形，只有<b>缺口</b>（或两侧都有弧槽）的位置容得下它。</li>
+<li><b>转动一格</b>：凸起要从一个缺口滑进相邻缺口，途中经过的弧槽必须在凸起所在的那一层挖空。</li>
+<li><b>推拉一层</b>：途中扫过凸起高度的每一层，都必须在凸起所在的方位有缺口。</li>
+</ul>
+<p>A 的凸起在第 2 层，而 A 的第 1 层是整圈实心，所以 A 永远不能朝正面推；B 的凸起在第 3、4 层，而 B 的第 5 层是整圈实心，所以 B 永远不能朝背面拉。要脱出，只能让凸起绕到缺口能通过它的那一层去。</p>
+<h3>3. 两环怎样互锁</h3>
+<p>两环只在<b>重叠区</b>里相遇。同一高度上，A 的那一层和 B 的那一层不能同时在重叠区里有实体。</p>
+<ul>
+<li>A 的第 1 层、B 的第 5 层是整圈实心，永远占着重叠区，所以这两层永远不能同高。</li>
+<li>A 的第 5 层、B 的第 1 层各只有一个缺口（0 号方位），只有缺口转到重叠区时才让开。</li>
+<li>其余各层在重叠区里有没有实体，取决于转到哪一格（层切图里的红色轮廓）。</li>
+</ul>
+<h3>4. 为什么解法这么长</h3>
+<p>去掉凸起，两环只需 <b>${N_NOSHELL}</b> 步就能分开；去掉互锁，凸起逼着每个环绕远路，合起来 <b>${N_NORR}</b> 步。两者叠加后，A 每转一格都要等 B 让出重叠区，而 B 让路又受自己的凸起限制——于是 B 的凸起要来回绕三圈，A 转满一圈。</p>
+<p>所有走法都可逆，所以分离之后可以原路装回。</p>`;
+
+  // ------------------------------------------------------------------
+  // 解法分段
+  // ------------------------------------------------------------------
+  function buildPhases(path) {
+    const rows = [];
+    let st = START.slice();
+    for (const mv of path) {
+      const ns = E.apply(st, mv);
+      const i = { ka0: mod(1 - st[0], 6), ka1: mod(1 - ns[0], 6), kb0: mod(1 - st[2], 6), kb1: mod(1 - ns[2], 6), dir: mv[0] || mv[2] };
+      const outA = ns[1] <= E.SMIN && st[1] > E.SMIN, outB = ns[3] >= E.SMAX && st[3] < E.SMAX;
+      let kind = 'axial';
+      if (mv[0]) kind = 'rotA'; else if (mv[2]) kind = 'rotB';
+      else if (outA && outB) kind = 'outAB'; else if (outA) kind = 'outA'; else if (outB) kind = 'outB';
+      rows.push({ kind, mv, i });
+      st = ns;
+    }
+    const groups = [];
+    let n = 0;
+    while (n < rows.length) {
+      const r = rows[n];
+      if (r.kind === 'rotB') {
+        const g = { type: 'walkB', dir: r.i.dir, kb0: r.i.kb0, kb1: r.i.kb1, rows: [r] }; n++;
+        while (n < rows.length) {
+          const x = rows[n];
+          if (x.kind === 'rotB' && x.i.dir === g.dir) { g.rows.push(x); g.kb1 = x.i.kb1; n++; }
+          else if (x.kind === 'axial') {
+            let j = n; while (j < rows.length && rows[j].kind === 'axial') j++;
+            if (j < rows.length && rows[j].kind === 'rotB' && rows[j].i.dir === g.dir) { while (n < j) g.rows.push(rows[n++]); }
+            else break;
+          } else break;
+        }
+        groups.push(g);
+      } else if (r.kind === 'axial') {
+        const g = { type: 'axial', rows: [r] }; n++;
+        while (n < rows.length && rows[n].kind === 'axial') g.rows.push(rows[n++]);
+        groups.push(g);
+      } else { groups.push({ type: r.kind, rows: [r], i: r.i }); n++; }
+    }
+    let from = 1;
+    for (const g of groups) {
+      g.from = from; g.to = from + g.rows.length - 1; from = g.to + 1;
+      const nRot = g.rows.filter(r => r.kind === 'rotB').length, nAx = g.rows.length - nRot;
+      if (g.type === 'walkB') g.title = `B 凸起${g.dir > 0 ? '顺' : '逆'}时针绕行 ${g.kb0} → ${g.kb1} 号方位（转动 ${nRot} 次，推拉 ${nAx} 次）`;
+      else if (g.type === 'rotA') g.title = `A ${g.i.dir > 0 ? '顺' : '逆'}时针转一格：凸起 ${g.i.ka0} → ${g.i.ka1} 号方位`;
+      else if (g.type === 'outA') g.title = 'A 从背面脱出';
+      else if (g.type === 'outB') g.title = 'B 从正面脱出';
+      else if (g.type === 'outAB') g.title = 'A 从背面脱出，B 从正面脱出';
+      else g.title = '推拉：' + g.rows.map(r => mvShort(r.mv)).join(' → ');
+    }
+    return groups;
+  }
+  $('solIntro').innerHTML = `
+<p>最短解共 <b>${N_ALL}</b> 步，可达状态 <b>${N_STATES}</b> 个。允许两环同时推拉时最短 ${N_ALL} 步；只用单环操作要 ${N_SINGLE} 步。</p>
+<p>每一步都由几何判定是否可行，没有预设的"规则表"。点「自动解」可以逐步观看：</p>`;
+  $('solPhases').innerHTML = buildPhases(SOL).map(g =>
+    `<li><span class="n">${g.from === g.to ? g.from : g.from + '–' + g.to}</span><span>${g.title}</span></li>`).join('');
+
+  // ------------------------------------------------------------------
+  // 界面刷新
+  // ------------------------------------------------------------------
+  function refresh() {
+    const st = game.st, solved = E.isSolved(st), atStart = st.join() === START.join();
+    game.path = solved ? [] : E.solve(st);
+    $('chipMoves').innerHTML = `已走 <b>${game.hist.length}</b> 步`;
+    $('chipLeft').innerHTML = solved ? '已分离' : `最少还需 <b>${game.path ? game.path.length : '?'}</b> 步`;
+    const cs = $('chipState');
+    cs.textContent = solved ? '三件已分离' : atStart ? '已装好' : (st[1] <= E.SMIN ? 'A 已脱出' : st[3] >= E.SMAX ? 'B 已脱出' : '进行中');
+    cs.className = 'chip' + (solved ? ' ok' : atStart ? '' : ' warn');
+    const depth = (s, X) => s === 0 ? '原位' : (X === 'A' ? s <= E.SMIN : s >= E.SMAX) ? '已脱出' : s > 0 ? `偏正面 ${s} 层` : `偏背面 ${-s} 层`;
+    $('posA').textContent = depth(st[1], 'A'); $('posB').textContent = depth(st[3], 'B');
+    $('btnUndo').disabled = !game.hist.length; $('btnRedo').disabled = !game.redo.length; $('btnBack').disabled = atStart;
+    const bn = $('banner');
+    if (solved) { bn.innerHTML = '三件已完全分离<small>点「装回」可逆向装回，也可以继续撤销</small>'; bn.className = 'show'; }
+    else bn.className = '';
+    $('solNow').innerHTML = solved ? '已分离。' : game.path
+      ? `还需 ${game.path.length} 步：` + game.path.map(m => `<span>${mvShort(m)}</span>`).join('')
+      : '找不到解（不应出现）。';
+    drawLayerMap();
+    $('readout').innerHTML = readoutHTML();
+  }
+
+  // ------------------------------------------------------------------
+  // 主循环
+  // ------------------------------------------------------------------
+  const CAMS = { iso: [-22, 30, 7.9], front: [0, 0, 7.6], side: [0, -88, 8.0], back: [180, 0, 7.6] };
+  function frame(now) {
+    if (anim.on) {
+      const k = Math.min(1, (now - anim.t0) / anim.dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      cur.aA = anim.from[0] + anim.mv[0] * e; cur.sA = anim.from[1] + anim.mv[1] * e;
+      cur.aB = anim.from[2] + anim.mv[2] * e; cur.sB = anim.from[3] + anim.mv[3] * e;
+      if (k >= 1) { anim.on = false; const d = anim.done; anim.done = null; if (d) d(); }
+    }
+    // 环脱出后向外移开一段，纯展示用
+    outA += ((game.st[1] <= E.SMIN ? -2.2 : 0) - outA) * 0.1;
+    outB += ((game.st[3] >= E.SMAX ? 2.2 : 0) - outB) * 0.1;
+    if (view.camGoal) {
+      const c = view.cam, g = view.camGoal;
+      c.az += (g[0] * DEG - c.az) * 0.16; c.el += (g[1] * DEG - c.el) * 0.16; c.dist += (g[2] - c.dist) * 0.16;
+      if (Math.abs(g[0] * DEG - c.az) < 1e-3 && Math.abs(g[1] * DEG - c.el) < 1e-3 && Math.abs(g[2] - c.dist) < 1e-2) view.camGoal = null;
+    }
+    // 视野：按零件在轴向的总跨度自动拉远
+    const gap = view.explode * 0.5;
+    const zMin = Math.min(0, (cur.sA + outA) * H - 2 * gap), zMax = Math.max(5 * H, (cur.sB + outB + 5) * H + 2 * gap);
+    view.tz += ((zMin + zMax) / 2 - view.tz) * 0.12;
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    const scale = Math.max(1, (zMax - zMin + 0.4) / 4.2) * Math.max(1, 1.22 / aspect);   // 窄屏时自动拉远
+    R.draw({
+      cam: { az: view.cam.az, el: view.cam.el, dist: view.cam.dist * scale, target: [D / 2, 0, view.tz] },
+      parts: buildParts(now), H, explode: view.explode, shiftY: 0.13,
+    });
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------
+  // 输入
+  // ------------------------------------------------------------------
+  document.querySelectorAll('button[data-mv]').forEach(b => {
+    b.addEventListener('click', () => userMove(JSON.parse(b.dataset.mv)));
+  });
+  $('btnUndo').addEventListener('click', undo);
+  $('btnRedo').addEventListener('click', redo);
+  $('btnReset').addEventListener('click', reset);
+  $('btnHint').addEventListener('click', () => {
+    if (anim.on || E.isSolved(game.st)) return;
+    stopAuto();
+    if (game.path && game.path.length) setHint(game.path[0]);
+  });
+  $('btnAuto').addEventListener('click', () => {
+    if (autoMode) { stopAuto(); return; }
+    if (anim.on || E.isSolved(game.st)) return;
+    startAuto(game.path, 'solve');
+  });
+  $('btnBack').addEventListener('click', () => {
+    if (anim.on) return;
+    const p = E.solve(game.st, s => s.join() === START.join());
+    startAuto(p, 'back');
+  });
+  $('selSpeed').addEventListener('change', e => { speed = +e.target.value; });
+
+  const seg = (id, fn) => $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    fn(b.dataset.v);
+  }));
+  seg('segMode', v => { view.mode = v; });
+  seg('segPeel', v => { view.peel = +v; });
+  seg('segCam', v => { view.camGoal = CAMS[v]; });
+  $('rngExplode').addEventListener('input', e => { view.explode = e.target.value / 100; });
+
+  const KEYS = { q: [-1, 0, 0, 0], e: [1, 0, 0, 0], w: [0, 1, 0, 0], s: [0, -1, 0, 0], j: [0, 0, -1, 0], l: [0, 0, 1, 0], i: [0, 0, 0, 1], k: [0, 0, 0, -1] };
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (KEYS[k]) { e.preventDefault(); userMove(KEYS[k]); }
+    else if (k === 'z') undo();
+    else if (k === 'y') redo();
+    else if (k === 'r') reset();
+    else if (k === 'h') $('btnHint').click();
+    else if (k === ' ') { e.preventDefault(); $('btnAuto').click(); }
+  });
+
+  // 视角：拖动旋转，滚轮缩放，双指捏合
+  const ptrs = new Map();
+  let pinch = 0;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.classList.add('drag'); view.camGoal = null;
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) {
+      view.cam.az -= dx * 0.008; view.cam.el = clamp(view.cam.el + dy * 0.008, -1.55, 1.55);
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch > 0 && d > 0) view.cam.dist = clamp(view.cam.dist * pinch / d, 3.5, 16);
+      pinch = d;
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) canvas.classList.remove('drag'); pinch = 0; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); view.camGoal = null;
+    view.cam.dist = clamp(view.cam.dist * Math.exp(e.deltaY * 0.0012), 3.5, 16);
+  }, { passive: false });
+  window.addEventListener('resize', drawLayerMap);
+
+  refresh();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
