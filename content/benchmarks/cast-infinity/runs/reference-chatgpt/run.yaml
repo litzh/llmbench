@@ -1,3 +1,5 @@
-model: chatgpt
+model: GPT-6.3-Astra
 date: 2026-12-17
 reference: true
+effort: max
+tool: ChatGPT 26.1212.42035

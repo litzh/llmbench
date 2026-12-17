@@ -1,4 +1,14 @@
-model: deepseek
+model: DeepSeek-V4.1-Flash-1214
 date: 2026-12-17
-tool: dsh
+tool: DeepSeek Harness 0.3.0-rc.3
 effort: high
+
+usage:
+  elapsed_seconds: 5458
+  input_tokens: 99240
+  output_tokens: 284925
+  total_tokens: 62312229
+
+execution:
+  turns: 1
+  human_interventions: 0
