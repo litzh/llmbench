@@ -56,7 +56,7 @@ npm run bench -- compare runs/sample.json runs/another.json
 
 ## 新增内容与发布结果
 
-ID 使用小写字母、数字和中划线。主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
+ID 使用小写字母、数字和中划线。主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
 
 ### 单条提示词和多题评测
 
@@ -88,6 +88,33 @@ answer: "3"
 - 在 `benchmark.yaml` 的 `images` 中列出共享的 PNG 文件名 `file` 和图名 `title`。原图放在 `images/` 下。构建时按清单生成下载包，图片摘要计入题库版本。
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
+
+### 给作品补充用量与评价
+
+每次外部实验的结构化数据放在 [run.yaml](content/benchmarks/cast-infinity/runs/deepseek-dsh-high/run.yaml)。下面是魔金永的记录。`usage` 与 `execution` 都可省略，数值按整次实验填写。
+
+```yaml
+model: DeepSeek-V4.1-Flash-1214
+date: 2026-12-17
+tool: DeepSeek Harness 0.3.0-rc.3
+effort: high
+usage:
+  elapsed_seconds: 5458
+  input_tokens: 99240
+  cached_input_tokens: 61928064
+  output_tokens: 284925
+  total_tokens: 62312229
+  cost_usd:
+  note: 缓存命中量由总量减去未命中输入和输出推算。
+execution:
+  turns: 1
+  human_interventions: 0
+```
+
+- 有独立的缓存统计时，`input_tokens` 填未命中的输入，`cached_input_tokens` 填命中的输入。四个 Token 字段都填入时，构建会检查总量是否等于两类输入与输出之和。如果供应商只提供总量，可以只填 `total_tokens`。不确定的分项留空。
+- `elapsed_seconds` 以秒计，`cost_usd` 以美元计。省略或留空的数值不会显示，显式填 `0` 会显示零值。`note` 可用于说明统计口径或推算依据。
+- `turns` 记录交互轮数，`human_interventions` 记录人工干预次数。MRBench 等自动运行的评测从 `experiment.json` 计算用量，不接受手填统计。
+- [review.md](content/benchmarks/cast-infinity/runs/deepseek-dsh-high/review.md) 用于生成条件、试玩观察和详细评价。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
 
 ### 通过 Git 发布模型实验
 

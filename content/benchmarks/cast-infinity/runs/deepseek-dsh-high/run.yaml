@@ -6,8 +6,11 @@ effort: high
 usage:
   elapsed_seconds: 5458
   input_tokens: 99240
+  cached_input_tokens: 61928064
   output_tokens: 284925
   total_tokens: 62312229
+  cost_usd:
+  note: 缓存命中量由总量减去未命中输入和输出推算。
 
 execution:
   turns: 1

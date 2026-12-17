@@ -1,20 +1,30 @@
 import { useEffect, useState } from 'react'
-import { Code2, Columns2, Download, Expand, RotateCcw } from 'lucide-react'
+import { BookOpen, ChevronRight, Code2, Columns2, Download, Expand, RotateCcw } from 'lucide-react'
 import { Dialog, Tabs, Method, Sources } from './ui'
 import WorkPrompt from './WorkPrompt'
-import { download, runData, workSettings, type Benchmark, type Item, type Work } from '../lib/data'
+import Review from './Review'
+import { WorkDetails, WorkMetrics } from './RunDetails'
+import {
+  download,
+  runData,
+  workSettings,
+  type Benchmark,
+  type ExternalRun,
+  type Item,
+  type ReviewData,
+  type Work,
+} from '../lib/data'
 import type { Library } from '../lib/local'
 
-interface Entry {
+interface Entry extends ReviewData {
   id: string
   name: string
   tag: string
-  review: string
   html: string
   local: boolean
-  example?: boolean
-  reference?: boolean
+  run?: ExternalRun
 }
+type Panel = 'source' | 'preview' | 'review' | 'details'
 const sandboxPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; worker-src 'none'">`
 function Preview({ work }: { work: Entry }) {
   const [trusted, allow] = useState(!work.local)
@@ -49,24 +59,26 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
   const [pair, setPair] = useState([query.get('local') || query.get('run') || '', ''])
   const [blind, hide] = useState(false),
     [epoch, reset] = useState(0)
-  const [modal, show] = useState<{ entry: Entry; source: boolean } | null>(null)
+  const [modal, show] = useState<{ entry: Entry; panel: Panel } | null>(null)
   useEffect(() => {
     let active = true
     setWorks([])
     Promise.all(
-      b.runs.map(async (r) => {
-        const data = await runData<Work>(b, r.id)
-        return {
-          id: r.id,
-          name: r.name,
-          tag: r.reference ? '参考实现' : r.example ? '模拟' : workSettings(r) || '参评作品',
-          reference: r.reference,
-          example: r.example,
-          review: data.review,
-          html: data.results[q.id].html,
-          local: false,
-        }
-      }),
+      b.runs
+        .filter((r): r is ExternalRun => r.protocol === 'external')
+        .map(async (r) => {
+          const data = await runData<Work>(b, r.id)
+          return {
+            id: r.id,
+            name: r.name,
+            tag: r.reference ? '参考实现' : r.example ? '模拟' : '参评作品',
+            run: r,
+            review: data.review,
+            reviewTree: data.reviewTree,
+            html: data.results[q.id].html,
+            local: false,
+          }
+        }),
     )
       .then((list) => {
         if (active) setWorks(list)
@@ -123,68 +135,98 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
           {error && <p role="alert">{error}</p>}
           <div className={'two works' + (q.images ? ' illustrated' : '')}>
             {visible.map((entry, i) => (
-              <article className="panel work" key={entry.id}>
-                <div className="row">
-                  <h3>
-                    {view === 'compare' ? (
-                      <select
-                        aria-label={'作品 ' + (i + 1)}
-                        value={entry.id}
-                        onChange={(e) => {
-                          const next = focus.map((x) => x.id)
-                          if (next.includes(e.target.value)) next.reverse()
-                          else next[i] = e.target.value
-                          setPair(next)
-                        }}
+              <article className="panel work" key={entry.id} data-run={entry.id}>
+                <header className="workHead">
+                  <div className="row">
+                    <h3>
+                      {view === 'compare' ? (
+                        <select
+                          aria-label={'作品 ' + (i + 1)}
+                          value={entry.id}
+                          onChange={(e) => {
+                            const next = focus.map((x) => x.id)
+                            if (next.includes(e.target.value)) next.reverse()
+                            else next[i] = e.target.value
+                            setPair(next)
+                          }}
+                        >
+                          {entries.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {name(w)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        name(entry)
+                      )}
+                      <span
+                        className={
+                          'pill ' + (entry.run?.reference || entry.run?.example ? 'warm' : 'teal')
+                        }
                       >
-                        {entries.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {name(w)}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      name(entry)
-                    )}
-                    <span className={'pill ' + (entry.reference || entry.example ? 'warm' : 'teal')}>
-                      {blind && !entry.reference ? '作品' : entry.tag}
-                    </span>
-                  </h3>
-                  <button
-                    className="square ghost"
-                    aria-label="放大作品"
-                    onClick={() => show({ entry, source: false })}
-                  >
-                    <Expand />
-                  </button>
-                </div>
-                {entry.review && !blind && <p className="review">{entry.review}</p>}
+                        {blind && !entry.run?.reference ? '作品' : entry.tag}
+                      </span>
+                    </h3>
+                    <button
+                      className="square ghost"
+                      aria-label="放大作品"
+                      onClick={() => show({ entry, panel: 'preview' })}
+                    >
+                      <Expand />
+                    </button>
+                  </div>
+                  {!blind && entry.run && !entry.run.example && (
+                    <div className="workInfo">
+                      <div className="row">
+                        <small>{workSettings(entry.run) || entry.run.date}</small>
+                        <button className="text" onClick={() => show({ entry, panel: 'details' })}>
+                          运行详情
+                          <ChevronRight />
+                        </button>
+                      </div>
+                      <WorkMetrics run={entry.run} />
+                    </div>
+                  )}
+                  {!blind && entry.run?.reference && (
+                    <div className="referenceNote">
+                      <Review data={entry} />
+                    </div>
+                  )}
+                </header>
                 <Preview key={entry.id + epoch + q.id} work={entry} />
-                {entry.reference && <Sources b={b} />}
-                <div className="row">
-                  <button className="text" onClick={() => show({ entry, source: true })}>
-                    <Code2 />
-                    源码
-                  </button>
-                  <button
-                    className="text"
-                    onClick={() => download(entry.id + '.html', entry.html, 'text/html')}
-                  >
-                    <Download />
-                    下载
-                  </button>
-                  {view !== 'compare' && entries.length > 1 && (
+                <div className="workFoot">
+                  {entry.run?.reference && <Sources b={b} />}
+                  <div className="row">
+                    {entry.review && !blind && !entry.run?.reference && (
+                      <button className="text" onClick={() => show({ entry, panel: 'review' })}>
+                        <BookOpen />
+                        详细评价
+                      </button>
+                    )}
+                    <button className="text" onClick={() => show({ entry, panel: 'source' })}>
+                      <Code2 />
+                      源码
+                    </button>
                     <button
                       className="text"
-                      onClick={() => {
-                        setPair([entry.id, ''])
-                        setView('compare')
-                      }}
+                      onClick={() => download(entry.id + '.html', entry.html, 'text/html')}
                     >
-                      <Columns2 />
-                      对比
+                      <Download />
+                      下载
                     </button>
-                  )}
+                    {view !== 'compare' && entries.length > 1 && (
+                      <button
+                        className="text"
+                        onClick={() => {
+                          setPair([entry.id, ''])
+                          setView('compare')
+                        }}
+                      >
+                        <Columns2 />
+                        对比
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}
@@ -192,11 +234,25 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
           </div>
           {modal && (
             <Dialog
-              title={name(modal.entry) + (modal.entry.reference ? ' · 参考实现' : '')}
+              title={
+                modal.panel === 'details'
+                  ? '运行详情'
+                  : name(modal.entry) +
+                    (modal.entry.run?.reference
+                      ? ' · 参考实现'
+                      : modal.panel === 'review'
+                        ? ' · 详细评价'
+                        : '')
+              }
               close={() => show(null)}
-              kind={modal.source ? 'wide' : 'large preview'}
+              kind={
+                modal.panel === 'preview' ? 'large preview' : modal.panel === 'details' ? '' : 'wide'
+              }
             >
-              {modal.source ? <pre>{modal.entry.html}</pre> : <Preview work={modal.entry} />}
+              {modal.panel === 'source' && <pre>{modal.entry.html}</pre>}
+              {modal.panel === 'preview' && <Preview work={modal.entry} />}
+              {modal.panel === 'review' && <Review data={modal.entry} />}
+              {modal.panel === 'details' && modal.entry.run && <WorkDetails run={modal.entry.run} />}
             </Dialog>
           )}
         </>

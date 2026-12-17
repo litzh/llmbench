@@ -1,3 +1,7 @@
+import type { Execution, RecordedUsage } from '../../../packages/cli/run.ts'
+import type { usage } from '../../../packages/engine/score.ts'
+import type { HastNode } from 'satteri'
+
 export type Protocol = 'external' | 'strict' | 'checkpoint'
 export interface Suite {
   id: string
@@ -5,7 +9,7 @@ export interface Suite {
   hash: string
   ids: string[]
 }
-export interface Run {
+interface RunBase {
   config?: import('../../../packages/engine/types.ts').Options
   local?: ScoredRun
   ids?: string[]
@@ -18,17 +22,25 @@ export interface Run {
   tool?: string
   effort?: string
   suite: string
-  protocol: Protocol
   timeout_seconds?: number
   total?: number
   correct?: number
   valid?: number
-  usage?: {
-    requests: number
-    total_tokens: number | null
-    unmetered_requests: number
-    elapsed_seconds: number
-  }
+}
+export type ExternalRun = RunBase & {
+  protocol: 'external'
+  usage?: RecordedUsage
+  execution?: Execution
+}
+export type Run =
+  | ExternalRun
+  | (RunBase & {
+      protocol: 'strict' | 'checkpoint'
+      usage?: ReturnType<typeof usage>
+    })
+export interface ReviewData {
+  review?: string
+  reviewTree?: HastNode
 }
 export interface Benchmark {
   id: string
@@ -75,7 +87,7 @@ export interface Answer {
   recovered?: boolean
   checkpoints?: { answer: string | null; elapsed_seconds: number; correct?: boolean; valid?: boolean }[]
 }
-export interface ScoredRun {
+export interface ScoredRun extends ReviewData {
   results: Record<string, Answer>
   checkpoint?: {
     budget_curve: { seconds: number; correct: number; accuracy: number }[]
@@ -83,9 +95,8 @@ export interface ScoredRun {
     first_answer_seconds: number | null
   }
 }
-export interface Work {
+export interface Work extends ReviewData {
   results: Record<string, { html: string }>
-  review: string
 }
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 export const benchUrl = (id: string) => base + 'benchmarks/' + id + '/'

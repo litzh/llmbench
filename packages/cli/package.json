@@ -7,6 +7,7 @@
     "@llmbench/engine": "*",
     "@llmbench/generator": "*",
     "fflate": "0.8.2",
+    "satteri": "0.11.7",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   }

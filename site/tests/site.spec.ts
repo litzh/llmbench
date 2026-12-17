@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
+import { markdownToHast } from 'satteri'
+import type { Catalog, ExternalRun } from '../src/lib/data'
 const errors: string[] = []
 test.beforeEach(async ({ page }) => {
   errors.length = 0
@@ -77,8 +79,8 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
   const download = page.waitForEvent('download')
   await page.getByText('下载全部图片').click()
   expect((await download).suggestedFilename()).toBe('cast-infinity-images.zip')
-  const submission = page.locator('.work').filter({ hasText: 'dsh · high' }).first()
-  const reference = page.locator('.work').filter({ hasText: 'ChatGPT' }).first()
+  const submission = page.locator('[data-run="deepseek-dsh-high"]')
+  const reference = page.locator('[data-run="reference-chatgpt"]')
   await expect(submission).toContainText('DeepSeek')
   await expect(reference).toContainText('参考实现')
   await expect(reference).toContainText('未使用本题提示词')
@@ -99,10 +101,71 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
   )
   await page.getByRole('navigation').getByText('模型').click()
   const results = page.locator('.modelrow[href*="/cast-infinity/"]')
-  await expect(results.filter({ hasText: 'DeepSeek · dsh · high' }).first()).toBeVisible()
-  await expect(results.filter({ hasText: 'ChatGPT' })).toHaveCount(0)
+  await expect(results.and(page.locator('[href$="?run=deepseek-dsh-high"]'))).toBeVisible()
+  await expect(results.and(page.locator('[href$="?run=reference-chatgpt"]'))).toHaveCount(0)
 })
 
+test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐藏数据', async ({ page }) => {
+  const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
+  const run = catalog.benchmarks
+    .find((b) => b.id === 'cast-infinity')!
+    .runs.find((r): r is ExternalRun => r.protocol === 'external' && r.id === 'deepseek-dsh-high')!
+  const review =
+    '## 试玩要点\n\n- **层色**\n\n<script>throw Error()</script>\n\n[危险链接](javascript:alert)'
+  await page.route('**/data/cast-infinity/runs/deepseek-dsh-high.json', (route) =>
+    route.fulfill({
+      json: {
+        results: { default: { html: '<p>样例</p>' } },
+        review,
+        reviewTree: markdownToHast(review),
+      },
+    }),
+  )
+  await start(page, 'benchmarks/cast-infinity/?run=deepseek-dsh-high')
+  const work = page.locator('[data-run="deepseek-dsh-high"]')
+  await expect(work).toContainText(run.name)
+  if (run.tool) await expect(work).toContainText(run.tool)
+  if (run.effort) await expect(work).toContainText(run.effort)
+  const metrics = work.locator('.workMetrics')
+  const u = run.usage
+  if (u?.total_tokens != null)
+    await expect(metrics).toContainText(u.total_tokens.toLocaleString('zh-CN') + ' Token')
+  if (u?.cached_input_tokens != null && u.total_tokens != null)
+    await expect(metrics).toContainText('含缓存')
+  if (run.execution?.turns != null)
+    await expect(metrics).toContainText(run.execution.turns.toLocaleString('zh-CN') + ' 轮')
+  if (u?.cost_usd == null) await expect(metrics).not.toContainText('$')
+  else await expect(metrics).toContainText('$')
+  await work.getByText('运行详情').click()
+  const dialog = page.getByRole('dialog')
+  for (const [field, value] of [
+    [u?.cached_input_tokens == null ? '输入 Token' : '未命中输入 Token', u?.input_tokens],
+    ['缓存命中 Token', u?.cached_input_tokens],
+    ['输出 Token', u?.output_tokens],
+    [u?.cached_input_tokens == null ? '总 Token' : '总 Token（含缓存）', u?.total_tokens],
+    ['人工干预次数', run.execution?.human_interventions],
+  ] as const) {
+    const label = dialog.getByText(field, { exact: true })
+    if (value == null) await expect(label).toHaveCount(0)
+    else
+      await expect(label.locator('xpath=following-sibling::dd[1]')).toHaveText(
+        value.toLocaleString('zh-CN'),
+      )
+  }
+  if (u?.cost_usd == null) await expect(dialog).not.toContainText('费用')
+  if (u?.note) await expect(dialog).toContainText(u.note)
+  await page.keyboard.press('Escape')
+  await work.getByText('详细评价').click()
+  await expect(dialog.locator('.reviewBody h2').last()).toHaveText('试玩要点')
+  await expect(dialog.locator('li strong').first()).toHaveText('层色')
+  await expect(dialog.locator('script, a')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByText('隐藏名称').click()
+  await expect(page.locator('.works')).not.toContainText('DeepSeek')
+  await expect(page.locator('.workMetrics')).toHaveCount(0)
+  await expect(page.getByText('运行详情')).toHaveCount(0)
+  await expect(page.getByText('详细评价')).toHaveCount(0)
+})
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'

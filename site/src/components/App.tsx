@@ -190,7 +190,8 @@ function Models({ list }: { list: Benchmark[] }) {
           <a className="modelrow" key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
             <Badge name={r.name} />
             <div>
-              <b>{[r.name, workSettings(r)].filter(Boolean).join(' · ')}</b>
+              <b>{r.name}</b>
+              {workSettings(r) && <small className="sub">{workSettings(r)}</small>}
               <small className="sub">
                 {b.title} · {r.date}
               </small>

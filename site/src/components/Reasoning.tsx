@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, ChevronRight, Clock3 } from 'lucide-react'
 import {
   benchUrl,
-  fmt,
   label,
   pct,
   protocolName,
@@ -16,6 +15,8 @@ import {
 import { complete, type Library } from '../lib/local'
 import { bucket, bucketNames, type Column } from '../lib/compare'
 import { Badge, Dialog, Method, Tabs } from './ui'
+import Review from './Review'
+import { UsageRows } from './RunDetails'
 import Cases from './Cases'
 import type { Start } from './Experiments'
 
@@ -38,6 +39,7 @@ const runTitle = (r: Run) =>
   r.id.slice(0, 6)
 function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number }) {
   const { run, data } = col
+  const usage = run.protocol === 'external' ? undefined : run.usage
   const [open, set] = useState(false)
   const rows = ids.map((id) => data.results[id])
   const correct = rows.filter((r) => r.correct).length,
@@ -81,7 +83,7 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
       </div>
       <small>
         {api} 次接口错误 · {n - valid - api} 次其他无效回答{' '}
-        {run.usage && n === run.total && ' · ' + run.usage.requests + ' 次请求'}
+        {usage && n === run.total && ' · ' + usage.requests + ' 次请求'}
       </small>
       {open && (
         <Dialog title={run.name} close={() => set(false)}>
@@ -105,19 +107,17 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
             <dd>
               {run.correct} / {run.total}
             </dd>
-            {run.usage && (
+            {usage && (
               <>
-                <dt>总耗时</dt>
-                <dd>{sec(run.usage.elapsed_seconds)}</dd>
                 <dt>请求数</dt>
-                <dd>{run.usage.requests}</dd>
-                <dt>已计量 Token</dt>
-                <dd>{run.usage.total_tokens == null ? '—' : fmt(run.usage.total_tokens)}</dd>
+                <dd>{usage.requests}</dd>
                 <dt>未计量请求</dt>
-                <dd>{run.usage.unmetered_requests}</dd>
+                <dd>{usage.unmetered_requests}</dd>
+                <UsageRows run={run} />
               </>
             )}
           </dl>
+          <Review data={data} />
         </Dialog>
       )}
     </section>

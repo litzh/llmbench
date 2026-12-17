@@ -14,7 +14,9 @@ import {
 import { resolve, join, dirname } from 'node:path'
 import { parse } from 'yaml'
 import { zipSync } from 'fflate'
+import { markdownToHast } from 'satteri'
 import { z } from 'zod'
+import { parseRun } from './run.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -48,6 +50,20 @@ const children = (path: string) =>
     : []
 const desc = z.string().trim().min(1)
 const model = z.strictObject({ name: desc, example: z.boolean().default(false) })
+function modelRegistry() {
+  const folder = join(content, 'models')
+  const models = new Map<string, z.infer<typeof model> & { id: string }>()
+  for (const file of children(folder).filter((file) => file.endsWith('.yaml'))) {
+    const id = slug.parse(file.slice(0, -5))
+    const entry = { id, ...model.parse(yaml(join(folder, file))) }
+    // Runs can quote the full versioned name. Only registered IDs become file identifiers.
+    for (const key of new Set([id, entry.name])) {
+      ensure(!models.has(key), '模型 ID 或名称重复 ' + key)
+      models.set(key, entry)
+    }
+  }
+  return models
+}
 const config = z.strictObject({
   id: slug,
   title: desc,
@@ -199,7 +215,7 @@ export function metadata(r: Experiment, bank: Bank) {
     config: r.config,
   }
 }
-async function compile(id: string, staging: string) {
+async function compile(id: string, staging: string, models: ReturnType<typeof modelRegistry>) {
   const folder = join(content, 'benchmarks', slug.parse(id)),
     out = join(staging, id)
   const spec = config.parse(yaml(join(folder, 'benchmark.yaml')))
@@ -240,24 +256,16 @@ async function compile(id: string, staging: string) {
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', slug.parse(key))
-    const info = z
-      .strictObject({
-        model: slug,
-        date: z.iso.date(),
-        example: z.boolean().default(false),
-        reference: z.boolean().optional(),
-        tool: desc.optional(),
-        effort: desc.optional(),
-        dataset_hash: digest.optional(),
-      })
-      .parse(yaml(join(path, 'run.yaml')))
-    const m = model.parse(yaml(join(content, 'models', info.model + '.yaml')))
+    const info = parseRun(yaml(join(path, 'run.yaml')), spec.scoring === 'manual')
+    const m = models.get(info.model)
+    ensure(m, '请在 content/models 中注册模型 ' + info.model + '（' + id + '/' + key + '）')
     ensure(
       info.example === m.example && (!info.dataset_hash || info.dataset_hash === hash),
       '模型示例标记或题库摘要不符',
     )
-    const meta = { ...info, id: key, name: m.name }
+    const meta = { ...info, id: key, model: m.id, name: m.name }
     const review = existsText(join(path, 'review.md'))
+    const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
     if (spec.scoring === 'manual') {
       ensure(!info.reference || (!info.example && review), '请为参考实现单独说明生成条件')
@@ -270,13 +278,12 @@ async function compile(id: string, staging: string) {
         ensure(html.trim() && Buffer.byteLength(html) <= 3145728, '作品应为 3 MiB 以内的 HTML')
         results[q.id] = { html }
       }
-      write(dest, { results, review })
+      write(dest, { results, review, reviewTree })
       runs.push({ ...meta, suite: 'all', protocol: 'external' })
     } else {
-      ensure(!info.reference && !info.tool && !info.effort, '推理评测的运行配置由实验文件提供')
       const r = await verify(read(join(path, 'experiment.json')), { id, hash, suites }, true)
       ensure(r.suiteHash === suites.find((s) => s.id === r.suite)?.hash, '公开实验必须完成整个题组')
-      write(dest, { ...score(bank, r), review })
+      write(dest, { ...score(bank, r), review, reviewTree })
       runs.push({ ...meta, ...metadata(r, bank) })
     }
   }
@@ -314,7 +321,9 @@ export async function build() {
     next = join(tmp, 'data')
   try {
     const benchmarks = []
-    for (const name of children(join(content, 'benchmarks'))) benchmarks.push(await compile(name, next))
+    const models = modelRegistry()
+    for (const name of children(join(content, 'benchmarks')))
+      benchmarks.push(await compile(name, next, models))
     ensure(benchmarks.length, '没有评测')
     benchmarks.sort((a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'))
     const catalog = { version: 2, scorer: ENGINE, benchmarks }
