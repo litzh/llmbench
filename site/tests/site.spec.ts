@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { markdownToHast } from 'satteri'
-import type { Catalog, ExternalRun } from '../src/lib/data'
+import type { Catalog, ExternalRun, Work } from '../src/lib/data'
 const errors: string[] = []
 test.beforeEach(async ({ page }) => {
   errors.length = 0
@@ -70,7 +70,10 @@ async function captureClipboard(page: Page) {
   return () => page.locator('body').getAttribute('data-copied')
 }
 
-test('魔金永只复制题面，区分参评与参考作品，两个沙箱均可操作', async ({ page }) => {
+const deepseekId = 'deepseek-v4.1-flash-1214-high-dsh'
+const kimiId = 'kimi-k3.1-pro-high-kimi-code'
+
+test('魔金永只复制题面，区分参评与参考作品，沙箱可操作', async ({ page }) => {
   await start(page, 'benchmarks/cast-infinity/')
   const clipboard = await captureClipboard(page)
   await page.getByRole('button', { name: '复制提示词' }).click()
@@ -84,7 +87,7 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
   const download = page.waitForEvent('download')
   await page.getByText('下载全部图片').click()
   expect((await download).suggestedFilename()).toBe('cast-infinity-images.zip')
-  const submission = page.locator('[data-run="deepseek-dsh-high"]')
+  const submission = page.locator(`[data-run="${deepseekId}"]`)
   const reference = page.locator('[data-run="reference-chatgpt"]')
   await expect(submission).toContainText('DeepSeek')
   await expect(reference).toContainText('参考实现')
@@ -106,14 +109,32 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
   )
   await page.getByRole('navigation').getByText('模型').click()
   const results = page.locator('.modelrow[href*="/cast-infinity/"]')
-  await expect(results.and(page.locator('[href$="?run=deepseek-dsh-high"]'))).toBeVisible()
+  await expect(results.and(page.locator(`[href$="?run=${deepseekId}"]`))).toBeVisible()
+  await expect(results.and(page.locator(`[href$="?run=${kimiId}"]`))).toContainText('Kimi-K3.1-Pro')
   await expect(results.and(page.locator('[href$="?run=reference-chatgpt"]'))).toHaveCount(0)
+})
+
+test('带版本号的 Kimi 作品可直接定位，评价和单条附加提示词分开查看', async ({ page }) => {
+  const data: Work = JSON.parse(readFileSync(`dist/data/cast-infinity/runs/${kimiId}.json`, 'utf8'))
+  const prompt = data.additional_prompts![0]
+  await start(page, `benchmarks/cast-infinity/?run=${kimiId}`)
+  const work = page.locator('.work').first()
+  await expect(work).toHaveAttribute('data-run', kimiId)
+  await expect(work).toContainText('Kimi-K3.1-Pro')
+  const dialog = page.getByRole('dialog')
+  await work.getByText('详细评价').click()
+  await expect(dialog.locator('.reviewBody h2').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await work.getByText('附加提示词（1）').click()
+  await expect(dialog.locator('h3')).toHaveText(prompt.title || '第 1 条')
+  await dialog.getByText('查看原文').click()
+  expect(await dialog.locator('.reviewBody').textContent()).toBe(prompt.text)
 })
 
 test('逐条查看和复制附加提示词，长文可滚动，保留原题和盲测行为', async ({ page }) => {
   const first = '请检查 **第 3 层**。\n\n<script>throw Error()</script>\n\n[链接](javascript:alert)'
   const second = '## 逆向验证\n\n' + '- 记录每一步的旋转方向和层移。\n'.repeat(80)
-  await page.route('**/data/cast-infinity/runs/deepseek-dsh-high.json', (route) =>
+  await page.route(`**/data/cast-infinity/runs/${deepseekId}.json`, (route) =>
     route.fulfill({
       json: {
         results: { default: { html: '<p>样例</p>' } },
@@ -126,9 +147,9 @@ test('逐条查看和复制附加提示词，长文可滚动，保留原题和�
     }),
   )
   await page.setViewportSize({ width: 360, height: 740 })
-  await start(page, 'benchmarks/cast-infinity/?run=deepseek-dsh-high')
+  await start(page, `benchmarks/cast-infinity/?run=${deepseekId}`)
   const clipboard = await captureClipboard(page)
-  const work = page.locator('[data-run="deepseek-dsh-high"]')
+  const work = page.locator(`[data-run="${deepseekId}"]`)
   const open = work.getByRole('button', { name: '附加提示词（2）' })
   await open.click()
   const dialog = page.getByRole('dialog', { name: /附加提示词/ })
@@ -161,10 +182,10 @@ test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐�
   const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
   const run = catalog.benchmarks
     .find((b) => b.id === 'cast-infinity')!
-    .runs.find((r): r is ExternalRun => r.protocol === 'external' && r.id === 'deepseek-dsh-high')!
+    .runs.find((r): r is ExternalRun => r.protocol === 'external' && r.id === deepseekId)!
   const review =
     '## 试玩要点\n\n- **层色**\n\n<script>throw Error()</script>\n\n[危险链接](javascript:alert)'
-  await page.route('**/data/cast-infinity/runs/deepseek-dsh-high.json', (route) =>
+  await page.route(`**/data/cast-infinity/runs/${deepseekId}.json`, (route) =>
     route.fulfill({
       json: {
         results: { default: { html: '<p>样例</p>' } },
@@ -173,8 +194,8 @@ test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐�
       },
     }),
   )
-  await start(page, 'benchmarks/cast-infinity/?run=deepseek-dsh-high')
-  const work = page.locator('[data-run="deepseek-dsh-high"]')
+  await start(page, `benchmarks/cast-infinity/?run=${deepseekId}`)
+  const work = page.locator(`[data-run="${deepseekId}"]`)
   await expect(work.getByRole('button', { name: /附加提示词/ })).toHaveCount(0)
   await expect(work).toContainText(run.name)
   if (run.tool) await expect(work).toContainText(run.tool)

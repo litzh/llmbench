@@ -56,7 +56,9 @@ npm run bench -- compare runs/sample.json runs/another.json
 
 ## 新增内容与发布结果
 
-ID 使用小写字母、数字和中划线。主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
+ID 使用小写字母、数字和中划线。只有实验目录名（实验 ID）还允许用点分隔字母或数字，例如 `kimi-k3.1-pro-high-kimi-code`。网站和 CLI 的 `publish-run --id` 都会保留版本号中的点。
+
+主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
 
 ### 单条提示词和多题评测
 
@@ -91,7 +93,7 @@ answer: "3"
 
 ### 给作品补充用量与评价
 
-每次外部实验的结构化数据放在 [run.yaml](content/benchmarks/cast-infinity/runs/deepseek-dsh-high/run.yaml)。下面是魔金永的记录。`usage` 与 `execution` 都可省略，数值按整次实验填写。
+每次外部实验的结构化数据放在 [run.yaml](content/benchmarks/cast-infinity/runs/deepseek-v4.1-flash-1214-high-dsh/run.yaml)。下面是魔金永的记录。`usage` 与 `execution` 都可省略，数值按整次实验填写。
 
 ```yaml
 model: DeepSeek-V4.1-Flash-1214
@@ -114,7 +116,7 @@ execution:
 - 有独立的缓存统计时，`input_tokens` 填未命中的输入，`cached_input_tokens` 填命中的输入。四个 Token 字段都填入时，构建会检查总量是否等于两类输入与输出之和。如果供应商只提供总量，可以只填 `total_tokens`。不确定的分项留空。
 - `elapsed_seconds` 以秒计，`cost_usd` 以美元计。省略或留空的数值不会显示，显式填 `0` 会显示零值。`note` 可用于说明统计口径或推算依据。
 - `turns` 记录交互轮数，`human_interventions` 记录人工干预次数。MRBench 等自动运行的评测从 `experiment.json` 计算用量，不接受手填统计。
-- [review.md](content/benchmarks/cast-infinity/runs/deepseek-dsh-high/review.md) 用于生成条件、试玩观察和详细评价。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
+- [review.md](content/benchmarks/cast-infinity/runs/deepseek-v4.1-flash-1214-high-dsh/review.md) 用于生成条件、试玩观察和详细评价。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
 
 ### 记录附加提示词
 

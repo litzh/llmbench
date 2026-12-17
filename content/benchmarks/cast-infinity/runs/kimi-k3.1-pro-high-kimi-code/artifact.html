@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>魔金永 · Cast Infinity</title>
+<style>
+:root{--bg:#090d12;--panel:#111820;--panel2:#151f29;--line:#263442;--text:#e8eef3;--muted:#8d9ba8;--cyan:#70d6d0;--gold:#e4b96f;--red:#ff8a78;--green:#8bd8a2}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}button{font:inherit;color:inherit}button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#app{height:100%;display:grid;grid-template-rows:64px minmax(0,1fr)}header{display:flex;align-items:center;gap:18px;padding:0 24px;border-bottom:1px solid var(--line);background:#0d131a;z-index:5}.brand{display:flex;align-items:baseline;gap:12px;white-space:nowrap}.brand h1{font-size:21px;letter-spacing:3px;margin:0;font-weight:650}.brand span{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}.header-status{margin-left:auto;display:flex;align-items:center;gap:16px;color:var(--muted);font-size:12px}.pill{border:1px solid var(--line);border-radius:999px;padding:4px 11px;background:#111922}.pill b{color:var(--text);font-variant-numeric:tabular-nums}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 354px}#stage{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#1b2a35 0,#0c131a 58%,#080c10 100%)}#gl{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#gl:active{cursor:grabbing}.stage-tools{position:absolute;left:18px;top:16px;display:flex;gap:7px;flex-wrap:wrap}.tool,.small-btn{border:1px solid #344453;background:#111a23cc;backdrop-filter:blur(8px);border-radius:7px;padding:6px 11px;cursor:pointer;color:#bdc9d2;font-size:12px}.tool:hover,.small-btn:hover{border-color:#607586;color:white}.tool.active{color:var(--cyan);border-color:#4e8988;background:#153032cc}.stage-caption{position:absolute;left:20px;bottom:18px;color:#6f808e;font-size:11px;pointer-events:none;line-height:1.8}.stage-caption b{color:#a8b5bf;font-weight:500}.selection-legend{position:absolute;right:18px;bottom:18px;display:flex;gap:13px;font-size:11px;color:#8c9aa6;pointer-events:none}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}.dot.a{background:#8ed8d2}.dot.b{background:#e4b96f}.dot.pin{background:#d17d56}
+#ringLabelA,#ringLabelB{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-size:11px;letter-spacing:1px;padding:3px 8px;border-radius:10px;background:#081017a8;border:1px solid #52616b66;transition:opacity .2s}#ringLabelA{color:#9ee6df}#ringLabelB{color:#f0ca8b}
+#toast{position:absolute;left:50%;bottom:56px;transform:translate(-50%,12px);max-width:min(540px,85%);padding:10px 16px;border:1px solid #41505c;border-radius:9px;background:#101920ed;box-shadow:0 8px 30px #0007;color:#dbe5eb;opacity:0;transition:.22s;pointer-events:none;text-align:center;font-size:13px;z-index:4}#toast.show{opacity:1;transform:translate(-50%,0)}#toast.error{border-color:#9e574c;color:#ffc0b5}#toast.success{border-color:#477e5a;color:#b5edc3}
+aside{min-height:0;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:17px 17px 28px;scrollbar-width:thin;scrollbar-color:#344450 transparent}.panel{padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.panel:last-child{border:0}.panel-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px;font-size:12px;color:#9fadb8;font-weight:600;letter-spacing:1px}.ring-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ring-tab{border:1px solid var(--line);border-radius:8px;background:#0e151c;text-align:left;padding:10px 11px;cursor:pointer}.ring-tab strong{display:block;font-size:14px}.ring-tab small{color:var(--muted);font-size:10px}.ring-tab.active[data-ring="A"]{border-color:#4f918e;background:#15302f}.ring-tab.active[data-ring="B"]{border-color:#9d7d48;background:#302719}.state-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.state-cell{background:#0d141b;border:1px solid #202d38;border-radius:7px;padding:8px 10px}.state-cell span{display:block;color:#728391;font-size:10px}.state-cell b{font-size:13px;font-weight:550;font-variant-numeric:tabular-nums}.layer-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}.layer-strip i{font-style:normal;text-align:center;padding:4px 0;border-radius:4px;background:#1d2934;color:#8394a2;font-size:10px;border:1px solid #2b3945}.layer-strip i.pin{background:#5b3525;color:#ffc39f;border-color:#a76643}.layer-strip i.out{opacity:.35}.strip-caption{display:flex;justify-content:space-between;color:#657684;font-size:9px;margin-top:3px}
+.move-pad{display:grid;grid-template-columns:1fr 1fr;gap:8px}.move-btn{min-height:43px;border:1px solid #30404d;border-radius:8px;background:linear-gradient(#1b2833,#151f28);cursor:pointer;padding:7px 5px;transition:.12s}.move-btn:hover{border-color:#69808f;background:#21313d}.move-btn:active{transform:translateY(1px)}.move-btn b{display:block;font-size:16px;line-height:1.1;font-weight:500}.move-btn small{font-size:10px;color:#8c9aa5}.move-btn.hint{animation:hintPulse 1s infinite;border-color:var(--cyan)}@keyframes hintPulse{50%{box-shadow:0 0 0 4px #70d6d022}}.dual-moves{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}.dual-moves button{font-size:10px;padding:7px 2px;border:1px solid #2c3b47;border-radius:6px;background:#111a22;color:#9aabb7;cursor:pointer}.dual-moves button:hover{color:white;border-color:#607685}.action-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.action-btn{border:1px solid #30404d;border-radius:7px;background:#18232d;padding:8px 2px;font-size:11px;cursor:pointer}.action-btn:hover{background:#223440}.action-btn.primary{background:#1d4545;border-color:#4b8582;color:#c8fffa}.action-btn:disabled,.move-btn:disabled{opacity:.4;cursor:wait}.progress-track{height:5px;background:#202c36;border-radius:5px;overflow:hidden;margin:8px 0 10px}.progress-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--gold));transition:width .3s}.goal-text{font-size:12px;color:#9caab5}.goal-text b{color:var(--text)}#assembleBtn{display:none;width:100%;margin-top:9px}#assembleBtn.show{display:block}
+details{color:#9aaab6;font-size:12px}summary{cursor:pointer;color:#c2cdd4;font-weight:600;outline:none}details p{margin:9px 0}details ol{padding-left:19px;margin:8px 0}details li{margin:5px 0}.formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#d5ba88;background:#0c1319;border-radius:5px;padding:2px 5px}.mini-table{border-collapse:collapse;width:100%;margin:9px 0;font-size:10px}.mini-table th,.mini-table td{border:1px solid #2b3945;padding:4px;text-align:center}.mini-table th{color:#b6c3cc;background:#17222b}.key{display:inline-block;border:1px solid #3b4a56;border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#c7d2da;background:#172129;font-size:10px}.principle-btn{width:100%;margin-top:10px}
+#modal{border:1px solid #3a4a56;border-radius:14px;background:#111920;color:var(--text);width:min(760px,92vw);max-height:88vh;padding:0;box-shadow:0 25px 90px #000b}#modal::backdrop{background:#020609c9;backdrop-filter:blur(4px)}.modal-head{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:18px;margin:0}.modal-head button{margin-left:auto;border:0;background:none;color:#a9b6bf;font-size:22px;cursor:pointer}.modal-body{padding:18px 22px 26px;overflow:auto;max-height:calc(88vh - 66px);color:#aab8c2;font-size:13px}.modal-body h3{color:#e1e8ed;font-size:14px;margin:20px 0 8px}.modal-body h3:first-child{margin-top:0}.modal-body p{margin:8px 0}.modal-body .mini-table{font-size:11px}.modal-body strong{color:#dce6ec}.note{border-left:3px solid #597e7d;background:#142224;padding:9px 12px;margin:12px 0;color:#b9cecd}
+.shake{animation:shake .24s}@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media(max-width:850px){html,body{overflow:auto}#app{height:auto;min-height:100%;grid-template-rows:56px auto}header{padding:0 14px}.brand h1{font-size:17px}.brand span{display:none}.header-status{gap:7px}.header-status .pill:first-child{display:none}main{grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}.stage-caption{display:none}.selection-legend{bottom:10px}.stage-tools{top:10px;left:10px}#toast{bottom:36px}.panel{max-width:600px;margin-left:auto;margin-right:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand"><h1>魔金永</h1><span>Cast Infinity · mechanical study</span></div>
+  <div class="header-status"><span class="pill">状态 <b id="headerState">尚未分离</b></span><span class="pill">操作 <b id="moveCount">0</b></span></div>
+</header>
+<main>
+<section id="stage">
+  <canvas id="gl" aria-label="可拖动旋转视角的三维魔金永"></canvas>
+  <div class="stage-tools">
+    <button class="tool active" data-view="iso">立体</button><button class="tool" data-view="front">正面</button><button class="tool" data-view="side">侧面</button>
+    <button class="tool" id="shellBtn">外壳半透明</button><button class="tool" id="principleTop">机械原理</button>
+  </div>
+  <div id="ringLabelA">A · 左环</div><div id="ringLabelB">B · 右环</div>
+  <div id="toast"></div>
+  <div class="stage-caption"><b>拖动</b> 旋转视角　<b>滚轮</b> 缩放　<b>点击圆环</b> 选择<br>选中环后：← → 旋转，↑ ↓ 推拉；Shift + ↑ ↓ 双环同动</div>
+  <div class="selection-legend"><span><i class="dot a"></i>A 环</span><span><i class="dot b"></i>B 环</span><span><i class="dot pin"></i>固定凸起</span></div>
+</section>
+<aside>
+  <section class="panel">
+    <h2 class="panel-title">选择内环 <span id="selectedHint">当前：A</span></h2>
+    <div class="ring-tabs"><button class="ring-tab active" data-ring="A"><strong>A · 左内环</strong><small>目标：从背面脱出</small></button><button class="ring-tab" data-ring="B"><strong>B · 右内环</strong><small>目标：从正面脱出</small></button></div>
+    <div class="state-grid"><div class="state-cell"><span>顺时针转角</span><b id="rotState">0° · 初始方位</b></div><div class="state-cell"><span>轴向层移</span><b id="shiftState">0 层</b></div></div>
+    <div class="layer-strip" id="layerStrip"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div><div class="strip-caption"><span>背面 · 第 1 层</span><span>第 5 层 · 正面</span></div>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">单环运动 <span>每次严格 60° / 1 层</span></h2>
+    <div class="move-pad">
+      <button class="move-btn" id="rotMinus"><b>↺</b><small>逆时针 60°</small></button><button class="move-btn" id="rotPlus"><b>↻</b><small>顺时针 60°</small></button>
+      <button class="move-btn" id="slideBack"><b>⇤</b><small>向背面推入 1 层</small></button><button class="move-btn" id="slideFront"><b>⇥</b><small>向正面拉出 1 层</small></button>
+    </div>
+    <div class="dual-moves"><button data-dual="-1,-1">双环 ← 背</button><button data-dual="1,1">双环 → 正</button><button data-dual="-1,1">A 背 / B 正</button><button data-dual="1,-1">A 正 / B 背</button></div>
+  </section>
+  <section class="panel">
+    <div class="action-row"><button class="action-btn primary" id="hintBtn">提示</button><button class="action-btn" id="undoBtn">撤销</button><button class="action-btn" id="solveBtn">演示</button><button class="action-btn" id="resetBtn">重置</button></div>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">分离进度 <span id="goalPercent">0%</span></h2><div class="progress-track"><i id="goalBar"></i></div>
+    <div class="goal-text" id="goalText"><b>A</b> 仍在壳内 · <b>B</b> 仍在壳内</div>
+    <button class="action-btn primary" id="assembleBtn">演示逆向装回</button>
+  </section>
+  <section class="panel"><details open><summary>玩法与读图</summary><p>点击圆环或上方标签选环。月牙缺口和圆弧槽都是真实几何；运动若被挡，会指出干涉发生在哪个零件、哪一层。</p><p><span class="key">A</span> / <span class="key">B</span> 选环，<span class="key">←</span> <span class="key">→</span> 旋转，<span class="key">↓</span> 向背、<span class="key">↑</span> 向正。按 <span class="key">Shift</span> 同时推拉双环。</p><p>侧面视角适合观察五层错位。演示与提示使用同一套碰撞规则实时搜索，不播放预设答案。</p></details></section>
+  <section class="panel"><details><summary>机械原理速览</summary><p>圆心距 <span class="formula">√3R</span> 使两外圆交点相对各自圆心为 <span class="formula">±30°</span>，所以中央透镜形重叠区恰好占一个 60° 方位。</p><p>旋转时，固定凸起必须始终落在缺口或弧槽中；两环则必须在所有重叠层上互补。推拉改变局部层号，也改变哪段槽能通过凸起。</p><button class="small-btn principle-btn" id="principleSide">查看完整推导与层表</button></details></section>
+</aside>
+</main>
+</div>
+<dialog id="modal"><div class="modal-head"><h2>机械原理：一把五层轴向的“角度锁”</h2><button id="closeModal" aria-label="关闭">×</button></div><div class="modal-body">
+<h3>1. 为什么缺口正好是 60°</h3><p>取外半径 <span class="formula">R=1</span>，圆心距 <span class="formula">d=√3</span>。两外圆交点满足 <span class="formula">x=d/2</span>、<span class="formula">y=±1/2</span>，故交点相对圆心的方位是 <span class="formula">±30°</span>。中央透镜重叠区在径向上从 <span class="formula">d−R=(√3−1)R</span> 延伸到 <span class="formula">R</span>。把这个透镜绕本环圆心复制到六个方位，就得到月牙缺口。</p><p>弧槽挖去同一径向区间 <span class="formula">[(√3−1)R,R]</span>，所以凸起能沿槽转过相邻方位；没有开槽的层则形成实体门闩。</p>
+<p>坐标约定：A 环的 0 方位朝右，B 环的 0 方位朝左；B 环网格装配时带有 <span class="formula">180°</span> 初始旋转。两者的 1 方位因此分别朝右下和左上。两环转角均从正面看去以顺时针为正。</p><h3>2. 五层把“能转”与“能推拉”耦合起来</h3><p>本模型把层厚记为 <span class="formula">h</span>，壳体占逻辑高度 <span class="formula">0…5h</span>。内环层移 <span class="formula">s</span> 后，世界高度 <span class="formula">z</span> 处看到的是本环第 <span class="formula">⌊z/h−s⌋+1</span> 层。于是同一个固定凸起，在推拉前后会落到内环的不同局部层。</p><p>旋转不是只检查终点：本程序检查整个 60° 扫掠过程。即使两个端点都有缺口，中间缺少弧槽仍会被凸起挡住。推拉也检查运动中途的层界，而非把环瞬移到终点。</p><p>干涉计算与网格共用径向轮廓函数：在每个方位比较实体外半径和月牙内圆弧，而不是仅凭“该角度有缺口”判断整片区域可通行。两环重叠区则分别计算世界点到 A、B 圆心的距离。</p>
+<h3>3. 三类实体，三类干涉</h3><ol><li><strong>A 与左凸起：</strong>左凸起固定于初始方位 1、第 2 层。</li><li><strong>B 与右凸起：</strong>右凸起固定于初始方位 1、第 3、4 层。</li><li><strong>A 与 B：</strong>只可能在外圆公共透镜区碰撞。若某高度上两环都没有挖空该区，就不能占据同一体积。</li></ol><p>外壳内壁只负责径向包围；轴向保持力来自这两个月牙凸起。环完全离开五层壳厚后即为独立零件。</p>
+<h3>4. 挖空层表（与本程序几何一致）</h3><table class="mini-table"><thead><tr><th>位置</th><th>A 环</th><th>B 环</th></tr></thead><tbody><tr><td>方位 0</td><td>4、5</td><td>1、2、3、4</td></tr><tr><td>方位 1</td><td>2、3、4</td><td>3、4</td></tr><tr><td>方位 2～5</td><td>2、3、4</td><td>2、3、4</td></tr><tr><td>0～1 弧槽</td><td>无</td><td>4</td></tr><tr><td>1～2 弧槽</td><td>3</td><td>3、4</td></tr><tr><td>2～3 弧槽</td><td>3</td><td>2、3</td></tr><tr><td>3～4 弧槽</td><td>2</td><td>3、4</td></tr><tr><td>4～5 弧槽</td><td>2</td><td>2、3</td></tr><tr><td>5～0 弧槽</td><td>4</td><td>3、4</td></tr></tbody></table><div class="note">表中“1～2 弧槽 A=3”按题目给出的相邻弧槽表执行；其余层保持实体。所有槽与缺口等深，均为刚性不可变形几何。</div><h3>5. 求解与逆向</h3><p>一个离散状态由 <span class="formula">(A转角,B转角,A层移,B层移)</span> 组成。搜索器用广度优先搜索寻找最少操作数路径；双环同步推拉计为一次操作。合法路径的逆序列仍然是合法运动，所以分离后可以按相反顺序装回。</p>
+</div></dialog>
+<script>
+'use strict';
+// CORE_START
+const PuzzleCore = (() => {
+  const bit = n => 1 << (n - 1);
+  const mask = (...layers) => layers.reduce((m, n) => m | bit(n), 0);
+  const NOTCH = {
+    A: [mask(4,5), mask(2,3,4), mask(2,3,4), mask(2,3,4), mask(2,3,4), mask(2,3,4)],
+    B: [mask(1,2,3,4), mask(3,4), mask(2,3,4), mask(2,3,4), mask(2,3,4), mask(2,3,4)]
+  };
+  const GROOVE = {
+    A: [0, mask(3), mask(2), mask(4), mask(2), mask(4)],
+    B: [mask(4), mask(3,4), mask(2,3), mask(3,4), mask(2,3), mask(3,4)]
+  };
+  const norm360 = a => ((a % 360) + 360) % 360;
+  const mod6 = n => ((n % 6) + 6) % 6;
+  const D=Math.sqrt(3), R0=D-1, EPS=1e-7, RAD=Math.PI/180;
+  function removedMask(ring, localBearing, layer) {
+    const a = norm360(localBearing), sector = Math.min(5, Math.floor(a / 60));
+    const within = a - sector * 60, g = GROOVE[ring][sector];
+    const n = within < 30 ? NOTCH[ring][sector] : NOTCH[ring][(sector + 1) % 6];
+    return n | g;
+  }
+  function lensInner(delta) {
+    const s=Math.sin(delta*RAD),c=Math.cos(delta*RAD);
+    return D*c-Math.sqrt(Math.max(0,1-D*D*s*s));
+  }
+  function outerRadius(ring,bearing,layer) {
+    const a=norm360(bearing),sector=Math.min(5,Math.floor(a/60)),within=a-sector*60,layerBit=bit(layer);
+    let out=(GROOVE[ring][sector]&layerBit)?R0:1;
+    if(within<=30&&(NOTCH[ring][sector]&layerBit))out=Math.min(out,lensInner(within));
+    if(within>=30&&(NOTCH[ring][(sector+1)%6]&layerBit))out=Math.min(out,lensInner(within-60));
+    return out;
+  }
+  function addBoundary(list, lo, hi, value) { if (value > lo + 1e-7 && value < hi - 1e-7) list.push(value); }
+  function intervals(lo, hi, boundaries) {
+    if (hi - lo < 1e-7) return [];
+    boundaries.sort((a,b) => a-b);
+    const out = []; let p = lo;
+    for (const q of boundaries) { if (q-p > 1e-7) out.push((p+q)/2); p=q; }
+    if (hi-p > 1e-7) out.push((p+hi)/2);
+    return out;
+  }
+  function scanAngle(lo,hi,test) {
+    const count=Math.ceil((hi-lo)/0.5);
+    for(let i=0;i<count;i++)if(test(lo+(i+0.5)*(hi-lo)/count))return true;
+    return test(hi);
+  }
+  function pinCollision(st, ring) {
+    const shift = ring === 'A' ? st.za : st.zb, rotation = (ring === 'A' ? st.a : st.b) * 60;
+    const pinLayers = ring === 'A' ? [2] : [3,4];
+    for (const pinLayer of pinLayers) {
+      const lo = Math.max(pinLayer - 1, shift), hi = Math.min(pinLayer, shift + 5), zb = [];
+      for (let k=0;k<=5;k++) addBoundary(zb,lo,hi,shift+k);
+      for (const z of intervals(lo,hi,zb)) {
+        const localLayer = Math.floor(z-shift)+1;
+        const hit=scanAngle(30,90,phi=>outerRadius(ring,phi-rotation,localLayer)>lensInner(phi-60)+EPS);
+        if(hit)return {type:'pin',ring,layer:pinLayer,localLayer};
+      }
+    }
+    return null;
+  }
+  function ringsCollision(st) {
+    const lo=Math.max(st.za,st.zb), hi=Math.min(st.za+5,st.zb+5), zb=[];
+    for (let k=0;k<=5;k++) { addBoundary(zb,lo,hi,st.za+k); addBoundary(zb,lo,hi,st.zb+k); }
+    for (const z of intervals(lo,hi,zb)) {
+      const la=Math.floor(z-st.za)+1, lb=Math.floor(z-st.zb)+1;
+      if (la<1||la>5||lb<1||lb>5) continue;
+      const ra=st.a*60, rb=st.b*60;
+      const hit=scanAngle(-30,30,phi=>{
+        const aMax=outerRadius('A',phi-ra,la),aMin=lensInner(phi);
+        if(aMax<=aMin+EPS)return false;
+        const bRadius=Math.sqrt(D*D+aMax*aMax-2*D*aMax*Math.cos(phi*RAD));
+        return bRadius<outerRadius('B',-phi-rb,lb)-EPS;
+      });
+      if(hit)return {type:'rings',z,la,lb};
+    }
+    return null;
+  }
+  function collision(st) { return pinCollision(st,'A') || pinCollision(st,'B') || ringsCollision(st); }
+  const initial = () => ({a:0,b:0,za:0,zb:0});
+  const ACTIONS = [
+    {type:'slide',da:-1,db:0},{type:'slide',da:1,db:0},{type:'slide',da:0,db:-1},{type:'slide',da:0,db:1},
+    {type:'rotate',ring:'A',dir:-1},{type:'rotate',ring:'A',dir:1},{type:'rotate',ring:'B',dir:-1},{type:'rotate',ring:'B',dir:1},
+    {type:'slide',da:-1,db:-1},{type:'slide',da:1,db:1},{type:'slide',da:-1,db:1},{type:'slide',da:1,db:-1}
+  ];
+  function target(st,act) {
+    if (act.type==='rotate') return {a:st.a+(act.ring==='A'?act.dir:0),b:st.b+(act.ring==='B'?act.dir:0),za:st.za,zb:st.zb};
+    return {a:st.a,b:st.b,za:st.za+act.da,zb:st.zb+act.db};
+  }
+  function inBounds(st) { return st.za>=-5&&st.za<=5&&st.zb>=-5&&st.zb<=5; }
+  function checkMove(st,act) {
+    const end=target(st,act);
+    if (!inBounds(end)) return {ok:false,reason:'已到轴向行程边界'};
+    const count=act.type==='rotate'?30:1;
+    for (let i=1;i<=count;i++) {
+      const t=act.type==='rotate'?(i-0.5)/count:(i===1?0.5:1);
+      const p={a:st.a+(end.a-st.a)*t,b:st.b+(end.b-st.b)*t,za:st.za+(end.za-st.za)*t,zb:st.zb+(end.zb-st.zb)*t};
+      const hit=collision(p);
+      if (hit) return {ok:false,hit,at:t,end};
+    }
+    const hit=collision(end);if(hit)return {ok:false,hit,at:1,end};
+    return {ok:true,end};
+  }
+  function canonical(st) { return {a:mod6(Math.round(st.a)),b:mod6(Math.round(st.b)),za:Math.round(st.za),zb:Math.round(st.zb)}; }
+  function encode(st) { return (((st.a*6+st.b)*11+(st.za+5))*11+(st.zb+5)); }
+  function decode(code) { const zb=code%11-5; code=(code-zb-5)/11; const za=code%11-5; code=(code-za-5)/11; return {a:Math.floor(code/6),b:code%6,za,zb}; }
+  function solve(start,mode='escape') {
+    const s=canonical(start), source=encode(s), targetCode=encode(initial()), total=6*6*11*11;
+    const seen=new Uint8Array(total), prev=new Int32Array(total), via=new Int16Array(total), queue=new Int32Array(total);
+    prev.fill(-2); via.fill(-1); let head=0,tail=0; queue[tail++]=source; seen[source]=1;
+    const done=code => mode==='assemble'?code===targetCode:(()=>{const q=decode(code);return q.za===-5&&q.zb===5;})();
+    if (done(source)) return [];
+    while (head<tail) {
+      const code=queue[head++], st=decode(code);
+      for (let ai=0;ai<ACTIONS.length;ai++) {
+        const act=ACTIONS[ai], check=checkMove(st,act); if (!check.ok) continue;
+        const next=encode(canonical(check.end)); if (seen[next]) continue;
+        seen[next]=1; prev[next]=code; via[next]=ai;
+        if (done(next)) {
+          const path=[]; let p=next;
+          while (p!==source) { path.push(ACTIONS[via[p]]); p=prev[p]; }
+          return path.reverse();
+        }
+        queue[tail++]=next;
+      }
+    }
+    return null;
+  }
+  function describeAction(act) {
+    if (act.type==='rotate') return `${act.ring} 环${act.dir>0?'顺时针':'逆时针'} 60°`;
+    const word=n=>n<0?'向背 1 层':n>0?'向正 1 层':'';
+    if (act.da&&act.db) return `双环同步：A ${word(act.da)}，B ${word(act.db)}`;
+    return `${act.da?'A':'B'} 环${word(act.da||act.db)}`;
+  }
+  return {NOTCH,GROOVE,mask,bit,removedMask,lensInner,outerRadius,collision,checkMove,target,canonical,initial,ACTIONS,solve,describeAction,mod6,R0:Math.sqrt(3)-1};
+})();
+// CORE_END
+
+// ---------- 原生 WebGL：所有网格均由上述公式生成 ----------
+const canvas=document.getElementById('gl'), gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false});
+if(!gl){document.getElementById('toast').textContent='此浏览器未提供 WebGL；请使用支持硬件加速的现代浏览器。';document.getElementById('toast').className='show error';throw Error('WebGL unavailable');}
+const vertexSource=`
+attribute vec3 aPosition;attribute vec3 aNormal;
+uniform mat4 uModel;uniform mat4 uVP;
+varying vec3 vNormal;varying vec3 vWorld;
+void main(){vec4 w=uModel*vec4(aPosition,1.0);vWorld=w.xyz;vNormal=normalize(mat3(uModel)*aNormal);gl_Position=uVP*w;}`;
+const fragmentSource=`
+precision highp float;varying vec3 vNormal;varying vec3 vWorld;
+uniform vec4 uColor;uniform vec3 uEye;uniform float uGlow;
+void main(){vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 v=normalize(uEye-vWorld);
+vec3 l1=normalize(vec3(-0.45,0.75,0.9));vec3 l2=normalize(vec3(0.7,-0.15,0.45));
+float d=max(dot(n,l1),0.0)*0.72+max(dot(n,l2),0.0)*0.22;
+vec3 h=normalize(l1+v);float spec=pow(max(dot(n,h),0.0),58.0);
+float rim=pow(1.0-max(dot(n,v),0.0),3.0);
+vec3 c=uColor.rgb*(0.28+d)+vec3(0.95,0.98,1.0)*spec*0.72+uColor.rgb*rim*0.18+uColor.rgb*uGlow;
+gl_FragColor=vec4(c,uColor.a);}`;
+function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertexSource));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragmentSource));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),model:gl.getUniformLocation(program,'uModel'),vp:gl.getUniformLocation(program,'uVP'),color:gl.getUniformLocation(program,'uColor'),eye:gl.getUniformLocation(program,'uEye'),glow:gl.getUniformLocation(program,'uGlow')};
+gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
+const R=1.35, D=Math.sqrt(3)*R, H=0.255, INNER=0.54*R, R0=(Math.sqrt(3)-1)*R, CX={A:-D/2,B:D/2}, BASE_ANGLE={A:0,B:Math.PI};
+const RAD=Math.PI/180;
+function builder(){return {p:[],n:[]};}
+function tri(b,a,c,d,n){const pts=[a,c,d];for(const p of pts){b.p.push(p[0],p[1],p[2]);b.n.push(n[0],n[1],n[2]);}}
+function faceNormal(a,c,d){const u=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;return n.map(x=>x/l);}
+function quad(b,a,c,d,e,n){tri(b,a,c,d,n||faceNormal(a,c,d));tri(b,a,d,e,n||faceNormal(a,d,e));}
+function upload(b){const mesh={count:b.p.length/3,p:gl.createBuffer(),n:gl.createBuffer()};gl.bindBuffer(gl.ARRAY_BUFFER,mesh.p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b.p),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.n);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b.n),gl.STATIC_DRAW);return mesh;}
+function localPoint(bearing,r,z){const a=bearing*RAD;return [r*Math.cos(a),-r*Math.sin(a),z];}
+function lensInner(delta){return R*PuzzleCore.lensInner(delta);}
+function ringOuter(ring,layer,bearing){return R*PuzzleCore.outerRadius(ring,bearing,layer);}
+function createRing(ring){
+  const b=builder(),N=720,zGap=0;
+  for(let layer=1;layer<=5;layer++){
+    const z0=(layer-1-2.5)*H+zGap,z1=(layer-2.5)*H-zGap;
+    let previous=ringOuter(ring,layer,0);
+    for(let j=0;j<N;j++){
+      const a0=j*360/N,a1=(j+1)*360/N,ro0=ringOuter(ring,layer,a0),ro1=ringOuter(ring,layer,a1);
+      const i00=localPoint(a0,INNER,z0),i01=localPoint(a1,INNER,z0),i10=localPoint(a0,INNER,z1),i11=localPoint(a1,INNER,z1);
+      const o00=localPoint(a0,ro0,z0),o01=localPoint(a1,ro1,z0),o10=localPoint(a0,ro0,z1),o11=localPoint(a1,ro1,z1);
+      quad(b,i10,o10,o11,i11,[0,0,1]);quad(b,i01,i00,o00,o01,[0,0,-1]);
+      quad(b,o00,o10,o11,o01);quad(b,i01,i11,i10,i00);
+      if(Math.abs(ro0-previous)>0.002){const p0=localPoint(a0,previous,z0),p1=localPoint(a0,previous,z1);quad(b,p0,p1,o10,o00);}
+      previous=ro1;
+    }
+  }
+  return upload(b);
+}
+function rayCircle(cx,angle,radius){const ux=Math.cos(angle),uy=Math.sin(angle),dot=cx*ux;return dot+Math.sqrt(Math.max(0,radius*radius-cx*cx+dot*dot));}
+function createShell(){
+  const b=builder(),N=720,outerR=1.12*R,innerR=1.012*R,z0=-2.5*H,z1=2.5*H;
+  const radii=a=>[Math.max(rayCircle(CX.A,a,innerR),rayCircle(CX.B,a,innerR)),Math.max(rayCircle(CX.A,a,outerR),rayCircle(CX.B,a,outerR))];
+  for(let j=0;j<N;j++){
+    const a0=j*2*Math.PI/N,a1=(j+1)*2*Math.PI/N,[i0,o0]=radii(a0),[i1,o1]=radii(a1);
+    const p=(r,a,z)=>[r*Math.cos(a),r*Math.sin(a),z];
+    const i00=p(i0,a0,z0),i01=p(i1,a1,z0),i10=p(i0,a0,z1),i11=p(i1,a1,z1),o00=p(o0,a0,z0),o01=p(o1,a1,z0),o10=p(o0,a0,z1),o11=p(o1,a1,z1);
+    quad(b,i10,o10,o11,i11,[0,0,1]);quad(b,i01,i00,o00,o01,[0,0,-1]);quad(b,o00,o10,o11,o01);quad(b,i01,i11,i10,i00);
+  }
+  return upload(b);
+}
+function worldPoint(ring,bearing,r,z){const a=BASE_ANGLE[ring]-bearing*RAD;return [CX[ring]+r*Math.cos(a),r*Math.sin(a),z];}
+function createPin(ring){
+  const b=builder(),layers=ring==='A'?[2]:[3,4],N=180;
+  for(const layer of layers){
+    const z0=(layer-1-2.5)*H,z1=(layer-2.5)*H;
+    for(let j=0;j<N;j++){
+      const d0=-30+60*j/N,d1=-30+60*(j+1)/N,ri0=lensInner(d0),ri1=lensInner(d1),ro=R+0.018;
+      const i00=worldPoint(ring,60+d0,ri0,z0),i01=worldPoint(ring,60+d1,ri1,z0),i10=worldPoint(ring,60+d0,ri0,z1),i11=worldPoint(ring,60+d1,ri1,z1);
+      const o00=worldPoint(ring,60+d0,ro,z0),o01=worldPoint(ring,60+d1,ro,z0),o10=worldPoint(ring,60+d0,ro,z1),o11=worldPoint(ring,60+d1,ro,z1);
+      quad(b,i10,o10,o11,i11,[0,0,1]);quad(b,i01,i00,o00,o01,[0,0,-1]);quad(b,o00,o10,o11,o01);quad(b,i01,i11,i10,i00);
+    }
+  }
+  return upload(b);
+}
+function createMarker(ring){
+  const b=builder(),center=localPoint(60,0.86*R,0),r=0.033*R,z0=2.5*H,z1=z0+0.035,N=24;
+  for(let j=0;j<N;j++){
+    const a=j*2*Math.PI/N,c=(j+1)*2*Math.PI/N,p0=[center[0]+r*Math.cos(a),center[1]+r*Math.sin(a),z0],p1=[center[0]+r*Math.cos(c),center[1]+r*Math.sin(c),z0],q0=[p0[0],p0[1],z1],q1=[p1[0],p1[1],z1];
+    quad(b,[center[0],center[1],z1],q0,q1,q1,[0,0,1]);quad(b,p0,q0,q1,p1);
+  }
+  return upload(b);
+}
+const meshes={A:createRing('A'),B:createRing('B'),shell:createShell(),pinA:createPin('A'),pinB:createPin('B'),markA:createMarker('A'),markB:createMarker('B')};
+const I4=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),o=new Float32Array(16);o[0]=f/aspect;o[5]=f;o[10]=(far+near)/(near-far);o[11]=-1;o[14]=2*far*near/(near-far);return o;}
+function lookAt(eye,target,up){let zx=eye[0]-target[0],zy=eye[1]-target[1],zz=eye[2]-target[2];let l=Math.hypot(zx,zy,zz);zx/=l;zy/=l;zz/=l;let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;l=Math.hypot(xx,xy,xz);xx/=l;xy/=l;xz/=l;const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx,o=new Float32Array(16);o[0]=xx;o[1]=yx;o[2]=zx;o[4]=xy;o[5]=yy;o[6]=zy;o[8]=xz;o[9]=yz;o[10]=zz;o[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);o[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);o[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);o[15]=1;return o;}
+function multiply(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+function modelMatrix(ring,st){const angle=BASE_ANGLE[ring]-(ring==='A'?st.a:st.b)*Math.PI/3,c=Math.cos(angle),s=Math.sin(angle),o=I4();o[0]=c;o[1]=s;o[4]=-s;o[5]=c;o[12]=CX[ring];o[14]=(ring==='A'?st.za:st.zb)*H;return o;}
+let camera={yaw:-0.22,pitch:0.28,distance:9.4},cameraGoal=null,vp=I4(),eye=[0,0,9],shellTransparent=false;
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);}
+function bindMesh(mesh){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.p);gl.enableVertexAttribArray(loc.pos);gl.vertexAttribPointer(loc.pos,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.n);gl.enableVertexAttribArray(loc.normal);gl.vertexAttribPointer(loc.normal,3,gl.FLOAT,false,0,0);}
+function draw(mesh,color,model=I4(),glow=0){bindMesh(mesh);gl.uniformMatrix4fv(loc.model,false,model);gl.uniform4fv(loc.color,color);gl.uniform1f(loc.glow,glow);gl.drawArrays(gl.TRIANGLES,0,mesh.count);}
+function projectPoint(p){const x=vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12],y=vp[1]*p[0]+vp[5]*p[1]+vp[9]*p[2]+vp[13],w=vp[3]*p[0]+vp[7]*p[1]+vp[11]*p[2]+vp[15];return {x:(x/w*.5+.5)*canvas.clientWidth,y:(1-(y/w*.5+.5))*canvas.clientHeight,visible:w>0};}
+function positionLabels(st){for(const ring of ['A','B']){const el=document.getElementById('ringLabel'+ring),p=projectPoint([CX[ring],0,(ring==='A'?st.za:st.zb)*H]);el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.opacity=p.visible&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight?'1':'0';}}
+function render(now){
+  resize();
+  if(cameraGoal){camera.yaw+=(cameraGoal.yaw-camera.yaw)*0.1;camera.pitch+=(cameraGoal.pitch-camera.pitch)*0.1;camera.distance+=(cameraGoal.distance-camera.distance)*0.1;if(Math.abs(camera.yaw-cameraGoal.yaw)+Math.abs(camera.pitch-cameraGoal.pitch)<0.001)cameraGoal=null;}
+  eye=[Math.sin(camera.yaw)*Math.cos(camera.pitch)*camera.distance,Math.sin(camera.pitch)*camera.distance,Math.cos(camera.yaw)*Math.cos(camera.pitch)*camera.distance];
+  vp=multiply(perspective(42*RAD,canvas.width/canvas.height,0.05,80),lookAt(eye,[0,0,0],[0,1,0]));
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,vp);gl.uniform3fv(loc.eye,eye);
+  let st=state;
+  if(animation){const t=Math.min(1,(now-animation.start)/animation.duration),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,f=animation.from,q=animation.to;st={a:f.a+(q.a-f.a)*e,b:f.b+(q.b-f.b)*e,za:f.za+(q.za-f.za)*e,zb:f.zb+(q.zb-f.zb)*e};if(t>=1){const done=animation;animation=null;finishMove(done);}}
+  const ma=modelMatrix('A',st),mb=modelMatrix('B',st);
+  draw(meshes.A,selected==='A'?[0.48,0.79,0.78,1]:[0.43,0.57,0.59,1],ma,selected==='A'?0.07:0);
+  draw(meshes.B,selected==='B'?[0.83,0.65,0.37,1]:[0.61,0.54,0.42,1],mb,selected==='B'?0.055:0);
+  draw(meshes.markA,[0.35,0.95,0.88,1],ma,0.16);draw(meshes.markB,[1.0,0.72,0.3,1],mb,0.14);
+  draw(meshes.pinA,[0.67,0.30,0.16,1]);draw(meshes.pinB,[0.67,0.30,0.16,1]);
+  if(shellTransparent){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);draw(meshes.shell,[0.40,0.49,0.55,0.28]);gl.depthMask(true);gl.disable(gl.BLEND);}else draw(meshes.shell,[0.40,0.47,0.52,1]);
+  positionLabels(st);requestAnimationFrame(render);
+}
+
+// ---------- 游戏状态、操作、搜索与界面 ----------
+const $=id=>document.getElementById(id);
+let state=PuzzleCore.initial(),selected='A',animation=null,history=[],autoQueue=[],autoMode=false,busy=false,toastTimer=0,hintTimer=0;
+function showToast(text,type=''){clearTimeout(toastTimer);const t=$('toast');t.textContent=text;t.className='show '+type;toastTimer=setTimeout(()=>t.className='',3600);}
+function collisionMessage(check){
+  if(!check.hit)return check.reason||'此运动超出允许行程';
+  const h=check.hit,during=check.at<1?'运动途中':'终点';
+  if(h.type==='pin')return `${during}：${h.ring} 环与${h.ring==='A'?'左':'右'}侧月牙凸起干涉（壳体第 ${h.layer} 层，对应内环第 ${h.localLayer} 层）`;
+  return `${during}：两环实体在中央重叠区相撞（A 第 ${h.la} 层 / B 第 ${h.lb} 层），可先错位推拉或换一条弧槽`;
+}
+function blocked(check){showToast(collisionMessage(check),'error');canvas.classList.remove('shake');void canvas.offsetWidth;canvas.classList.add('shake');}
+function tryAction(act,options={}){
+  if(animation||busy)return false;
+  if(autoMode&&!options.auto)return false;
+  const check=PuzzleCore.checkMove(state,act);
+  if(!check.ok){blocked(check);if(options.auto){autoQueue=[];autoMode=false;}return false;}
+  const from={...state},to=check.end;
+  animation={from,to,act,start:performance.now(),duration:act.type==='rotate'?390:320,record:!options.undo,auto:!!options.auto};
+  if(options.undo)history.pop();else history.push({act});
+  document.querySelectorAll('.hint').forEach(x=>x.classList.remove('hint'));updateUI();return true;
+}
+function finishMove(done){
+  state=PuzzleCore.canonical(done.to);
+  if(done.auto&&autoQueue.length){setTimeout(()=>{if(autoQueue.length)runAutoNext();},110);}else if(done.auto){autoMode=false;}
+  updateUI();
+  if(state.za===-5&&state.zb===5){autoQueue=[];autoMode=false;showToast('完全分离：A 从背面脱出，B 从正面脱出。现在可以逆向装回。','success');}
+}
+function inverse(act){if(act.type==='rotate')return {...act,dir:-act.dir};return {...act,da:-act.da,db:-act.db};}
+function runAutoNext(){if(!autoQueue.length){autoMode=false;updateUI();return;}const act=autoQueue.shift();tryAction(act,{auto:true});}
+function search(mode,forHint=false){
+  if(animation||busy||autoMode)return;
+  busy=true;updateUI();showToast('正在按真实碰撞规则搜索…');
+  setTimeout(()=>{
+    const path=PuzzleCore.solve(state,mode);busy=false;
+    if(!path){showToast('从当前状态找不到目标路径，可撤销或重置。','error');updateUI();return;}
+    if(!path.length){showToast(mode==='assemble'?'已经处于初始装配状态':'已经完成分离','success');updateUI();return;}
+    if(forHint){const act=path[0];highlightAction(act);showToast(`下一步（最短共 ${path.length} 次操作）：${PuzzleCore.describeAction(act)}`);updateUI();}
+    else{autoQueue=path.slice();autoMode=true;showToast(`开始${mode==='assemble'?'逆向装回':'分离'}演示：共 ${path.length} 次操作`);updateUI();runAutoNext();}
+  },40);
+}
+function highlightAction(act){
+  document.querySelectorAll('.hint').forEach(x=>x.classList.remove('hint'));clearTimeout(hintTimer);
+  let el=null;
+  if(act.type==='rotate'){selectRing(act.ring);el=$(act.dir>0?'rotPlus':'rotMinus');}
+  else if(act.da&&!act.db){selectRing('A');el=$(act.da>0?'slideFront':'slideBack');}
+  else if(act.db&&!act.da){selectRing('B');el=$(act.db>0?'slideFront':'slideBack');}
+  if(el){el.classList.add('hint');hintTimer=setTimeout(()=>el.classList.remove('hint'),6000);}
+}
+function selectRing(ring){selected=ring;document.querySelectorAll('.ring-tab').forEach(x=>x.classList.toggle('active',x.dataset.ring===ring));updateUI();}
+function updateUI(){
+  $('moveCount').textContent=history.length;$('selectedHint').textContent='当前：'+selected;
+  const rot=selected==='A'?state.a:state.b,shift=selected==='A'?state.za:state.zb;
+  $('rotState').textContent=`${PuzzleCore.mod6(rot)*60}° · 方位步 ${PuzzleCore.mod6(rot)}`;
+  $('shiftState').textContent=shift===0?'0 层 · 与壳齐平':shift<0?`背面 ${-shift} 层`:`正面 ${shift} 层`;
+  document.querySelectorAll('#layerStrip i').forEach((el,i)=>{const local=i+1,world=local+shift;el.classList.toggle('out',world<1||world>5);const pin=selected==='A'?world===2:(world===3||world===4);el.classList.toggle('pin',pin);});
+  const pa=Math.max(0,Math.min(5,-state.za)),pb=Math.max(0,Math.min(5,state.zb)),percent=(pa+pb)*10;
+  $('goalBar').style.width=percent+'%';$('goalPercent').textContent=percent+'%';
+  const part=(ring,done)=>`<b>${ring}</b> ${done?'已完全脱出':ring==='A'?`背面行程 ${pa}/5`:`正面行程 ${pb}/5`}`;
+  $('goalText').innerHTML=part('A',state.za===-5)+' · '+part('B',state.zb===5);
+  const solved=state.za===-5&&state.zb===5;$('assembleBtn').classList.toggle('show',solved);$('headerState').textContent=solved?'三件完全分离':autoMode?'演示运行中':busy?'搜索中':'自由游玩';
+  $('hintBtn').disabled=busy||autoMode;$('solveBtn').disabled=busy||autoMode;$('undoBtn').disabled=busy||autoMode||!history.length;
+}
+$('rotMinus').onclick=()=>tryAction({type:'rotate',ring:selected,dir:-1});$('rotPlus').onclick=()=>tryAction({type:'rotate',ring:selected,dir:1});
+$('slideBack').onclick=()=>tryAction({type:'slide',da:selected==='A'?-1:0,db:selected==='B'?-1:0});$('slideFront').onclick=()=>tryAction({type:'slide',da:selected==='A'?1:0,db:selected==='B'?1:0});
+document.querySelectorAll('[data-dual]').forEach(b=>b.onclick=()=>{const [da,db]=b.dataset.dual.split(',').map(Number);tryAction({type:'slide',da,db});});
+document.querySelectorAll('.ring-tab').forEach(b=>b.onclick=()=>selectRing(b.dataset.ring));
+$('hintBtn').onclick=()=>search('escape',true);$('solveBtn').onclick=()=>search('escape');$('assembleBtn').onclick=()=>search('assemble');$('undoBtn').onclick=()=>{if(history.length)tryAction(inverse(history[history.length-1].act),{undo:true});};
+$('resetBtn').onclick=()=>{autoQueue=[];autoMode=false;busy=false;animation=null;history=[];state=PuzzleCore.initial();selectRing('A');showToast('已恢复初始装配状态');updateUI();};
+const modal=$('modal');function openPrinciple(){modal.showModal();}$('principleTop').onclick=openPrinciple;$('principleSide').onclick=openPrinciple;$('closeModal').onclick=()=>modal.close();modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
+$('shellBtn').onclick=()=>{shellTransparent=!shellTransparent;$('shellBtn').classList.toggle('active',shellTransparent);};
+const views={iso:{yaw:-0.22,pitch:0.28,distance:9.4},front:{yaw:0,pitch:0,distance:9.1},side:{yaw:Math.PI/2,pitch:0.08,distance:10.3}};
+function setView(name){cameraGoal={...views[name]};document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+let pointer=null,moved=0;
+canvas.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY,yaw:camera.yaw,pitch:camera.pitch};moved=0;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;moved=Math.max(moved,Math.hypot(dx,dy));camera.yaw=pointer.yaw-dx*0.006;camera.pitch=Math.max(-1.15,Math.min(1.15,pointer.pitch+dy*0.005));cameraGoal=null;document.querySelectorAll('[data-view]').forEach(x=>x.classList.remove('active'));});
+canvas.addEventListener('pointerup',e=>{if(pointer&&moved<5){const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;let best=null;for(const ring of ['A','B']){const p=projectPoint([CX[ring],0,(ring==='A'?state.za:state.zb)*H]),dist=Math.hypot(x-p.x,y-p.y);if(dist<Math.min(180,canvas.clientWidth*.23)&&(!best||dist<best.dist))best={ring,dist};}if(best)selectRing(best.ring);}pointer=null;});
+canvas.addEventListener('pointercancel',()=>pointer=null);canvas.addEventListener('wheel',e=>{e.preventDefault();camera.distance=Math.max(5.5,Math.min(18,camera.distance*Math.exp(e.deltaY*.001)));cameraGoal=null;},{passive:false});
+window.addEventListener('keydown',e=>{
+  if(modal.open||e.target.tagName==='BUTTON'&&[' ','Enter'].includes(e.key))return;
+  if(e.key.toLowerCase()==='a'){selectRing('A');return;}if(e.key.toLowerCase()==='b'){selectRing('B');return;}
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
+  if(e.key==='ArrowLeft')$('rotMinus').click();else if(e.key==='ArrowRight')$('rotPlus').click();
+  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const d=e.key==='ArrowUp'?1:-1;if(e.shiftKey)tryAction({type:'slide',da:d,db:d});else tryAction({type:'slide',da:selected==='A'?d:0,db:selected==='B'?d:0});}
+  else if(e.key===' ')$('hintBtn').click();
+});
+updateUI();requestAnimationFrame(render);
+</script>
+</body>
+</html>

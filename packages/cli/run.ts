@@ -4,6 +4,13 @@ import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { digest, ensure } from '../engine/types.ts'
 
+// Public run directories can include model versions such as k3.1 or v4.1.
+export const runId = z
+  .string()
+  .max(100)
+  .regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, '实验 ID 应由小写字母或数字组成，可用中划线或点分隔')
+  .refine((s) => !Object.hasOwn(Object.prototype, s))
+
 // A blank YAML value is null. Keep explicit zeroes, including zero interventions.
 const count = z
   .int()

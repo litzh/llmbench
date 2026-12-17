@@ -12,6 +12,7 @@ import { resolve, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { stringify } from 'yaml'
 import { build, bankFor, content, dataDir, read, root, yaml } from './build.ts'
+import { runId } from './run.ts'
 import { ensure, endpoint, optionsSchema, slug, type Experiment } from '../engine/types.ts'
 import { createRun, runExperiment } from '../engine/runner.ts'
 import { verify, score, usage } from '../engine/score.ts'
@@ -115,7 +116,7 @@ async function main() {
         }),
       )
     } else {
-      const id = slug.parse(f.id),
+      const id = runId.parse(f.id),
         model = slug.parse(f['model-id'])
       ensure(!yaml(join(content, 'models', model + '.yaml')).example, '请指定公开模型')
       ensure(r.suiteHash === b.suites.find((s) => s.id === r.suite)?.hash, '只能发布完整题组')

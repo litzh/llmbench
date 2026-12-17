@@ -4,9 +4,29 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { compilePrompts, parseRun } from '../packages/cli/run.ts'
+import { compilePrompts, parseRun, runId } from '../packages/cli/run.ts'
+import { slug } from '../packages/engine/types.ts'
 
 const meta = { model: 'Full-Model-1.2', date: '2026-12-17' }
+
+test('实验 ID 保留版本号中的点，其他 ID 和目录边界仍受限制', () => {
+  for (const id of ['kimi-k3.1-pro-high-kimi-code', 'deepseek-v4.1-flash-1214-high-dsh', 'run-1'])
+    assert.equal(runId.parse(id), id)
+  assert.equal(slug.safeParse('k3.1').success, false)
+  for (const id of [
+    '.',
+    '..',
+    '.hidden',
+    'a.',
+    'a..b',
+    '../a',
+    'a/b',
+    'a\\b',
+    'constructor',
+    'x'.repeat(101),
+  ])
+    assert.equal(runId.safeParse(id).success, false, id)
+})
 
 test('按发送顺序编译附加提示词，保留行内和文件中的 Markdown 原文', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'llmbench-prompts-'))

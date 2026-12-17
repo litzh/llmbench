@@ -16,7 +16,7 @@ import { parse } from 'yaml'
 import { zipSync } from 'fflate'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
-import { compilePrompts, parseRun } from './run.ts'
+import { compilePrompts, parseRun, runId } from './run.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -255,7 +255,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   write(join(out, 'scoring.json'), bank.keys)
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
-    const path = join(folder, 'runs', slug.parse(key))
+    const path = join(folder, 'runs', runId.parse(key))
     const { additional_prompts, ...info } = parseRun(
       yaml(join(path, 'run.yaml')),
       spec.scoring === 'manual',
