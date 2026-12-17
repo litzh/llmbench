@@ -1,4 +1,4 @@
-import type { Execution, RecordedUsage } from '../../../packages/cli/run.ts'
+import type { AdditionalPrompt, Execution, RecordedUsage } from '../../../packages/cli/run.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
 
@@ -96,6 +96,7 @@ export interface ScoredRun extends ReviewData {
   }
 }
 export interface Work extends ReviewData {
+  additional_prompts?: AdditionalPrompt[]
   results: Record<string, { html: string }>
 }
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')

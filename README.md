@@ -116,6 +116,26 @@ execution:
 - `turns` 记录交互轮数，`human_interventions` 记录人工干预次数。MRBench 等自动运行的评测从 `experiment.json` 计算用量，不接受手填统计。
 - [review.md](content/benchmarks/cast-infinity/runs/deepseek-dsh-high/review.md) 用于生成条件、试玩观察和详细评价。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
 
+### 记录附加提示词
+
+如果生成外部作品时给模型发过后续提示，在对应的 `runs/<实验ID>/run.yaml` 顶层添加 `additional_prompts`，按实际发送顺序排列。每一项对应一条消息。下面的示例展示三种写法，可以混用。
+
+```yaml
+additional_prompts:
+  - 请检查两个内环的初始朝向。
+  - title: 复查碰撞
+    text: |-
+      请检查旋转的**整个过程**。
+      - 对照月牙缺口与弧槽的深度。
+      - 用同一套判定验证手动操作和自动演示。
+  - title: 复测
+    file: follow-up-3.md
+```
+
+短提示可以直接写成字符串。带标题时用 `text` 或 `file` 二选一，`title` 可省略。两种来源都支持 Markdown。`file` 只接受与 `run.yaml` 同目录的非空 `.md` 文件，发布时记得一起提交。构建会把原文写入公开的作品详情，请先检查是否包含敏感信息。
+
+点击作品卡片的「附加提示词」可按顺序选择、查看排版或原文，并单独复制。勾选「隐藏名称」后入口隐藏。省略此字段时页面保持原样。附加提示词只用于记录，不会改变原题、题库摘要或交互轮数。MRBench 等自动评测不接受该字段。
+
 ### 通过 Git 发布模型实验
 
 先注册模型，再将网页或 CLI 的完整实验转换成公开数据。

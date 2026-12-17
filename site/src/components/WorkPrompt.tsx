@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Copy, Download } from 'lucide-react'
-import { assets, type Benchmark, type Item } from '../lib/data'
+import { assets, type Benchmark, type Item, type Work } from '../lib/data'
+import { Markdown } from './Review'
 import { Dialog } from './ui'
 
 // Render the structural Markdown used in task descriptions as text, never as HTML.
@@ -53,6 +54,58 @@ function Block({ text }: { text: string }) {
   return <p className="verbatim">{text}</p>
 }
 
+function CopyPrompt({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('已复制')
+    } catch {
+      setCopied('请手动复制正文')
+    }
+  }
+  return (
+    <button className="compact" onClick={copy}>
+      <Copy />
+      {copied || label}
+    </button>
+  )
+}
+
+export function AdditionalPrompts({ prompts }: { prompts: NonNullable<Work['additional_prompts']> }) {
+  const [index, setIndex] = useState(0)
+  const [raw, setRaw] = useState(false)
+  const prompt = prompts[index]
+  return (
+    <div className="additionalPrompts">
+      <div className="row">
+        {prompts.length > 1 ? (
+          <select
+            aria-label="选择附加提示词"
+            value={index}
+            onChange={(e) => setIndex(Number(e.target.value))}
+          >
+            {prompts.map(({ title }, i) => (
+              <option key={i} value={i}>
+                第 {i + 1} 条{title && ' · ' + title}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <h3>{prompt.title || '第 1 条'}</h3>
+        )}
+        <div className="actions">
+          <button className="text" onClick={() => setRaw(!raw)}>
+            {raw ? '查看排版' : '查看原文'}
+          </button>
+          <CopyPrompt key={index} text={prompt.text} label="复制原文" />
+        </div>
+      </div>
+      <Markdown key={index} text={prompt.text} tree={raw ? undefined : prompt.tree} />
+    </div>
+  )
+}
+
 export default function WorkPrompt({
   b,
   items,
@@ -64,19 +117,10 @@ export default function WorkPrompt({
   q: Item
   choose: (id: string) => void
 }) {
-  const [copied, setCopied] = useState('')
   const [image, enlarge] = useState<NonNullable<Item['images']>[number]>()
   const blocks = q.prompt.split(/\n\n+/)
   const end = blocks.findIndex((block) => block.startsWith('### '))
   const split = end > 0 ? end : blocks.length
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(q.prompt)
-      setCopied('已复制')
-    } catch {
-      setCopied('请手动复制正文')
-    }
-  }
   return (
     <section className="panel prompt">
       <div className={q.images ? 'promptWithImages' : undefined}>
@@ -92,10 +136,7 @@ export default function WorkPrompt({
                 ))}
               </select>
             )}
-            <button className="compact" onClick={copy}>
-              <Copy />
-              {copied || '复制提示词'}
-            </button>
+            <CopyPrompt key={q.id} text={q.prompt} label="复制提示词" />
           </div>
           {blocks.slice(0, split).map((block, i) => (
             <Block key={i} text={block} />

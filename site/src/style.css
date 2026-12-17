@@ -1289,6 +1289,7 @@ body:has(dialog[open]) {
 }
 .modalhead h2 {
   font-size: 19px;
+  overflow-wrap: anywhere;
 }
 .modalbody {
   padding: 24px;
@@ -2190,6 +2191,18 @@ small .lucide,
 }
 .referenceNote {
   font-size: 13px;
+}
+.additionalPrompts .row {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.additionalPrompts .actions {
+  margin-left: auto;
+}
+.additionalPrompts .reviewBody {
+  max-height: 55dvh;
+  overscroll-behavior: contain;
 }
 .reviewBody {
   overflow-x: auto;

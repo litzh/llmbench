@@ -57,8 +57,7 @@ test('窄屏页面不越界', async ({ page }) => {
   }
 })
 
-test('魔金永只复制题面，区分参评与参考作品，两个沙箱均可操作', async ({ page }) => {
-  await start(page, 'benchmarks/cast-infinity/')
+async function captureClipboard(page: Page) {
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
@@ -68,9 +67,15 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
       },
     })
   })
+  return () => page.locator('body').getAttribute('data-copied')
+}
+
+test('魔金永只复制题面，区分参评与参考作品，两个沙箱均可操作', async ({ page }) => {
+  await start(page, 'benchmarks/cast-infinity/')
+  const clipboard = await captureClipboard(page)
   await page.getByRole('button', { name: '复制提示词' }).click()
   const original = readFileSync('../content/benchmarks/cast-infinity/prompt.md', 'utf8').trim()
-  expect(await page.locator('body').getAttribute('data-copied')).toBe(original)
+  expect(await clipboard()).toBe(original)
   expect(original).not.toMatch(/https?:|ChatGPT|DeepSeek/i)
   await expect(page.locator('.thumbnails img')).toHaveCount(3)
   await page.getByLabel('查看斜前方参考图').click()
@@ -105,6 +110,53 @@ test('魔金永只复制题面，区分参评与参考作品，两个沙箱均�
   await expect(results.and(page.locator('[href$="?run=reference-chatgpt"]'))).toHaveCount(0)
 })
 
+test('逐条查看和复制附加提示词，长文可滚动，保留原题和盲测行为', async ({ page }) => {
+  const first = '请检查 **第 3 层**。\n\n<script>throw Error()</script>\n\n[链接](javascript:alert)'
+  const second = '## 逆向验证\n\n' + '- 记录每一步的旋转方向和层移。\n'.repeat(80)
+  await page.route('**/data/cast-infinity/runs/deepseek-dsh-high.json', (route) =>
+    route.fulfill({
+      json: {
+        results: { default: { html: '<p>样例</p>' } },
+        additional_prompts: [first, second].map((text, i) => ({
+          title: i ? '验证' : undefined,
+          text,
+          tree: markdownToHast(text),
+        })),
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 360, height: 740 })
+  await start(page, 'benchmarks/cast-infinity/?run=deepseek-dsh-high')
+  const clipboard = await captureClipboard(page)
+  const work = page.locator('[data-run="deepseek-dsh-high"]')
+  const open = work.getByRole('button', { name: '附加提示词（2）' })
+  await open.click()
+  const dialog = page.getByRole('dialog', { name: /附加提示词/ })
+  const body = dialog.locator('.reviewBody')
+  await expect(body.locator('strong')).toHaveText('第 3 层')
+  await expect(body.locator('script, a')).toHaveCount(0)
+  await dialog.getByText('查看原文').click()
+  expect(await body.textContent()).toBe(first)
+  await dialog.getByText('复制原文').click()
+  expect(await clipboard()).toBe(first)
+  await dialog.getByText('查看排版').click()
+  await dialog.getByLabel('选择附加提示词').selectOption({ label: '第 2 条 · 验证' })
+  await expect(body.locator('h2')).toHaveText('逆向验证')
+  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.getByText('复制原文').click()
+  expect(await clipboard()).toBe(second)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '复制提示词' }).click()
+  expect(await clipboard()).toBe(
+    readFileSync('../content/benchmarks/cast-infinity/prompt.md', 'utf8').trim(),
+  )
+  await page.getByText('并排对比').first().click()
+  await expect(open).toBeVisible()
+  await page.getByText('隐藏名称').click()
+  await expect(open).toHaveCount(0)
+})
+
 test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐藏数据', async ({ page }) => {
   const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
   const run = catalog.benchmarks
@@ -123,6 +175,7 @@ test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐�
   )
   await start(page, 'benchmarks/cast-infinity/?run=deepseek-dsh-high')
   const work = page.locator('[data-run="deepseek-dsh-high"]')
+  await expect(work.getByRole('button', { name: /附加提示词/ })).toHaveCount(0)
   await expect(work).toContainText(run.name)
   if (run.tool) await expect(work).toContainText(run.tool)
   if (run.effort) await expect(work).toContainText(run.effort)

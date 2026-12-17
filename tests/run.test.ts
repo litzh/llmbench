@@ -1,9 +1,61 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { parse } from 'yaml'
-import { parseRun } from '../packages/cli/run.ts'
+import { compilePrompts, parseRun } from '../packages/cli/run.ts'
 
 const meta = { model: 'Full-Model-1.2', date: '2026-12-17' }
+
+test('按发送顺序编译附加提示词，保留行内和文件中的 Markdown 原文', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'llmbench-prompts-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = '## 验证\n\n- **重放**\n- 逆向装回\n'
+  writeFileSync(join(dir, '验证.md'), file)
+  const extra = parse(`additional_prompts:
+  - 复核两环朝向。
+  - title: 碰撞
+    text: |-
+      检查 **中间位置**。
+
+          checkMove()
+  - file: 验证.md
+`)
+  const run = parseRun({ ...meta, ...extra }, true)
+  const prompts = compilePrompts(dir, run.additional_prompts!)
+  assert.deepEqual(
+    prompts.map((p) => p.title),
+    [undefined, '碰撞', undefined],
+  )
+  assert.deepEqual(
+    prompts.map((p) => p.text),
+    ['复核两环朝向。', '检查 **中间位置**。\n\n    checkMove()', file],
+  )
+  assert.match(JSON.stringify(prompts[1].tree), /"tagName":"strong"/)
+  assert.match(JSON.stringify(prompts[2].tree), /"tagName":"h2"/)
+  assert.equal(run.execution, undefined)
+  assert.equal(parseRun(meta, true).additional_prompts, undefined)
+  assert.throws(() => parseRun({ ...meta, ...extra }, false), /外部作品/)
+  writeFileSync(join(dir, '验证.md'), ' \n')
+  assert.throws(() => compilePrompts(dir, run.additional_prompts!), /验证.md/)
+  assert.throws(() => compilePrompts(dir, [{ file: 'missing.md' }]), /missing.md/)
+})
+
+test('拒绝空提示词、歧义配置和运行目录以外的文件', () => {
+  for (const item of [
+    '  ',
+    { title: '缺少正文' },
+    { text: 'a', file: 'b.md' },
+    { file: '../prompt.md' },
+    { file: 'sub\\prompt.md' },
+    { file: '/tmp/prompt.md' },
+    { file: 'https://example.org/prompt.md' },
+    { file: 'artifact.html' },
+  ]) {
+    assert.throws(() => parseRun({ ...meta, additional_prompts: [item] }, true))
+  }
+})
 
 test('外部运行记录兼容空费用与缺省字段，保留显式零值', () => {
   const blank = parseRun({ ...meta, usage: parse('cost_usd: ') }, true)

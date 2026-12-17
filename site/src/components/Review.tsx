@@ -49,11 +49,10 @@ function render(node: HastNode, key: number): ReactNode {
   return createElement(tagName, { key, start }, children)
 }
 
+export function Markdown({ text, tree }: { text: string; tree?: HastNode }) {
+  return <div className="reviewBody">{tree ? render(tree, 0) : <p className="verbatim">{text}</p>}</div>
+}
+
 export default function Review({ data }: { data: ReviewData }) {
-  if (!data.review) return null
-  return (
-    <div className="reviewBody">
-      {data.reviewTree ? render(data.reviewTree, 0) : <p className="verbatim">{data.review}</p>}
-    </div>
-  )
+  return data.review ? <Markdown text={data.review} tree={data.reviewTree} /> : null
 }

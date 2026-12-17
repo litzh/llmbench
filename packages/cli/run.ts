@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { digest, ensure } from '../engine/types.ts'
 
@@ -39,6 +42,16 @@ export type RecordedUsage = z.infer<typeof recordedUsage>
 export type Execution = z.infer<typeof execution>
 
 const name = z.string().trim().min(1)
+// Validate without trimming indentation or trailing line breaks from the prompt.
+const body = z.string().regex(/\S/, '附加提示词不能为空')
+const prompt = z.union([
+  body,
+  z.strictObject({ title: name.optional(), text: body }),
+  z.strictObject({
+    title: name.optional(),
+    file: z.string().regex(/^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*\.md$/u, '请引用同目录的 .md 文件'),
+  }),
+])
 const run = z.strictObject({
   model: name,
   date: z.iso.date(),
@@ -49,12 +62,24 @@ const run = z.strictObject({
   dataset_hash: digest.optional(),
   usage: recordedUsage.optional(),
   execution: execution.optional(),
+  additional_prompts: z.array(prompt).optional(),
 })
 export function parseRun(input: unknown, manual: boolean) {
   const info = run.parse(input)
+  ensure(manual || !info.additional_prompts, '只有外部作品可以记录附加提示词')
   ensure(
     manual || !(info.reference || info.tool || info.effort || info.usage || info.execution),
     '推理评测的运行配置和用量由实验文件提供',
   )
   return info
 }
+
+export function compilePrompts(folder: string, prompts: z.infer<typeof prompt>[]) {
+  return prompts.map((item) => {
+    const entry = typeof item === 'string' ? { text: item } : item
+    const text = 'file' in entry ? readFileSync(join(folder, entry.file), 'utf8') : entry.text
+    ensure(text.trim(), '附加提示词不能为空 ' + ('file' in entry ? entry.file : ''))
+    return { title: entry.title, text, tree: markdownToHast(text, { position: false }) }
+  })
+}
+export type AdditionalPrompt = ReturnType<typeof compilePrompts>[number]

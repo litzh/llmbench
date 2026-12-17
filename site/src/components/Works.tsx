@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, ChevronRight, Code2, Columns2, Download, Expand, RotateCcw } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronRight,
+  Code2,
+  Columns2,
+  Download,
+  Expand,
+  MessageSquarePlus,
+  RotateCcw,
+} from 'lucide-react'
 import { Dialog, Tabs, Method, Sources } from './ui'
-import WorkPrompt from './WorkPrompt'
+import WorkPrompt, { AdditionalPrompts } from './WorkPrompt'
 import Review from './Review'
 import { WorkDetails, WorkMetrics } from './RunDetails'
 import {
@@ -11,12 +20,11 @@ import {
   type Benchmark,
   type ExternalRun,
   type Item,
-  type ReviewData,
   type Work,
 } from '../lib/data'
 import type { Library } from '../lib/local'
 
-interface Entry extends ReviewData {
+interface Entry extends Omit<Work, 'results'> {
   id: string
   name: string
   tag: string
@@ -24,7 +32,7 @@ interface Entry extends ReviewData {
   local: boolean
   run?: ExternalRun
 }
-type Panel = 'source' | 'preview' | 'review' | 'details'
+type Panel = 'source' | 'preview' | 'review' | 'details' | 'prompts'
 const sandboxPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; worker-src 'none'">`
 function Preview({ work }: { work: Entry }) {
   const [trusted, allow] = useState(!work.local)
@@ -75,6 +83,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
             run: r,
             review: data.review,
             reviewTree: data.reviewTree,
+            additional_prompts: data.additional_prompts,
             html: data.results[q.id].html,
             local: false,
           }
@@ -197,6 +206,12 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
                 <div className="workFoot">
                   {entry.run?.reference && <Sources b={b} />}
                   <div className="row">
+                    {!blind && !!entry.additional_prompts?.length && (
+                      <button className="text" onClick={() => show({ entry, panel: 'prompts' })}>
+                        <MessageSquarePlus />
+                        附加提示词（{entry.additional_prompts.length}）
+                      </button>
+                    )}
                     {entry.review && !blind && !entry.run?.reference && (
                       <button className="text" onClick={() => show({ entry, panel: 'review' })}>
                         <BookOpen />
@@ -238,11 +253,9 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
                 modal.panel === 'details'
                   ? '运行详情'
                   : name(modal.entry) +
-                    (modal.entry.run?.reference
-                      ? ' · 参考实现'
-                      : modal.panel === 'review'
-                        ? ' · 详细评价'
-                        : '')
+                    (modal.entry.run?.reference ? ' · 参考实现' : '') +
+                    (modal.panel === 'review' ? ' · 详细评价' : '') +
+                    (modal.panel === 'prompts' ? ' · 附加提示词' : '')
               }
               close={() => show(null)}
               kind={
@@ -252,6 +265,9 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
               {modal.panel === 'source' && <pre>{modal.entry.html}</pre>}
               {modal.panel === 'preview' && <Preview work={modal.entry} />}
               {modal.panel === 'review' && <Review data={modal.entry} />}
+              {modal.panel === 'prompts' && modal.entry.additional_prompts && (
+                <AdditionalPrompts prompts={modal.entry.additional_prompts} />
+              )}
               {modal.panel === 'details' && modal.entry.run && <WorkDetails run={modal.entry.run} />}
             </Dialog>
           )}

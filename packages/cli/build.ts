@@ -16,7 +16,7 @@ import { parse } from 'yaml'
 import { zipSync } from 'fflate'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
-import { parseRun } from './run.ts'
+import { compilePrompts, parseRun } from './run.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -36,7 +36,7 @@ export const dataDir = join(root, 'site/public/data')
 export const content = join(root, 'content')
 export const text = (file: string) => readFileSync(file, 'utf8').trim()
 export const read = (file: string) => JSON.parse(text(file))
-export const yaml = (file: string) => parse(text(file))
+export const yaml = (file: string) => parse(readFileSync(file, 'utf8'))
 export function write(file: string, obj: unknown) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(obj, null, 2) + '\n')
@@ -256,7 +256,10 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', slug.parse(key))
-    const info = parseRun(yaml(join(path, 'run.yaml')), spec.scoring === 'manual')
+    const { additional_prompts, ...info } = parseRun(
+      yaml(join(path, 'run.yaml')),
+      spec.scoring === 'manual',
+    )
     const m = models.get(info.model)
     ensure(m, '请在 content/models 中注册模型 ' + info.model + '（' + id + '/' + key + '）')
     ensure(
@@ -278,7 +281,14 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
         ensure(html.trim() && Buffer.byteLength(html) <= 3145728, '作品应为 3 MiB 以内的 HTML')
         results[q.id] = { html }
       }
-      write(dest, { results, review, reviewTree })
+      write(dest, {
+        results,
+        review,
+        reviewTree,
+        additional_prompts: additional_prompts?.length
+          ? compilePrompts(path, additional_prompts)
+          : undefined,
+      })
       runs.push({ ...meta, suite: 'all', protocol: 'external' })
     } else {
       const r = await verify(read(join(path, 'experiment.json')), { id, hash, suites }, true)
