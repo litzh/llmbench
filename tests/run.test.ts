@@ -95,6 +95,13 @@ test('外部运行记录兼容空费用与缺省字段，保留显式零值', ()
   assert.equal(free.usage?.total_tokens, undefined)
 })
 
+test('开发局数允许缺省和零局，限制为开发额度内的整数', () => {
+  const usage = (development_games: number) => parseRun({ ...meta, usage: { development_games } }, true)
+  for (const n of [0, 474, 1000]) assert.equal(usage(n).usage?.development_games, n)
+  for (const n of [-1, 0.1, 1001]) assert.throws(() => usage(n))
+  assert.equal(parseRun({ ...meta, usage: {} }, true).usage?.development_games, undefined)
+})
+
 test('缓存用量独立计数，校验完整的分项，保留仅提供的总量', () => {
   const usage = { input_tokens: 5, cached_input_tokens: 16, output_tokens: 4, total_tokens: 25 }
   assert.deepEqual(parseRun({ ...meta, usage }, true).usage, usage)

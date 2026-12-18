@@ -1,0 +1,2168 @@
+[
+  {
+    "id": "j_joker",
+    "type": "Joker",
+    "cost": 2,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率加 4。"
+  },
+  {
+    "id": "j_greedy_joker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的方块使倍率加 3。"
+  },
+  {
+    "id": "j_lusty_joker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的红桃使倍率加 3。"
+  },
+  {
+    "id": "j_wrathful_joker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的黑桃使倍率加 3。"
+  },
+  {
+    "id": "j_gluttenous_joker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的梅花使倍率加 3。"
+  },
+  {
+    "id": "j_jolly",
+    "type": "Joker",
+    "cost": 3,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含对子时，倍率加 8。"
+  },
+  {
+    "id": "j_zany",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含三条时，倍率加 12。"
+  },
+  {
+    "id": "j_mad",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含两对时，倍率加 10。"
+  },
+  {
+    "id": "j_crazy",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含顺子时，倍率加 12。"
+  },
+  {
+    "id": "j_droll",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含同花时，倍率加 10。"
+  },
+  {
+    "id": "j_sly",
+    "type": "Joker",
+    "cost": 3,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含对子时，筹码加 50。"
+  },
+  {
+    "id": "j_wily",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含三条时，筹码加 100。"
+  },
+  {
+    "id": "j_clever",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含两对时，筹码加 80。"
+  },
+  {
+    "id": "j_devious",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含顺子时，筹码加 100。"
+  },
+  {
+    "id": "j_crafty",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含同花时，筹码加 80。"
+  },
+  {
+    "id": "j_half",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手打出 1 至 3 张牌时，倍率加 20。"
+  },
+  {
+    "id": "j_stencil",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率乘以 max(1, 有效效果牌槽数 − 所持非 j_stencil 效果牌数)。所有 j_stencil 都视为空槽，复制牌仍占槽。"
+  },
+  {
+    "id": "j_four_fingers",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "牌型判定",
+    "effect": "同花和顺子的最低张数分别降至 4。两项可由不同的四张牌满足，同时满足即可构成同花顺。同花顺的计分牌取两组的并集。"
+  },
+  {
+    "id": "j_mime",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "留手牌、过关留手结算",
+    "effect": "每张有效留手牌额外触发 1 次，包括计分时的留手效果和过关时的金牌、蓝色印章效果。"
+  },
+  {
+    "id": "j_credit_card",
+    "type": "Joker",
+    "cost": 1,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "每持有一张，允许消费的余额下限降低 20 元。失去此效果时不会自动补足负余额。"
+  },
+  {
+    "id": "j_ceremonial",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "进入盲注、独立计分",
+    "effect": "进入盲注时摧毁紧邻右侧的效果牌，将其当时卖价的 2 倍永久累加至倍率加值。右侧为空或有 Eternal 时跳过。计分时加上累计值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_banner",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本轮每剩 1 次弃牌，筹码加 30。"
+  },
+  {
+    "id": "j_mystic_summit",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本轮剩余弃牌次数为 0 时，倍率加 15。"
+  },
+  {
+    "id": "j_marble",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "永久新增一张随机点数和花色的石牌，放在本轮抽牌堆末尾。"
+  },
+  {
+    "id": "j_loyalty_card",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "每累计 6 次独立计分，第 6 次倍率乘 4。计数初值 5，大于 0 时减 1，等于 0 时生效并重置为 5。复制牌仅在轮到自己时读到 0 才生效，不改计数。",
+    "initialState": {
+      "remaining": 5
+    }
+  },
+  {
+    "id": "j_8_ball",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 8 有 1/4 概率生成一张随机塔罗牌，需要消耗牌空槽。"
+  },
+  {
+    "id": "j_misprint",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率加一个 0 至 23 的随机整数，含两端。"
+  },
+  {
+    "id": "j_dusk",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌重触发",
+    "effect": "本次出牌消耗本轮最后一次出牌机会时，每张有效计分牌额外触发 1 次。"
+  },
+  {
+    "id": "j_raised_fist",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "留手牌",
+    "effect": "取留手牌中点数最低的非石牌，A 最高，并列取最右。该牌每次触发时，倍率加其牌面基础筹码的 2 倍。目标失效时不改选。"
+  },
+  {
+    "id": "j_chaos",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入商店、商店购入",
+    "effect": "每次进入商店增加 1 次免费刷新。在商店直接买入此牌时，当场也增加 1 次。"
+  },
+  {
+    "id": "j_fibonacci",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 A、2、3、5 或 8 使倍率加 8。"
+  },
+  {
+    "id": "j_steel_joker",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率乘以 (1 + 0.2 × 完整牌组中的钢牌数)。",
+    "poolCondition": "完整牌组中至少有一张钢牌。"
+  },
+  {
+    "id": "j_scary_face",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的人头牌使筹码加 30。"
+  },
+  {
+    "id": "j_abstract",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "每持有一张效果牌，倍率加 3。包括自身和失效的效果牌。"
+  },
+  {
+    "id": "j_delayed_grat",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关奖励",
+    "effect": "本轮未主动弃牌时，每剩 1 次弃牌获得 2 元。"
+  },
+  {
+    "id": "j_hack",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌重触发",
+    "effect": "每张计分的 2、3、4 或 5 额外触发 1 次。"
+  },
+  {
+    "id": "j_pareidolia",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "所有普通牌均视为人头牌，包括石牌。只改变人头牌判定，具体点数不变。"
+  },
+  {
+    "id": "j_gros_michel",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分、过关更新",
+    "effect": "倍率加 15。每次过关有 1/6 概率自行消失，此后本局可随机出现 j_cavendish。卖出或被其他效果摧毁不解锁。",
+    "poolCondition": "本局尚未有 j_gros_michel 因自身过关效果消失。"
+  },
+  {
+    "id": "j_even_steven",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 2、4、6、8 或 10 使倍率加 4。"
+  },
+  {
+    "id": "j_odd_todd",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 A、3、5、7 或 9 使筹码加 31。"
+  },
+  {
+    "id": "j_scholar",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 A 使筹码加 20、倍率加 4。"
+  },
+  {
+    "id": "j_business",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的人头牌有 1/2 概率获得 2 元。"
+  },
+  {
+    "id": "j_supernova",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率加本局主牌型与本手相同的累计出牌次数，包括本手及获得此牌之前的次数。"
+  },
+  {
+    "id": "j_ride_the_bus",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "计分牌中有人头牌时清零倍率加值，否则加值永久增加 1。计入失效的计分牌。计分时加上更新后的值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_space",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "出牌前置",
+    "effect": "有 1/4 概率将本手主牌型升 1 级，本手立即按新等级取基础值。"
+  },
+  {
+    "id": "j_egg",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关更新",
+    "effect": "自身卖价每次过关永久增加 3 元。"
+  },
+  {
+    "id": "j_burglar",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "本轮增加 3 次出牌，并将剩余弃牌次数设为 0。"
+  },
+  {
+    "id": "j_blackboard",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "所有留手牌均为黑桃或梅花时，倍率乘 3。没有留手牌也满足。有效万能牌算黑色，失效万能牌按原花色判断，石牌不满足。"
+  },
+  {
+    "id": "j_runner",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "本手含顺子时，筹码加值永久增加 15。计分时加上更新后的累计值。",
+    "initialState": {
+      "chips": 0
+    }
+  },
+  {
+    "id": "j_ice_cream",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分、出牌后",
+    "effect": "初始筹码加 100。每次计分后加值减少 5，减至 0 时摧毁自身。",
+    "initialState": {
+      "chips": 100
+    }
+  },
+  {
+    "id": "j_dna",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "出牌前置",
+    "effect": "本轮首次出牌若只打出一张，永久复制这张牌并将副本立即加入手牌，副本正面朝上且不强制选中。"
+  },
+  {
+    "id": "j_splash",
+    "type": "Joker",
+    "cost": 3,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "牌型判定",
+    "effect": "打出的全部普通牌都列为计分牌，主牌型仍按通常规则判定。失效的牌仍跳过单牌计分。"
+  },
+  {
+    "id": "j_blue_joker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本轮抽牌堆每剩一张牌，筹码加 2。按本手补牌前的数量计算。"
+  },
+  {
+    "id": "j_sixth_sense",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "出牌后",
+    "effect": "本轮首次出牌若只打出一张 6，计分后摧毁它。消耗牌有空槽时再生成一张随机普通幻灵牌。"
+  },
+  {
+    "id": "j_constellation",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "使用消耗牌、独立计分",
+    "effect": "每使用一张星球牌，乘数永久增加 0.1。通过其他方式提升牌型等级不计。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_hiker",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分牌在本次牌面筹码结算后永久增加 5 筹码。同一张牌再次触发时就能计入新增筹码。"
+  },
+  {
+    "id": "j_faceless",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌",
+    "effect": "单次弃掉至少三张人头牌时获得 5 元。失效的人头牌也计数。"
+  },
+  {
+    "id": "j_green_joker",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、主动弃牌、独立计分",
+    "effect": "每次出牌使倍率加值增加 1，每次主动弃牌使加值减少 1，最低为 0。按动作次数计算。计分时加上当前值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_superposition",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含顺子且打出的牌中有 A 时，生成一张随机塔罗牌，需要消耗牌空槽。A 可以在顺子之外。"
+  },
+  {
+    "id": "j_todo_list",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "出牌前置",
+    "effect": "本手主牌型与本轮 rotating.todoHand 一致时获得 4 元。"
+  },
+  {
+    "id": "j_cavendish",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分、过关更新",
+    "effect": "倍率乘 3。每次过关有 1/1000 概率自行消失。",
+    "poolCondition": "本局已有 j_gros_michel 因自身过关效果消失。"
+  },
+  {
+    "id": "j_card_sharp",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本轮此前已打出过与本手相同的主牌型时，倍率乘 3。"
+  },
+  {
+    "id": "j_red_card",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "跳过卡包、独立计分",
+    "effect": "每次执行 SKIP_PACK，倍率加值永久增加 3。已选过部分内容再跳过余项也生效。计分时加上累计值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_madness",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "进入盲注、独立计分",
+    "effect": "进入小盲注或大盲注时乘数永久增加 0.5，并随机摧毁一张其他不带 Eternal 的效果牌。没有合适目标也会增长。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_square",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "本手恰好打出四张牌时，筹码加值永久增加 4，无须四张都计分。计分时加上更新后的累计值。",
+    "initialState": {
+      "chips": 0
+    }
+  },
+  {
+    "id": "j_seance",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手主牌型为同花顺时生成一张随机普通幻灵牌，需要消耗牌空槽。"
+  },
+  {
+    "id": "j_riff_raff",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "按空槽数量生成至多两张随机 Common 效果牌。新生成的牌不会再触发本次进入盲注的效果。"
+  },
+  {
+    "id": "j_vampire",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "移除所有有效计分牌的增强，每移除一个，乘数永久增加 0.1。包含石牌，保留版本和印章。计分时倍率乘以更新后的乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_shortcut",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "牌型判定",
+    "effect": "判断顺子时，相邻不同点数可相差 1 或 2，允许多处各跳过一个点数。A 可在两端，不能跨端连接。"
+  },
+  {
+    "id": "j_hologram",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "新增普通牌、独立计分",
+    "effect": "完整牌组每新增一张普通牌，乘数永久增加 0.25，包括新增的副本。改变已有牌面不计。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_vagabond",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "轮到此牌时若资金不超过 4 元，生成一张随机塔罗牌，需要消耗牌空槽。"
+  },
+  {
+    "id": "j_baron",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "留手牌",
+    "effect": "每张留手的 K 使倍率乘 1.5。"
+  },
+  {
+    "id": "j_cloud_9",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关奖励",
+    "effect": "完整牌组中每有一张 9，获得 1 元。"
+  },
+  {
+    "id": "j_rocket",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "过关更新、过关奖励",
+    "effect": "每次过关领取当前奖励，初始为 1 元。击败首领时先将奖励永久增加 2 元，当次即按新数额领取。",
+    "initialState": {
+      "payout": 1
+    }
+  },
+  {
+    "id": "j_obelisk",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "按本手之前的全局出牌次数比较。若最高次数大于 0 且本手主牌型此前并列或独占最高，乘数重置为 1。其余情况增加 0.2，包括全局首手。计分时倍率乘以更新后的乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_midas_mask",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "出牌前置",
+    "effect": "将所有有效计分人头牌永久改成金牌，覆盖原增强，保留版本和印章。"
+  },
+  {
+    "id": "j_luchador",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "卖出自身",
+    "effect": "在首领战中卖出此牌，停用当前首领的特殊效果。卖出正在复制此效果的牌也能触发。"
+  },
+  {
+    "id": "j_photograph",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "第一张有效计分人头牌每次触发时使倍率乘 2。"
+  },
+  {
+    "id": "j_gift",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关更新",
+    "effect": "每次过关，所有持有的效果牌和消耗牌卖价永久增加 1 元，包括自身。"
+  },
+  {
+    "id": "j_turtle_bean",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续、过关更新",
+    "effect": "初始手牌容量增加 5。每次过关加值减少 1，减至 0 时摧毁自身。",
+    "initialState": {
+      "handSize": 5
+    }
+  },
+  {
+    "id": "j_erosion",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "完整牌组比开局每少一张牌，倍率加 4。张数达到或超过开局时不加。"
+  },
+  {
+    "id": "j_reserved_parking",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "留手牌",
+    "effect": "每张留手的人头牌有 1/2 概率获得 1 元。"
+  },
+  {
+    "id": "j_mail",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌",
+    "effect": "每弃掉一张有效且点数等于本轮 rotating.mailRank 的牌，获得 5 元。"
+  },
+  {
+    "id": "j_to_the_moon",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关利息",
+    "effect": "每个计息单位额外获得 1 元。每 5 元资金算 1 个单位，仍受计息单位上限约束。"
+  },
+  {
+    "id": "j_hallucination",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "商店开包",
+    "effect": "购买并打开商店卡包时，有 1/2 概率生成一张随机塔罗牌，需要消耗牌空槽。跳关奖励直接打开的卡包不触发。"
+  },
+  {
+    "id": "j_fortune_teller",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本局每使用过一张塔罗牌，倍率加 1。包括获得此牌前的使用次数。"
+  },
+  {
+    "id": "j_juggler",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "手牌容量增加 1。"
+  },
+  {
+    "id": "j_drunkard",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "每轮初始弃牌次数增加 1。"
+  },
+  {
+    "id": "j_stone",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "完整牌组中每有一张石牌，筹码加 25。",
+    "poolCondition": "完整牌组中至少有一张石牌。"
+  },
+  {
+    "id": "j_golden",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Common",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关奖励",
+    "effect": "每次过关获得 4 元。"
+  },
+  {
+    "id": "j_lucky_cat",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "计分牌、独立计分",
+    "effect": "幸运牌每次触发时，只要命中至少一项幸运效果，乘数就永久增加 0.25。两项同时命中也只增长一次。计分时倍率乘以更新后的乘数。",
+    "initialState": {
+      "xMult": 1
+    },
+    "poolCondition": "完整牌组中至少有一张幸运牌。"
+  },
+  {
+    "id": "j_baseball",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "逐张效果牌结算",
+    "effect": "依次结算持有的效果牌时，每遇到一张 Uncommon，倍率乘 1.5。按实际卡牌稀有度判断，失效的 Uncommon 也计入。"
+  },
+  {
+    "id": "j_bull",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "轮到此牌时每持有 1 元，筹码加 2。资金为负时加值为 0。"
+  },
+  {
+    "id": "j_diet_cola",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "卖出自身",
+    "effect": "卖出此牌获得一个 tag_double，下次跳关取得其他标签时额外触发一次该标签。卖出正在复制此效果的牌也能触发。"
+  },
+  {
+    "id": "j_trading",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌",
+    "effect": "本轮首次主动弃牌若只弃一张，永久摧毁它并获得 3 元。"
+  },
+  {
+    "id": "j_flash",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "刷新商店、独立计分",
+    "effect": "每次刷新商店，倍率加值永久增加 2。免费刷新也计入。计分时加上累计值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_popcorn",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分、过关更新",
+    "effect": "初始倍率加 20。每次过关加值减少 4，减至 0 时摧毁自身。",
+    "initialState": {
+      "mult": 20
+    }
+  },
+  {
+    "id": "j_trousers",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "出牌前置、独立计分",
+    "effect": "本手含两对时，倍率加值永久增加 2。计分时加上更新后的累计值。",
+    "initialState": {
+      "mult": 0
+    }
+  },
+  {
+    "id": "j_ancient",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张符合本轮 rotating.ancientSuit 的计分牌使倍率乘 1.5。"
+  },
+  {
+    "id": "j_ramen",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌、独立计分",
+    "effect": "初始倍率乘 2。主动弃牌每弃掉一张牌，乘数减少 0.01。降至 1 或更低时摧毁自身。",
+    "initialState": {
+      "xMult": 2
+    }
+  },
+  {
+    "id": "j_walkie_talkie",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 10 或 4 使筹码加 10、倍率加 4。"
+  },
+  {
+    "id": "j_selzer",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌重触发、出牌后",
+    "effect": "接下来 10 次计分，每张有效计分牌额外触发 1 次。每次计分后剩余次数减 1，耗尽时摧毁自身。",
+    "initialState": {
+      "handsLeft": 10
+    }
+  },
+  {
+    "id": "j_castle",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "主动弃牌、独立计分",
+    "effect": "每弃掉一张有效且花色符合本轮 rotating.castleSuit 的牌，筹码加值永久增加 3。计分时加上累计值。",
+    "initialState": {
+      "chips": 0
+    }
+  },
+  {
+    "id": "j_smiley",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的人头牌使倍率加 5。"
+  },
+  {
+    "id": "j_campfire",
+    "type": "Joker",
+    "cost": 9,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "卖牌、独立计分、过关更新",
+    "effect": "每卖出一张其他效果牌或消耗牌，乘数增加 0.25。计分时倍率乘以当前乘数。击败首领后乘数重置为 1。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_ticket",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的金牌获得 4 元。",
+    "poolCondition": "完整牌组中至少有一张金牌。"
+  },
+  {
+    "id": "j_mr_bones",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "耗尽出牌机会或手牌",
+    "effect": "未达目标且出牌次数或手牌耗尽时，若本轮累计分至少达到目标的 25%，消耗一张有效的此牌并按过关结算。"
+  },
+  {
+    "id": "j_acrobat",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本次出牌消耗本轮最后一次出牌机会时，倍率乘 3。"
+  },
+  {
+    "id": "j_sock_and_buskin",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌重触发",
+    "effect": "每张计分的人头牌额外触发 1 次。"
+  },
+  {
+    "id": "j_swashbuckler",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率加其他所有效果牌的当前卖价之和。以实际被复制的目标牌为排除对象，因此通过复制触发时会计入复制牌自身的卖价。"
+  },
+  {
+    "id": "j_troubadour",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续、进入盲注",
+    "effect": "手牌容量增加 2，每轮初始出牌次数减少 1，至少保留 1 次。"
+  },
+  {
+    "id": "j_certificate",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "在首次发牌前永久新增一张随机点数、花色和印章的普通牌，直接加入本轮手牌。印章为金、红、蓝或紫色之一。"
+  },
+  {
+    "id": "j_smeared",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "花色匹配时红桃和方块互通，黑桃和梅花互通。适用于同花、花色效果和按花色判定的首领限制。"
+  },
+  {
+    "id": "j_throwback",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "倍率乘以 (1 + 0.25 × 本局跳过的盲注数)。包括获得此牌前跳过的盲注。"
+  },
+  {
+    "id": "j_hanging_chad",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌重触发",
+    "effect": "计分牌列表中的第一张额外触发 2 次。若第一张失效，不顺延至下一张。"
+  },
+  {
+    "id": "j_rough_gem",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的方块获得 1 元。"
+  },
+  {
+    "id": "j_bloodstone",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的红桃有 1/2 概率使倍率乘 1.5。"
+  },
+  {
+    "id": "j_arrowhead",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的黑桃使筹码加 50。"
+  },
+  {
+    "id": "j_onyx_agate",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的梅花使倍率加 7。"
+  },
+  {
+    "id": "j_glass",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "摧毁普通牌、独立计分",
+    "effect": "每张玻璃牌破碎，或被塔罗牌、效果牌摧毁时，乘数永久增加 0.75。幻灵牌的摧毁效果不计。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1
+    },
+    "poolCondition": "完整牌组中至少有一张玻璃牌。"
+  },
+  {
+    "id": "j_ring_master",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "商店、卡包和有去重限制的随机生牌效果允许重复出现已持有或已展示的效果牌与消耗牌。优惠券的限制不变。"
+  },
+  {
+    "id": "j_flower_pot",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "能从有效计分牌中选出四张不同的非石牌，分别匹配四种花色时，倍率乘 3。同一张万能牌只能承担一种花色。"
+  },
+  {
+    "id": "j_blueprint",
+    "type": "Joker",
+    "cost": 10,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "复制",
+    "effect": "复制紧邻右侧效果牌的兼容效果。可以沿复制关系继续查找，遇到空位、失效牌、循环或不兼容目标时无复制效果。"
+  },
+  {
+    "id": "j_wee",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Rental"
+    ],
+    "trigger": "计分牌、独立计分",
+    "effect": "点数为 2 的牌每计分一次，筹码加值永久增加 8，重复触发也累计。独立计分时加上更新后的累计值。",
+    "initialState": {
+      "chips": 0
+    }
+  },
+  {
+    "id": "j_merry_andy",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续、进入盲注",
+    "effect": "手牌容量减少 1，每轮初始弃牌次数增加 3。"
+  },
+  {
+    "id": "j_oops",
+    "type": "Joker",
+    "cost": 4,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续",
+    "effect": "每持有一张，适用的明示概率翻倍，多张相乘，最高为必定触发。包括效果牌、幸运牌、玻璃牌、c_wheel_of_fortune 和 bl_wheel 的对应判定。"
+  },
+  {
+    "id": "j_idol",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "计分牌的点数和花色同时匹配本轮 rotating.idolRank 与 rotating.idolSuit 时，每张使倍率乘 2。"
+  },
+  {
+    "id": "j_seeing_double",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "有效非石计分牌中同时有梅花和其他花色时，倍率乘 2。一张万能牌配任意另一张有效非石牌也满足。持有有效 j_smeared 时，单张非万能黑色牌即可同时满足两项。"
+  },
+  {
+    "id": "j_matador",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "首领拦截、独立计分",
+    "effect": "本手遭 bl_psychic、bl_eye 或 bl_mouth 拦截，触发 bl_ox 的清零、bl_arm 的降级判定或 bl_flint 的减半，或在matador 为真的首领下有失效计分牌时，获得 8 元。每手至多一次。"
+  },
+  {
+    "id": "j_hit_the_road",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌、独立计分、过关更新",
+    "effect": "本轮每主动弃掉一张有效的 J，乘数增加 0.5。计分时倍率乘以当前乘数。过关后重置为 1。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_duo",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含对子时，倍率乘 2。"
+  },
+  {
+    "id": "j_trio",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含三条时，倍率乘 3。"
+  },
+  {
+    "id": "j_family",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含四条时，倍率乘 4。"
+  },
+  {
+    "id": "j_order",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含顺子时，倍率乘 3。"
+  },
+  {
+    "id": "j_tribe",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "本手含同花时，倍率乘 2。"
+  },
+  {
+    "id": "j_stuntman",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "持续、独立计分",
+    "effect": "手牌容量减少 2。独立计分时筹码加 250。复制只提供筹码加值。"
+  },
+  {
+    "id": "j_invisible",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": false,
+    "stickers": [
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关更新、卖出自身",
+    "effect": "持有期间每过一轮计数增加 1，最多 2。计数达到 2 后卖出，随机复制一张其他效果牌，保留其状态和贴纸，Negative 改为 Base，解除固定。没有其他牌时不生成。",
+    "initialState": {
+      "rounds": 0
+    }
+  },
+  {
+    "id": "j_brainstorm",
+    "type": "Joker",
+    "cost": 10,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "复制",
+    "effect": "复制最左侧效果牌的兼容效果。可以沿复制关系继续查找。自身已在最左，或遇到空位、失效牌、循环或不兼容目标时无复制效果。"
+  },
+  {
+    "id": "j_satellite",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "过关奖励",
+    "effect": "按本局使用过的星球牌种类数获得等额资金，每种 1 元。包括获得此牌前的记录，重复使用同一种只算一次。"
+  },
+  {
+    "id": "j_shoot_the_moon",
+    "type": "Joker",
+    "cost": 5,
+    "rarity": "Common",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "留手牌",
+    "effect": "每张留手的 Q 使倍率加 13。"
+  },
+  {
+    "id": "j_drivers_license",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "完整牌组中至少有 16 张带增强的普通牌时，倍率乘 3。仅有版本或印章不计。"
+  },
+  {
+    "id": "j_cartomancer",
+    "type": "Joker",
+    "cost": 6,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "生成一张随机塔罗牌，需要消耗牌空槽。"
+  },
+  {
+    "id": "j_astronomer",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Uncommon",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "商店定价",
+    "effect": "生成商店报价时，星球牌和 Celestial 类卡包免费。已经生成的报价以当前 price 为准。"
+  },
+  {
+    "id": "j_burnt",
+    "type": "Joker",
+    "cost": 8,
+    "rarity": "Rare",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌",
+    "effect": "每轮首次主动弃牌时，把弃掉的牌作为一手判型，该主牌型升 1 级。"
+  },
+  {
+    "id": "j_bootstraps",
+    "type": "Joker",
+    "cost": 7,
+    "rarity": "Uncommon",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "独立计分",
+    "effect": "轮到此牌时每持有完整的 5 元，倍率加 2。资金为负时加值为 0。"
+  },
+  {
+    "id": "j_caino",
+    "type": "Joker",
+    "cost": 20,
+    "rarity": "Legendary",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "摧毁普通牌、独立计分",
+    "effect": "每摧毁一张人头牌，乘数永久增加 1，包括幻灵牌造成的摧毁。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1
+    }
+  },
+  {
+    "id": "j_triboulet",
+    "type": "Joker",
+    "cost": 20,
+    "rarity": "Legendary",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "计分牌",
+    "effect": "每张计分的 K 或 Q 使倍率乘 2。"
+  },
+  {
+    "id": "j_yorick",
+    "type": "Joker",
+    "cost": 20,
+    "rarity": "Legendary",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "主动弃牌、独立计分",
+    "effect": "累计每主动弃掉 23 张牌，乘数永久增加 1。超出的张数计入下一组。计分时倍率乘以当前乘数。",
+    "initialState": {
+      "xMult": 1,
+      "discardsLeft": 23
+    }
+  },
+  {
+    "id": "j_chicot",
+    "type": "Joker",
+    "cost": 20,
+    "rarity": "Legendary",
+    "copyable": false,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "进入盲注",
+    "effect": "进入首领盲注时停用该首领的特殊效果。已设置的初始出牌或弃牌次数不会重新计算。"
+  },
+  {
+    "id": "j_perkeo",
+    "type": "Joker",
+    "cost": 20,
+    "rarity": "Legendary",
+    "copyable": true,
+    "stickers": [
+      "Eternal",
+      "Perishable",
+      "Rental"
+    ],
+    "trigger": "离开商店",
+    "effect": "离开商店时，从持有的消耗牌里随机选一张，生成同 ID 的 Negative 消耗牌。无需空槽，没有消耗牌时不生成。"
+  }
+]

@@ -19,13 +19,14 @@ import {
   Upload,
   Play,
   Clock3,
+  Spade,
 } from 'lucide-react'
 import {
   assets,
   base,
   benchUrl,
-  pct,
   protocolName,
+  runResult,
   publishedResults,
   workSettings,
   type Benchmark,
@@ -37,6 +38,7 @@ import { Lab, NewExperiment, type Start } from './Experiments'
 import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
+import Poker from './Poker'
 
 function Home({ list }: { list: Benchmark[] }) {
   const [topic, setTopic] = useState(''),
@@ -45,7 +47,13 @@ function Home({ list }: { list: Benchmark[] }) {
   const entries = list.filter(
     (b) =>
       (!topic || b.topic === topic) &&
-      [b.title, b.description, b.topic, b.id, b.execution === 'external' ? 'html' : '']
+      [
+        b.title,
+        b.description,
+        b.topic,
+        b.id,
+        b.poker ? '扑克 回放 策略 json' : b.execution === 'external' ? 'html' : '',
+      ]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -106,8 +114,8 @@ function Home({ list }: { list: Benchmark[] }) {
                   <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
                 )}
                 <span className="label">
-                  {ext ? <Code2 /> : <Box />}
-                  {ext ? '外部执行' : '推理题库'}
+                  {b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
+                  {b.poker ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
                 </span>
               </div>
               <div className="caption">
@@ -120,11 +128,15 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span className={'pill ' + (ext ? 'warm' : 'teal')}>{b.topic}</span>
                   <span>
                     <FileText />
-                    {b.count} 道题
+                    {b.poker
+                      ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
+                      : b.count + ' 道题'}
                   </span>
                   <span>
                     <Layers />
-                    {models} {models && b.runs.every((r) => r.example) ? '个模拟模型' : '个模型'}
+                    {b.poker && !models
+                      ? b.poker.baselines.length + ' 种基线'
+                      : models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
                   </span>
                 </div>
               </div>
@@ -161,7 +173,7 @@ function Home({ list }: { list: Benchmark[] }) {
                 <strong>
                   {r.name} · {b.title}
                 </strong>
-                <small className="push">{r.total ? `${r.correct} / ${r.total} 正确` : '查看作品'}</small>
+                <small className="push">{runResult(r)}</small>
                 <ChevronRight />
               </a>
             ))}
@@ -199,7 +211,7 @@ function Models({ list }: { list: Benchmark[] }) {
             <span>
               <span className="pill">{protocolName[r.protocol]}</span>
             </span>
-            <b>{r.total ? pct(r.correct!, r.total) : '作品'}</b>
+            <b>{runResult(r, true)}</b>
             <ChevronRight />
           </a>
         ))}
@@ -244,12 +256,16 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
       </div>
       <Intro
         title={b.title}
-        desc={`${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地 API 测试'}`}
+        desc={
+          b.poker
+            ? `${b.topic} · ${b.dataset} · 每种策略使用相同的 ${b.poker.baselines[0].stats.count.toLocaleString('zh-CN')} 个种子`
+            : `${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地 API 测试'}`
+        }
       >
         {external ? (
           <button className="primary" onClick={() => start(b)}>
             <Upload />
-            导入我的作品
+            {b.poker ? '导入策略成绩' : '导入我的作品'}
           </button>
         ) : (
           <button className="primary" onClick={() => start(b)}>
@@ -262,6 +278,8 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         <p role="alert">题目加载失败，请刷新页面重试。</p>
       ) : !items.length ? (
         <p>正在加载题目…</p>
+      ) : b.poker ? (
+        <Poker b={b} items={items} lib={lib} poker={b.poker} />
       ) : external ? (
         <Works b={b} items={items} lib={lib} />
       ) : (

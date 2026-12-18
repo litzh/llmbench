@@ -1,0 +1,449 @@
+.pk-page .prompt,
+.pk-local,
+.pk-strategies {
+  margin-top: 22px;
+}
+.pk-local {
+  padding: 22px 24px;
+  font-size: 14px;
+}
+.pk-local p {
+  margin: 10px 0 16px;
+}
+.pk-local a {
+  color: var(--accent);
+}
+.pk-local p a {
+  display: inline;
+}
+.pk-local a:hover {
+  text-decoration: underline;
+}
+.pk-local small {
+  display: block;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.pk-terminals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.pk-terminals > div {
+  background: var(--soft);
+  padding: 12px 16px 16px;
+  border-radius: 10px;
+}
+.pk-terminals .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pk-terminals pre {
+  margin: 10px 0 0;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.pk-page .pk-protocol {
+  margin-top: 14px;
+  width: fit-content;
+  color: var(--accent);
+  font-size: 13px;
+}
+.pk-heading {
+  flex-wrap: wrap;
+}
+.pk-reach,
+.pk-results,
+.pk-strategies > section {
+  padding: 22px 24px;
+}
+.pk-legend,
+.pk-results th div,
+.pk-health {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pk-legend {
+  gap: 6px 18px;
+}
+.pk-legend button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.pk-legend button[aria-pressed='false'] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.pk-legend button:disabled {
+  opacity: 1;
+}
+.pk-key {
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  flex: none;
+  border-radius: 50%;
+}
+.pk-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 23%);
+  align-items: stretch;
+  gap: 38px;
+  margin: 20px 0 15px;
+}
+.pk-plot {
+  min-height: 178px;
+  position: relative;
+  margin: 12px 20px 34px 50px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pk-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px dashed var(--line);
+}
+.pk-grid:first-child {
+  border-bottom-style: solid;
+}
+.pk-grid span {
+  position: absolute;
+  right: calc(100% + 13px);
+  top: 0;
+  transform: translateY(-50%);
+}
+.pk-marker {
+  position: absolute;
+  height: 100%;
+  border-left: 1px dashed var(--minor);
+}
+.pk-series {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pk-series svg {
+  display: block;
+  overflow: visible;
+}
+.pk-series span {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, 50%);
+  border: 2px solid;
+  background: var(--panel);
+  border-radius: 50%;
+}
+.pk-series span.picked {
+  background: currentColor;
+  width: 12px;
+  height: 12px;
+  border-color: var(--panel);
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 16%, transparent);
+}
+.pk-plot button.pk-tick {
+  position: absolute;
+  bottom: -32px;
+  transform: translateX(-50%);
+  width: 12.5%;
+  height: calc(100% + 44px);
+  padding: 0;
+  background: none;
+  border: 0;
+  align-items: flex-end;
+  color: inherit;
+}
+/* The full-height button only captures input. Highlight the label and data points below. */
+.pk-plot button.pk-tick:hover {
+  background-color: transparent;
+}
+.pk-tick span {
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.pk-tick[aria-pressed='true'] span {
+  color: var(--accent);
+  background: var(--tag);
+  font-weight: 650;
+}
+.pk-focus {
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 18px 20px;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.pk-focus > div {
+  margin-top: 12px;
+}
+.pk-focus small {
+  flex-wrap: nowrap;
+}
+.pk-focus .row {
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+}
+.pk-focus strong {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+  font-weight: 650;
+}
+.pk-focus .row span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pk-results {
+  margin-top: 20px;
+}
+.pk-results table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 16px 0;
+  text-align: right;
+}
+.pk-results :is(th, td) {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.pk-results thead th {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  background: var(--soft);
+  border: 0;
+  padding-block: 10px;
+}
+.pk-results th:first-child {
+  text-align: left;
+  max-width: 250px;
+}
+.pk-results th div {
+  flex-wrap: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pk-results :is(td, th):last-child {
+  padding-right: 14px;
+}
+.pk-results td:nth-child(3) {
+  font-weight: 650;
+  color: var(--accent);
+}
+.pk-results td :is(button, a),
+.pk-strategies button.text {
+  color: var(--accent);
+  font-size: 13px;
+  justify-content: end;
+  gap: 6px;
+}
+.pk-page :is(button, a, h3) .lucide {
+  width: 16px;
+  height: 16px;
+}
+.pk-active {
+  background: var(--tag);
+}
+.pk-strategies {
+  align-items: start;
+}
+.pk-strategies > section {
+  overflow-wrap: anywhere;
+}
+.pk-run {
+  grid-column: 1 / -1;
+}
+.pk-notes {
+  display: grid;
+  grid-template-columns: minmax(320px, 35%) minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+  margin-top: 18px;
+}
+.pk-notes .runDetails {
+  padding: 18px;
+  background: var(--soft);
+  border-radius: 11px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pk-notes .reviewBody + .reviewBody {
+  margin-top: 20px;
+}
+@media (max-width: 830px) {
+  .pk-notes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+.pk-strategies p {
+  margin-top: 12px;
+}
+.pk-strategies h4 {
+  margin: 18px 0 0;
+}
+.pk-health {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 20px 0 8px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+}
+.pk-health b {
+  color: var(--ink);
+}
+@media (max-width: 1100px) {
+  .pk-focus .row {
+    flex-direction: column;
+  }
+}
+@media (max-width: 1000px) {
+  .pk-chart {
+    gap: 18px;
+  }
+}
+@media (max-width: 1100px) {
+  .pk-results :is(table, tbody) {
+    display: block;
+  }
+  .pk-results thead {
+    display: none;
+  }
+  .pk-results tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(8em, 1.4fr) repeat(2, minmax(0, 1fr));
+    text-align: left;
+    gap: 12px;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pk-results :is(td, th),
+  .pk-results :is(td, th):last-child {
+    border: none;
+    padding: 0;
+  }
+  .pk-results th:first-child {
+    grid-column: 1/-2;
+    max-width: none;
+  }
+  .pk-results td:last-child {
+    grid-column: -2/-1;
+    grid-row: 1;
+    align-self: start;
+  }
+  .pk-results [data-metric]::before {
+    content: attr(data-metric);
+    display: block;
+    font-size: 12px;
+    margin-bottom: 3px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+}
+@media (max-width: 710px) {
+  .pk-terminals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pk-local,
+  .pk-reach,
+  .pk-results,
+  .pk-strategies > section {
+    padding: 16px;
+  }
+  .pk-page .tabs {
+    gap: 12px;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .pk-page .toolbar {
+    gap: 10px;
+  }
+  .pk-chart {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 16px;
+    gap: 12px;
+  }
+  .pk-plot {
+    min-height: 150px;
+    margin-inline: 34px 14px;
+    font-size: 11px;
+  }
+  .pk-grid span {
+    right: calc(100% + 6px);
+  }
+  .pk-focus {
+    padding: 12px 14px;
+  }
+  .pk-focus > b {
+    font-size: 13px;
+  }
+  .pk-focus > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .pk-focus .row {
+    align-items: flex-end;
+    line-height: 1.3;
+  }
+  .pk-focus strong {
+    font-size: 20px;
+  }
+  .pk-focus small {
+    font-size: 12px;
+  }
+  .pk-reach > small,
+  .pk-results > small {
+    font-size: 12px;
+  }
+  .pk-legend {
+    gap: 6px 12px;
+  }
+  .pk-results tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 6px;
+  }
+  .pk-results th:first-child {
+    grid-column: 1/-4;
+  }
+  .pk-results td:last-child {
+    grid-column: -4/-1;
+    justify-self: end;
+  }
+  .pk-results [data-metric] {
+    grid-column: span 3;
+  }
+  .pk-results [data-metric='最高单手'] {
+    grid-column: span 5;
+  }
+  .pk-results [data-metric='正常完成率'] {
+    grid-column: span 4;
+  }
+  .pk-results table {
+    margin-top: 6px;
+  }
+  .pk-heading {
+    gap: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .pk-results td {
+    font-size: 13px;
+  }
+  .pk-page .tabs {
+    gap: 5px;
+    font-size: 12px;
+  }
+}

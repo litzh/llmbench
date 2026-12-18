@@ -1,0 +1,17 @@
+model: DeepSeek-V4.1-Flash-1214
+date: 2026-12-18
+tool: DeepSeek Harness 0.3.0-rc.3
+effort: high
+
+usage:
+  development_games: 474
+  elapsed_seconds: 1618
+  input_tokens: 189036
+  cached_input_tokens: 40594816
+  output_tokens: 247622
+  total_tokens: 41031474
+  note: 输入缓存命中率为 99.5%。耗时与用量仅计策略开发，正式对照由本地评测器单独运行。
+
+execution:
+  turns: 1
+  human_interventions: 0

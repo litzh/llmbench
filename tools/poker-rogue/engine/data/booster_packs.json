@@ -1,0 +1,170 @@
+{
+  "total_weight": 22.42,
+  "packs": [
+    {
+      "category": "Arcana",
+      "size": "Normal",
+      "cost": 4,
+      "cards_shown": 3,
+      "choose": 1,
+      "weight": 4.0,
+      "contains": "Tarot cards (0.3% per card chance for The Soul)",
+      "art_variants": 4,
+      "probability_pct": 17.841
+    },
+    {
+      "category": "Arcana",
+      "size": "Jumbo",
+      "cost": 6,
+      "cards_shown": 5,
+      "choose": 1,
+      "weight": 2.0,
+      "contains": "Tarot cards (0.3% per card chance for The Soul)",
+      "art_variants": 2,
+      "probability_pct": 8.921
+    },
+    {
+      "category": "Arcana",
+      "size": "Mega",
+      "cost": 8,
+      "cards_shown": 5,
+      "choose": 2,
+      "weight": 0.5,
+      "contains": "Tarot cards (0.3% per card chance for The Soul)",
+      "art_variants": 2,
+      "probability_pct": 2.23
+    },
+    {
+      "category": "Celestial",
+      "size": "Normal",
+      "cost": 4,
+      "cards_shown": 3,
+      "choose": 1,
+      "weight": 4.0,
+      "contains": "Planet cards (0.3% per card chance for Black Hole)",
+      "art_variants": 4,
+      "probability_pct": 17.841
+    },
+    {
+      "category": "Celestial",
+      "size": "Jumbo",
+      "cost": 6,
+      "cards_shown": 5,
+      "choose": 1,
+      "weight": 2.0,
+      "contains": "Planet cards (0.3% per card chance for Black Hole)",
+      "art_variants": 2,
+      "probability_pct": 8.921
+    },
+    {
+      "category": "Celestial",
+      "size": "Mega",
+      "cost": 8,
+      "cards_shown": 5,
+      "choose": 2,
+      "weight": 0.5,
+      "contains": "Planet cards (0.3% per card chance for Black Hole)",
+      "art_variants": 2,
+      "probability_pct": 2.23
+    },
+    {
+      "category": "Standard",
+      "size": "Normal",
+      "cost": 4,
+      "cards_shown": 3,
+      "choose": 1,
+      "weight": 4.0,
+      "contains": "Playing cards (40% Enhanced, 20% Seal, Edition roll)",
+      "art_variants": 4,
+      "probability_pct": 17.841
+    },
+    {
+      "category": "Standard",
+      "size": "Jumbo",
+      "cost": 6,
+      "cards_shown": 5,
+      "choose": 1,
+      "weight": 2.0,
+      "contains": "Playing cards (40% Enhanced, 20% Seal, Edition roll)",
+      "art_variants": 2,
+      "probability_pct": 8.921
+    },
+    {
+      "category": "Standard",
+      "size": "Mega",
+      "cost": 8,
+      "cards_shown": 5,
+      "choose": 2,
+      "weight": 0.5,
+      "contains": "Playing cards (40% Enhanced, 20% Seal, Edition roll)",
+      "art_variants": 2,
+      "probability_pct": 2.23
+    },
+    {
+      "category": "Buffoon",
+      "size": "Normal",
+      "cost": 4,
+      "cards_shown": 2,
+      "choose": 1,
+      "weight": 1.2,
+      "contains": "Jokers (first shop of Ante 1 always has 1 Normal Buffoon Pack)",
+      "art_variants": 2,
+      "probability_pct": 5.352
+    },
+    {
+      "category": "Buffoon",
+      "size": "Jumbo",
+      "cost": 6,
+      "cards_shown": 4,
+      "choose": 1,
+      "weight": 0.6,
+      "contains": "Jokers",
+      "art_variants": 1,
+      "probability_pct": 2.676
+    },
+    {
+      "category": "Buffoon",
+      "size": "Mega",
+      "cost": 8,
+      "cards_shown": 4,
+      "choose": 2,
+      "weight": 0.15,
+      "contains": "Jokers",
+      "art_variants": 1,
+      "probability_pct": 0.669
+    },
+    {
+      "category": "Spectral",
+      "size": "Normal",
+      "cost": 4,
+      "cards_shown": 2,
+      "choose": 1,
+      "weight": 0.6,
+      "contains": "Spectral cards (0.3% each for The Soul / Black Hole)",
+      "art_variants": 2,
+      "probability_pct": 2.676
+    },
+    {
+      "category": "Spectral",
+      "size": "Jumbo",
+      "cost": 6,
+      "cards_shown": 4,
+      "choose": 1,
+      "weight": 0.3,
+      "contains": "Spectral cards (0.3% each for The Soul / Black Hole)",
+      "art_variants": 1,
+      "probability_pct": 1.338
+    },
+    {
+      "category": "Spectral",
+      "size": "Mega",
+      "cost": 8,
+      "cards_shown": 4,
+      "choose": 2,
+      "weight": 0.07,
+      "contains": "Spectral cards (0.3% each for The Soul / Black Hole)",
+      "art_variants": 1,
+      "probability_pct": 0.312
+    }
+  ]
+}

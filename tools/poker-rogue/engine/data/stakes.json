@@ -1,0 +1,82 @@
+[
+  {
+    "number": 1,
+    "id": "stake_white",
+    "name_en": "White Stake",
+    "name_zh": "白注",
+    "effect_en": "Base difficulty",
+    "effect_zh": "基础难度",
+    "previous_stake": null,
+    "cumulative": true
+  },
+  {
+    "number": 2,
+    "id": "stake_red",
+    "name_en": "Red Stake",
+    "name_zh": "红注",
+    "effect_en": "Small Blind gives no reward money",
+    "effect_zh": "小盲注 没有奖励金 之前所有赌注也都起效",
+    "previous_stake": "White",
+    "cumulative": true
+  },
+  {
+    "number": 3,
+    "id": "stake_green",
+    "name_en": "Green Stake",
+    "name_zh": "绿注",
+    "effect_en": "Required score scales faster for each Ante",
+    "effect_zh": "底注提升时 过关需求分数的增速更快 之前所有赌注也都起效",
+    "previous_stake": "Red",
+    "cumulative": true
+  },
+  {
+    "number": 4,
+    "id": "stake_black",
+    "name_en": "Black Stake",
+    "name_zh": "黑注",
+    "effect_en": "Shop can have Eternal Jokers (Can't be sold or destroyed)",
+    "effect_zh": "商店可能会出现永恒小丑牌 (无法卖出或摧毁) 之前所有赌注也都起效",
+    "previous_stake": "Green",
+    "cumulative": true
+  },
+  {
+    "number": 5,
+    "id": "stake_blue",
+    "name_en": "Blue Stake",
+    "name_zh": "蓝注",
+    "effect_en": "-1 Discard",
+    "effect_zh": "弃牌次数-1 之前所有赌注也都起效",
+    "previous_stake": "Black",
+    "cumulative": true
+  },
+  {
+    "number": 6,
+    "id": "stake_purple",
+    "name_en": "Purple Stake",
+    "name_zh": "紫注",
+    "effect_en": "Required score scales faster for each Ante",
+    "effect_zh": "底注提升时 过关需求分数的增速更快 之前所有赌注也都起效",
+    "previous_stake": "Blue",
+    "cumulative": true
+  },
+  {
+    "number": 7,
+    "id": "stake_orange",
+    "name_en": "Orange Stake",
+    "name_zh": "橙注",
+    "effect_en": "Shop can have Perishable Jokers (Debuffed after 5 Rounds)",
+    "effect_zh": "商店可能会出现易腐小丑牌 （经过5回合后被削弱） 之前所有赌注也都起效",
+    "previous_stake": "Purple",
+    "cumulative": true
+  },
+  {
+    "number": 8,
+    "id": "stake_gold",
+    "name_en": "Gold Stake",
+    "name_zh": "金注",
+    "effect_en": "Shop can have Rental Jokers (Costs $3 per round)",
+    "effect_zh": "商店可能会出现租用小丑牌 （售价为$1，每回合花费$3） 之前所有赌注也都起效",
+    "previous_stake": "Orange",
+    "cumulative": true
+  }
+]

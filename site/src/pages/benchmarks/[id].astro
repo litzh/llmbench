@@ -1,8 +1,8 @@
 ---
 import Layout from '../../Layout.astro'
-import { catalog } from '../../lib/catalog'
+import { loadCatalog } from '../../lib/catalog'
 export function getStaticPaths() {
-  return catalog.benchmarks.map(b=>({params:{id:b.id},props:{title:b.title}}))
+  return loadCatalog().benchmarks.map(b=>({params:{id:b.id},props:{title:b.title}}))
 }
 ---
 <Layout page={'benchmarks/'+Astro.params.id} title={Astro.props.title} />

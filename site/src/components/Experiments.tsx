@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import { benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { complete, type Library, type Local } from '../lib/local'
-import { importRecord } from '../lib/live'
+import { importRecord, pokerRecord } from '../lib/live'
+import { summarizePoker } from '../../../packages/engine/poker.ts'
 import LiveSetup, { Progress } from './Live'
 import { Dialog, Intro } from './ui'
 
@@ -47,7 +48,11 @@ export function NewExperiment({
               <span>
                 <b>{item.title}</b>
                 <small className="sub">
-                  {item.execution === 'external' ? '导入本地 HTML 作品' : '连接模型 API 测试'}
+                  {item.poker
+                    ? '导入策略成绩 JSON'
+                    : item.execution === 'external'
+                      ? '导入本地 HTML 作品'
+                      : '连接模型 API 测试'}
                 </small>
               </span>
               <ChevronRight />
@@ -66,19 +71,20 @@ export function NewExperiment({
     setBusy(true)
     try {
       const name = String(fd.get('title')).trim()
-      const common = {
-        id: crypto.randomUUID(),
-        benchmark: target.id,
-        hash: target.hash,
-        created: Date.now(),
-      }
       let record: Local
-      {
-        const file = fd.get('file') as File
+      const file = fd.get('file') as File
+      if (target.poker) {
+        if (!file.size || file.size > 3145728 || !/[.]json$/i.test(file.name))
+          throw new Error('请选择不超过 3 MiB 的 JSON 成绩文件')
+        record = pokerRecord(JSON.parse(await file.text()), target, name)
+      } else {
         if (!file.size || file.size > 3145728 || !/[.]html?$/i.test(file.name))
           throw new Error('请选择不超过 3 MiB 的 HTML 文件')
         record = {
-          ...common,
+          id: crypto.randomUUID(),
+          benchmark: target.id,
+          hash: target.hash,
+          created: Date.now(),
           name: name || file.name,
           kind: 'html',
           html: await file.text(),
@@ -93,40 +99,42 @@ export function NewExperiment({
     }
   }
   return (
-    <Dialog title="导入我的作品" kind="drawer" close={close}>
+    <Dialog title={target.poker ? '导入策略成绩' : '导入我的作品'} kind="drawer" close={close}>
       <form id="runForm" onSubmit={submit}>
         <h3>{target.title}</h3>
-        <p>导入自包含 HTML，仅保存在当前浏览器。</p>
+        <p>
+          {target.poker
+            ? '选择同一组 1,000 个种子的逐局 JSON，导入后在浏览器本地重新计算成绩。可从成绩总览下载基线文件查看格式。'
+            : '导入自包含 HTML，仅保存在当前浏览器。'}
+        </p>
         <label>
           实验名称
           <input name="title" maxLength={60} placeholder="可选，留空自动命名" />
         </label>
-        {
-          <>
-            <label>
-              题目
-              <select name="case">
-                {original.ids.map((id) => (
-                  <option key={id} value={id}>
-                    {id === 'default' ? target.title : id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="drop">
-              <Upload />
-              <b>{filename || '拖入或选择 HTML 文件'}</b>
-              <small>自包含单文件 · 最大 3 MiB</small>
-              <input
-                name="file"
-                type="file"
-                required
-                accept=".html,.htm"
-                onChange={(e) => setFilename(e.target.files?.[0]?.name || '')}
-              />
-            </label>
-          </>
-        }
+        {!target.poker && (
+          <label>
+            题目
+            <select name="case">
+              {original.ids.map((id) => (
+                <option key={id} value={id}>
+                  {id === 'default' ? target.title : id}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="drop">
+          <Upload />
+          <b>{filename || (target.poker ? '拖入或选择 JSON 文件' : '拖入或选择 HTML 文件')}</b>
+          <small>{target.poker ? '逐局成绩' : '自包含单文件'} · 最大 3 MiB</small>
+          <input
+            name="file"
+            type="file"
+            required
+            accept={target.poker ? '.json' : '.html,.htm'}
+            onChange={(e) => setFilename(e.target.files?.[0]?.name || '')}
+          />
+        </label>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary full" disabled={busy}>
           导入并对比
@@ -143,6 +151,7 @@ function state(r: Local, now: number) {
         ? '已暂停'
         : '已中断'
   if (r.kind === 'html') return 'HTML 作品'
+  if (r.kind === 'poker') return '策略成绩'
   if (complete(r, now) === r.ids.length) return '已完成'
   return r.started ? '回放中' : '已暂停'
 }
@@ -162,6 +171,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   function exportLocal(x: Local) {
     if (x.kind === 'live') return download(x.id + '.json', JSON.stringify(x.experiment, null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
+    if (x.kind === 'poker') return download('poker-rogue.json', JSON.stringify(x.results, null, 2))
     const done = x.ids.slice(0, complete(x, now))
     download(
       'local-replay.json',
@@ -213,7 +223,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
         {notice && <small role="status">{notice}</small>}
       </div>
       <div className="filters labFilters">
-        {['全部', '已完成', '已暂停', '已中断', 'HTML 作品'].map((k) => (
+        {['全部', '已完成', '已暂停', '已中断', 'HTML 作品', '策略成绩'].map((k) => (
           <button key={k} className={filter === k ? 'active' : ''} onClick={() => choose(k)}>
             {k}
             <span>{records.filter((r) => k === '全部' || state(r, now) === k).length}</span>
@@ -225,17 +235,18 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
           <div className="empty">
             <Flask />
             <h3>暂无{filter === '全部' ? '本地' : filter}记录</h3>
-            <p>连接自己的模型，或导入 HTML 作品。</p>
+            <p>连接自己的模型，或导入 HTML 作品和策略成绩。</p>
           </div>
         )}
         {filtered.map((x) => {
           const done =
               x.kind === 'live'
                 ? x.experiment.predictions.length
-                : x.kind === 'html'
-                  ? 1
-                  : complete(x, now),
-            total = x.kind === 'live' ? x.experiment.ids.length : x.kind === 'html' ? 1 : x.ids.length
+                : x.kind === 'replay'
+                  ? complete(x, now)
+                  : 1,
+            total = x.kind === 'live' ? x.experiment.ids.length : x.kind === 'replay' ? x.ids.length : 1
+          const poker = x.kind === 'poker' ? summarizePoker(x.results) : null
           const current = list.find((a) => a.id === x.benchmark && a.hash === x.hash)
           const status = state(x, now)
           const score =
@@ -257,7 +268,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   {current?.title || '历史版本'} ·{' '}
                   {x.kind === 'live'
                     ? x.experiment.config.protocol
-                    : x.kind === 'html'
+                    : x.kind !== 'replay'
                       ? '本地导入'
                       : '回放'}
                 </small>
@@ -271,7 +282,12 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 })}
               </small>
               <div>
-                {x.kind === 'html' ? (
+                {poker ? (
+                  <>
+                    <b>通关率 {pct(poker.wins, poker.count)}</b>
+                    <small className="sub">平均底注 {poker.meanAnte?.toFixed(2) ?? '—'}</small>
+                  </>
+                ) : x.kind === 'html' ? (
                   '单个作品'
                 ) : done === total ? (
                   <>

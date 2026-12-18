@@ -8,7 +8,8 @@ import {
 } from '../../../packages/engine/types.ts'
 import { score, verify, usage } from '../../../packages/engine/score.ts'
 import { assets, load, type Benchmark, type Run } from './data'
-import type { Live, Library } from './local'
+import type { Live, Library, PokerRecord } from './local'
+import { parsePoker, POKER_SUITE } from '../../../packages/engine/poker.ts'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
     load<Bank['questions']>(assets(b, 'questions.json')),
@@ -54,7 +55,26 @@ export function asRun(x: Live): Run {
     ids: r.predictions.map((p) => p.id),
   }
 }
+export function pokerRecord(raw: unknown, b: Benchmark, name = ''): PokerRecord {
+  ensure(b.poker, '请选择策略评测')
+  const results = parsePoker(raw)
+  return {
+    id: crypto.randomUUID(),
+    kind: 'poker',
+    created: Date.now(),
+    benchmark: b.id,
+    hash: b.hash,
+    name: name || results.strategy,
+    results,
+  }
+}
 export async function importRecord(raw: unknown, list: Benchmark[], lib: Library) {
+  if ((raw as { suite?: string })?.suite === POKER_SUITE) {
+    const target = list.find((b) => b.poker)
+    ensure(target, '未知策略评测')
+    ensure(await lib.update(pokerRecord(raw, target)), '本地存储不可用')
+    return
+  }
   const b = list.find((b) => b.id === (raw as Experiment)?.benchmark && b.execution === 'browser')
   ensure(b, '未知评测')
   const run = await verify(raw, b, true)

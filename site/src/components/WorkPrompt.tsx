@@ -54,7 +54,7 @@ function Block({ text }: { text: string }) {
   return <p className="verbatim">{text}</p>
 }
 
-function CopyPrompt({ text, label }: { text: string; label: string }) {
+export function CopyText({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState('')
   async function copy() {
     try {
@@ -98,7 +98,7 @@ export function AdditionalPrompts({ prompts }: { prompts: NonNullable<Work['addi
           <button className="text" onClick={() => setRaw(!raw)}>
             {raw ? '查看排版' : '查看原文'}
           </button>
-          <CopyPrompt key={index} text={prompt.text} label="复制原文" />
+          <CopyText key={index} text={prompt.text} label="复制原文" />
         </div>
       </div>
       <Markdown key={index} text={prompt.text} tree={raw ? undefined : prompt.tree} />
@@ -136,7 +136,7 @@ export default function WorkPrompt({
                 ))}
               </select>
             )}
-            <CopyPrompt key={q.id} text={q.prompt} label="复制提示词" />
+            <CopyText key={q.id} text={q.prompt} label="复制提示词" />
           </div>
           {blocks.slice(0, split).map((block, i) => (
             <Block key={i} text={block} />

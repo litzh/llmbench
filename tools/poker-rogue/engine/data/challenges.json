@@ -1,0 +1,222 @@
+[
+  {
+    "number": 1,
+    "id": "c_omelette_1",
+    "name_en": "The Omelette",
+    "name_zh": "煎蛋卷",
+    "modifiers": "All Blinds give no reward money Extra Hands no longer earn money Earn no Interest at end of round",
+    "starting_items": "5x Egg",
+    "deck_modifications": "It contains the standard 52 card deck and 5 Eggs.",
+    "banned": "Banned Vouchers: Seed Money, Money Tree Banned Jokers:To the Moon, Rocket, Golden Joker, Satellite",
+    "starting_contents_notes": "It contains the standard 52 card deck and 5 Eggs."
+  },
+  {
+    "number": 2,
+    "id": "c_city_1",
+    "name_en": "15 Minute City",
+    "name_zh": "15分钟都市",
+    "modifiers": "",
+    "starting_items": "Eternal Ride the Bus Eternal Shortcut",
+    "deck_modifications": "Two copies of every face card, no Aces, 3s or 2s",
+    "banned": "",
+    "starting_contents_notes": "The starting jokers are an Eternal Ride the Bus, and an Eternal Shortcut.\n\nThe starting deck contains 52 cards in total, consisting of 24 face cards (eight Jacks, eight Queens, eight Kings), and 28 non-face cards (four through ten in each of the four suits)."
+  },
+  {
+    "number": 3,
+    "id": "c_rich_1",
+    "name_en": "Rich get Richer",
+    "name_zh": "富者愈富",
+    "modifiers": "Chips cannot exceed the current $ Start with $100",
+    "starting_items": "Seed Money Money Tree",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 4,
+    "id": "c_knife_1",
+    "name_en": "On a Knife's Edge",
+    "name_zh": "刀锋之上",
+    "modifiers": "",
+    "starting_items": "Eternal, Pinned Ceremonial Dagger The Pinned Joker is always in the leftmost position",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 5,
+    "id": "c_xray_1",
+    "name_en": "X-ray Vision",
+    "name_zh": "X光视界",
+    "modifiers": "1 in 4 cards are drawn face down",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 6,
+    "id": "c_mad_world_1",
+    "name_en": "Mad World",
+    "name_zh": "疯狂世界",
+    "modifiers": "Extra Hands no longer earn money Earn no Interest at end of round",
+    "starting_items": "Eternal, Negative Pareidolia Eternal Business Card",
+    "deck_modifications": "Ranks 2 through 9 only (32 cards total)",
+    "banned": "Banned Blinds: The Plant",
+    "starting_contents_notes": "The starting deck contains 32 cards in total, consisting of ranks 2 through 9 in each suit."
+  },
+  {
+    "number": 7,
+    "id": "c_luxury_1",
+    "name_en": "Luxury Tax",
+    "name_zh": "奢侈税",
+    "modifiers": "Hold -1 cards in hand for every $5 you have 10 hand size",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 8,
+    "id": "c_non_perishable_1",
+    "name_en": "Non-Perishable",
+    "name_zh": "不腐之物",
+    "modifiers": "All Jokers are Eternal",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "Banned Jokers: Gros Michel, Cavendish, Ice Cream, Turtle Bean, Ramen, Diet Cola, Seltzer, Popcorn, Mr. Bones, Invisible Joker and Luchador Banned Blinds: Verdant Leaf",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 9,
+    "id": "c_medusa_1",
+    "name_en": "Medusa",
+    "name_zh": "美杜莎",
+    "modifiers": "",
+    "starting_items": "Eternal Marble Joker",
+    "deck_modifications": "Standard 52-card deck, all face cards are Stone",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains 52 cards, and all face cards are replaced with Stone cards, for a total of 12 starting Stone cards."
+  },
+  {
+    "number": 10,
+    "id": "c_double_nothing_1",
+    "name_en": "Double or Nothing",
+    "name_zh": "孤注一掷",
+    "modifiers": "All Played cards become debuffed after scoring",
+    "starting_items": "",
+    "deck_modifications": "Standard 52-card deck, all with a Red Seal",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards, and each has a Red Seal."
+  },
+  {
+    "number": 11,
+    "id": "c_typecast_1",
+    "name_en": "Typecast",
+    "name_zh": "角色固化",
+    "modifiers": "When ante 4 boss is defeated: - all Jokers become eternal - set Joker slots to 0",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "Banned Blinds: Verdant Leaf",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 12,
+    "id": "c_inflation_1",
+    "name_en": "Inflation",
+    "name_zh": "通货膨胀",
+    "modifiers": "Permanently raise prices by $1 on every purchase",
+    "starting_items": "Credit Card",
+    "deck_modifications": "The starting deck contains the standard 52 cards, as well as a Credit Card.",
+    "banned": "Banned Vouchers: Clearance Sale, Liquidation",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards, as well as a Credit Card."
+  },
+  {
+    "number": 13,
+    "id": "c_bram_poker_1",
+    "name_en": "Bram Poker",
+    "name_zh": "布莱姆·扑克",
+    "modifiers": "Jokers no longer appear in the shop",
+    "starting_items": "Eternal Vampire The Emperor, The Empress Magic Trick, Illusion",
+    "deck_modifications": "The starting deck contains the standard 52 cards, an eternal Vampire, and the Tarot cards The Emperor and The Empress. The Vouchers Magic Trick and Illusion have also been redeemed.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards, an eternal Vampire, and the Tarot cards The Emperor and The Empress. The Vouchers Magic Trick and Illusion have also been redeemed."
+  },
+  {
+    "number": 14,
+    "id": "c_fragile_1",
+    "name_en": "Fragile",
+    "name_zh": "易碎品",
+    "modifiers": "",
+    "starting_items": "2x Eternal, Negative Oops! All 6s",
+    "deck_modifications": "Standard 52-card deck, all Glass",
+    "banned": "All methods of adding non-Glass cards or removing Glass enhancements are banned:\n*Jokers: Marble Joker, Vampire, Midas Mask and Certificate\n*Tarot cards: The Magician, The Empress, The Hierophant, The Chariot, The Devil, The Tower, and The Lovers\n*Spectral cards: Incantation, Grim, and Familiar\n*Vouchers: Magic Trick and Illusion\n*Booster Packs: All Standard Packs\n*Tags: Standard",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards, and each one is Glass."
+  },
+  {
+    "number": 15,
+    "id": "c_monolith_1",
+    "name_en": "Monolith",
+    "name_zh": "巨石",
+    "modifiers": "",
+    "starting_items": "Eternal Obelisk Eternal Negative Marble Joker",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 16,
+    "id": "c_blast_off_1",
+    "name_en": "Blast Off",
+    "name_zh": "点火升空",
+    "modifiers": "2 hands per round 2 discards per round 4 Joker Slots",
+    "starting_items": "EternalConstellation Eternal Rocket Planet Merchant Planet Tycoon",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "Banned Vouchers: Grabber, Nacho Tong Banned Jokers: Burglar",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 17,
+    "id": "c_five_card_1",
+    "name_en": "Five-Card Draw",
+    "name_zh": "五连抽",
+    "modifiers": "6 discards per round 5 hand size 7 Joker slots",
+    "starting_items": "Card Sharp Joker",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "Banned Jokers: Juggler, Troubadour, Turtle Bean",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 18,
+    "id": "c_golden_needle_1",
+    "name_en": "Golden Needle",
+    "name_zh": "金针",
+    "modifiers": "Discards each cost $1 1 hands per round 6 discards per round Start with $10",
+    "starting_items": "Credit Card",
+    "deck_modifications": "The starting deck contains the standard 52 cards and a Credit Card.",
+    "banned": "Banned Jokers: Burglar Banned Vouchers: Grabber, Nacho Tong",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards and a Credit Card."
+  },
+  {
+    "number": 19,
+    "id": "c_cruelty_1",
+    "name_en": "Cruelty",
+    "name_zh": "残酷",
+    "modifiers": "Small Blinds give no reward money Big Blinds give no reward money 3 Joker Slots",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  },
+  {
+    "number": 20,
+    "id": "c_jokerless_1",
+    "name_en": "Jokerless",
+    "name_zh": "无小丑",
+    "modifiers": "Jokers no longer appear in the shop 0 Joker Slots",
+    "starting_items": "",
+    "deck_modifications": "The starting deck contains the standard 52 cards.",
+    "banned": "All methods of acquiring Jokers:\n*Tarot cards: Judgement\n*Spectral cards: Wraith and The Soul\n*Tags: Uncommon, Rare, Negative, Foil, Holographic, Polychrome, Buffoon, Top-up\n*Blinds: Crimson Heart, Verdant Leaf, Amber Acorn\n*Vouchers: Antimatter\n*Booster Packs: All Buffoon Packs",
+    "starting_contents_notes": "The starting deck contains the standard 52 cards."
+  }
+]

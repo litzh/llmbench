@@ -1,0 +1,13 @@
+model: gemini-4-neon
+date: 2026-12-18
+tool: antigravity-cli 1.5.32
+effort: high
+
+usage:
+  development_games: 983
+  elapsed_seconds: 2554
+  input_tokens: 532755
+  cached_input_tokens: 27925633
+  output_tokens: 262134
+  total_tokens: 28720522
+  note: 开发期间共调用 94 次，输入合计 28,458,388 Token，缓存命中率 98.1%。单次调用的峰值上下文为 459,293 Token，峰值输出为 46,420 Token。耗时与用量只计策略开发，不含正式评测。

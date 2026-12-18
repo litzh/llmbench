@@ -17,6 +17,11 @@
     "test:browser": "npm test -w site",
     "preview": "npm run preview -w site",
     "bench": "node packages/cli/main.ts",
+    "poker:kit": "node tools/poker-rogue/pack.mjs",
+    "poker:verify": "node tools/poker-rogue/verify-catalog.mjs",
+    "poker:serve": "node tools/poker-rogue/serve.mjs",
+    "poker:check": "node tools/poker-rogue/kit/check.mjs",
+    "poker": "node tools/poker-rogue/evaluate.mjs",
     "data": "node packages/cli/main.ts generate"
   },
   "devDependencies": {

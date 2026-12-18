@@ -17,6 +17,8 @@ import { zipSync } from 'fflate'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
+import { compilePoker, compilePokerResults } from './poker.ts'
+import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -71,8 +73,8 @@ const config = z.strictObject({
   topic: slug,
   version: z.number().int().positive().default(1),
   execution: z.enum(['browser', 'external']),
-  scoring: z.enum(['manual', 'exact', 'mrbench']),
-  output: z.enum(['html', 'text']).default('text'),
+  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue']),
+  output: z.enum(['html', 'text', 'json']).default('text'),
   images: z
     .array(
       z.strictObject({
@@ -136,7 +138,7 @@ function plain(folder: string, spec: Spec) {
             },
       )
     const { answer, ...q } = meta
-    ensure(!bank.keys[q.id] && (spec.scoring === 'manual' || answer), '题号重复或缺少答案')
+    ensure(!bank.keys[q.id] && (spec.execution === 'external' || answer), '题号重复或缺少答案')
     bank.questions.push({
       ...q,
       type: spec.output,
@@ -220,10 +222,14 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     out = join(staging, id)
   const spec = config.parse(yaml(join(folder, 'benchmark.yaml')))
   ensure(id === spec.id, '目录应与评测 ID 一致')
+  if (spec.scoring === 'poker-rogue')
+    ensure(spec.version === POKER_TASK_VERSION, '任务包与评测目录版本不一致')
   ensure(
-    spec.scoring === 'manual'
-      ? spec.execution === 'external' && spec.output === 'html'
-      : spec.execution === 'browser' && spec.output === 'text',
+    spec.scoring === 'poker-rogue'
+      ? spec.execution === 'external' && spec.output === 'json'
+      : spec.scoring === 'manual'
+        ? spec.execution === 'external' && spec.output === 'html'
+        : spec.execution === 'browser' && spec.output === 'text',
     '执行方式与输出类型不符',
   )
   ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
@@ -253,12 +259,13 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   ensure(suites.length, '请至少定义一个题组')
   write(join(out, 'questions.json'), bank.questions)
   write(join(out, 'scoring.json'), bank.keys)
+  const poker = spec.scoring === 'poker-rogue' ? compilePoker(folder, out) : undefined
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
     const { additional_prompts, ...info } = parseRun(
       yaml(join(path, 'run.yaml')),
-      spec.scoring === 'manual',
+      spec.execution === 'external',
     )
     const m = models.get(info.model)
     ensure(m, '请在 content/models 中注册模型 ' + info.model + '（' + id + '/' + key + '）')
@@ -270,7 +277,20 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const review = existsText(join(path, 'review.md'))
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (spec.scoring === 'manual') {
+    if (poker) {
+      const stats = compilePokerResults(path, out, key)
+      const strategy = existsText(join(path, 'strategy.md'))
+      write(dest, {
+        review,
+        reviewTree,
+        strategy,
+        strategyTree: strategy ? markdownToHast(strategy, { position: false }) : undefined,
+        additional_prompts: additional_prompts?.length
+          ? compilePrompts(path, additional_prompts)
+          : undefined,
+      })
+      runs.push({ ...meta, suite: 'all', protocol: 'external', poker: stats })
+    } else if (spec.scoring === 'manual') {
       ensure(!info.reference || (!info.example && review), '请为参考实现单独说明生成条件')
       const results: Record<string, { html: string }> = {}
       for (const q of bank.questions) {
@@ -314,6 +334,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     sources: spec.sources,
     execution: spec.execution,
     scoring: spec.scoring,
+    poker,
     topic,
     dataset,
     hash,

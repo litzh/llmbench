@@ -1,0 +1,166 @@
+[
+  {
+    "id": "m_bonus",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Bonus",
+    "chips": 30,
+    "effect": "每次打出并计分时额外加 30 筹码。"
+  },
+  {
+    "id": "m_mult",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Mult",
+    "mult": 4,
+    "effect": "每次打出并计分时加 4 倍率。"
+  },
+  {
+    "id": "m_wild",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Wild",
+    "effect": "匹配任一花色。失效时按原花色判型，面对花色禁用时自身也失效。"
+  },
+  {
+    "id": "m_glass",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Glass",
+    "xMult": 2,
+    "breakChance": 0.25,
+    "effect": "每次计分时当前倍率乘 2。手牌结算后每张参与计分的有效玻璃牌只判定一次破碎，基础概率 1/4。"
+  },
+  {
+    "id": "m_steel",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Steel",
+    "heldXMult": 1.5,
+    "effect": "每次留在手中并触发时当前倍率乘 1.5。"
+  },
+  {
+    "id": "m_stone",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Stone",
+    "baseChips": 50,
+    "effect": "不参与点数、花色判型。打出时总在计分集合中，以 50 代替牌面筹码，另加永久筹码。"
+  },
+  {
+    "id": "m_gold",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Gold",
+    "endMoney": 3,
+    "effect": "过关时仍在手中的有效牌每次触发获得 3 元。"
+  },
+  {
+    "id": "m_lucky",
+    "type": "Modifier",
+    "field": "enhancement",
+    "value": "Lucky",
+    "mult": 20,
+    "multChance": 0.2,
+    "money": 20,
+    "moneyChance": 0.06666666666666667,
+    "effect": "每次计分时分别判定 1/5 加 20 倍率、1/15 获得 20 元。可以同时生效。"
+  },
+  {
+    "id": "e_base",
+    "type": "Modifier",
+    "field": "edition",
+    "value": "Base",
+    "extraCost": 0,
+    "effect": "无版本加成。"
+  },
+  {
+    "id": "e_foil",
+    "type": "Modifier",
+    "field": "edition",
+    "value": "Foil",
+    "chips": 50,
+    "extraCost": 2,
+    "effect": "扑克牌每次打出计分加 50 筹码。效果牌在本槽独立结算前加 50 筹码。"
+  },
+  {
+    "id": "e_holo",
+    "type": "Modifier",
+    "field": "edition",
+    "value": "Holographic",
+    "mult": 10,
+    "extraCost": 3,
+    "effect": "扑克牌每次打出计分加 10 倍率。效果牌在本槽独立结算前加 10 倍率。"
+  },
+  {
+    "id": "e_polychrome",
+    "type": "Modifier",
+    "field": "edition",
+    "value": "Polychrome",
+    "xMult": 1.5,
+    "extraCost": 5,
+    "effect": "扑克牌每次打出计分乘 1.5 倍率。效果牌在本槽独立效果及其他牌对该槽的响应后乘 1.5。"
+  },
+  {
+    "id": "e_negative_consumable",
+    "type": "Modifier",
+    "field": "edition",
+    "value": "Negative",
+    "slots": 1,
+    "extraCost": 5,
+    "effect": "持有期间增加 1 个对应类别的槽位。效果牌与消耗牌各自计算。"
+  },
+  {
+    "id": "gold_seal",
+    "type": "Modifier",
+    "field": "seal",
+    "value": "Gold",
+    "money": 3,
+    "effect": "每次打出并计分时获得 3 元。"
+  },
+  {
+    "id": "red_seal",
+    "type": "Modifier",
+    "field": "seal",
+    "value": "Red",
+    "retrigger": 1,
+    "effect": "本张牌的打出计分、持牌和过关持牌效果各额外触发一次，不重复弃牌效果。"
+  },
+  {
+    "id": "blue_seal",
+    "type": "Modifier",
+    "field": "seal",
+    "value": "Blue",
+    "effect": "过关时若仍在手中且消耗槽有空位，每次触发生成一张对应最后主牌型的星球牌。"
+  },
+  {
+    "id": "purple_seal",
+    "type": "Modifier",
+    "field": "seal",
+    "value": "Purple",
+    "effect": "弃掉本牌且消耗槽有空位时生成一张塔罗牌。bl_hook 随机弃掉本牌时也可生效。"
+  },
+  {
+    "id": "eternal",
+    "type": "Modifier",
+    "field": "stickers",
+    "value": "Eternal",
+    "effect": "效果牌不能出售，受到永久保护。白色难度不自然生成此贴纸。"
+  },
+  {
+    "id": "perishable",
+    "type": "Modifier",
+    "field": "stickers",
+    "value": "Perishable",
+    "rounds": 5,
+    "effect": "经过五次过关结算后失效，仍占用槽位。白色难度不自然生成此贴纸。"
+  },
+  {
+    "id": "rental",
+    "type": "Modifier",
+    "field": "stickers",
+    "value": "Rental",
+    "rent": 3,
+    "effect": "效果牌购买价通常为 1 元，每次过关扣租金 3 元。白色难度不自然生成此贴纸。"
+  }
+]

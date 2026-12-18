@@ -1,6 +1,7 @@
 import type { AdditionalPrompt, Execution, RecordedUsage } from '../../../packages/cli/run.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
+import type { PokerSummary } from '../../../packages/engine/poker.ts'
 
 export type Protocol = 'external' | 'strict' | 'checkpoint'
 export interface Suite {
@@ -29,6 +30,7 @@ interface RunBase {
 }
 export type ExternalRun = RunBase & {
   protocol: 'external'
+  poker?: PokerSummary & { labels?: Record<string, string> }
   usage?: RecordedUsage
   execution?: Execution
 }
@@ -53,7 +55,11 @@ export interface Benchmark {
   dataset: string
   hash: string
   execution: 'browser' | 'external'
-  scoring: 'exact' | 'manual' | 'mrbench'
+  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue'
+  poker?: {
+    baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]
+    labels: Record<string, string>
+  }
   runs: Run[]
   suites: Suite[]
   count: number
@@ -113,6 +119,11 @@ export async function load<T>(url: string): Promise<T> {
 export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/' + id + '.json'))
 export const pct = (value: number, total = 1) =>
   total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
+export function runResult(r: Run, short = false) {
+  if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
+  if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
+  return short ? '作品' : '查看作品'
+}
 export const protocolName = { strict: 'Strict', checkpoint: 'Checkpoint', external: '外部执行' }
 export const fmt = (val: number) => val.toLocaleString('zh-CN')
 export const sec = (n: number) => n.toFixed(1) + ' s'

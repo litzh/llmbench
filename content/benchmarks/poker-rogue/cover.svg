@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0V26" fill="none" stroke="#7156a2" opacity=".12"/>
+    </pattern>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f7f6ff"/>
+    </linearGradient>
+    <g id="card">
+      <rect x="-47" y="-64" width="100" height="142" rx="9" fill="#65569b" opacity=".13"/>
+      <rect x="-50" y="-67" width="100" height="141" rx="9" fill="#c4b7e0" stroke="#736497"/>
+      <rect x="-50" y="-70" width="100" height="141" rx="9" fill="url(#paper)" stroke="#736497" stroke-width="1.5"/>
+    </g>
+    <path id="heart" d="M0-13C-13-35-41-12-18 7L0 24 18 7C41-12 13-35 0-13Z"/>
+    <path id="diamond" d="M0-27 20 0 0 27-20 0Z"/>
+    <path id="spade" d="M0-27C-6-17-25-10-25 3-25 17-12 21-3 12L-8 24H8L3 12C12 21 25 17 25 3 25-10 6-17 0-27Z"/>
+    <path id="club" d="M-9-6a12.5 12.5 0 1 1 18 0c26-8 20 37-6 17l6 13H-9l6-13C-29 31-35-14-9-6Z"/>
+    <path id="spark" d="M0-12Q1 0 10 0Q1 0 0 12Q-1 0-10 0Q-1 0 0-12"/>
+  </defs>
+  <rect width="560" height="236" fill="#eee8fc"/>
+  <rect width="560" height="236" fill="url(#grid)"/>
+  <path d="M22 208h8m-4-4v8M516 26h8m-4-4v8M516 208h8m-4-4v8" stroke="#766398" opacity=".65"/>
+  <g fill="#8b74bf"><use href="#spark" x="116" y="130"/><use href="#spark" x="440" y="66"/><use href="#spark" transform="translate(457 84) scale(.55)"/></g>
+  <ellipse cx="280" cy="201" rx="111" ry="9" fill="#462982" opacity=".09"/>
+  <g transform="translate(280 100)" font-family="Georgia,serif" font-size="23" font-weight="bold" text-anchor="middle" fill="#322e55">
+    <g transform="rotate(-32 0 205)"><use href="#card"/><text x="-34" y="-44">A</text><use href="#club" transform="translate(-34 -32) scale(.29)"/><use href="#club"/></g>
+    <g transform="rotate(-16 0 205)" fill="#c24459"><use href="#card"/><text x="-34" y="-44">K</text><use href="#heart" transform="translate(-34 -32) scale(.29)"/><use href="#heart"/></g>
+    <g><use href="#card"/><text x="-34" y="-44">K</text><use href="#spade" transform="translate(-34 -32) scale(.29)"/><use href="#spade"/></g>
+    <g transform="rotate(16 0 205)" fill="#c24459"><use href="#card"/><text x="-34" y="-44">9</text><use href="#diamond" transform="translate(-34 -32) scale(.29)"/><use href="#diamond"/></g>
+    <g transform="rotate(32 0 205)"><use href="#card"/><text x="-34" y="-44">9</text><use href="#spade" transform="translate(-34 -32) scale(.29)"/><use href="#spade"/><g transform="rotate(180)"><text x="-34" y="-44">9</text><use href="#spade" transform="translate(-34 -32) scale(.29)"/></g></g>
+  </g>
+</svg>

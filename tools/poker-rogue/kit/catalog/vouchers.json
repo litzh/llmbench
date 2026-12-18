@@ -1,0 +1,258 @@
+[
+  {
+    "id": "v_overstock_norm",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店单卡位永久增加 1 个，当前商店立即补入 1 张新单卡。"
+  },
+  {
+    "id": "v_overstock_plus",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_overstock_norm",
+    "effect": "商店单卡位再增加 1 个，当前商店立即补入 1 张新单卡。与前置券合计增加 2 个。"
+  },
+  {
+    "id": "v_clearance_sale",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "此后生成的商店单卡、卡包和优惠券按原价的 75% 计价。已标价的商品保留原价，卖价按新折扣计算。"
+  },
+  {
+    "id": "v_liquidation",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_clearance_sale",
+    "effect": "将商店单卡、卡包和优惠券的价格系数从 75% 改为 50%。仅改变新生成商品的标价，卖价按新折扣计算。"
+  },
+  {
+    "id": "v_hone",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店和卡包生成效果牌时，Foil、Holographic、Polychrome 概率分别变为 4%、2.8%、0.9%，Negative 保持 0.3%。Standard 包扑克牌前三项变为 8%、5.6%、2.4%。"
+  },
+  {
+    "id": "v_glow_up",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_hone",
+    "effect": "替代前置券的概率。商店和卡包生成效果牌时，Foil、Holographic、Polychrome 概率分别变为 8%、5.6%、2.1%，Negative 保持 0.3%。Standard 包扑克牌前三项变为 16%、11.2%、4.8%。"
+  },
+  {
+    "id": "v_reroll_surplus",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店刷新基础费用降低 2 元，最低 1 元，已累计的刷新加价保留。"
+  },
+  {
+    "id": "v_reroll_glut",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_reroll_surplus",
+    "effect": "商店刷新基础费用再降低 2 元，最低 1 元，已累计的刷新加价保留。"
+  },
+  {
+    "id": "v_crystal_ball",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "消耗牌的基础槽位永久增加 1 个。"
+  },
+  {
+    "id": "v_omen_globe",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_crystal_ball",
+    "effect": "Arcana 包每个未出现 c_soul 的选项有 20% 概率改为普通幻灵牌，排除 c_soul 和 c_black_hole。"
+  },
+  {
+    "id": "v_telescope",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "Celestial 包首个选项固定为本局打出次数最多的已解锁牌型对应的星球牌。全为零时取高牌，正数并列按牌型优先级取首个。此选项允许与已持有牌重复。"
+  },
+  {
+    "id": "v_observatory",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_telescope",
+    "effect": "计分时，每持有 1 张与本手最终牌型相符的星球牌，倍率乘 1.5。多张逐张相乘，无需使用或消耗。"
+  },
+  {
+    "id": "v_grabber",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "每轮基础出牌次数永久增加 1 次，首领的次数限制仍生效。"
+  },
+  {
+    "id": "v_nacho_tong",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_grabber",
+    "effect": "每轮基础出牌次数再增加 1 次，与前置券合计增加 2 次，首领的次数限制仍生效。"
+  },
+  {
+    "id": "v_wasteful",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "每轮基础弃牌次数永久增加 1 次，首领的弃牌限制仍生效。"
+  },
+  {
+    "id": "v_recyclomancy",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_wasteful",
+    "effect": "每轮基础弃牌次数再增加 1 次，与前置券合计增加 2 次，首领的弃牌限制仍生效。"
+  },
+  {
+    "id": "v_tarot_merchant",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店单卡生成塔罗牌的相对权重从 4 提高到 9.6，其他类别权重不变。"
+  },
+  {
+    "id": "v_tarot_tycoon",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_tarot_merchant",
+    "effect": "商店单卡生成塔罗牌的相对权重从 9.6 提高到 32，其他类别权重不变。"
+  },
+  {
+    "id": "v_planet_merchant",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店单卡生成星球牌的相对权重从 4 提高到 9.6，其他类别权重不变。"
+  },
+  {
+    "id": "v_planet_tycoon",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_planet_merchant",
+    "effect": "商店单卡生成星球牌的相对权重从 9.6 提高到 32，其他类别权重不变。"
+  },
+  {
+    "id": "v_seed_money",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "利息最多按 10 份计算，每满 5 元计 1 份，余额达到 50 元时封顶。每份收益仍受效果牌影响。"
+  },
+  {
+    "id": "v_money_tree",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_seed_money",
+    "effect": "利息最多按 20 份计算，每满 5 元计 1 份，余额达到 100 元时封顶。每份收益仍受效果牌影响。"
+  },
+  {
+    "id": "v_blank",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "没有直接效果。持有后，v_antimatter 可出现在后续生成的优惠券中。"
+  },
+  {
+    "id": "v_antimatter",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_blank",
+    "effect": "效果牌的基础槽位永久增加 1 个。"
+  },
+  {
+    "id": "v_magic_trick",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "商店单卡加入扑克牌类别，权重 4，原价 1 元。初始为 Base，无增强和印章。"
+  },
+  {
+    "id": "v_illusion",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_magic_trick",
+    "effect": "由商店单卡生成的扑克牌有 40% 概率带增强，独立有 20% 概率获得特殊版本。特殊版本中 Foil 占 50%、Holographic 占 35%、Polychrome 占 15%。无印章，版本概率不受 v_hone 和 v_glow_up 影响。"
+  },
+  {
+    "id": "v_hieroglyph",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "当前底注降低 1，重算本组盲注的目标分，保留当前进度。每轮基础出牌次数永久减少 1 次，最低 1 次。"
+  },
+  {
+    "id": "v_petroglyph",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_hieroglyph",
+    "effect": "当前底注再降低 1，重算本组盲注的目标分，保留当前进度。每轮基础弃牌次数永久减少 1 次，最低 0 次。"
+  },
+  {
+    "id": "v_directors_cut",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "选关时可花 10 元重掷当前底注的首领，每组盲注限付费重掷 1 次。"
+  },
+  {
+    "id": "v_retcon",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_directors_cut",
+    "effect": "取消每组盲注的付费重掷次数限制，选关时每次重掷首领仍需 10 元。"
+  },
+  {
+    "id": "v_paint_brush",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Base",
+    "prerequisite": null,
+    "effect": "基础手牌上限永久增加 1 张。"
+  },
+  {
+    "id": "v_palette",
+    "type": "Voucher",
+    "cost": 10,
+    "tier": "Upgraded",
+    "prerequisite": "v_paint_brush",
+    "effect": "基础手牌上限再增加 1 张，与前置券合计增加 2 张。"
+  }
+]

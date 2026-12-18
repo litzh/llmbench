@@ -26,6 +26,11 @@ dist/
 /mrbench/configs/models.yaml
 /mrbench/configs/*.local.yaml
 /runs/
+/saves/
+/tools/poker-rogue/engine/saves/
+.poker-dev.json
+.poker-dev.json.*
+dev-runs/
 /models.local.yaml
 *.local.json
 /playwright-report/

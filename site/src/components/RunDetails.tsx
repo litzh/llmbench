@@ -1,5 +1,6 @@
 import { Clock3, Coins, MessagesSquare, ReceiptText } from 'lucide-react'
 import { fmt, type ExternalRun, type Run } from '../lib/data'
+import { POKER_COUNT } from '../../../packages/engine/poker.ts'
 
 function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600)
@@ -73,34 +74,33 @@ export function UsageRows({ run }: { run: Run }) {
       {showBreakdown && <Field label="输出 Token" value={u.output_tokens} />}
       <Field
         label={
-          run.protocol !== 'external'
-            ? '已计量 Token'
-            : cached == null
-              ? '总 Token'
-              : '总 Token（含缓存）'
+          run.protocol !== 'external' ? '已计量 Token' : cached == null ? '总 Token' : '总 Token（含缓存）'
         }
         value={u.total_tokens}
       />
       {u.cost_usd != null && (
-        <Field
-          label={run.protocol === 'external' ? '费用' : '估计费用'}
-          value={dollars.format(u.cost_usd)}
-        />
+        <Field label={run.protocol === 'external' ? '费用' : '估计费用'} value={dollars.format(u.cost_usd)} />
       )}
     </>
   )
 }
 
-export function WorkDetails({ run }: { run: ExternalRun }) {
+export function WorkDetails({ run, title = run.name }: { run: ExternalRun; title?: string }) {
   return (
     <div className="runDetails">
-      <h3>{run.name}</h3>
+      <h3>{title}</h3>
       <dl>
         <Field label="运行日期" value={run.date} />
         <Field label="运行工具" value={run.tool} />
         <Field label="思考档位" value={run.effort} />
         <Field label="交互轮数" value={run.execution?.turns} />
         <Field label="人工干预次数" value={run.execution?.human_interventions} />
+        {run.poker && run.usage?.development_games != null && (
+          <Field
+            label="开发局数"
+            value={fmt(run.usage.development_games) + ' / ' + fmt(POKER_COUNT) + ' 局'}
+          />
+        )}
         <UsageRows run={run} />
       </dl>
       {run.usage?.note && <p>{run.usage.note}</p>}

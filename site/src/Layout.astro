@@ -1,5 +1,5 @@
 ---
-import {catalog} from './lib/catalog'
+import {loadCatalog} from './lib/catalog'
 import {base} from './lib/data'
 import App from './components/App'
 import './style.css'
@@ -19,7 +19,7 @@ try { document.documentElement.dataset.theme=localStorage.getItem("llmbench-them
 </script>
 </head>
 <body>
-<App client:load catalog={catalog} page={page}/>
+<App client:load catalog={loadCatalog()} page={page}/>
 <noscript>请启用 JavaScript 使用交互式评测。</noscript>
 </body>
 </html>

@@ -1,0 +1,167 @@
+[
+  {
+    "id": "Arcana:Normal",
+    "type": "Pack",
+    "category": "Arcana",
+    "size": "Normal",
+    "cost": 4,
+    "cardsShown": 3,
+    "choose": 1,
+    "weight": 4,
+    "effect": "抽取塔罗牌，可替换为特殊幻灵牌或受优惠券影响。选中即使用，可在临时手牌中选目标。"
+  },
+  {
+    "id": "Arcana:Jumbo",
+    "type": "Pack",
+    "category": "Arcana",
+    "size": "Jumbo",
+    "cost": 6,
+    "cardsShown": 5,
+    "choose": 1,
+    "weight": 2,
+    "effect": "抽取塔罗牌，可替换为特殊幻灵牌或受优惠券影响。选中即使用，可在临时手牌中选目标。"
+  },
+  {
+    "id": "Arcana:Mega",
+    "type": "Pack",
+    "category": "Arcana",
+    "size": "Mega",
+    "cost": 8,
+    "cardsShown": 5,
+    "choose": 2,
+    "weight": 0.5,
+    "effect": "抽取塔罗牌，可替换为特殊幻灵牌或受优惠券影响。选中即使用，可在临时手牌中选目标。"
+  },
+  {
+    "id": "Celestial:Normal",
+    "type": "Pack",
+    "category": "Celestial",
+    "size": "Normal",
+    "cost": 4,
+    "cardsShown": 3,
+    "choose": 1,
+    "weight": 4,
+    "effect": "抽取星球牌，可能出现 c_black_hole。选中即使用。"
+  },
+  {
+    "id": "Celestial:Jumbo",
+    "type": "Pack",
+    "category": "Celestial",
+    "size": "Jumbo",
+    "cost": 6,
+    "cardsShown": 5,
+    "choose": 1,
+    "weight": 2,
+    "effect": "抽取星球牌，可能出现 c_black_hole。选中即使用。"
+  },
+  {
+    "id": "Celestial:Mega",
+    "type": "Pack",
+    "category": "Celestial",
+    "size": "Mega",
+    "cost": 8,
+    "cardsShown": 5,
+    "choose": 2,
+    "weight": 0.5,
+    "effect": "抽取星球牌，可能出现 c_black_hole。选中即使用。"
+  },
+  {
+    "id": "Standard:Normal",
+    "type": "Pack",
+    "category": "Standard",
+    "size": "Normal",
+    "cost": 4,
+    "cardsShown": 3,
+    "choose": 1,
+    "weight": 4,
+    "effect": "抽取带有随机修饰的扑克牌，选中后永久加入本局牌组。"
+  },
+  {
+    "id": "Standard:Jumbo",
+    "type": "Pack",
+    "category": "Standard",
+    "size": "Jumbo",
+    "cost": 6,
+    "cardsShown": 5,
+    "choose": 1,
+    "weight": 2,
+    "effect": "抽取带有随机修饰的扑克牌，选中后永久加入本局牌组。"
+  },
+  {
+    "id": "Standard:Mega",
+    "type": "Pack",
+    "category": "Standard",
+    "size": "Mega",
+    "cost": 8,
+    "cardsShown": 5,
+    "choose": 2,
+    "weight": 0.5,
+    "effect": "抽取带有随机修饰的扑克牌，选中后永久加入本局牌组。"
+  },
+  {
+    "id": "Buffoon:Normal",
+    "type": "Pack",
+    "category": "Buffoon",
+    "size": "Normal",
+    "cost": 4,
+    "cardsShown": 2,
+    "choose": 1,
+    "weight": 1.2,
+    "effect": "抽取效果牌，选中后加入效果牌槽。需要有足够空间。"
+  },
+  {
+    "id": "Buffoon:Jumbo",
+    "type": "Pack",
+    "category": "Buffoon",
+    "size": "Jumbo",
+    "cost": 6,
+    "cardsShown": 4,
+    "choose": 1,
+    "weight": 0.6,
+    "effect": "抽取效果牌，选中后加入效果牌槽。需要有足够空间。"
+  },
+  {
+    "id": "Buffoon:Mega",
+    "type": "Pack",
+    "category": "Buffoon",
+    "size": "Mega",
+    "cost": 8,
+    "cardsShown": 4,
+    "choose": 2,
+    "weight": 0.15,
+    "effect": "抽取效果牌，选中后加入效果牌槽。需要有足够空间。"
+  },
+  {
+    "id": "Spectral:Normal",
+    "type": "Pack",
+    "category": "Spectral",
+    "size": "Normal",
+    "cost": 4,
+    "cardsShown": 2,
+    "choose": 1,
+    "weight": 0.6,
+    "effect": "抽取幻灵牌，可能出现 c_soul 或 c_black_hole。选中即使用，可在临时手牌中选目标。"
+  },
+  {
+    "id": "Spectral:Jumbo",
+    "type": "Pack",
+    "category": "Spectral",
+    "size": "Jumbo",
+    "cost": 6,
+    "cardsShown": 4,
+    "choose": 1,
+    "weight": 0.3,
+    "effect": "抽取幻灵牌，可能出现 c_soul 或 c_black_hole。选中即使用，可在临时手牌中选目标。"
+  },
+  {
+    "id": "Spectral:Mega",
+    "type": "Pack",
+    "category": "Spectral",
+    "size": "Mega",
+    "cost": 8,
+    "cardsShown": 4,
+    "choose": 2,
+    "weight": 0.07,
+    "effect": "抽取幻灵牌，可能出现 c_soul 或 c_black_hole。选中即使用，可在临时手牌中选目标。"
+  }
+]

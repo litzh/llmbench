@@ -1,0 +1,302 @@
+[
+  {
+    "id": "bl_small",
+    "type": "Standard",
+    "slot": 0,
+    "minAnte": 1,
+    "multiplier": 1,
+    "reward": 3,
+    "matador": false,
+    "effect": "小盲注。可挑战或跳过领取标签。"
+  },
+  {
+    "id": "bl_big",
+    "type": "Standard",
+    "slot": 1,
+    "minAnte": 1,
+    "multiplier": 1.5,
+    "reward": 4,
+    "matador": false,
+    "effect": "大盲注。可挑战或跳过领取标签。"
+  },
+  {
+    "id": "bl_hook",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "选中的牌移出手牌后、计分前，随机弃掉至多两张剩余手牌。紫印可触发，不消耗弃牌次数。"
+  },
+  {
+    "id": "bl_ox",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 6,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "若打出的主牌型是进入本底注时累计打出次数最多的牌型，计分前资金置为 0。并列取优先级靠前者。"
+  },
+  {
+    "id": "bl_house",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "本轮起手牌全部背面朝上，后续补牌明发。"
+  },
+  {
+    "id": "bl_wall",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 4,
+    "reward": 5,
+    "matador": false,
+    "effect": "本轮目标为底注基数的 4 倍。禁用后回到 2 倍。"
+  },
+  {
+    "id": "bl_wheel",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "每张发来的牌各以 1/7 的基础概率背面朝上，受概率翻倍影响。"
+  },
+  {
+    "id": "bl_arm",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "计分前让本次主牌型永久降一级，最低为 1 级。当手即采用新等级。"
+  },
+  {
+    "id": "bl_club",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "梅花牌失效。万能牌和合并花色后匹配梅花的牌也失效，石牌除外。"
+  },
+  {
+    "id": "bl_fish",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "出牌后的补牌背面朝上，起手和主动弃牌后的补牌不受影响。"
+  },
+  {
+    "id": "bl_psychic",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "必须一次打出五张牌才有分，陪衬牌也算。少打仍消耗一次出牌。"
+  },
+  {
+    "id": "bl_goad",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "黑桃牌失效。万能牌和合并花色后匹配黑桃的牌也失效，石牌除外。"
+  },
+  {
+    "id": "bl_water",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "进入本轮时弃牌次数设为 0。"
+  },
+  {
+    "id": "bl_window",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "方块牌失效。万能牌和合并花色后匹配方块的牌也失效，石牌除外。"
+  },
+  {
+    "id": "bl_manacle",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "本轮有效手牌容量减少 1 张。"
+  },
+  {
+    "id": "bl_eye",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 3,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "本轮打过的主牌型不能再次得分。重复打出仍消耗出牌次数。"
+  },
+  {
+    "id": "bl_mouth",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "本轮首手确定唯一可得分的主牌型。打出其他牌型消耗出牌次数且得 0 分。"
+  },
+  {
+    "id": "bl_plant",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 4,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "人头牌失效。持有有效的 j_pareidolia 时所有牌均受影响。"
+  },
+  {
+    "id": "bl_serpent",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 5,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "除起手外，每次出牌或弃牌后补三张，即使超过通常的容量。余牌不足就全部抽取。"
+  },
+  {
+    "id": "bl_pillar",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "本底注之前已打出的牌失效，含打出但未计分的牌。主动弃牌本身不留下打出标记。"
+  },
+  {
+    "id": "bl_needle",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 1,
+    "reward": 5,
+    "matador": false,
+    "effect": "本轮开局仅有一次出牌机会，目标为底注基数的 1 倍。弃牌次数照常计算。"
+  },
+  {
+    "id": "bl_head",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 1,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "红桃牌失效。万能牌和合并花色后匹配红桃的牌也失效，石牌除外。"
+  },
+  {
+    "id": "bl_tooth",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 3,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "每打出一张牌先扣 1 元，包括不计分的陪衬牌。资金可为负。"
+  },
+  {
+    "id": "bl_flint",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": true,
+    "effect": "本手牌型基础筹码和基础倍率分别减半，分别向上取整且不低于 1。后续加成不减半。"
+  },
+  {
+    "id": "bl_mark",
+    "type": "Boss",
+    "slot": 2,
+    "minAnte": 2,
+    "multiplier": 2,
+    "reward": 5,
+    "matador": false,
+    "effect": "发到的人头牌背面朝上。有效的 j_pareidolia 会使全部牌受影响。"
+  },
+  {
+    "id": "bl_final_acorn",
+    "type": "Showdown",
+    "slot": 2,
+    "minAnte": 8,
+    "multiplier": 2,
+    "reward": 8,
+    "matador": false,
+    "effect": "选关后把效果牌翻至背面并打乱未固定的槽位。背面效果仍生效，不能移动或卖出背面效果牌。"
+  },
+  {
+    "id": "bl_final_leaf",
+    "type": "Showdown",
+    "slot": 2,
+    "minAnte": 8,
+    "multiplier": 2,
+    "reward": 8,
+    "matador": true,
+    "effect": "本轮所有扑克牌失效，卖掉一张效果牌后解除。卖消耗牌无效。"
+  },
+  {
+    "id": "bl_final_vessel",
+    "type": "Showdown",
+    "slot": 2,
+    "minAnte": 8,
+    "multiplier": 6,
+    "reward": 8,
+    "matador": false,
+    "effect": "本轮目标为底注基数的 6 倍。禁用后回到 2 倍。"
+  },
+  {
+    "id": "bl_final_heart",
+    "type": "Showdown",
+    "slot": 2,
+    "minAnte": 8,
+    "multiplier": 2,
+    "reward": 8,
+    "matador": false,
+    "effect": "起手前及未过关的每次出牌后临时禁用一张可用效果牌。有其他可选牌时避开上一张。主动弃牌不更换。"
+  },
+  {
+    "id": "bl_final_bell",
+    "type": "Showdown",
+    "slot": 2,
+    "minAnte": 8,
+    "multiplier": 2,
+    "reward": 8,
+    "matador": false,
+    "effect": "发牌后随机强制选中一张牌。出牌、弃牌和预览必须包含它。以 requiredIndices 为准。"
+  }
+]

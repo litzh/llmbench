@@ -1,0 +1,8 @@
+id: poker-rogue
+version: 2
+title: Poker Rogue · 自动玩家挑战
+description: 让模型编写自动玩家，在相同的牌局中比较出牌、购物与构建卡组的决策。
+topic: agent
+execution: external
+scoring: poker-rogue
+output: json

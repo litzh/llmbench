@@ -1,0 +1,5111 @@
+[
+  {
+    "number": 1,
+    "id": "j_joker",
+    "name_en": "Joker",
+    "internal_name": "Joker",
+    "name_zh": "小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 2,
+    "sell_value": 1,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+4 Mult",
+    "effect_zh_template": "+#1#倍率",
+    "internal_effect_tag": "Mult",
+    "config": {
+      "mult": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 2,
+    "id": "j_greedy_joker",
+    "name_en": "Greedy Joker",
+    "internal_name": "Greedy Joker",
+    "name_zh": "贪婪小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Diamond suit give +3 Mult when scored",
+    "effect_zh_template": "打出的 #2#花色牌 在计分时给予+#1#倍率",
+    "internal_effect_tag": "Suit Mult",
+    "config": {
+      "extra": {
+        "s_mult": 3,
+        "suit": "Diamonds"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 3,
+    "id": "j_lusty_joker",
+    "name_en": "Lusty Joker",
+    "internal_name": "Lusty Joker",
+    "name_zh": "色欲小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Heart suit give +3 Mult when scored",
+    "effect_zh_template": "打出的 #2#花色牌 在计分时给予+#1#倍率",
+    "internal_effect_tag": "Suit Mult",
+    "config": {
+      "extra": {
+        "s_mult": 3,
+        "suit": "Hearts"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 4,
+    "id": "j_wrathful_joker",
+    "name_en": "Wrathful Joker",
+    "internal_name": "Wrathful Joker",
+    "name_zh": "愤怒小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Spade suit give +3 Mult when scored",
+    "effect_zh_template": "打出的 #2#花色牌 在计分时给予+#1#倍率",
+    "internal_effect_tag": "Suit Mult",
+    "config": {
+      "extra": {
+        "s_mult": 3,
+        "suit": "Spades"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 5,
+    "id": "j_gluttenous_joker",
+    "name_en": "Gluttonous Joker",
+    "internal_name": "Gluttonous Joker",
+    "name_zh": "暴食小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Club suit give +3 Mult when scored",
+    "effect_zh_template": "打出的 #2#花色牌 在计分时给予+#1#倍率",
+    "internal_effect_tag": "Suit Mult",
+    "config": {
+      "extra": {
+        "s_mult": 3,
+        "suit": "Clubs"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 6,
+    "id": "j_jolly",
+    "name_en": "Jolly Joker",
+    "internal_name": "Jolly Joker",
+    "name_zh": "开心小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 3,
+    "sell_value": 1,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+8 Mult if played hand contains a Pair",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#倍率",
+    "internal_effect_tag": "Type Mult",
+    "config": {
+      "t_mult": 8,
+      "type": "Pair"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 7,
+    "id": "j_zany",
+    "name_en": "Zany Joker",
+    "internal_name": "Zany Joker",
+    "name_zh": "古怪小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+12 Mult if played hand contains a Three of a Kind",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#倍率",
+    "internal_effect_tag": "Type Mult",
+    "config": {
+      "t_mult": 12,
+      "type": "Three of a Kind"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 8,
+    "id": "j_mad",
+    "name_en": "Mad Joker",
+    "internal_name": "Mad Joker",
+    "name_zh": "疯狂小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+10 Mult if played hand contains a Two Pair",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#倍率",
+    "internal_effect_tag": "Type Mult",
+    "config": {
+      "t_mult": 10,
+      "type": "Two Pair"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 9,
+    "id": "j_crazy",
+    "name_en": "Crazy Joker",
+    "internal_name": "Crazy Joker",
+    "name_zh": "狂野小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+12 Mult if played hand contains a Straight",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#倍率",
+    "internal_effect_tag": "Type Mult",
+    "config": {
+      "t_mult": 12,
+      "type": "Straight"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 10,
+    "id": "j_droll",
+    "name_en": "Droll Joker",
+    "internal_name": "Droll Joker",
+    "name_zh": "滑稽小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+10 Mult if played hand contains a Flush",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#倍率",
+    "internal_effect_tag": "Type Mult",
+    "config": {
+      "t_mult": 10,
+      "type": "Flush"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 11,
+    "id": "j_sly",
+    "name_en": "Sly Joker",
+    "internal_name": "Sly Joker",
+    "name_zh": "奸诈小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 3,
+    "sell_value": 1,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+50 Chips if played hand contains a Pair",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "t_chips": 50,
+      "type": "Pair"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 12,
+    "id": "j_wily",
+    "name_en": "Wily Joker",
+    "internal_name": "Wily Joker",
+    "name_zh": "狡猾小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+100 Chips if played hand contains a Three of a Kind",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "t_chips": 100,
+      "type": "Three of a Kind"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 13,
+    "id": "j_clever",
+    "name_en": "Clever Joker",
+    "internal_name": "Clever Joker",
+    "name_zh": "聪敏小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+80 Chips if played hand contains a Two Pair",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "t_chips": 80,
+      "type": "Two Pair"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 14,
+    "id": "j_devious",
+    "name_en": "Devious Joker",
+    "internal_name": "Devious Joker",
+    "name_zh": "阴险小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+100 Chips if played hand contains a Straight",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "t_chips": 100,
+      "type": "Straight"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 15,
+    "id": "j_crafty",
+    "name_en": "Crafty Joker",
+    "internal_name": "Crafty Joker",
+    "name_zh": "精明小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+80 Chips if played hand contains a Flush",
+    "effect_zh_template": "如果打出的牌中 包含#2# +#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "t_chips": 80,
+      "type": "Flush"
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 16,
+    "id": "j_half",
+    "name_en": "Half Joker",
+    "internal_name": "Half Joker",
+    "name_zh": "半张小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+20 Mult if played hand contains 3 or fewer cards",
+    "effect_zh_template": "如果打出的牌 少于等于#2#张 +#1#倍率",
+    "internal_effect_tag": "Hand Size Mult",
+    "config": {
+      "extra": {
+        "mult": 20,
+        "size": 3
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 17,
+    "id": "j_stencil",
+    "name_en": "Joker Stencil",
+    "internal_name": "Joker Stencil",
+    "name_zh": "模具小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X1 Mult for each empty Joker slot Joker Stencil included Mult",
+    "effect_zh_template": "每个空的小丑牌槽位 获得 X1倍率 模具小丑算作空位 （当前为 X#1# ）",
+    "internal_effect_tag": "Hand Size Mult",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 18,
+    "id": "j_four_fingers",
+    "name_en": "Four Fingers",
+    "internal_name": "Four Fingers",
+    "name_zh": "四指",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "All Flushes and Straights can be made with 4 cards",
+    "effect_zh_template": "所有同花和 顺子都可以 由4张牌组成",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 19,
+    "id": "j_mime",
+    "name_en": "Mime",
+    "internal_name": "Mime",
+    "name_zh": "哑剧演员",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Held"
+    ],
+    "effect_en": "Retrigger all card held in hand abilities",
+    "effect_zh_template": "重新触发所有 留在手牌中的 牌的能力",
+    "internal_effect_tag": "Hand card double",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 20,
+    "id": "j_credit_card",
+    "name_en": "Credit Card",
+    "internal_name": "Credit Card",
+    "name_zh": "信用卡",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 1,
+    "sell_value": 1,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Go up to -$20 in debt",
+    "effect_zh_template": "可以负债 最多-$#1#",
+    "internal_effect_tag": "Credit",
+    "config": {
+      "extra": 20
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Inflation and Golden Needle challenges start the player with a copy of Credit Card."
+    ]
+  },
+  {
+    "number": 21,
+    "id": "j_ceremonial",
+    "name_en": "Ceremonial Dagger",
+    "internal_name": "Ceremonial Dagger",
+    "name_zh": "仪式匕首",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "When Blind is selected, destroy Joker to the right and permanently add double its sell value to this Mult +0 Mult",
+    "effect_zh_template": "在选择盲注时 摧毁右侧的小丑牌 并将其售价的两倍 永久添加至这张牌的倍率 （当前为+#1#倍）",
+    "internal_effect_tag": "",
+    "config": {
+      "mult": 0
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "This Joker is the main star in the On a Knife's Edge Challenge. It receives the Eternal Sticker and a unique Pinned property, which makes it permanently stuck at the leftmost side. As a result, players must constantly \"feed\" the dagger during this challenge, and it cannot benefit from Blueprint (but it works with Brainstorm normally)."
+    ]
+  },
+  {
+    "number": 22,
+    "id": "j_banner",
+    "name_en": "Banner",
+    "internal_name": "Banner",
+    "name_zh": "旗帜",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+30 Chips for each remaining discard",
+    "effect_zh_template": "每一个剩余的 弃牌次数 +#1#筹码",
+    "internal_effect_tag": "Discard Chips",
+    "config": {
+      "extra": 30
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 23,
+    "id": "j_mystic_summit",
+    "name_en": "Mystic Summit",
+    "internal_name": "Mystic Summit",
+    "name_zh": "神秘之峰",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+15 Mult when 0 discards remaining",
+    "effect_zh_template": "当剩余#2#次 弃牌次数 +#1#倍率",
+    "internal_effect_tag": "No Discard Mult",
+    "config": {
+      "extra": {
+        "mult": 15,
+        "d_remaining": 0
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 24,
+    "id": "j_marble",
+    "name_en": "Marble Joker",
+    "internal_name": "Marble Joker",
+    "name_zh": "大理石小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "On Blind Select"
+    ],
+    "effect_en": "Adds one Stone card to the deck when Blind is selected",
+    "effect_zh_template": "选择盲注后 牌组中会添加 一张石头牌",
+    "internal_effect_tag": "Stone card hands",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "When playing against Verdant Leaf, the Stone card generated by Marble Joker will not be debuffed.",
+      "The Fragile challenge bans Marble Joker.",
+      "The Medusa challenge starts the player with an Eternal copy of Marble Joker.",
+      "The Monolith challenge starts the player with an Eternal, Negative copy of Marble Joker."
+    ]
+  },
+  {
+    "number": 25,
+    "id": "j_loyalty_card",
+    "name_en": "Loyalty Card",
+    "internal_name": "Loyalty Card",
+    "name_zh": "积分卡",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X4 Mult every 6 hands played 5 remaining",
+    "effect_zh_template": "每第#2#次出牌时 给予 X#1# 倍率 （#3#）",
+    "internal_effect_tag": "1 in 10 mult",
+    "config": {
+      "extra": {
+        "Xmult": 4,
+        "every": 5,
+        "remaining": "5 remaining"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The text on the bottom of the Loyalty Card will change to \"Active!\" and the card will wiggle if the multiplier effect will be applied.",
+      "If Loyalty Card is copied (for example, with Ankh), it keeps the same number of rounds played.",
+      "When a disallowed hand is played during Boss Blinds that restrict hand type (like The Psychic) or when Loyalty Card is disabled (by Crimson Heart), Loyalty Card still counts down internally and will trigger every 6 hands, but there is no shaking animation nor does the visual counter in the description get reduced, which is a bug."
+    ]
+  },
+  {
+    "number": 26,
+    "id": "j_8_ball",
+    "name_en": "8 Ball",
+    "internal_name": "8 Ball",
+    "name_zh": "八号球",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "1 in 4 chance for each played 8 to create a Tarot card when scored (Must have room)",
+    "effect_zh_template": "打出的每一张8 有#1#/#2#几率在计分时 生成一张塔罗牌 （必须有空位）",
+    "internal_effect_tag": "Spawn Tarot",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": []
+  },
+  {
+    "number": 27,
+    "id": "j_misprint",
+    "name_en": "Misprint",
+    "internal_name": "Misprint",
+    "name_zh": "印错小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+0-23 Mult",
+    "effect_zh_template": "",
+    "internal_effect_tag": "Random Mult",
+    "config": {
+      "extra": {
+        "max": 23,
+        "min": 0
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 28,
+    "id": "j_dusk",
+    "name_en": "Dusk",
+    "internal_name": "Dusk",
+    "name_zh": "黄昏",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Retrigger all played cards in final hand of the round",
+    "effect_zh_template": "每回合的 最后一次出牌时 所有打出的牌会被触发两次",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 29,
+    "id": "j_raised_fist",
+    "name_en": "Raised Fist",
+    "internal_name": "Raised Fist",
+    "name_zh": "致胜之拳",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Held"
+    ],
+    "effect_en": "Adds double the rank of lowest ranked card held in hand to Mult",
+    "effect_zh_template": "将留在手牌中点数最小牌 点数的两倍 加到倍率上",
+    "internal_effect_tag": "Socialized Mult",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "In case there are multiple lowest-rank card held in hand, Raised Fist triggers on the rightmost card with that rank.",
+      "Because the cards held in hand can be moved around before pressing play, any held cards with an XMult multiplier should be placed to the right of the lowest-ranked card(s) to get the most value. Similarly, if the player holds multiple cards of the lowest rank, and one is debuffed or has a Red Seal, placing the stronger card to the right will yield a better score.",
+      "Raised Fist provides +0 Mult for debuffed cards.",
+      "Stones do not have a rank and can never trigger Raised Fist.",
+      "Raised Fist does not give extra Mult from cards upgraded by Hiker."
+    ]
+  },
+  {
+    "number": 30,
+    "id": "j_chaos",
+    "name_en": "Chaos the Clown",
+    "internal_name": "Chaos the Clown",
+    "name_zh": "混沌小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "1 free Reroll per shop",
+    "effect_zh_template": "每次商店 #1#次免费重掷",
+    "internal_effect_tag": "Bonus Rerolls",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If Chaos the Clown is obtained while in a shop, the price for the current shop reroll will be brought down to $0, regardless of whether it is the first reroll in that shop or not. The next reroll will cost where it previously left off.",
+      "If the player sells Chaos the Clown whilst the once-per-shop free reroll is active, the reroll cost will immediately revert to the regular value.",
+      "If Chaos the Clown is sold after using its one free reroll and another one is found, it can be purchased again for another free reroll.",
+      "Multiple copies of Chaos the Clown (obtained through Ankh, Invisible Joker, or Showman) do stack, allowing the player to get more free rerolls for each copy of Chaos the Clown they have.",
+      "However, it cannot be copied by Blueprint or Brainstorm.",
+      "The next reroll still starts at the same price it would have been without the extra reroll, so Chaos the Clown effectively saves {{$|}} equal to \\text{Rerolls} + 4.",
+      "With Reroll Surplus, this becomes \\text{Savings} = \\text{Rerolls} + 2, and with Reroll Glut, it becomes \\text{Savings} = \\text{Rerolls}."
+    ]
+  },
+  {
+    "number": 31,
+    "id": "j_fibonacci",
+    "name_en": "Fibonacci",
+    "internal_name": "Fibonacci",
+    "name_zh": "斐波那契",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Each played Ace, 2, 3, 5, or 8 gives +8 Mult when scored",
+    "effect_zh_template": "打出的每一张 A、2、3、5、8 在计分时给予+#1#倍率",
+    "internal_effect_tag": "Card Mult",
+    "config": {
+      "extra": 8
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 32,
+    "id": "j_steel_joker",
+    "name_en": "Steel Joker",
+    "internal_name": "Steel Joker",
+    "name_zh": "钢铁小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Gives X0.2 Mult for each Steel Card in your full deck X1 Mult",
+    "effect_zh_template": "完整牌组内每有一张 钢铁牌 给予 X#1# 倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "Steel Card Buff",
+    "config": {
+      "extra": 0.2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 33,
+    "id": "j_scary_face",
+    "name_en": "Scary Face",
+    "internal_name": "Scary Face",
+    "name_zh": "恐怖面孔",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played face cards give +30 Chips when scored",
+    "effect_zh_template": "打出的人头牌 在计分时 给予+#1#筹码",
+    "internal_effect_tag": "Scary Face Cards",
+    "config": {
+      "extra": 30
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 34,
+    "id": "j_abstract",
+    "name_en": "Abstract Joker",
+    "internal_name": "Abstract Joker",
+    "name_zh": "抽象小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+3 Mult for each Joker card +0 Mult",
+    "effect_zh_template": "每有一张小丑牌 +#1#倍率 （当前为+#2#倍率）",
+    "internal_effect_tag": "Joker Mult",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 35,
+    "id": "j_delayed_grat",
+    "name_en": "Delayed Gratification",
+    "internal_name": "Delayed Gratification",
+    "name_zh": "延迟满足",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn $2 per discard if no discards are used by end of the round",
+    "effect_zh_template": "如果在回合结束时 没有使用弃牌，则每把弃牌 获得$#1#",
+    "internal_effect_tag": "Discard dollars",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Hook's forced discards will not prevent Delayed Gratification from taking effect."
+    ]
+  },
+  {
+    "number": 36,
+    "id": "j_hack",
+    "name_en": "Hack",
+    "internal_name": "Hack",
+    "name_zh": "烂脱口秀演员",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Retrigger each played 2, 3, 4, or 5",
+    "effect_zh_template": "重新触发 所有打出的 2、3、4和5",
+    "internal_effect_tag": "Low Card double",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 37,
+    "id": "j_pareidolia",
+    "name_en": "Pareidolia",
+    "internal_name": "Pareidolia",
+    "name_zh": "幻视",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "All cards are considered face cards",
+    "effect_zh_template": "所有卡牌 均视为 人头牌",
+    "internal_effect_tag": "All face cards",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Mad World challenge starts the player with an Eternal, Negative copy of Pareidolia.",
+      "Familiar will only ever create Jacks, Queens and Kings even if Pareidolia is owned."
+    ]
+  },
+  {
+    "number": 38,
+    "id": "j_gros_michel",
+    "name_en": "Gros Michel",
+    "internal_name": "Gros Michel",
+    "name_zh": "大麦克香蕉",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+15 Mult 1 in 6 chance this card is destroyed at end of round",
+    "effect_zh_template": "+#1#倍率 回合结束时 有#2#/#3#的几率 摧毁此牌",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "odds": 6,
+        "mult": 15
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": true,
+    "usage_notes": [
+      "The Non-Perishable challenge bans Gros Michel.",
+      "If a Perishable Gros Michel goes extinct at the 5th round, there will be an \"Extinct!\" pop-up first, followed by a \"disabled!\" in a blank space.",
+      "If Gros Michel goes extinct after winning against the final Boss Blind, the Sticker associated with the Stake will not be rewarded.",
+      "If the player has two or more Gros Michels, from copying one via Invisible Joker or Ankh, and one goes extinct the player can find Cavendish and have both bananas in their slots.",
+      "Copying Gros Michel with Blueprint or Brainstorm does not increase the probability of self-destruction of Gros Michel.",
+      "Blueprint and Brainstorm will also not go extinct if copying a Gros Michel when it does goes extinct."
+    ]
+  },
+  {
+    "number": 39,
+    "id": "j_even_steven",
+    "name_en": "Even Steven",
+    "internal_name": "Even Steven",
+    "name_zh": "偶数史蒂文",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with even rank give +4 Mult when scored (10, 8, 6, 4, 2)",
+    "effect_zh_template": "打出的点数为 偶数的牌 在计分时给予+#1#倍率 （10、8、6、4、2）",
+    "internal_effect_tag": "Even Card Buff",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 40,
+    "id": "j_odd_todd",
+    "name_en": "Odd Todd",
+    "internal_name": "Odd Todd",
+    "name_zh": "奇数托德",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with odd rank give +31 Chips when scored (A, 9, 7, 5, 3)",
+    "effect_zh_template": "打出的点数为 奇数的牌 在计分时给予+#1#筹码 （A、9、7、5、3）",
+    "internal_effect_tag": "Odd Card Buff",
+    "config": {
+      "extra": 31
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 41,
+    "id": "j_scholar",
+    "name_en": "Scholar",
+    "internal_name": "Scholar",
+    "name_zh": "学者",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips and Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played Aces give +20 Chips and +4 Mult when scored",
+    "effect_zh_template": "打出的A牌 在计分时给予 +#1#倍率 和+#2#筹码",
+    "internal_effect_tag": "Ace Buff",
+    "config": {
+      "extra": {
+        "mult": 4,
+        "chips": 20
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 42,
+    "id": "j_business",
+    "name_en": "Business Card",
+    "internal_name": "Business Card",
+    "name_zh": "名片",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played face cards have a 1 in 2 chance to give $2 when scored",
+    "effect_zh_template": "打出的人头牌在计分时 有#1#/#2#的几率 获得$2",
+    "internal_effect_tag": "Face Card dollar Chance",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": [
+      "The Mad World challenge starts the player with an Eternal copy of Business Card."
+    ]
+  },
+  {
+    "number": 43,
+    "id": "j_supernova",
+    "name_en": "Supernova",
+    "internal_name": "Supernova",
+    "name_zh": "超新星",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Adds the number of times poker hand has been played this run to Mult",
+    "effect_zh_template": "将牌型在本赛局内 被打出过的次数 添加至倍率",
+    "internal_effect_tag": "Hand played mult",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 44,
+    "id": "j_ride_the_bus",
+    "name_en": "Ride the Bus",
+    "internal_name": "Ride the Bus",
+    "name_zh": "搭乘巴士",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains +1 Mult per consecutive hand played without a scoring face card +0 Mult",
+    "effect_zh_template": "连续打出没有 计分人头牌的牌时 这张小丑牌获得+#1#倍率 失败将会重置倍率 （当前为+#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The 15 Minute City challenge starts the player with an Eternal copy of Ride the Bus.",
+      "Ride the Bus will reset if Vampire is to the left of Ride the Bus and removes the Stone enhancement from a face card.",
+      "It does not reset if Vampire is positioned to the right of Ride the Bus."
+    ]
+  },
+  {
+    "number": 45,
+    "id": "j_space",
+    "name_en": "Space Joker",
+    "internal_name": "Space Joker",
+    "name_zh": "太空小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "On Played"
+    ],
+    "effect_en": "1 in 4 chance to upgrade level of played poker hand",
+    "effect_zh_template": "有#1#/#2#的 几率升级 打出的牌型等级",
+    "internal_effect_tag": "Upgrade Hand chance",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": []
+  },
+  {
+    "number": 46,
+    "id": "j_egg",
+    "name_en": "Egg",
+    "internal_name": "Egg",
+    "name_zh": "鸡蛋",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Gains $3 of sell value at end of round",
+    "effect_zh_template": "在回合结束时 本卡的出售价值 增加$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Omelette challenge starts the player with 5 copies of Egg."
+    ]
+  },
+  {
+    "number": 47,
+    "id": "j_burglar",
+    "name_en": "Burglar",
+    "internal_name": "Burglar",
+    "name_zh": "窃贼",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "On Blind Select"
+    ],
+    "effect_en": "When Blind is selected, gain +3 Hands and lose all discards",
+    "effect_zh_template": "选择盲注后 出牌次数+#1#，并 失去所有弃牌次数",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Unlike other jokers related to hands and discards (such as Merry Andy), the effect of Burglar triggers when selecting the Blind. This means that if Burglar gets disabled during a round (by Crimson Heart) or sold during a round, the hands and discards will not be changed. In other words, the player will still have 0 discards and get to keep the 3 extra hands for the rest of the round.",
+      "Since Ceremonial Dagger destroys the Jokers on the right side, Burglar would be destroyed before taking effect. For Madness, the order of Burglar and Madness does not matter, as Burglar always activates before Madness.",
+      "The Blast Off and Golden Needle Challenge Decks both ban Burglar."
+    ]
+  },
+  {
+    "number": 48,
+    "id": "j_blackboard",
+    "name_en": "Blackboard",
+    "internal_name": "Blackboard",
+    "name_zh": "黑板",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if all cards held in hand are Spades or Clubs",
+    "effect_zh_template": "如果留在手牌中的 所有牌都是#2#或#3# 则 X#1# 倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 49,
+    "id": "j_runner",
+    "name_en": "Runner",
+    "internal_name": "Runner",
+    "name_zh": "跑步选手",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "Gains +15 Chips if played hand contains a Straight +0 Chips",
+    "effect_zh_template": "如果打出的牌中包含 顺子 这张小丑获得+#2#筹码 （当前为+#1#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 0,
+        "chip_mod": 15
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 50,
+    "id": "j_ice_cream",
+    "name_en": "Ice Cream",
+    "internal_name": "Ice Cream",
+    "name_zh": "冰淇淋",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+100 Chips -5 Chips for every hand played",
+    "effect_zh_template": "+#1#筹码 每次出牌后 -#2#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 100,
+        "chip_mod": 5
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Ice Cream starts at 100 Chips and will decrease by 5 Chips after each hand played, so the first hand will provide the full 100 Chips, not 95.",
+      "The sell value of Ice Cream does not depend on its current chip value, so it is best to sell Ice Cream when it is at +5 Chips, instead of letting it get destroyed (worth $0).",
+      "The Non-Perishable challenge bans Ice Cream."
+    ]
+  },
+  {
+    "number": 51,
+    "id": "j_dna",
+    "name_en": "DNA",
+    "internal_name": "DNA",
+    "name_zh": "DNA",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Effect",
+    "activation": [
+      "On Played"
+    ],
+    "effect_en": "If first hand of round has only 1 card, add a permanent copy to deck and draw it to hand",
+    "effect_zh_template": "如果回合的第一次出牌 只有1张牌，则将其 永久复制到牌组，并将 复制牌放到手牌中",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 52,
+    "id": "j_splash",
+    "name_en": "Splash",
+    "internal_name": "Splash",
+    "name_zh": "飞溅",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 3,
+    "sell_value": 1,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Every played card counts in scoring",
+    "effect_zh_template": "每张打出的牌 都可以计分",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 53,
+    "id": "j_blue_joker",
+    "name_en": "Blue Joker",
+    "internal_name": "Blue Joker",
+    "name_zh": "蓝色小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+2 Chips for each remaining card in deck +104 Chips",
+    "effect_zh_template": "每张牌组内剩余 的卡牌，+#1#筹码 （当前为+#2#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 54,
+    "id": "j_sixth_sense",
+    "name_en": "Sixth Sense",
+    "internal_name": "Sixth Sense",
+    "name_zh": "第六感",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "If first hand of round is a single 6, destroy it and create a Spectral card (Must have room)",
+    "effect_zh_template": "如果回合的第一次出牌 是一张单独的6 则将其销毁并生成一张幻灵牌 （必须有空位）",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 55,
+    "id": "j_constellation",
+    "name_en": "Constellation",
+    "internal_name": "Constellation",
+    "name_zh": "星座",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains X0.1 Mult every time a Planet card is used X1 Mult",
+    "effect_zh_template": "每使用一张星球牌 这张小丑牌获得X#1#倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.1,
+      "Xmult": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Blast Off challenge starts the player with an Eternal copy of Constellation."
+    ]
+  },
+  {
+    "number": 56,
+    "id": "j_hiker",
+    "name_en": "Hiker",
+    "internal_name": "Hiker",
+    "name_zh": "徒步者",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Every played card permanently gains +5 Chips when scored",
+    "effect_zh_template": "打出的每一张牌 在计分时 会永久获得+#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 57,
+    "id": "j_faceless",
+    "name_en": "Faceless Joker",
+    "internal_name": "Faceless Joker",
+    "name_zh": "无面小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "On Discard"
+    ],
+    "effect_en": "Earn $5 if 3 or more face cards are discarded at the same time",
+    "effect_zh_template": "如果同时弃掉 #2#张或更多张 人头牌 获得$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "dollars": 5,
+        "faces": 3
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 58,
+    "id": "j_green_joker",
+    "name_en": "Green Joker",
+    "internal_name": "Green Joker",
+    "name_zh": "绿色小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "+1 Mult per hand played -1 Mult per discard +0 Mult",
+    "effect_zh_template": "每次出牌，这张小丑牌+#1#倍率 每次弃牌，这张小丑牌-#2#倍率 （当前为+#3#倍）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "hand_add": 1,
+        "discard_sub": 1
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 59,
+    "id": "j_superposition",
+    "name_en": "Superposition",
+    "internal_name": "Superposition",
+    "name_zh": "叠加态",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Create a Tarot card if poker hand contains an Ace and a Straight (Must have room)",
+    "effect_zh_template": "如果打出的牌中包含 一张A和一个顺子 生成一张塔罗牌 （必须有空位）",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 60,
+    "id": "j_todo_list",
+    "name_en": "To Do List",
+    "internal_name": "To Do List",
+    "name_zh": "待办清单",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "On Played"
+    ],
+    "effect_en": "Earn $4 if poker hand is a [Poker Hand], poker hand changes at end of round",
+    "effect_zh_template": "如果出牌牌型为#2# 获得$#1# 每回合结束时 牌型都会改变",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "dollars": 4,
+        "poker_hand": "High Card"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "To Do List only applies to the scoring hand, not the hands that it contains. For example, playing a Full House if the chosen hand is Two Pair does not give $4.",
+      "Each copy of To Do List picks its Poker Hand independently of every other copy. For example, if one were to copy a held To Do List that is on Straight Flush using Ankh, they will both start at Straight Flush. However, once they reset, it is possible that one is on Full House and the other is on High Card. This is unlike all other Jokers with similar random effects (such as Mail-In Rebate, Castle, or Ancient Joker), as all of their copies are \"synced\".",
+      "Much like the appearance of planet cards, it has a chance to choose Secret hands if they have been played at least once during the current run."
+    ]
+  },
+  {
+    "number": 61,
+    "id": "j_cavendish",
+    "name_en": "Cavendish",
+    "internal_name": "Cavendish",
+    "name_zh": "卡文迪什",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult 1 in 1000 chance this card is destroyed at the end of round",
+    "effect_zh_template": "X#1#倍率 回合结束时 有#2#/#3#的几率 摧毁此牌",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "odds": 1000,
+        "Xmult": 3
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": true,
+    "usage_notes": [
+      "The Non-Perishable challenge bans Cavendish.",
+      "While Cavendish can also go \"Extinct!\", it is still able to show up in the shop again, unlike Gros Michel."
+    ]
+  },
+  {
+    "number": 62,
+    "id": "j_card_sharp",
+    "name_en": "Card Sharp",
+    "internal_name": "Card Sharp",
+    "name_zh": "老千小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if played poker hand has already been played this round",
+    "effect_zh_template": "如果打出的牌型已经 在本回合打出过 则X#1#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "Xmult": 3
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Card Sharp only applies to the scoring hand, not the hands that it contains. For example, playing a Straight Flush after a Flush or Straight does not give X3 Mult.",
+      "The Five-Card Draw challenge starts the player with a copy of Card Sharp."
+    ]
+  },
+  {
+    "number": 63,
+    "id": "j_red_card",
+    "name_en": "Red Card",
+    "internal_name": "Red Card",
+    "name_zh": "红牌",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains +3 Mult when any Booster Pack is skipped +0 Mult",
+    "effect_zh_template": "当跳过任一补充包时 这张小丑牌获得+#1#倍率 （当前为+#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 64,
+    "id": "j_madness",
+    "name_en": "Madness",
+    "internal_name": "Madness",
+    "name_zh": "疯狂",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "When Small Blind or Big Blind is selected, gain X0.5 Mult and destroy a random Joker X1 Mult",
+    "effect_zh_template": "在小盲注或大盲注被选中时 这张小丑牌获得X#1#倍率 然后随机摧毁一张小丑牌 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 65,
+    "id": "j_square",
+    "name_en": "Square Joker",
+    "internal_name": "Square Joker",
+    "name_zh": "方形小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains +4 Chips if played hand has exactly 4 cards 0 Chips",
+    "effect_zh_template": "如果打出的牌 正好是4张牌 这张小丑牌获得+#2#筹码 （当前为+#1#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 0,
+        "chip_mod": 4
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 66,
+    "id": "j_seance",
+    "name_en": "Séance",
+    "internal_name": "Seance",
+    "name_zh": "通灵",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "If poker hand is a Straight Flush, create a random Spectral card (Must have room)",
+    "effect_zh_template": "如果牌型为 #1#，随机生成 一张幻灵牌 （必须有空位）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "poker_hand": "Straight Flush"
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 67,
+    "id": "j_riff_raff",
+    "name_en": "Riff-Raff",
+    "internal_name": "Riff-raff",
+    "name_zh": "乌合之众",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "On Blind Select"
+    ],
+    "effect_en": "When Blind is selected, create 2 Common Jokers (Must have room)",
+    "effect_zh_template": "在选择盲注时 生成#1#张普通小丑牌 （必须有空间）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Notable interactions with other Jokers/game mechanics include:",
+      "Jokers generated by Riff-Raff can potentially come with Editions, including Negative.",
+      "When playing on higher Stakes, Riff-Raff will not create Jokers with in-run Stickers, such as the Rental sticker.",
+      "Jokers generated during the Non-Perishable will still receive an Eternal sticker.",
+      "Riff-Raff is able to spawn Cavendish as long as Gros Michel went extinct (destroyed itself) earlier in the run.",
+      "Riff-Raff can create Jokers that are undiscovered in the player's collection.",
+      "When the player possesses Showman, Riff-Raff can create a second Riff-Raff.",
+      "If all Joker slots are currently filled when the Blind is selected, and then Ceremonial Dagger consumes a Joker, Riff-Raff will create another Joker, as long as it's on the right of Ceremonial Dagger.",
+      "If all Joker slots are currently filled when the Blind is selected, and either Ceremonial Dagger or Madness destroys a Negative Joker, Riff-Raff will be able to create a non-Negative Joker. This is similar to selling a Negative Invisible Joker, which leads to a -1 Joker Slot situation."
+    ]
+  },
+  {
+    "number": 68,
+    "id": "j_vampire",
+    "name_en": "Vampire",
+    "internal_name": "Vampire",
+    "name_zh": "吸血鬼",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X0.1 Mult per scoring Enhanced card played, removes card Enhancement X1 Mult",
+    "effect_zh_template": "每打出一张计分的增强卡牌 这张小丑牌获得X#1#倍率 并移除卡牌的增强效果 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.1,
+      "Xmult": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Vampire removes Enhancements before their effect occurs, meaning the Enhancements cannot activate. All scored cards will get their Enhancements removed. Vampire also cannot change the type of Poker Hand retroactively, for example removing Wild would still keep the Poker Hand as Flush.",
+      "There are a few notable playing card interactions:",
+      "Debuffed: Debuffed cards are considered not to have any Modifier including Enhancements, so Vampire cannot remove Enhancements from debuffed cards.",
+      "Wild: wild enhancement gets removed, the card scores if it would have scored for the original hand, and the type of hand played is not affected.",
+      "Glass: glass enhancement gets removed, no X2 Mult, and there is no chance for the card to break.",
+      "Stone: stone enhancement gets removed and card returns to what it originally was, no +50 Chips, but card will always score for this hand (the type of hand played is not affected).",
+      "Editions: Editions are not Enhancements, will not get removed by Vampire, and work normally.",
+      "Seals: Seals are not Enhancements, will not get removed by Vampire, and work normally.",
+      "The Joker order matters significantly when using certain other Jokers with Vampire:",
+      "If the player has a second Vampire, only the left-most Vampire can remove enhancements and scale at any time (regardless of how many Midas Masks are used).",
+      "Midas Mask:",
+      "Putting Midas Mask to the left of Vampire results in all scoring face cards turning Gold, then feeding vampire, leaving them unenhanced."
+    ]
+  },
+  {
+    "number": 69,
+    "id": "j_shortcut",
+    "name_en": "Shortcut",
+    "internal_name": "Shortcut",
+    "name_zh": "捷径",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Allows Straights to be made with gaps of 1 rank (ex: 10 8 6 5 3)",
+    "effect_zh_template": "让顺子可以 相隔1个点数组成 （例如：10 8 6 5 3）",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The 15 Minute City challenge starts with an Eternal copy of Shortcut."
+    ]
+  },
+  {
+    "number": 70,
+    "id": "j_hologram",
+    "name_en": "Hologram",
+    "internal_name": "Hologram",
+    "name_zh": "全息影像",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains X0.25 Mult every time a playing card is added to your deck X1 Mult",
+    "effect_zh_template": "每添加一张卡牌 到你的牌组中， 这张小丑牌获得X#1#倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.25,
+      "Xmult": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 71,
+    "id": "j_vagabond",
+    "name_en": "Vagabond",
+    "internal_name": "Vagabond",
+    "name_zh": "流浪者",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Effect",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Create a Tarot card if hand is played with $4 or less",
+    "effect_zh_template": "如果在出牌时 资金少于等于$#1# 则获得一张塔罗牌",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 72,
+    "id": "j_baron",
+    "name_en": "Baron",
+    "internal_name": "Baron",
+    "name_zh": "男爵",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Held"
+    ],
+    "effect_en": "Each King held in hand gives X1.5 Mult",
+    "effect_zh_template": "留在手牌中的 每一张K 会给予 X#1# 倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1.5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 73,
+    "id": "j_cloud_9",
+    "name_en": "Cloud 9",
+    "internal_name": "Cloud 9",
+    "name_zh": "9霄云外",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn $1 for each 9 in your full deck at end of round (Currently $4)",
+    "effect_zh_template": "每个回合结束时 你完整牌组内的每张9 使你获得$#1# (当前$#2#)",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 74,
+    "id": "j_rocket",
+    "name_en": "Rocket",
+    "internal_name": "Rocket",
+    "name_zh": "火箭",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn $1 at end of round. Payout increases by $2 when Boss Blind is defeated",
+    "effect_zh_template": "每个回合结束时你获得$#1# 击败Boss盲注 会使这一金额增加$#2#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "dollars": 1,
+        "increase": 2
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The increment for defeating a Boss Blind is added before it pays out for the end of that round.",
+      "The Omelette challenge bans Rocket.",
+      "The Blast Off challenge starts the player with an Eternal copy of Rocket."
+    ]
+  },
+  {
+    "number": 75,
+    "id": "j_obelisk",
+    "name_en": "Obelisk",
+    "internal_name": "Obelisk",
+    "name_zh": "方尖石塔",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X0.2 Mult per consecutive hand played without playing your most played poker hand X1 Mult",
+    "effect_zh_template": "连续打出不是你 最常用的牌型时 这张小丑牌获得X#1#倍率 失败将会重置倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.2,
+      "Xmult": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 76,
+    "id": "j_midas_mask",
+    "name_en": "Midas Mask",
+    "internal_name": "Midas Mask",
+    "name_zh": "迈达斯面具",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "On Played"
+    ],
+    "effect_en": "All played face cards become Gold cards when scored",
+    "effect_zh_template": "打出的所有人头牌 在计分时 变为黄金牌",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Fragile challenge bans Midas Mask."
+    ]
+  },
+  {
+    "number": 77,
+    "id": "j_luchador",
+    "name_en": "Luchador",
+    "internal_name": "Luchador",
+    "name_zh": "摔跤手",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Sell this card to disable the current Boss Blind",
+    "effect_zh_template": "售出这张小丑牌 会消除当前回合中 Boss盲注的限制条件",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Luchador will only take effect if sold after entering the Boss Blind.",
+      "Luchador does not disable the current Boss Blind if it is debuffed.",
+      "Selling Luchador against The Needle will give the player their hands back, but will not increase the score requirement.",
+      "The Non-Perishable challenge bans Luchador."
+    ]
+  },
+  {
+    "number": 78,
+    "id": "j_photograph",
+    "name_en": "Photograph",
+    "internal_name": "Photograph",
+    "name_zh": "照片",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "First played face card gives X2 Mult when scored",
+    "effect_zh_template": "打出的第一张人头牌 在计分时 会给予 X#1# 倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 79,
+    "id": "j_gift",
+    "name_en": "Gift Card",
+    "internal_name": "Gift Card",
+    "name_zh": "礼品卡",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Add $1 of sell value to every Joker and Consumable card at end of round",
+    "effect_zh_template": "在每回合结束时 使拥有的每张小丑牌 和消耗牌 售价增加$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 80,
+    "id": "j_turtle_bean",
+    "name_en": "Turtle Bean",
+    "internal_name": "Turtle Bean",
+    "name_zh": "黑龟豆",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "+5 hand size, reduces by 1 each round",
+    "effect_zh_template": "手牌上限+#1# 每回合结束时减#2#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "h_size": 5,
+        "h_mod": 1
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Non-Perishable and Five-Card Draw challenges ban Turtle Bean."
+    ]
+  },
+  {
+    "number": 81,
+    "id": "j_erosion",
+    "name_en": "Erosion",
+    "internal_name": "Erosion",
+    "name_zh": "侵蚀",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+4 Mult for each card below [the deck's starting size] in your full deck +0 Mult",
+    "effect_zh_template": "在你的牌组中 每比完整的#3#张牌少一张 就获得+#1#倍率 （当前为+#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 82,
+    "id": "j_reserved_parking",
+    "name_en": "Reserved Parking",
+    "internal_name": "Reserved Parking",
+    "name_zh": "私人车位",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "On Held"
+    ],
+    "effect_en": "Each face card held in hand has a 1 in 2 chance to give $1",
+    "effect_zh_template": "留在手牌中的 每一张人头牌 有#2#/#3#几率 给予$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "odds": 2,
+        "dollars": 1
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": [
+      "Reserved Parking rolls a 1 in 2 on each face card held in hand, so the expected value per face card per hand is $0.5. Mime and Red Seal will only attempt to retrigger this effect if the initial roll was successful. As a result, one retrigger will raise the expected value to $0.75 per card per hand, and two retriggers raises the expected value to $1.",
+      "If the player also already has another held in hand effect that triggers on every hand, like Baron, Shoot the Moon or Steels, then Mime and Red Seal will always retrigger this effect, and therefore this card. As a result, Reserved Parking can be retriggered even if the initial roll was unsuccessful. In this case, one retrigger raises expected value to $1 per hand, two retriggers raises expected value to $1.5."
+    ]
+  },
+  {
+    "number": 83,
+    "id": "j_mail",
+    "name_en": "Mail-In Rebate",
+    "internal_name": "Mail-In Rebate",
+    "name_zh": "邮件回扣",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "On Discard"
+    ],
+    "effect_en": "Earn $5 for each discarded [rank], rank changes every round",
+    "effect_zh_template": "每弃掉一张#2# 即可获得$#1# 每个回合点数都会变",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If the deck has no card with any rank (i.e., full Stones), Mail-In Rebate will default to +$5 per discarded Ace.",
+      "All copies of Mail-In Rebate (whether created using Invisible Joker or Ankh, or found using Showman) will always choose the same rank."
+    ]
+  },
+  {
+    "number": 84,
+    "id": "j_to_the_moon",
+    "name_en": "To the Moon",
+    "internal_name": "To the Moon",
+    "name_zh": "冲向月球",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn an extra $1 of interest for every $5 you have at end of round",
+    "effect_zh_template": "回合结束时 每拥有$5 可以额外获得$#1#的利息",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Omelette challenge bans To the Moon."
+    ]
+  },
+  {
+    "number": 85,
+    "id": "j_hallucination",
+    "name_en": "Hallucination",
+    "internal_name": "Hallucination",
+    "name_zh": "幻觉",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "1 in 2 chance to create a Tarot card when any Booster Pack is opened (Must have room)",
+    "effect_zh_template": "打开任一补充包时 有#1#/#2#几率 生成一张塔罗牌 （必须有空位）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": []
+  },
+  {
+    "number": 86,
+    "id": "j_fortune_teller",
+    "name_en": "Fortune Teller",
+    "internal_name": "Fortune Teller",
+    "name_zh": "占卜师",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+1 Mult per Tarot card used this run +0",
+    "effect_zh_template": "本赛局内每使用过一张塔罗牌 这张小丑获得+#1#倍率 （当前为+#2#）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 87,
+    "id": "j_juggler",
+    "name_en": "Juggler",
+    "internal_name": "Juggler",
+    "name_zh": "杂耍师",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "+1 hand size",
+    "effect_zh_template": "手牌上限+#1#",
+    "internal_effect_tag": "Hand Size",
+    "config": {
+      "h_size": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Five-Card Draw challenge bans Juggler."
+    ]
+  },
+  {
+    "number": 88,
+    "id": "j_drunkard",
+    "name_en": "Drunkard",
+    "internal_name": "Drunkard",
+    "name_zh": "醉汉",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "+1 discard each round",
+    "effect_zh_template": "每回合 弃牌次数+#1#",
+    "internal_effect_tag": "Discard Size",
+    "config": {
+      "d_size": 1
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 89,
+    "id": "j_stone",
+    "name_en": "Stone Joker",
+    "internal_name": "Stone Joker",
+    "name_zh": "石头小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Gives +25 Chips for each Stone Card in your full deck +0 Chips",
+    "effect_zh_template": "完整牌组内每有一张 石头牌 +#1#筹码 （当前为+#2#筹码）",
+    "internal_effect_tag": "Stone Card Buff",
+    "config": {
+      "extra": 25
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 90,
+    "id": "j_golden",
+    "name_en": "Golden Joker",
+    "internal_name": "Golden Joker",
+    "name_zh": "黄金小丑",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn $4 at end of round",
+    "effect_zh_template": "在回合结束时 获得$#1#",
+    "internal_effect_tag": "Bonus dollars",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Omelette challenge bans Golden Joker."
+    ]
+  },
+  {
+    "number": 91,
+    "id": "j_lucky_cat",
+    "name_en": "Lucky Cat",
+    "internal_name": "Lucky Cat",
+    "name_zh": "招财猫",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X0.25 Mult every time a Lucky card successfully triggers X1 Mult",
+    "effect_zh_template": "每次成功触发 一张幸运牌时 这张小丑牌获得X#1#倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "Xmult": 1,
+      "extra": 0.25
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 92,
+    "id": "j_baseball",
+    "name_en": "Baseball Card",
+    "internal_name": "Baseball Card",
+    "name_zh": "棒球卡",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Other"
+    ],
+    "effect_en": "Uncommon Jokers each give X1.5 Mult",
+    "effect_zh_template": "每张罕见小丑牌 会给予 X#1# 倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1.5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 93,
+    "id": "j_bull",
+    "name_en": "Bull",
+    "internal_name": "Bull",
+    "name_zh": "斗牛",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+2 Chips for each $1 you have +0 Chips",
+    "effect_zh_template": "每拥有$1 +#1#筹码 （当前为+#2#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 94,
+    "id": "j_diet_cola",
+    "name_en": "Diet Cola",
+    "internal_name": "Diet Cola",
+    "name_zh": "零糖可乐",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Sell this card to create a free Double Tag",
+    "effect_zh_template": "售出这牌就可以 创建一个免费的 #1#",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Non-Perishable challenge bans Diet Cola.",
+      "Blueprint and Brainstorm are compatible with Diet Cola, selling either one while they are copying Diet Cola will also create a Double Tag.",
+      "This would not be advisable, however, as Blueprint and Brainstorm are far more valuable than the Double Tag selling them would create."
+    ]
+  },
+  {
+    "number": 95,
+    "id": "j_trading",
+    "name_en": "Trading Card",
+    "internal_name": "Trading Card",
+    "name_zh": "交易卡",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "On Discard"
+    ],
+    "effect_en": "If first discard of round has only 1 card, destroy it and earn $3",
+    "effect_zh_template": "如果每回合的第一次弃牌 只有1张牌，则将其 摧毁并获得$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If the player holds multiple copies of Trading Card, they still only apply to the first discard, and each gives $3. Trading Card cannot be copied by Blueprint or Brainstorm, but multiple copies can be obtained via Showman, Invisible Joker, or Ankh.",
+      "Destroying a card with a Purple Seal will create a Tarot card before Trading Card destroys the card, resulting in both a Tarot card and $3."
+    ]
+  },
+  {
+    "number": 96,
+    "id": "j_flash",
+    "name_en": "Flash Card",
+    "internal_name": "Flash Card",
+    "name_zh": "闪示卡",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains +2 Mult per reroll in the shop +0 Mult",
+    "effect_zh_template": "在商店中每重掷一次 这张小丑牌获得+#1#倍率 （当前为+#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2,
+      "mult": 0
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 97,
+    "id": "j_popcorn",
+    "name_en": "Popcorn",
+    "internal_name": "Popcorn",
+    "name_zh": "爆米花",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+20 Mult -4 Mult per round played",
+    "effect_zh_template": "+#1#倍率 每回合结束时 -#2#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "mult": 20,
+      "extra": 4
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Non-Perishable challenge bans Popcorn."
+    ]
+  },
+  {
+    "number": 98,
+    "id": "j_trousers",
+    "name_en": "Spare Trousers",
+    "internal_name": "Spare Trousers",
+    "name_zh": "备用裤子",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains +2 Mult if played hand contains a Two Pair +0 Mult",
+    "effect_zh_template": "如果打出的牌中包含 #2# 则这张小丑牌获得+#1#倍率 （当前为+#3#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 99,
+    "id": "j_ancient",
+    "name_en": "Ancient Joker",
+    "internal_name": "Ancient Joker",
+    "name_zh": "古老小丑",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Each played card with [suit] gives X1.5 Mult when scored, suit changes at end of round",
+    "effect_zh_template": "打出的#2#牌 在计分时 会给予 X#1# 倍率 回合结束时改变需求花色",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1.5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 100,
+    "id": "j_ramen",
+    "name_en": "Ramen",
+    "internal_name": "Ramen",
+    "name_zh": "拉面",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "X2 Mult, loses X0.01 Mult per card discarded",
+    "effect_zh_template": "X#1#倍率 每弃掉一张牌 失去X#2#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "Xmult": 2,
+      "extra": 0.01
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Non-Perishable challenge bans Ramen."
+    ]
+  },
+  {
+    "number": 101,
+    "id": "j_walkie_talkie",
+    "name_en": "Walkie Talkie",
+    "internal_name": "Walkie Talkie",
+    "name_zh": "对讲机",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Chips and Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Each played 10 or 4 gives +10 Chips and +4 Mult when scored",
+    "effect_zh_template": "打出的每张10和4 在计分时获得+#1#筹码 以及+#2#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 10,
+        "mult": 4
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 102,
+    "id": "j_selzer",
+    "name_en": "Seltzer",
+    "internal_name": "Seltzer",
+    "name_zh": "苏打水",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Retrigger all cards played for the next 10 hands",
+    "effect_zh_template": "在接下来的#1#次出牌中 重新触发所有 打出的卡牌",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 10
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Seltzer does not retrigger a Red Seal. A card with a Red Seal will only activate three times: once for the initial trigger, once for the Red Seal, and then lastly, for Seltzer.",
+      "The Non-Perishable challenge bans Seltzer."
+    ]
+  },
+  {
+    "number": 103,
+    "id": "j_castle",
+    "name_en": "Castle",
+    "internal_name": "Castle",
+    "name_zh": "城堡",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Chips",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains +3 Chips per discarded [suit] card, suit changes every round +0 Chips",
+    "effect_zh_template": "每弃掉一张#2#牌 这张小丑牌获得+#1#筹码 每个回合花色都会变 （当前为+#3#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 0,
+        "chip_mod": 3
+      }
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 104,
+    "id": "j_smiley",
+    "name_en": "Smiley Face",
+    "internal_name": "Smiley Face",
+    "name_zh": "微笑表情",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played face cards give +5 Mult when scored",
+    "effect_zh_template": "打出的人头牌 在计分时 给予+#1#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 5
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 105,
+    "id": "j_campfire",
+    "name_en": "Campfire",
+    "internal_name": "Campfire",
+    "name_zh": "篝火",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 9,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains X0.25 Mult for each card sold, resets when Boss Blind is defeated X1 Mult",
+    "effect_zh_template": "每售出一张牌 这张小丑牌获得X#1#倍率 Boss盲注被击败时重置倍率 （当前为X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.25
+    },
+    "unlocked_by_default": true,
+    "unlock_requirement": "Available from start.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 106,
+    "id": "j_ticket",
+    "name_en": "Golden Ticket",
+    "internal_name": "Golden Ticket",
+    "name_zh": "黄金门票",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Economy",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played Gold cards earn $4 when scored",
+    "effect_zh_template": "打出的黃金牌 在计分时获得$#1#",
+    "internal_effect_tag": "dollars for Gold cards",
+    "config": {
+      "extra": 4
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Play a 5 card hand that contains only Gold cards",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 107,
+    "id": "j_mr_bones",
+    "name_en": "Mr. Bones",
+    "internal_name": "Mr. Bones",
+    "name_zh": "骷髅先生",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Prevents Death if chips scored are at least 25% of required chips self destructs",
+    "effect_zh_template": "如果最终得到的 筹码至少是 所需筹码的25% 则不会死亡 自毁",
+    "internal_effect_tag": "Prevent Death",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Lose 5 runs",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Anaglyph still grants a Double when the player is saved by Mr. Bones.",
+      "The Investment still rewards $25 when the player is saved by Mr. Bones.",
+      "The Non-Perishable challenge bans Mr. Bones."
+    ]
+  },
+  {
+    "number": 108,
+    "id": "j_acrobat",
+    "name_en": "Acrobat",
+    "internal_name": "Acrobat",
+    "name_zh": "杂技演员",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult on final hand of round",
+    "effect_zh_template": "每回合的最后一次 出牌时， X#1# 倍率",
+    "internal_effect_tag": "Shop size",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Play 200 hands",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 109,
+    "id": "j_sock_and_buskin",
+    "name_en": "Sock and Buskin",
+    "internal_name": "Sock and Buskin",
+    "name_zh": "喜与悲",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Retrigger all played face cards",
+    "effect_zh_template": "重新触发所有 打出的人头牌",
+    "internal_effect_tag": "Face card double",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Play a total of 300 face cards",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 110,
+    "id": "j_swashbuckler",
+    "name_en": "Swashbuckler",
+    "internal_name": "Swashbuckler",
+    "name_zh": "侠盗",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Adds the sell value of all other owned Jokers to Mult +1 Mult",
+    "effect_zh_template": "将拥有的所有其他 小丑牌的总售价 添加至倍率 （当前为+#1#倍率）",
+    "internal_effect_tag": "Set Mult",
+    "config": {
+      "mult": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Sell a total of 20 Joker cards",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 111,
+    "id": "j_troubadour",
+    "name_en": "Troubadour",
+    "internal_name": "Troubadour",
+    "name_zh": "游吟诗人",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "+2 hand size, -1 hand each round",
+    "effect_zh_template": "+#1#手牌上限 每回合出牌次数-#2#",
+    "internal_effect_tag": "Hand Size, Plays",
+    "config": {
+      "extra": {
+        "h_size": 2,
+        "h_plays": -1
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win 5 consecutive rounds by <abbr title=\"Discards are OK to use.\">playing only 1 hand</abbr>",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Five-Card Draw challenge bans Troubadour.",
+      "Because the hand is taken away when Blind is selected, gaining Troubadour during a round will not reduce the amount of hands until the next Blind, and selling Troubadour during a blind will only remove the extra Hand Size while keeping the -1 hand effect for that Blind.",
+      "Troubadour can never decrease the total amount of hands below 1, even with multiple copies or when used during The Needle or Golden Needle."
+    ]
+  },
+  {
+    "number": 112,
+    "id": "j_certificate",
+    "name_en": "Certificate",
+    "internal_name": "Certificate",
+    "name_zh": "证书",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "When round begins, add a random playing card with a random seal to your hand",
+    "effect_zh_template": "回合开始时 随机添加一张 带随机蜡封的牌 到手牌中",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have a Gold playing card with a Gold Seal",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "When Certificate adds a sealed card at the beginning of the round, it is put directly into your hand, bypassing the normal hand size temporarily.",
+      "Certificate does not prevent the player from dying when they have a hand size of zero or below, since the game checks the hand size before Certificate can activate.",
+      "Unlike other Jokers that activated \"When a blind is selected\", Certificate activates \"when a round begins\", which is when the initial hand is drawn. This means Blueprint / Brainstorm can be used to copy for example Cartomancer, then immediately moved over to copy Certificate after clicking Select Blind (best done at lower game speeds).",
+      "The Fragile challenge bans Certificate."
+    ]
+  },
+  {
+    "number": 113,
+    "id": "j_smeared",
+    "name_en": "Smeared Joker",
+    "internal_name": "Smeared Joker",
+    "name_zh": "模糊小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Hearts and Diamonds count as the same suit, Spades and Clubs count as the same suit",
+    "effect_zh_template": "红桃和方片 视作同一花色， 黑桃和梅花 也视作同一花色",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 3 Wild Card in your deck",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Despite Smeared Joker counting suits as other suits, Jokers that unlock based on a certain suit won't count the other suit for their unlock condition, which includes the following Jokers:",
+      "Rough Gem won't count Heart cards for its unlock condition.",
+      "Bloodstone won't count Diamond cards for its unlock condition.",
+      "Arrowhead won't count Club cards for its unlock condition.",
+      "Onyx Agate won't count Spade cards for its unlock condition.",
+      "Shoot the Moon does not need to play Diamond cards in order to get unlocked.",
+      "There is one exception, however, which is Seeing Double, which can be unlocked by playing 7s of Spades with Smeared Joker."
+    ]
+  },
+  {
+    "number": 114,
+    "id": "j_throwback",
+    "name_en": "Throwback",
+    "internal_name": "Throwback",
+    "name_zh": "回溯",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X0.25 Mult for each Blind skipped this run X1 Mult",
+    "effect_zh_template": "本赛局内每跳过一次 盲注，获得X#1#倍率 （当前为 X#2# 倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 0.25
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Continue a saved run from the main menu",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 115,
+    "id": "j_hanging_chad",
+    "name_en": "Hanging Chad",
+    "internal_name": "Hanging Chad",
+    "name_zh": "未断选票",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Retrigger",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Retrigger first played card used in scoring 2 additional times",
+    "effect_zh_template": "打出的牌中 第一张计分牌 额外触发#1#次",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Beat a Boss Blind with a High Card",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Hanging Chad will not retrigger a Red Seal. A card with a Red Seal that is played as the first scoring card will only trigger for a total of four times (once for the initial trigger, twice for Hanging Chad, and once more for the Red Seal).",
+      "DNA will not be triggered another two times by Hanging Chad and will only produce one copy of the played card.",
+      "To unlock this Joker, the player must beat a Boss Blind with a High Card."
+    ]
+  },
+  {
+    "number": 116,
+    "id": "j_rough_gem",
+    "name_en": "Rough Gem",
+    "internal_name": "Rough Gem",
+    "name_zh": "璞玉",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Diamond suit earn $1 when scored",
+    "effect_zh_template": "打出的 方块花色牌 在计分时给予$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 30 cards with Diamond suit in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Unlike unlocking Arrowhead and Bloodstone, fulfilling the condition of 30 Diamond cards in a Deck is trickier, as it doesn't allow for an easy strategy such as using the Checkered for the aforementioned Jokers.",
+      "Magic starts the player with two copies of The Fool, allowing for easier Deck manipulation early on by finding The Star or Death.",
+      "Any Jokers that synergize with Flush builds are likely to be useful during the unlock attempt, such as Droll Joker, Crafty Joker, and The Tribe.",
+      "Economy Jokers are likely to be beneficial to find more Tarots for Deck manipulation, such as Mail-In Rebate and Golden Joker.",
+      "While Smeared Joker allows Heart cards to count as Diamonds for the purpose of scoring, those cards do not count as Diamonds for the purpose of unlocking the joker.",
+      "This also applies to non-diamond Wilds."
+    ]
+  },
+  {
+    "number": 117,
+    "id": "j_bloodstone",
+    "name_en": "Bloodstone",
+    "internal_name": "Bloodstone",
+    "name_zh": "血石",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "1 in 2 chance for played cards with Heart suit to give X1.5 Mult when scored",
+    "effect_zh_template": "打出的 红桃花色牌 在计分时有#1#/#2#几率 给予X#3#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "odds": 2,
+        "Xmult": 1.5
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 30 cards with Heart suit in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": true,
+    "usage_notes": [
+      "Non-heart Wilds and Diamond cards with Smeared Joker do not count towards Bloodstone's unlock condition.",
+      "To unlock Bloodstone, Checkered can make it substantially easier to reach 30 Heart cards total, as it already starts with 26 Heart cards."
+    ]
+  },
+  {
+    "number": 118,
+    "id": "j_arrowhead",
+    "name_en": "Arrowhead",
+    "internal_name": "Arrowhead",
+    "name_zh": "箭头",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Chips",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Spade suit give +50 Chips when scored",
+    "effect_zh_template": "打出的 黑桃花色牌 在计分时给予+#1#筹码",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 50
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 30 cards with Spade suit in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Unlocking Arrowhead is easiest on the Checkered, which starts with 26 Spade cards, making it substantially easier to reach 30 Spade cards total.",
+      "Non-spade Wilds or Club cards with Smeared Joker do not count towards Arrowhead's unlock condition."
+    ]
+  },
+  {
+    "number": 119,
+    "id": "j_onyx_agate",
+    "name_en": "Onyx Agate",
+    "internal_name": "Onyx Agate",
+    "name_zh": "缟玛瑙",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played cards with Club suit give +7 Mult when scored",
+    "effect_zh_template": "打出的 梅花花色牌 在计分时给予+#1#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 7
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 30 cards with Club suit in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Unlike unlocking Arrowhead and Bloodstone, fulfilling the condition of 30 Club cards in a Deck is trickier, as it doesn't allow for an easy strategy such as using the Checkered for the aforementioned Jokers.",
+      "Magic starts the player with two copies of The Fool, allowing for easier Deck manipulation early on by finding The Moon or Death.",
+      "Any Jokers that synergize with Flush builds are likely to be useful during the unlock attempt, such as Droll Joker, Crafty Joker, and The Tribe.",
+      "Economy Jokers are likely to be beneficial to find more Tarots for Deck manipulation, such as Mail-In Rebate and Golden Joker.",
+      "Non-club Wilds or Spade cards with Smeared Joker do not count towards Onyx Agate's unlock condition."
+    ]
+  },
+  {
+    "number": 120,
+    "id": "j_glass",
+    "name_en": "Glass Joker",
+    "internal_name": "Glass Joker",
+    "name_zh": "玻璃小丑",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "This Joker gains X0.75 Mult for every Glass Card that is destroyed X1 Mult",
+    "effect_zh_template": "每摧毁一张 玻璃牌 这张小丑获得X#1#倍率 （当前为 X#2#倍率）",
+    "internal_effect_tag": "Glass Card",
+    "config": {
+      "extra": 0.75,
+      "Xmult": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 5 Glass Cards in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": true,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Glass Joker will only appear in the shop after you have at least one Glass in your deck.",
+      "To unlock this Joker, the player must have at least 5 Glasss in the deck"
+    ]
+  },
+  {
+    "number": 121,
+    "id": "j_ring_master",
+    "name_en": "Showman",
+    "internal_name": "Showman",
+    "name_zh": "马戏团长",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Joker, Tarot, Planet, and Spectral cards may appear multiple times",
+    "effect_zh_template": "小丑牌、塔罗牌、星球牌 和幻灵牌可以同时 出现复数张",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Reach Ante level 4",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Showman can make The Emperor and Riff-Raff generate themselves.",
+      "Although the probability is extremely low, Showman can even make multiple copies of The Soul or Black Hole appear in Booster Packs.",
+      "If the player has Showman and finds a duplicate of any of their Jokers in the shop, if they sell that Joker and replace it with the shop duplicate, (as they might do if it has a better Edition) that Joker will be able to appear as a duplicate again even if the Showman is sold."
+    ]
+  },
+  {
+    "number": 122,
+    "id": "j_flower_pot",
+    "name_en": "Flower Pot",
+    "internal_name": "Flower Pot",
+    "name_zh": "花盆",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if poker hand contains a Diamond card, Club card, Heart card, and Spade card",
+    "effect_zh_template": "如果打出的牌型中，包含 方片、梅花、 红桃、黑桃牌各一张， 则 X#1# 倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Reach Ante level 8",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 123,
+    "id": "j_blueprint",
+    "name_en": "Blueprint",
+    "internal_name": "Blueprint",
+    "name_zh": "蓝图",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 10,
+    "sell_value": 5,
+    "category_type": "Effect",
+    "activation": [],
+    "effect_en": "Copies ability of Joker to the right",
+    "effect_zh_template": "复制 右侧小丑牌的能力",
+    "internal_effect_tag": "Copycat",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If the player presses \"Play Hand\", then quickly attempts to move Blueprint to a different position in the joker panel while the hand is scoring, the Blueprint will copy the effect of the joker that it was to the left of before the hand is played. For example, if a player has three jokers, positioned in this way before playing this hand: Blueprint, Greedy Joker, and Fibonacci, then attempted to move the Blueprint to the right of Greedy Joker and to the left of Fibonacci immediately after the \"Play Hand\" button is triggered, the Blueprint will trigger the effect of Greedy Joker instead of Fibonacci.",
+      "However, the copy order changes once the round is complete. For example, if the player moves your Blueprint to copy Mime while your winning hand is scoring, then the player will receive the benefits of multiple copies of Mime during the end-of-round effects (such as Golds or Blue Seal). Players should move all of their copies of Blueprint and Brainstorm onto Mime while their final hand is scoring for maximum Gold card and Blue Seal value."
+    ]
+  },
+  {
+    "number": 124,
+    "id": "j_wee",
+    "name_en": "Wee Joker",
+    "internal_name": "Wee Joker",
+    "name_zh": "小小丑",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Chips",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains +8 Chips when each played 2 is scored +0 Chips",
+    "effect_zh_template": "每有一张打出的2计分时 这张小丑牌获得 +#2#筹码 （当前为+#1#筹码）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "chips": 0,
+        "chip_mod": 8
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run in 18 or fewer rounds",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": false,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 125,
+    "id": "j_merry_andy",
+    "name_en": "Merry Andy",
+    "internal_name": "Merry Andy",
+    "name_zh": "快乐安迪",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "+3 discards each round, -1 hand size",
+    "effect_zh_template": "每回合 弃牌次数+#1# 手牌上限#2#",
+    "internal_effect_tag": "",
+    "config": {
+      "d_size": 3,
+      "h_size": -1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run in 12 or fewer rounds",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If you generate Merry Andy through a Judgement, you will get the extra discards for the current hand without cards being discarded from your hand but will drop your hand size when you next draw."
+    ]
+  },
+  {
+    "number": 126,
+    "id": "j_oops",
+    "name_en": "Oops! All 6s",
+    "internal_name": "Oops! All 6s",
+    "name_zh": "六六大顺",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 4,
+    "sell_value": 2,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Doubles all listed probabilities (ex: 1 in 3 -> 2 in 3)",
+    "effect_zh_template": "将所有以数字标注出的 几率翻倍 （例如：1/3几率 -> 2/3几率）",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "In one hand, earn at least 10,000 chips",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Fragile challenge starts the player with two Eternal Negative copies of Oops! All 6s, while all cards are Glasss."
+    ]
+  },
+  {
+    "number": 127,
+    "id": "j_idol",
+    "name_en": "The Idol",
+    "internal_name": "The Idol",
+    "name_zh": "偶像",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Each played [rank] of [suit] gives X2 Mult when scored Card changes every round",
+    "effect_zh_template": "每张打出的#3##2# 在计分时 给予 X#1# 倍率 每回合卡牌都会变动",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "In one hand, earn at least 1,000,000 chips",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 128,
+    "id": "j_seeing_double",
+    "name_en": "Seeing Double",
+    "internal_name": "Seeing Double",
+    "name_zh": "重影",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X2 Mult if played hand has a scoring Club card and a scoring card of any other suit",
+    "effect_zh_template": "如果打出的牌中，包含 一张计分的梅花牌和 一张计分的任何其他花色牌 则 X#1# 倍率",
+    "internal_effect_tag": "X1.5 Mult club 7",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Play a hand that contains four <abbr title=\"Other suits that count as clubs (e.g. wild suits) with rank 7 will also count.\">7 of Clubs</abbr>",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Wild 7s of any suit and 7s of Spades with Smeared Joker will also count towards the unlock condition."
+    ]
+  },
+  {
+    "number": 129,
+    "id": "j_matador",
+    "name_en": "Matador",
+    "internal_name": "Matador",
+    "name_zh": "斗牛士",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "Earn $8 if played hand triggers the Boss Blind ability",
+    "effect_zh_template": "如果出牌触发了 Boss盲注的限制条件 获得$#1#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 8
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Defeat a Boss Blind in 1 hand without using any discards",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Matador only triggers if the debuffed card is played and \"scored\". This means e.g. a High Card with one non-debuffed scoring card and some debuffed cards that do not \"score\" will not trigger Matador."
+    ]
+  },
+  {
+    "number": 130,
+    "id": "j_hit_the_road",
+    "name_en": "Hit the Road",
+    "internal_name": "Hit the Road",
+    "name_zh": "上路吧杰克",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X0.5 Mult for every Jack discarded this round X1 Mult",
+    "effect_zh_template": "本回合中，每弃掉一张 J牌 这张小丑牌获得X#1# 倍率 （当前为 X#2#倍率）",
+    "internal_effect_tag": "Jack Discard Effect",
+    "config": {
+      "extra": 0.5
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Discard 5 Jacks at the same time.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If the player has multiple copies of Hit the Road, they will all level up if one Jack is discarded."
+    ]
+  },
+  {
+    "number": 131,
+    "id": "j_duo",
+    "name_en": "The Duo",
+    "internal_name": "The Duo",
+    "name_zh": "二重奏",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X2 Mult if played hand contains a Pair",
+    "effect_zh_template": "如果打出的牌中 包含#2# X#1#倍率",
+    "internal_effect_tag": "X1.5 Mult",
+    "config": {
+      "Xmult": 2,
+      "type": "Pair"
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without playing a Pair.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Winning a run without playing a Pair is not difficult as hands played that contain Pairs do not count towards the unlock requirement. Nonetheless, there is a clear winner in which Deck to use to unlock : Checkered allows the player to play Flushes consistently throughout the run, being able to avoid Pairs a large majority of the time.",
+      "The played Pair does not need to score for The Duo to activate. The only way to have this happen is when playing a Flush with Four Fingers that also has a differently suited Pair (ex: 10 9 4 3 of Spades and 10 of Diamonds).",
+      "The Duo can also activate on a Straight with Four Fingers when there is a repeated rank (ex: 10 10 9 8 7).",
+      "Revealing a pair of matching ranks via Vampire removing Stone from a card will not activate The Duo; the determination is made when the hand is played, not when the Joker effect activates."
+    ]
+  },
+  {
+    "number": 132,
+    "id": "j_trio",
+    "name_en": "The Trio",
+    "internal_name": "The Trio",
+    "name_zh": "三重奏",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if played hand contains a Three of a Kind",
+    "effect_zh_template": "如果打出的牌中 包含#2# X#1#倍率",
+    "internal_effect_tag": "X2 Mult",
+    "config": {
+      "Xmult": 3,
+      "type": "Three of a Kind"
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without playing a Three of a Kind.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Three of a Kind does not need to score for The Trio to activate. The only way to have this happen is when playing a Flush with Four Fingers that also has a differently suited Three of a Kind (ex: ♠️10 ♠️10 ♦️10 ♠️4 ♠️3)."
+    ]
+  },
+  {
+    "number": 133,
+    "id": "j_family",
+    "name_en": "The Family",
+    "internal_name": "The Family",
+    "name_zh": "一家人",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X4 Mult if played hand contains a Four of a Kind",
+    "effect_zh_template": "如果打出的牌中 包含#2# X#1#倍率",
+    "internal_effect_tag": "X3 Mult",
+    "config": {
+      "Xmult": 4,
+      "type": "Four of a Kind"
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without playing a Four of a Kind.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 134,
+    "id": "j_order",
+    "name_en": "The Order",
+    "internal_name": "The Order",
+    "name_zh": "秩序",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if played hand contains a Straight",
+    "effect_zh_template": "如果打出的牌中 包含#2# X#1#倍率",
+    "internal_effect_tag": "X3 Mult",
+    "config": {
+      "Xmult": 3,
+      "type": "Straight"
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without playing a Straight.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 135,
+    "id": "j_tribe",
+    "name_en": "The Tribe",
+    "internal_name": "The Tribe",
+    "name_zh": "部落",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X2 Mult if played hand contains a Flush",
+    "effect_zh_template": "如果打出的牌中 包含#2# X#1#倍率",
+    "internal_effect_tag": "X3 Mult",
+    "config": {
+      "Xmult": 2,
+      "type": "Flush"
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without playing a Flush.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "The Flush does not need to score for The Tribe to activate. This can happen when playing a Four of a Kind with 5 cards of the same suit (ex: )."
+    ]
+  },
+  {
+    "number": 136,
+    "id": "j_stuntman",
+    "name_en": "Stuntman",
+    "internal_name": "Stuntman",
+    "name_zh": "特技演员",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Chips",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+250 Chips, -2 hand size",
+    "effect_zh_template": "+#1#筹码 手牌上限-#2#",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "h_size": 2,
+        "chip_mod": 250
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Earn at least 100 million (100,000,000) Chips in a single hand.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "When obtaining Stuntman within a round, the hand size will decrease, but the current number of cards held remains unchanged. When Stuntman is lost in a round, the hand size will increase while drawing cards immediately. This can be utilized to hold cards far exceeding the hand size (see Strategies)."
+    ]
+  },
+  {
+    "number": 137,
+    "id": "j_invisible",
+    "name_en": "Invisible Joker",
+    "internal_name": "Invisible Joker",
+    "name_zh": "隐形小丑",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "After 2 rounds, sell this card to Duplicate a random Joker 0/2 (Removes Negative from copy)",
+    "effect_zh_template": "经过#1#个回合后 售出此卡牌可以 随机复制一张小丑牌 (当前为#2#/#1#)",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Win a run without ever having more than 4 Jokers",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": false,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Unlocking Invisible Joker is done easiest on the Painted since it has -1 Joker slot, but only if the player does not purchase any Negative Jokers, or the Antimatter Voucher.",
+      "Invisible Joker can duplicate a second Invisible Joker if players manage to acquire one via Showman. However, the duplicated Invisible Joker will have its rounds played status reset to 0/2.",
+      "An Invisible Joker that is duplicated by the Ankh Spectral card will be created with the same number of \"round played\" status as the original. Any copies created by selling a second Invisible Joker will still have 0/2 rounds played, however.",
+      "A duplicated Joker from a Negative edition Invisible Joker can let the player have 1 more Joker than the number of slots. If the player manages to acquire a negative Invisible Joker and sell it with all joker slots filled, the player will still gain a copy of a random joker. Doing so, however, will add -1 to the Joker Slots (example: 6/5), preventing other Negative Jokers from being bought.",
+      "If Invisible Joker copies a debuffed Joker, the copied Joker will also be debuffed. The same applies for temporary debuff caused by Crimson Heart, while in next hand they will both recover.",
+      "Specifically, if an Invisible Joker copies a debuffed Negative Joker (whether it obtains negative earlier and then debuff, or vice versa), though the copied Joker does not have a negative effect, selling it will still result in a decrease in Joker Slot, which may be a bug.",
+      "Copying a Joker does not copy the card back - the copied Joker will always be created with the Red's card back and can thus be identified even when turned face down by the Amber Acorn boss blind. This is presumed to be a bug.",
+      "The line (Removes Negative from copy) in the Joker's effect only shows if the player already has a negative Joker.",
+      "Selling an active Invisible Joker while having no other Jokers will show a \"No other Jokers!\" message in place of the normal \"Duplicated!\" text.",
+      "Selling an active Invisible Joker when the player has more Jokers than Joker slots (example: 6/5) will show an exceedingly rare \"No Room!\" message, despite the Joker description not explicitly stating (Must have room).",
+      "The Non-Perishable challenge bans Invisible Joker."
+    ]
+  },
+  {
+    "number": 138,
+    "id": "j_brainstorm",
+    "name_en": "Brainstorm",
+    "internal_name": "Brainstorm",
+    "name_zh": "头脑风暴",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 10,
+    "sell_value": 5,
+    "category_type": "Effect",
+    "activation": [],
+    "effect_en": "Copies the ability of leftmost Joker",
+    "effect_zh_template": "复制最左边的 小丑牌的能力",
+    "internal_effect_tag": "Copycat",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Discard a Royal Flush.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "If the player presses \"Play Hand\", then quickly attempts to change the leftmost Joker while the hand is scoring, then Brainstorm will copy the effect of the leftmost Joker before the hand is played. For example, if a player has three Jokers, positioned in this way before playing this hand: Lusty Joker, Smiley Face, and Brainstorm, then attempting to move the Smiley Face to the leftmost position immediately after the \"Play Hand\" button is pressed, the Brainstorm will copy the effect of Lusty Joker instead of Smiley Face.",
+      "However, the copy order changes once the round is complete. For example, if the player moves Mime to the leftmost position while the player's winning hand is scoring, then the player will receive the benefits of multiple copies of Mime during the end-of-round effects (such as Golds or Blue Seal). Players should move all of their copies of Blueprint and Brainstorm onto Mime while their final hand is scoring for maximum Gold card or Blue Seal value.",
+      "Unlocking Brainstorm can be done easily on either Red, Checkered, or Painted by simply starting a run below Blue and intentionally expending Hands as Discards before drawing a Royal Flush to discard."
+    ]
+  },
+  {
+    "number": 139,
+    "id": "j_satellite",
+    "name_en": "Satellite",
+    "internal_name": "Satellite",
+    "name_zh": "卫星",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Economy",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Earn $1 at end of round per unique Planet card used this run",
+    "effect_zh_template": "本赛局每使用过一种 星球牌，每回合结束时 可得到$#1# （当前$#2#）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least $400.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Without a steady Economy, unlocking Satellite may prove to be a difficult task.",
+      "The Yellow is a decent choice for the run to unlock Satellite as it starts the player with an extra $10, earning the player Interest from defeating the first Blind of the run, and setting up for further Economic gain.",
+      "Another option is to choose the Anaglyph, save up the Doubles until hitting a money-giving Tag such as Investment, Economy or Handy, then skip for a massive profit.",
+      "Economy Jokers such as Golden Joker, Mail-In Rebate, etc. are directly helpful in reaching the unlock condition.",
+      "The Bull and Bootstraps Jokers both gain scoring power relative to the player's Money, which would be useful to have in a run that attempts to unlock Satellite as hoarding Money to reach $400 will also give it scoring power.",
+      "Egg and Gift Card add sell value, making it possible to hold onto the Egg or a useless Joker/Consumable to sell later for a substantial boost in Money.",
+      "Swashbuckler would quantify the sell value into Mult, which may help the player continue the run.",
+      "To the Moon, Seed Money, and Money Tree allow the player to earn more Interest, which may contribute to reaching the unlock condition faster.",
+      "All 3 of these combined allow for the player to earn a maximum of $40 from Interest alone, merely one-tenth of the required amount.",
+      "The Omelette challenge bans Satellite."
+    ]
+  },
+  {
+    "number": 140,
+    "id": "j_shoot_the_moon",
+    "name_en": "Shoot the Moon",
+    "internal_name": "Shoot the Moon",
+    "name_zh": "射月",
+    "rarity": "Common",
+    "rarity_id": 1,
+    "cost": 5,
+    "sell_value": 2,
+    "category_type": "Additive Mult",
+    "activation": [
+      "On Held"
+    ],
+    "effect_en": "Each Queen held in hand gives +13 Mult",
+    "effect_zh_template": "留在手牌中的 每一张Q 给予+#1#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 13
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Play every Heart card in your deck in one round.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Stones, non-heart Wilds and Diamond cards with Smeared Joker do not need to be played to unlock Shoot the Moon."
+    ]
+  },
+  {
+    "number": 141,
+    "id": "j_drivers_license",
+    "name_en": "Driver's License",
+    "internal_name": "Driver's License",
+    "name_zh": "驾驶执照",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "X3 Mult if you have at least 16 Enhanced cards in your full deck 0",
+    "effect_zh_template": "如果牌组中至少有 16张增强卡牌， 则 X#1# 倍率 （当前#2#）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 3
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Enhance 16 cards in your deck",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 142,
+    "id": "j_cartomancer",
+    "name_en": "Cartomancer",
+    "internal_name": "Cartomancer",
+    "name_zh": "卡牌术士",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 6,
+    "sell_value": 3,
+    "category_type": "Effect",
+    "activation": [
+      "On Blind Select"
+    ],
+    "effect_en": "Create a Tarot card when Blind is selected (Must have room)",
+    "effect_zh_template": "在选择盲注时 生成一张塔罗牌 （必须有空位）",
+    "internal_effect_tag": "Tarot Buff",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Discover every Tarot card.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 143,
+    "id": "j_astronomer",
+    "name_en": "Astronomer",
+    "internal_name": "Astronomer",
+    "name_zh": "天文学家",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "All Planet cards and Celestial Packs in the shop are free",
+    "effect_zh_template": "所有星球牌 和天体补充包 在商店内都免费",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Discover every Planet card",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 144,
+    "id": "j_burnt",
+    "name_en": "Burnt Joker",
+    "internal_name": "Burnt Joker",
+    "name_zh": "烧焦小丑",
+    "rarity": "Rare",
+    "rarity_id": 3,
+    "cost": 8,
+    "sell_value": 4,
+    "category_type": "Effect",
+    "activation": [
+      "On Discard"
+    ],
+    "effect_en": "Upgrade the level of the first discarded poker hand each round",
+    "effect_zh_template": "升级每回合 第一次被弃掉的 牌型的等级",
+    "internal_effect_tag": "",
+    "config": {
+      "h_size": 0,
+      "extra": 4
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Sell 50 cards.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "Burnt Joker can be triggered as normal by debuffed cards.",
+      "The Hook's forced discards will not activate Burnt Joker."
+    ]
+  },
+  {
+    "number": 145,
+    "id": "j_bootstraps",
+    "name_en": "Bootstraps",
+    "internal_name": "Bootstraps",
+    "name_zh": "提靴带",
+    "rarity": "Uncommon",
+    "rarity_id": 2,
+    "cost": 7,
+    "sell_value": 3,
+    "category_type": "Additive Mult",
+    "activation": [
+      "Independently"
+    ],
+    "effect_en": "+2 Mult for every $5 you have +0 Mult",
+    "effect_zh_template": "每拥有$#2# +#1#倍率 （当前为+#3#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "mult": 2,
+        "dollars": 5
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Have at least 2 Polychrome Jokers at the same time.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": [
+      "While Bootstrap's unlock condition may appear difficult to achieve, under the right circumstances it can be surprisingly easy.",
+      "Ghost starts the player with a Hex, allowing any of the run's first purchased Jokers to become Polychrome.",
+      "In addition to this, Hex cannot destroy Eternal Jokers, making the requirement even easier on Black and above.",
+      "As long as the player uses the given Hex on an Eternal Joker, the unlock can be achieved by finding a second Hex in the shop due to Ghost Deck's innate ability.",
+      "Alternatively, the player can use Ankh or Invisible Joker to duplicate the Polychrome Joker to unlock the requirement."
+    ]
+  },
+  {
+    "number": 146,
+    "id": "j_caino",
+    "name_en": "Canio",
+    "internal_name": "Caino",
+    "name_zh": "卡尼奥",
+    "rarity": "Legendary",
+    "rarity_id": 4,
+    "cost": 20,
+    "sell_value": 10,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X1 Mult when a face card is destroyed X1 Mult",
+    "effect_zh_template": "每当一张人头牌 被摧毁时 这张小丑牌获得X#1#倍率 （当前为 X#2#倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 1
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Find this Joker from the Soul card.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 147,
+    "id": "j_triboulet",
+    "name_en": "Triboulet",
+    "internal_name": "Triboulet",
+    "name_zh": "特里布莱",
+    "rarity": "Legendary",
+    "rarity_id": 4,
+    "cost": 20,
+    "sell_value": 10,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "On Scored"
+    ],
+    "effect_en": "Played Kings and Queens each give X2 Mult when scored",
+    "effect_zh_template": "打出的K和Q 在计分时 给予X#1#倍率",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": 2
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Find this Joker from the Soul card.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 148,
+    "id": "j_yorick",
+    "name_en": "Yorick",
+    "internal_name": "Yorick",
+    "name_zh": "约里克",
+    "rarity": "Legendary",
+    "rarity_id": 4,
+    "cost": 20,
+    "sell_value": 10,
+    "category_type": "Multiplicative Mult",
+    "activation": [
+      "Mixed"
+    ],
+    "effect_en": "This Joker gains X1 Mult every 23 [23] cards discarded X1 Mult",
+    "effect_zh_template": "每弃掉#2#[#3#]张牌 这张小丑牌获得 X#1# 倍率 （当前为 X#4# 倍率）",
+    "internal_effect_tag": "",
+    "config": {
+      "extra": {
+        "xmult": 1,
+        "discards": 23
+      }
+    },
+    "unlocked_by_default": false,
+    "unlock_requirement": "Find this Joker from the Soul card.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 149,
+    "id": "j_chicot",
+    "name_en": "Chicot",
+    "internal_name": "Chicot",
+    "name_zh": "希科",
+    "rarity": "Legendary",
+    "rarity_id": 4,
+    "cost": 20,
+    "sell_value": 10,
+    "category_type": "Effect",
+    "activation": [
+      "On Blind Select"
+    ],
+    "effect_en": "Disables effect of every Boss Blind",
+    "effect_zh_template": "所有Boss盲注 限制条件消失",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Find this Joker from the Soul card.",
+    "compat": {
+      "blueprint_brainstorm": false,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  },
+  {
+    "number": 150,
+    "id": "j_perkeo",
+    "name_en": "Perkeo",
+    "internal_name": "Perkeo",
+    "name_zh": "帕奇欧",
+    "rarity": "Legendary",
+    "rarity_id": 4,
+    "cost": 20,
+    "sell_value": 10,
+    "category_type": "Effect",
+    "activation": [
+      "Passively"
+    ],
+    "effect_en": "Creates a Negative copy of 1 random consumable card in your possession at the end of the shop",
+    "effect_zh_template": "在离开商店时 随机复制1张 拥有的消耗牌 并给那张牌负片效果",
+    "internal_effect_tag": "",
+    "config": {},
+    "unlocked_by_default": false,
+    "unlock_requirement": "Find this Joker from the Soul card.",
+    "compat": {
+      "blueprint_brainstorm": true,
+      "eternal": true,
+      "perishable": true,
+      "rental": true
+    },
+    "has_spawn_condition": false,
+    "is_probability_based": false,
+    "usage_notes": []
+  }
+]

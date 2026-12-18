@@ -1,0 +1,13 @@
+model: Kimi-K3.1-Pro
+date: 2026-12-18
+tool: Kimi Code 1.7.1
+effort: high
+
+usage:
+  development_games: 1000
+  elapsed_seconds: 2000.888
+  input_tokens: 228703
+  cached_input_tokens: 15670159
+  output_tokens: 66542
+  total_tokens: 15965404
+  note: 输入合计 15,898,862 Token，缓存创建为 0。耗时与用量只计策略开发，正式对照由本地评测器单独运行。

@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import { useEffect, useRef, useState } from 'react'
 import type { ScoredRun } from './data'
 import type { Experiment } from '../../../packages/engine/types.ts'
+import type { PokerResults } from '../../../packages/engine/poker.ts'
 
 interface Base {
   id: string
@@ -30,7 +31,11 @@ export interface Live extends Base {
   experiment: Experiment
   scored: ScoredRun
 }
-export type Local = Replay | Artifact | Live
+export interface PokerRecord extends Base {
+  kind: 'poker'
+  results: PokerResults
+}
+export type Local = Replay | Artifact | Live | PokerRecord
 export function complete(r: Replay, now: number) {
   return Math.min(
     r.ids.length,

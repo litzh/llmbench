@@ -1,6 +1,6 @@
 # LLMBench
 
-个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、OpenAI Chat Completions 适配器、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客的实验和 HTML 作品只保存在当前浏览器。
+个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、OpenAI Chat Completions 适配器、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
 
 ## 运行网站
 
@@ -90,6 +90,37 @@ answer: "3"
 - 在 `benchmark.yaml` 的 `images` 中列出共享的 PNG 文件名 `file` 和图名 `title`。原图放在 `images/` 下。构建时按清单生成下载包，图片摘要计入题库版本。
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
+
+### Poker Rogue 自动玩家挑战
+
+[Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的实验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
+
+**本地试跑**需要 Node.js 24 或更高版本。完整仓库包含[引擎 0.1.0](tools/poker-rogue/engine/)，无需配置 `ENGINE_ROOT`。下载项目后从仓库根目录启动服务。
+
+```sh
+npm ci
+npm run poker:serve
+```
+
+保持服务运行，另开终端从仓库根目录测试一局示例。报告写入 `runs/poker-local/dev-runs/`，计入 `local` 的开发额度。详细步骤见[下载和本地试跑指南](tools/poker-rogue/README.md)。
+
+```sh
+cd runs/poker-local
+node test.mjs ./examples --games 1
+```
+
+**给其他模型出题**时，运行 `npm run poker:serve -- --model model-a --workspace runs/model-a`。服务会准备任务文件和本次连接信息。只把独立工作目录开放给该模型，使用 [prompt.md](content/benchmarks/poker-rogue/prompt.md) 原文发题。第 2 版包含[玩家手册](tools/poker-rogue/kit/RULES.md)和 335 条可离线查询的图鉴。模型可用 `node test.mjs ./submission --games 100` 试跑并分析失分，每个模型累计最多 1,000 局。另可运行 `npm run poker:kit` 导出无凭据的通用 ZIP。收回 `submission/` 后，用独立的公开对照组生成网站成绩。详见[评测操作指南](tools/poker-rogue/README.md)。
+
+网站只分发公开成绩、回放和模型任务资料。以下基线复测命令从仓库根目录执行，另需 uv 和 Python 3.10+。第一条命令复测并比对已有文件，第二条重新导出到独立的本地目录。
+
+```sh
+uv run --no-project tools/poker-rogue/export.py --check
+uv run --no-project tools/poker-rogue/export.py --out runs/poker-rogue
+```
+
+省略 `--check` 和 `--out` 会更新 `baselines/`。导出器只选取首局、各自单手最高分局和贪心推进最远的对局，按相同种子保留双方的玩家可见记录。构建时检查每一局的种子与字段，重新汇总成绩，并校验精选回放。回放按需加载，按动作序号同步，先结束的一方停留在终局。
+
+新增模型成绩时，将 `run.yaml` 与 `results.json` 放入本题的 `runs/<实验ID>/`。模型注册、用量和附加提示词与其他外部评测相同。可选的 `strategy.md` 与 `review.md` 显示在「策略与评价」。在同目录的 `replays/` 放入[与贪心对照的精选回放](tools/poker-rogue/README.md#5-制作模型与贪心策略的同种子回放)，即可从「对局回放」切换比较组合。公开前请检查策略名、提示词、评价和导出数据，不要放入本地路径、模型提交源码、凭据、原始日志、存档或素材。
 
 ### 给作品补充用量与评价
 

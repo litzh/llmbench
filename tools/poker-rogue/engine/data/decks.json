@@ -1,0 +1,137 @@
+[
+  {
+    "number": 1,
+    "id": "b_red",
+    "name_en": "Red Deck",
+    "name_zh": "红色牌组",
+    "effect_en": "+1 discard every round",
+    "effect_zh_template": "每回合 +#1#次弃牌",
+    "unlock_requirement": "Unlocked from start"
+  },
+  {
+    "number": 2,
+    "id": "b_blue",
+    "name_en": "Blue Deck",
+    "name_zh": "蓝色牌组",
+    "effect_en": "+1 hand every round",
+    "effect_zh_template": "每回合 +#1#次出牌",
+    "unlock_requirement": "Discover at least 20 items from your collection"
+  },
+  {
+    "number": 3,
+    "id": "b_yellow",
+    "name_en": "Yellow Deck",
+    "name_zh": "黄色牌组",
+    "effect_en": "Start with extra $10",
+    "effect_zh_template": "开局时 额外获得$#1#",
+    "unlock_requirement": "Discover at least 50 items from your collection"
+  },
+  {
+    "number": 4,
+    "id": "b_green",
+    "name_en": "Green Deck",
+    "name_zh": "绿色牌组",
+    "effect_en": "At end of each Round: $2 per remaining Hand $1 per remaining Discard Earn no Interest",
+    "effect_zh_template": "每回合结束时： 每剩一次出牌次数，获得$#1# 每剩一次弃牌次数，获得$#2# 不赚取任何利息",
+    "unlock_requirement": "Discover at least 75 items from your collection"
+  },
+  {
+    "number": 5,
+    "id": "b_black",
+    "name_en": "Black Deck",
+    "name_zh": "黑色牌组",
+    "effect_en": "+1 Joker slot -1 hand every round",
+    "effect_zh_template": "小丑牌槽位+#1# 每回合 出牌次数-#2#",
+    "unlock_requirement": "Discover at least 100 items from your collection"
+  },
+  {
+    "number": 6,
+    "id": "b_magic",
+    "name_en": "Magic Deck",
+    "name_zh": "魔法牌组",
+    "effect_en": "Start run with the Crystal Ball voucher and 2 copies of The Fool",
+    "effect_zh_template": "开局时拥有 #1#优惠券 和2张#2#",
+    "unlock_requirement": "Win a run with the Red on any difficulty"
+  },
+  {
+    "number": 7,
+    "id": "b_nebula",
+    "name_en": "Nebula Deck",
+    "name_zh": "星云牌组",
+    "effect_en": "Start run with the Telescope voucher -1 consumable slot",
+    "effect_zh_template": "开局时拥有 #1#优惠券 消耗牌槽位#2#",
+    "unlock_requirement": "Win a run with the Blue on any difficulty"
+  },
+  {
+    "number": 8,
+    "id": "b_ghost",
+    "name_en": "Ghost Deck",
+    "name_zh": "幽灵牌组",
+    "effect_en": "Spectral cards may appear in the shop, start with a Hex card",
+    "effect_zh_template": "商店中可能 出现幻灵牌 初始带有妖法牌",
+    "unlock_requirement": "Win a run with the Yellow on any difficulty"
+  },
+  {
+    "number": 9,
+    "id": "b_abandoned",
+    "name_en": "Abandoned Deck",
+    "name_zh": "废弃牌组",
+    "effect_en": "Start run with no Face Cards in your deck",
+    "effect_zh_template": "开局时 玩家牌组中 没有人头牌",
+    "unlock_requirement": "Win a run with the Green on any difficulty"
+  },
+  {
+    "number": 10,
+    "id": "b_checkered",
+    "name_en": "Checkered Deck",
+    "name_zh": "方格牌组",
+    "effect_en": "Start run with 26 Spades and 26 Hearts in deck",
+    "effect_zh_template": "开局时 牌组中有26张黑桃和 26张红桃",
+    "unlock_requirement": "Win a run with the Black on any difficulty"
+  },
+  {
+    "number": 11,
+    "id": "b_zodiac",
+    "name_en": "Zodiac Deck",
+    "name_zh": "黄道牌组",
+    "effect_en": "Start run with Tarot Merchant, Planet Merchant, and Overstock",
+    "effect_zh_template": "开局时即拥有 #1#、 #2#、 和#3#",
+    "unlock_requirement": "Win a run with any deck on the Red difficulty or harder"
+  },
+  {
+    "number": 12,
+    "id": "b_painted",
+    "name_en": "Painted Deck",
+    "name_zh": "彩绘牌组",
+    "effect_en": "+2 hand size, -1 Joker slot",
+    "effect_zh_template": "手牌上限+#1# 小丑牌槽位#2#",
+    "unlock_requirement": "Win a run with any deck on the Green difficulty or harder"
+  },
+  {
+    "number": 13,
+    "id": "b_anaglyph",
+    "name_en": "Anaglyph Deck",
+    "name_zh": "浮雕牌组",
+    "effect_en": "After defeating each Boss Blind, gain a Double Tag",
+    "effect_zh_template": "每次击败Boss盲注后 获得一个#1#",
+    "unlock_requirement": "Win a run with any deck on the Black difficulty or harder"
+  },
+  {
+    "number": 14,
+    "id": "b_plasma",
+    "name_en": "Plasma Deck",
+    "name_zh": "等离子牌组",
+    "effect_en": "Balance Chips and Mult when calculating score for played hand X2 base Blind size",
+    "effect_zh_template": "计算出牌分数时 平衡筹码和倍率 盲注要求分数X#1#",
+    "unlock_requirement": "Win a run with any deck on the Blue difficulty or harder"
+  },
+  {
+    "number": 15,
+    "id": "b_erratic",
+    "name_en": "Erratic Deck",
+    "name_zh": "古怪牌组",
+    "effect_en": "All Ranks and Suits in deck are randomized",
+    "effect_zh_template": "牌组中所有牌的 点数和花色 都是随机的",
+    "unlock_requirement": "Win a run with any deck on the Orange difficulty or harder"
+  }
+]

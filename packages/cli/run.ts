@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { digest, ensure } from '../engine/types.ts'
+import { POKER_COUNT } from '../engine/poker.ts'
 
 // Public run directories can include model versions such as k3.1 or v4.1.
 export const runId = z
@@ -25,6 +26,12 @@ const amount = z
 const recordedUsage = z
   .strictObject({
     elapsed_seconds: amount,
+    development_games: z
+      .int()
+      .min(0)
+      .max(POKER_COUNT)
+      .nullish()
+      .transform((v) => v ?? undefined),
     input_tokens: count,
     cached_input_tokens: count,
     output_tokens: count,

@@ -1,0 +1,290 @@
+{
+  "source": "Module:Blind Score (extracted from game.lua get_blind_amount)",
+  "notes": {
+    "small_blind_multiplier": 1.0,
+    "big_blind_multiplier": 1.5,
+    "standard_boss_multiplier": 2.0,
+    "special_boss_multipliers": {
+      "The Needle": 1.0,
+      "The Wall": 4.0,
+      "Violet Vessel": 6.0
+    },
+    "plasma_deck_multiplier": 2.0,
+    "overflow_note": "Ante 39 reaches ~4.8e309 (exceeds IEEE 754 double max ~1.797693e308, overflowing to nan / naneinf)."
+  },
+  "base_values_by_ante": [
+    {
+      "ante": -1,
+      "white_red_black_blue_stake": 100,
+      "green_stake": 100,
+      "purple_orange_gold_stake": 100
+    },
+    {
+      "ante": 0,
+      "white_red_black_blue_stake": 100,
+      "green_stake": 100,
+      "purple_orange_gold_stake": 100
+    },
+    {
+      "ante": 1,
+      "white_red_black_blue_stake": 300,
+      "green_stake": 300,
+      "purple_orange_gold_stake": 300
+    },
+    {
+      "ante": 2,
+      "white_red_black_blue_stake": 800,
+      "green_stake": 900,
+      "purple_orange_gold_stake": 1000
+    },
+    {
+      "ante": 3,
+      "white_red_black_blue_stake": 2000,
+      "green_stake": 2600,
+      "purple_orange_gold_stake": 3200
+    },
+    {
+      "ante": 4,
+      "white_red_black_blue_stake": 5000,
+      "green_stake": 8000,
+      "purple_orange_gold_stake": 9000
+    },
+    {
+      "ante": 5,
+      "white_red_black_blue_stake": 11000,
+      "green_stake": 20000,
+      "purple_orange_gold_stake": 25000
+    },
+    {
+      "ante": 6,
+      "white_red_black_blue_stake": 20000,
+      "green_stake": 36000,
+      "purple_orange_gold_stake": 60000
+    },
+    {
+      "ante": 7,
+      "white_red_black_blue_stake": 35000,
+      "green_stake": 60000,
+      "purple_orange_gold_stake": 110000
+    },
+    {
+      "ante": 8,
+      "white_red_black_blue_stake": 50000,
+      "green_stake": 100000,
+      "purple_orange_gold_stake": 200000
+    },
+    {
+      "ante": 9,
+      "white_red_black_blue_stake": 110000,
+      "green_stake": 230000,
+      "purple_orange_gold_stake": 460000
+    },
+    {
+      "ante": 10,
+      "white_red_black_blue_stake": 560000,
+      "green_stake": 1100000,
+      "purple_orange_gold_stake": 2200000
+    },
+    {
+      "ante": 11,
+      "white_red_black_blue_stake": 7200000,
+      "green_stake": 14000000,
+      "purple_orange_gold_stake": 29000000
+    },
+    {
+      "ante": 12,
+      "white_red_black_blue_stake": 300000000,
+      "green_stake": 600000000,
+      "purple_orange_gold_stake": 1200000000
+    },
+    {
+      "ante": 13,
+      "white_red_black_blue_stake": 47000000000,
+      "green_stake": 94000000000,
+      "purple_orange_gold_stake": 180000000000.0
+    },
+    {
+      "ante": 14,
+      "white_red_black_blue_stake": 29000000000000.0,
+      "green_stake": 58000000000000.0,
+      "purple_orange_gold_stake": 110000000000000.0
+    },
+    {
+      "ante": 15,
+      "white_red_black_blue_stake": 7.7e+16,
+      "green_stake": 1.5e+17,
+      "purple_orange_gold_stake": 3e+17
+    },
+    {
+      "ante": 16,
+      "white_red_black_blue_stake": 8.6e+20,
+      "green_stake": 1.7e+21,
+      "purple_orange_gold_stake": 3.4e+21
+    },
+    {
+      "ante": 17,
+      "white_red_black_blue_stake": 4.2e+25,
+      "green_stake": 8.4e+25,
+      "purple_orange_gold_stake": 1.6e+26
+    },
+    {
+      "ante": 18,
+      "white_red_black_blue_stake": 9.2e+30,
+      "green_stake": 1.8e+31,
+      "purple_orange_gold_stake": 3.7e+31
+    },
+    {
+      "ante": 19,
+      "white_red_black_blue_stake": 9.2e+36,
+      "green_stake": 1.8e+37,
+      "purple_orange_gold_stake": 3.7e+37
+    },
+    {
+      "ante": 20,
+      "white_red_black_blue_stake": 4.3e+43,
+      "green_stake": 8.6e+43,
+      "purple_orange_gold_stake": 1.7e+44
+    },
+    {
+      "ante": 21,
+      "white_red_black_blue_stake": 9.7e+50,
+      "green_stake": 1.9e+51,
+      "purple_orange_gold_stake": 3.8e+51
+    },
+    {
+      "ante": 22,
+      "white_red_black_blue_stake": 1e+59,
+      "green_stake": 2.1e+59,
+      "purple_orange_gold_stake": 4.2e+59
+    },
+    {
+      "ante": 23,
+      "white_red_black_blue_stake": 5.8e+67,
+      "green_stake": 1.1e+68,
+      "purple_orange_gold_stake": 2.3e+68
+    },
+    {
+      "ante": 24,
+      "white_red_black_blue_stake": 1.6e+77,
+      "green_stake": 3.3e+77,
+      "purple_orange_gold_stake": 6.6e+77
+    },
+    {
+      "ante": 25,
+      "white_red_black_blue_stake": 2.4e+87,
+      "green_stake": 4.9e+87,
+      "purple_orange_gold_stake": 9.8e+87
+    },
+    {
+      "ante": 26,
+      "white_red_black_blue_stake": 1.9e+98,
+      "green_stake": 3.9e+98,
+      "purple_orange_gold_stake": 7.8e+98
+    },
+    {
+      "ante": 27,
+      "white_red_black_blue_stake": 8.4e+109,
+      "green_stake": 1.6e+110,
+      "purple_orange_gold_stake": 3.3e+110
+    },
+    {
+      "ante": 28,
+      "white_red_black_blue_stake": 2e+122,
+      "green_stake": 4e+122,
+      "purple_orange_gold_stake": 8.1e+122
+    },
+    {
+      "ante": 29,
+      "white_red_black_blue_stake": 2.7e+135,
+      "green_stake": 5.5e+135,
+      "purple_orange_gold_stake": 1.1e+136
+    },
+    {
+      "ante": 30,
+      "white_red_black_blue_stake": 2.1e+149,
+      "green_stake": 4.3e+149,
+      "purple_orange_gold_stake": 8.6e+149
+    },
+    {
+      "ante": 31,
+      "white_red_black_blue_stake": 9.9e+163,
+      "green_stake": 1.9e+164,
+      "purple_orange_gold_stake": 3.9e+164
+    },
+    {
+      "ante": 32,
+      "white_red_black_blue_stake": 2.7e+179,
+      "green_stake": 5.4e+179,
+      "purple_orange_gold_stake": 1e+180
+    },
+    {
+      "ante": 33,
+      "white_red_black_blue_stake": 4.4e+195,
+      "green_stake": 8.9e+195,
+      "purple_orange_gold_stake": 1.7e+196
+    },
+    {
+      "ante": 34,
+      "white_red_black_blue_stake": 4.4e+212,
+      "green_stake": 8.9e+212,
+      "purple_orange_gold_stake": 1.7e+213
+    },
+    {
+      "ante": 35,
+      "white_red_black_blue_stake": 2.8e+230,
+      "green_stake": 5.6e+230,
+      "purple_orange_gold_stake": 1.1e+231
+    },
+    {
+      "ante": 36,
+      "white_red_black_blue_stake": 1.1e+249,
+      "green_stake": 2.2e+249,
+      "purple_orange_gold_stake": 4.4e+249
+    },
+    {
+      "ante": 37,
+      "white_red_black_blue_stake": 2.7e+268,
+      "green_stake": 5.5e+268,
+      "purple_orange_gold_stake": 1.1e+269
+    },
+    {
+      "ante": 38,
+      "white_red_black_blue_stake": 4.5e+288,
+      "green_stake": 9e+288,
+      "purple_orange_gold_stake": 1.8e+289
+    },
+    {
+      "ante": 39,
+      "white_red_black_blue_stake": null,
+      "green_stake": null,
+      "purple_orange_gold_stake": null
+    }
+  ],
+  "ante_39_overflow_fallback": {
+    "1": {
+      "white_to_blue": "4.8e309",
+      "green": "9.6e309",
+      "purple_to_gold": "1.9e310"
+    },
+    "1.5": {
+      "white_to_blue": "7.2e309",
+      "green": "1.4e310",
+      "purple_to_gold": "2.9e310"
+    },
+    "2": {
+      "white_to_blue": "1.4e310",
+      "green": "2.9e310",
+      "purple_to_gold": "5.7e310"
+    },
+    "4": {
+      "white_to_blue": "5.8e310",
+      "green": "1.2e311",
+      "purple_to_gold": "2.3e311"
+    },
+    "6": {
+      "white_to_blue": "3.5e311",
+      "green": "6.9e311",
+      "purple_to_gold": "1.4e312"
+    }
+  }
+}

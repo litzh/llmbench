@@ -1,0 +1,146 @@
+[
+  {
+    "id": "tag_uncommon",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下一个生成的商店单卡位提供 1 张免费的 Uncommon 效果牌。仍可同时触发版本标签。"
+  },
+  {
+    "id": "tag_rare",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下一个生成的商店单卡位提供 1 张免费的 Rare 效果牌。仅排除已持有的同款，j_ring_master 也无法解除此限制。仍可同时触发版本标签。"
+  },
+  {
+    "id": "tag_negative",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "商店单卡下一次生成 Base 效果牌时，将其改为 Negative 并免去购买费用。"
+  },
+  {
+    "id": "tag_foil",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "商店单卡下一次生成 Base 效果牌时，将其改为 Foil 并免去购买费用。"
+  },
+  {
+    "id": "tag_holo",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "商店单卡下一次生成 Base 效果牌时，将其改为 Holographic 并免去购买费用。"
+  },
+  {
+    "id": "tag_polychrome",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "商店单卡下一次生成 Base 效果牌时，将其改为 Polychrome 并免去购买费用。"
+  },
+  {
+    "id": "tag_investment",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下次击败首领时，结算奖励增加 25 元。持有多枚时同时兑现，每枚各加 25 元。"
+  },
+  {
+    "id": "tag_voucher",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下次进入商店时，额外上架 1 张需付费购买的优惠券。多枚同时生效。"
+  },
+  {
+    "id": "tag_boss",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "立即免费重掷本底注首领 1 次，不占用付费重掷次数。"
+  },
+  {
+    "id": "tag_standard",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即免费开启 Mega Standard 包，展示 5 张扑克牌，最多选 2 张加入牌组。"
+  },
+  {
+    "id": "tag_charm",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "立即免费开启 Mega Arcana 包，展示 5 张消耗牌，最多选 2 张即时使用。"
+  },
+  {
+    "id": "tag_meteor",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即免费开启 Mega Celestial 包，展示 5 张消耗牌，最多选 2 张即时使用。"
+  },
+  {
+    "id": "tag_buffoon",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即免费开启 Mega Buffoon 包，展示 4 张效果牌，最多选 2 张加入持有栏，受槽位限制。"
+  },
+  {
+    "id": "tag_handy",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即按本局累计出牌次数领取资金，每次 1 元。被首领拦截的出牌不计入。"
+  },
+  {
+    "id": "tag_garbage",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即按本局已通过各轮剩余的弃牌次数之和领取资金，每次 1 元。"
+  },
+  {
+    "id": "tag_ethereal",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即免费开启 Normal Spectral 包，展示 2 张消耗牌，最多选 1 张即时使用。"
+  },
+  {
+    "id": "tag_coupon",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下次进入商店时初始单卡和卡包免费。扩充单卡位即时补入的牌也免费。优惠券和刷新后生成的单卡照常计价。每次进入商店只消耗 1 枚。"
+  },
+  {
+    "id": "tag_double",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下次跳关获得其他标签时，将该标签额外结算 1 次。多枚同时消耗，每枚各增加 1 次。再次获得 tag_double 时只累积枚数。"
+  },
+  {
+    "id": "tag_juggle",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下一轮实际挑战的手牌上限增加 3 张。多枚可叠加，连续跳关不会提前消耗加成。"
+  },
+  {
+    "id": "tag_d_six",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "下次进入商店时，将本店刷新基础费用设为 0 元，后续逐次加价。每次进入商店只消耗 1 枚。"
+  },
+  {
+    "id": "tag_top_up",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即随机生成至多 2 张 Common 效果牌，版本为 Base。效果牌空位用尽即停，允许生成 0 张。"
+  },
+  {
+    "id": "tag_skip",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "按本局累计跳关次数立即获得每次 5 元，包括本次跳关。"
+  },
+  {
+    "id": "tag_orbital",
+    "type": "Tag",
+    "minAnte": 2,
+    "effect": "立即将该标签预先指定的已解锁牌型提升 3 级。复制标签时升级同一种牌型，不计作使用星球牌。"
+  },
+  {
+    "id": "tag_economy",
+    "type": "Tag",
+    "minAnte": 1,
+    "effect": "立即获得相当于当前正余额的资金，最多 40 元。余额为零或负数时收益为零。"
+  }
+]

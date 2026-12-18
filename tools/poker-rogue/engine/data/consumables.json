@@ -1,0 +1,816 @@
+{
+  "tarot": [
+    {
+      "number": 1,
+      "id": "c_fool",
+      "name_en": "The Fool",
+      "name_zh": "愚者",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Creates the last Tarot or Planet card used during this run The Fool excluded",
+      "effect_zh_template": "生成本赛局中 上一次使用的 塔罗牌或星球牌 不包括愚者",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fool cannot be used if your consumable area is full.",
+        "If The Fool was your last used Tarot or Planet card, you cannot use The Fool again until you use a different card.",
+        "Spectral cards do not affect The Fool at all, thus the player cannot create a copy of the last Spectral card they used before The Fool.",
+        "This also applies to Spectral cards from Arcana and Celestial Packs (The Soul and Black Hole) and Spectral cards from Omen Globe since they are still Spectral cards.",
+        "Editions on Tarot/Planet cards, such as the Negative edition from Perkeo, are not copied by The Fool.",
+        "The Magic starts the player with two copies of The Fool."
+      ]
+    },
+    {
+      "number": 2,
+      "id": "c_magician",
+      "name_en": "The Magician",
+      "name_zh": "魔术师",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 2 selected cards to Lucky Cards",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile challenge bans The Magician."
+      ]
+    },
+    {
+      "number": 3,
+      "id": "c_high_priestess",
+      "name_en": "The High Priestess",
+      "name_zh": "女祭司",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Creates up to 2 random Planet cards (Must have room)",
+      "effect_zh_template": "生成最多#1#张 张随机星球牌 （必须有空位）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The High Priestess is best used if the player has Constellation as it gains X0.1 Mult for every Planet card used, meaning that the Joker will consistently gain X0.2 Mult for every planet spawned the High Priestess if has at least two free slots in their consumable area.",
+        "Although a more niche strategy, if the Planet cards spawned by the High Priestess are irrelevant to the player, keeping them in the consumable area stops them from showing up again in the Shop and in Celestial Packs (assuming the player doesn't also have Showman). This makes it easier for the player to find their desired Planet card."
+      ]
+    },
+    {
+      "number": 4,
+      "id": "c_empress",
+      "name_en": "The Empress",
+      "name_zh": "皇后",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 2 selected cards to Mult Cards",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Bram Poker challenge starts the player with a copy of The Empress.",
+        "The Fragile challenge bans The Empress."
+      ]
+    },
+    {
+      "number": 5,
+      "id": "c_emperor",
+      "name_en": "The Emperor",
+      "name_zh": "皇帝",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Creates up to 2 random Tarot cards (Must have room)",
+      "effect_zh_template": "生成最多#1#张 随机塔罗牌 （必须有空位）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Bram Poker challenge starts the player with a copy of The Emperor.",
+        "If the Emperor creates Tarot cards that the player doesn't need, keeping them in the consumable slot prevents them from showing up again in the Shop or in Arcana Packs (assuming the player doesn't also have Showman). This makes it easier for the player to find the Tarot cards that the player actually needs.",
+        "The Emperor will never generate itself, unless the player has Showman."
+      ]
+    },
+    {
+      "number": 6,
+      "id": "c_heirophant",
+      "name_en": "The Hierophant",
+      "name_zh": "教皇",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 2 selected cards to Bonus Cards",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile challenge bans The Hierophant."
+      ]
+    },
+    {
+      "number": 7,
+      "id": "c_lovers",
+      "name_en": "The Lovers",
+      "name_zh": "恋人",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 1 selected card into a Wild Card",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile challenge bans The Lovers."
+      ]
+    },
+    {
+      "number": 8,
+      "id": "c_chariot",
+      "name_en": "The Chariot",
+      "name_zh": "战车",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 1 selected card into a Steel Card",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile challenge bans The Chariot."
+      ]
+    },
+    {
+      "number": 9,
+      "id": "c_justice",
+      "name_en": "Justice",
+      "name_zh": "正义",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 1 selected card into a Glass Card",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 10,
+      "id": "c_hermit",
+      "name_en": "The Hermit",
+      "name_zh": "隐者",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Doubles money (Max of $20)",
+      "effect_zh_template": "资金加倍 （最高$#1#）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Hermit will give no money if the player is in debt."
+      ]
+    },
+    {
+      "number": 11,
+      "id": "c_wheel_of_fortune",
+      "name_en": "The Wheel of Fortune",
+      "name_zh": "命运之轮",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "1 in 4 chance to add Foil, Holographic, or Polychrome edition to a random Joker",
+      "effect_zh_template": "有#1#/#2#几率 给一张随机小丑牌 添加闪箔、镭射 或多彩版本",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The chosen edition is weighted at a 50% chance of making a Joker Foil, 35% chance of making a Joker Holographic, and a 15% chance of making a Joker Polychrome.",
+        "When multiplying these with the default 25% chance, the combined odds are a 12.5% chance of making a Joker Foil, 8.75% chance of making a Joker Holographic and a 3.75% chance of making a Joker Polychrome.",
+        "The number of jokers you have that Wheel could apply to does not change the probability of it working.",
+        "The Wheel will not apply to any Joker that already has an edition (including Negative). It also cannot be used if all Jokers already have an edition, and its Use button will be disabled.",
+        "If The Wheel of Fortune misses the chance to apply an edition to a Joker, the card simply says the word, \"Nope!\""
+      ]
+    },
+    {
+      "number": 12,
+      "id": "c_strength",
+      "name_en": "Strength",
+      "name_zh": "力量",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases rank of up to 2 selected cards by 1",
+      "effect_zh_template": "将最多#1#张 选定卡牌 点数提高1",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "To make many of the same rank for poker hands like Four of a Kind or Flush Five, or to make more of a desired rank for Jokers like Baron or Photograph, Strength is best used at the beginning, with Death becoming far more powerful after a few cards have been Strengthened.",
+        "This is because, for example, while a 10 only requires 1 Strength card to turn into a Jack, each lower rank requires more Strength cards to make the same rank. Turning two 8s into a Jack requires 3 Strength cards, but only 2 Death cards.",
+        "When increasing the rank of face-down cards the cards will be briefly flipped. This can be used in a pinch to find out what a face-down card is.",
+        "Applying Strength on an Ace (a card rank that normally provides 11 Chips) will weaken it down to a card with a rank of 2 (which normally provides 2 Chips)."
+      ]
+    },
+    {
+      "number": 13,
+      "id": "c_hanged_man",
+      "name_en": "The Hanged Man",
+      "name_zh": "倒吊人",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Destroys up to 2 selected cards",
+      "effect_zh_template": "摧毁最多#1#张 选定卡牌",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Destroying a selected card while battling Cerulean Bell will allow the player to freely select other cards for that hand."
+      ]
+    },
+    {
+      "number": 14,
+      "id": "c_death",
+      "name_en": "Death",
+      "name_zh": "死神",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Select 2 cards, convert the left card into the right card (Drag to rearrange)",
+      "effect_zh_template": "选定#1#张卡牌， 将靠左的那张牌 变成靠右的那张牌 （你可以拖动来改变位置）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "If Death is used on the automatically-selected card in the Cerulean Bell Boss Blind, the card converted will also stay permanently selected until played or discarded.",
+        "If Death is used on a debuffed card, the converted card will be debuffed as well."
+      ]
+    },
+    {
+      "number": 15,
+      "id": "c_temperance",
+      "name_en": "Temperance",
+      "name_zh": "节制",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Gives the total sell value of all current Jokers (Max of $50)",
+      "effect_zh_template": "获得拥有的小丑牌 售出价格总和的 资金（最高$#1#） （当前$#2#）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Using the Vouchers Clearance Sale and Liquidation will lower the total sell value of all Jokers and reduces the amount of money gained from Temperance.",
+        "Debuffed Jokers still provide their full sell value for Temperance.",
+        "Players can still use Temperance even if they have no Jokers, though they will receive $0."
+      ]
+    },
+    {
+      "number": 16,
+      "id": "c_devil",
+      "name_en": "The Devil",
+      "name_zh": "恶魔",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 1 selected card into a Gold Card",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile Challenge bans The Devil."
+      ]
+    },
+    {
+      "number": 17,
+      "id": "c_tower",
+      "name_en": "The Tower",
+      "name_zh": "塔",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Enhances 1 selected card into a Stone Card",
+      "effect_zh_template": "增强#1#张 选定卡牌成为 #2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The Fragile challenge bans The Tower."
+      ]
+    },
+    {
+      "number": 18,
+      "id": "c_star",
+      "name_en": "The Star",
+      "name_zh": "星星",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Converts up to 3 selected cards to Diamonds",
+      "effect_zh_template": "将最多#1#张 选定卡牌 转换为#2#",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 19,
+      "id": "c_moon",
+      "name_en": "The Moon",
+      "name_zh": "月亮",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Converts up to 3 selected cards to Clubs",
+      "effect_zh_template": "将最多#1#张 选定卡牌 转换为#2#",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 20,
+      "id": "c_sun",
+      "name_en": "The Sun",
+      "name_zh": "太阳",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Converts up to 3 selected cards to Hearts",
+      "effect_zh_template": "将最多#1#张 选定卡牌 转换为#2#",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 21,
+      "id": "c_judgement",
+      "name_en": "Judgement",
+      "name_zh": "审判",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Creates a random Joker card (Must have room)",
+      "effect_zh_template": "生成一张随机的 小丑牌 （必须有空位）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Like other randomly created Jokers, the cards created by this will not be Perishable, Eternal, or Rental (though they may have an Edition).",
+        "There is a 70% chance of generating a Common Joker, a 25% chance of generating an Uncommon Joker, and a 5% chance of generating a Rare Joker when using this card. Judgement cannot generate a Legendary Joker.",
+        "You cannot use Judgement if you have no empty Joker slots remaining (the Use button will be greyed out).",
+        "The Non-Perishable challenge has Judgement create Eternal cards.",
+        "The Jokerless challenge bans Judgement."
+      ]
+    },
+    {
+      "number": 22,
+      "id": "c_world",
+      "name_en": "The World",
+      "name_zh": "世界",
+      "type": "Tarot",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Converts up to 3 selected cards to Spades",
+      "effect_zh_template": "将最多#1#张 选定卡牌 转换为#2#",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    }
+  ],
+  "planet": [
+    {
+      "number": 1,
+      "id": "c_pluto",
+      "name_en": "Pluto",
+      "name_zh": "冥王星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases High Card hand value by +1 Mult and +10 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 2,
+      "id": "c_mercury",
+      "name_en": "Mercury",
+      "name_zh": "水星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Pair hand value by +1 Mult and +15 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 3,
+      "id": "c_uranus",
+      "name_en": "Uranus",
+      "name_zh": "天王星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Two Pair hand value by +1 Mult and +20 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 4,
+      "id": "c_venus",
+      "name_en": "Venus",
+      "name_zh": "金星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Three of a Kind hand value by +2 Mult and +20 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 5,
+      "id": "c_saturn",
+      "name_en": "Saturn",
+      "name_zh": "土星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Straight hand value by +3 Mult and +30 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 6,
+      "id": "c_jupiter",
+      "name_en": "Jupiter",
+      "name_zh": "木星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Flush hand value by +2 Mult and +15 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 7,
+      "id": "c_earth",
+      "name_en": "Earth",
+      "name_zh": "地球",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Full House hand value by +2 Mult and +25 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 8,
+      "id": "c_mars",
+      "name_en": "Mars",
+      "name_zh": "火星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Four of a Kind hand value by +3 Mult and +30 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 9,
+      "id": "c_neptune",
+      "name_en": "Neptune",
+      "name_zh": "海王星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Straight Flush hand value by +4 Mult and +40 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Available from start.",
+      "usage_notes": []
+    },
+    {
+      "number": 10,
+      "id": "c_planet_x",
+      "name_en": "Planet X",
+      "name_zh": "X行星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Five of a Kind hand value by +3 Mult and +35 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Play Five of a Kind during the current run",
+      "usage_notes": []
+    },
+    {
+      "number": 11,
+      "id": "c_ceres",
+      "name_en": "Ceres",
+      "name_zh": "谷神星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Flush House hand value by +4 Mult and +40 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Play Flush House during the current run",
+      "usage_notes": []
+    },
+    {
+      "number": 12,
+      "id": "c_eris",
+      "name_en": "Eris",
+      "name_zh": "阋神星",
+      "type": "Planet",
+      "buy_price": 3,
+      "sell_price": 1,
+      "effect_en": "Increases Flush Five hand value by +3 Mult and +50 Chips",
+      "effect_zh_template": "（等级#1#） 升级#2# +#3#倍率并且 +#4#筹码",
+      "unlock": "Play Flush Five during the current run",
+      "usage_notes": []
+    }
+  ],
+  "spectral": [
+    {
+      "number": 1,
+      "id": "c_familiar",
+      "name_en": "Familiar",
+      "name_zh": "使魔",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Destroy 1 random card in your hand, add 3 random Enhanced face cards to your hand",
+      "effect_zh_template": "随机摧毁1张手牌 并添加#1#张 随机增强的人头牌 到手牌中",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Familiar cannot add Stones, similar to Incantation and Grim.",
+        "Familiar cannot be used when there is only 1 card in hand, which can happen if the player's hand size is one or the player has destroyed cards until there is only 1 card left.",
+        "The Fragile challenge bans Familiar.",
+        "Will always create Kings, Queens, and Jacks, even with Pareidolia.",
+        "Familiar, alongside other card-destroying Spectral cards Grim, Immolate, and Incantation, will not scale Glass Joker after destroying a Glass. This is presumed to be a bug."
+      ]
+    },
+    {
+      "number": 2,
+      "id": "c_grim",
+      "name_en": "Grim",
+      "name_zh": "严峻",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Destroy 1 random card in your hand, add 2 random Enhanced Aces to your hand",
+      "effect_zh_template": "随机摧毁1张手牌 并添加#1#张 随机增强的A 到手牌中",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Grim cannot add Stones, similar to Incantation and Familiar.",
+        "Grim cannot be used when there is only 1 card in hand, which can happen if the player's hand size is one or the player has destroyed cards until there is only 1 card left.",
+        "The Fragile challenge bans Grim.",
+        "Grim, alongside other card-destroying Spectral cards Familiar, Immolate, and Incantation, will not scale Glass Joker after destroying a Glass. This is presumed to be a bug."
+      ]
+    },
+    {
+      "number": 3,
+      "id": "c_incantation",
+      "name_en": "Incantation",
+      "name_zh": "咒语",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Destroy 1 random card in your hand, add 4 random Enhanced numbered cards to your hand",
+      "effect_zh_template": "随机摧毁1张手牌 并添加#1#张 随机增强的数字牌 到手牌中",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Incantation cannot add Stones, similar to Grim and Familiar.",
+        "Incantation only gives cards with enhancements, not editions or seals.",
+        "Incantation cannot be used when there is only 1 card in hand, which can happen if the player's hand size is one or the player has destroyed cards until there is only 1 card left.",
+        "The Fragile challenge bans Incantation.",
+        "However, if the player owns all Spectral cards and doesn't have Showman, Incantation can actually appear.",
+        "Incantation, alongside other card-destroying Spectral cards Grim, Immolate, and Familiar, will not scale Glass Joker after destroying a Glass. This is presumed to be a bug."
+      ]
+    },
+    {
+      "number": 4,
+      "id": "c_talisman",
+      "name_en": "Talisman",
+      "name_zh": "护身符",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add a Gold Seal to 1 selected card in your hand",
+      "effect_zh_template": "将金色蜡封添加到 1张选定的 手牌中",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Talisman can overwrite an existing seal on a playing card."
+      ]
+    },
+    {
+      "number": 5,
+      "id": "c_aura",
+      "name_en": "Aura",
+      "name_zh": "光环",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add Foil, Holographic, or Polychrome effect to 1 selected card in hand",
+      "effect_zh_template": "选定1张手牌，为其添加 闪箔卡、镭射卡、或多彩卡 效果中的一种",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The odds of each edition are weighted, with a 50% chance to make a card Foil, a 35% chance to make a card Holographic, and a 15% chance to make a card Polychrome. These are the same odds that The Wheel of Fortune has when upgrading a Joker when it triggers.",
+        "When playing against The Pillar, unlike tarot cards that give enhancements, using Aura to add editions to debuffed cards does not make them be considered as not played and recover.",
+        "Aura cannot be used on a playing card that already has an edition.",
+        "<!--"
+      ]
+    },
+    {
+      "number": 6,
+      "id": "c_wraith",
+      "name_en": "Wraith",
+      "name_zh": "幽灵",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Creates a random Rare Joker, sets money to $0",
+      "effect_zh_template": "生成一张随机的 稀有小丑牌 将资金变为$0",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Wraith will always set money to $0 even when in the negatives, removing any debt completely.",
+        "If the player is already holding all Rare Jokers and not holding Showman, the fallback Joker is Joker.",
+        "Similar to other consumables that generate Jokers, such as Judgement or The Soul, the Joker created by Wraith cannot be Perishable, Eternal, or Rental.",
+        "You cannot use Wraith if you have no empty Joker slots remaining (the Use button will be greyed out).",
+        "The Non-Perishable challenge has Wraith create an Eternal Joker.",
+        "The Jokerless challenge bans Wraith."
+      ]
+    },
+    {
+      "number": 7,
+      "id": "c_sigil",
+      "name_en": "Sigil",
+      "name_zh": "符印",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Converts all cards in hand to a single random suit",
+      "effect_zh_template": "将手中所有 卡牌转换为同一种 随机花色",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Sigil cannot be used when there is only 1 card held in hand, which can happen if the player's Hand Size is 1 or they have destroyed cards until there is only 1 card left.",
+        "Having a large Hand Size makes this card more useful, as more cards will be converted."
+      ]
+    },
+    {
+      "number": 8,
+      "id": "c_ouija",
+      "name_en": "Ouija",
+      "name_zh": "占卜",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Converts all cards in hand to a single random rank -1 hand size",
+      "effect_zh_template": "将手中所有 手持牌转换为同一个 随机点数 手牌上限-1",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Ouija cannot be used when there is only 1 card held in hand, which can happen if the player's Hand Size is 1 or they have destroyed cards until there is only 1 card left.",
+        "Having a large Hand Size makes this card more useful, as more cards will be converted."
+      ]
+    },
+    {
+      "number": 9,
+      "id": "c_ectoplasm",
+      "name_en": "Ectoplasm",
+      "name_zh": "灵质",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add Negative to a random Joker, -1 hand size",
+      "effect_zh_template": "添加负片效果到 一张随机的小丑牌 手牌上限-#1#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Ectoplasm picks the base edition Joker that receives the Negative edition randomly, similar to The Wheel of Fortune."
+      ]
+    },
+    {
+      "number": 10,
+      "id": "c_immolate",
+      "name_en": "Immolate",
+      "name_zh": "火祭",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Destroys 5 random cards in hand, gain $20",
+      "effect_zh_template": "随机摧毁 #1#张手牌 获得$#2#",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Immolate cannot be used when there is only 1 card in hand, which can happen if the player hand size is one or has destroyed cards until there is only 1 card left.",
+        "Although being a card destruction effect, Immolate destroying Glasss will NOT scale Glass Joker by X0.75 Mult for every Glass card destroyed, wasting the Enhancement while not providing any value. This is most likely a bug."
+      ]
+    },
+    {
+      "number": 11,
+      "id": "c_ankh",
+      "name_en": "Ankh",
+      "name_zh": "生命十字章",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Create a copy of a random Joker, destroy all other Jokers (Removes Negative from copy)",
+      "effect_zh_template": "随机复制一张 小丑牌，摧毁 其他小丑牌",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "The copied Joker will retain almost all the properties of the original, including any scaling, Edition, and Stickers. There is only 1 exception: Negative is removed from the copy.",
+        "Ankh cannot destroy Eternal Jokers, though this does not impact which Joker can be chosen as target.",
+        "Ankh cannot be used if the player's Joker slots are all filled, and will show a \"No Space!\" message.",
+        "The line \"(Removes Negative from copy)\" in the card's effect only shows if you already have a Negative Joker.",
+        "Copying a Joker does not copy the card back - the copied Joker will always be created with the Red's card back and can thus be identified even when turned face down by the Amber Acorn boss blind. This is presumed to be a bug.",
+        "If the player tries to buy and use Ankh in the shop (only on Ghost) while all Joker slots are filled, the Ankh card will become stuck in place for the rest of the run. The player can actually interact and move the bugged Ankh around. This is likely a bug."
+      ]
+    },
+    {
+      "number": 12,
+      "id": "c_deja_vu",
+      "name_en": "Deja Vu",
+      "name_zh": "既视感",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add a Red Seal to 1 selected card in your hand",
+      "effect_zh_template": "给你手牌中的 1张所选卡牌 加上红色蜡封",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Deja Vu can overwrite an existing seal on a playing card."
+      ]
+    },
+    {
+      "number": 13,
+      "id": "c_hex",
+      "name_en": "Hex",
+      "name_zh": "妖法",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add Polychrome to a random Joker, destroy all other Jokers",
+      "effect_zh_template": "随机为一张小丑牌添加 多彩，摧毁 其他小丑牌",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Hex cannot destroy Eternal Jokers.",
+        "Hex will not apply to any Joker that already has an edition (including Negative). It also cannot be used if all Jokers already have an edition, and its Use button will be disabled.",
+        "Ghost starts the player with a Hex."
+      ]
+    },
+    {
+      "number": 14,
+      "id": "c_trance",
+      "name_en": "Trance",
+      "name_zh": "入迷",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add a Blue Seal to 1 selected card in your hand",
+      "effect_zh_template": "给你手牌中的 1张所选卡牌 加上蓝色蜡封",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Trance can overwrite an existing Seal on a playing card."
+      ]
+    },
+    {
+      "number": 15,
+      "id": "c_medium",
+      "name_en": "Medium",
+      "name_zh": "灵媒",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Add a Purple Seal to 1 selected card in your hand",
+      "effect_zh_template": "给你手牌中的 1张所选卡牌 加上紫色蜡封",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Medium can overwrite an existing seal on a playing card."
+      ]
+    },
+    {
+      "number": 16,
+      "id": "c_cryptid",
+      "name_en": "Cryptid",
+      "name_zh": "神秘生物",
+      "type": "Spectral",
+      "buy_price": 4,
+      "sell_price": 2,
+      "effect_en": "Create 2 copies of 1 selected card in your hand",
+      "effect_zh_template": "选定手牌中的1张牌 生成#1#张其复制牌",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Similar to Death, the copies are almost completely identical, including Enhancements, Editions and Seals and permanently gained chips (from Hiker).",
+        "Exceptions and differences with Death include when copying the force-selected card from the Cerulean Bell: though the copies are not force selected by default, they cannot be unselected once selected once, or when copying a face-down card from The Mark: the copies will be face-up, revealing their identity while still keeping the original card face-down. Another difference is that death does not add new cards to the player's deck, and does not scale Hologram unlike cryptid."
+      ]
+    },
+    {
+      "number": 17,
+      "id": "c_soul",
+      "name_en": "The Soul",
+      "name_zh": "灵魂",
+      "type": "Spectral",
+      "buy_price": null,
+      "sell_price": 2,
+      "effect_en": "Creates a Legendary Joker (Must have room)",
+      "effect_zh_template": "生成一张 传奇小丑牌 （必须有空位）",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Despite being able to be found in Arcana Packs, The Soul is strictly considered a Spectral card and not a Tarot card.",
+        "Like normal card generation, multiple copies of The Soul cannot appear in one pack, unless with Showman.",
+        "If the player is already holding all Legendary Jokers legendary jokers and not holding Showman, the fall-back Joker is Joker.",
+        "On Gold, the first Soul card used will give a legendary joker that does not yet have a Gold Sticker, to help with the Completionist++ achievement. This is done by manipulating the seed selection before starting the game, so there will be no inconsistencies if running the seed again after earning the sticker.",
+        "Legendary Jokers created through Soul cannot have any functional Stickers. The only exception is during the Non-Perishable challenge, where all Jokers are Eternal.",
+        "The Jokerless Challenge bans The Soul.",
+        "<!--"
+      ]
+    },
+    {
+      "number": 18,
+      "id": "c_black_hole",
+      "name_en": "Black Hole",
+      "name_zh": "黑洞",
+      "type": "Spectral",
+      "buy_price": null,
+      "sell_price": 2,
+      "effect_en": "Upgrade every poker hand by 1 level",
+      "effect_zh_template": "所有牌型 提升1级",
+      "unlock": "Available from start.",
+      "usage_notes": [
+        "Despite being able to be found in Celestial Packs, Black Hole is strictly considered a Spectral card and not a Planet card.",
+        "Thus, Black Hole does not trigger the effects for Satellite or Constellation and cannot be copied by The Fool.",
+        "Black Hole will level up the secret poker hands (Five of a Kind, Flush House, Flush Five) even if they have not been played during the run."
+      ]
+    }
+  ]
+}
