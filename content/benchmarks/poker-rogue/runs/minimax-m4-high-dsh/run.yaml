@@ -1,0 +1,13 @@
+model: MiniMax-M4
+date: 2026-12-18
+tool: DeepSeek Harness 0.3.0-rc.4
+effort: high
+
+usage:
+  development_games: 996
+  elapsed_seconds: 3963
+  input_tokens: 124346
+  cached_input_tokens: 28714208
+  output_tokens: 195094
+  total_tokens: 29033648
+  note: 输入合计 28,838,554 Token，缓存命中率 99.6%。耗时与用量只计策略开发，不含正式评测。

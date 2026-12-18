@@ -200,6 +200,39 @@ test('Gemini 正式成绩与四组回放一致，暗牌不影响可见的用牌�
   assert.equal(best.handScore, stats.bestHand)
 })
 
+test('MiniMax 四组回放保留正式成绩、原始小丑牌顺序与用牌目标', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'poker-minimax-'))
+  t.after(() => rmSync(out, { recursive: true, force: true }))
+  const id = 'minimax-m4-high-dsh'
+  compilePoker(root, out)
+  const stats = compilePokerResults(join(root, 'runs', id), out, id)
+  assert.equal(stats.completed, 1000)
+  assert.equal(stats.wins, 3)
+  assert.equal(stats.meanAnte, 3.913)
+  assert.equal(stats.bestHand, 93525)
+  assert.deepEqual(stats.reached, [1000, 935, 818, 648, 357, 110, 35, 10, 3])
+  assert.ok('labels' in stats)
+  assert.deepEqual(Object.keys(stats.labels), ['TEST12IP', 'TEST12D7', 'TEST12JT', 'TEST12Q8'])
+  assert.match(stats.labels.TEST12IP, /最高单手/)
+  assert.match(stats.labels.TEST12IP, /通关/)
+  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
+  assert.equal(read('TEST12IP').traces[0].frames[148].handScore, stats.bestHand)
+  const [model, greedy] = read('TEST12D7').traces
+  assert.equal(model.strategy, id)
+  assert.equal(greedy.strategy, 'greedy')
+  assert.equal(model.frames[216].handScore, 16929)
+  assert.deepEqual(model.frames[225].jokers.slice(2, 4), ['吸血鬼', '备用裤子'])
+  const last = model.frames.at(-1)!
+  assert.equal(last.score + (last.handScore ?? 0), 92185)
+  assert.equal(model.game.status, 'loss')
+  const pack = read('TEST12JT').traces[0].frames[104]
+  assert.equal(pack.used?.name, '太阳')
+  assert.deepEqual(pack.selected, [0])
+  const shop = read('TEST12Q8').traces[0].frames[70]
+  assert.equal(shop.action, 'NEXT_ROUND')
+  assert.equal(shop.money, 20)
+})
+
 test('精选回放只统计实际用牌，区分库存和开包，并保留本步结果', () => {
   const dir = join(root, 'runs', 'deepseek-v4.1-flash-1214-high-dsh', 'replays')
   const replays: PokerReplayData[] = ['TEST12GU', 'TEST127P', 'TEST12Q8', 'TEST128M'].map((seed) =>

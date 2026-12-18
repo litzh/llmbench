@@ -104,6 +104,23 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
 
 for (const { run, name, development, usage } of [
   {
+    run: 'minimax-m4-high-dsh',
+    name: 'MiniMax-M4',
+    development: '996',
+    usage: [
+      'DeepSeek Harness 0.3.0-rc.4',
+      'high',
+      '996 / 1,000 局',
+      '1 小时 6 分 3 秒',
+      '124,346',
+      '28,714,208',
+      '195,094',
+      '29,033,648',
+      '28,838,554',
+      '99.6%',
+    ],
+  },
+  {
     run: kimi,
     name: 'Kimi-K3.1-Pro',
     development: '1,000',
