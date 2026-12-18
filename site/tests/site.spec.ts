@@ -18,7 +18,12 @@ async function start(page: Page, path: string) {
   await page.locator('astro-island:not([ssr])').waitFor()
 }
 test('作品只在沙箱中执行，导入与重载要求手动预览', async ({ page }) => {
-  await start(page, 'benchmarks/double-pendulum/')
+  // Keep this import test independent of the gallery's 3D renderers.
+  const html = `<button onclick="this.textContent='继续'">暂停</button>`
+  await page.route('**/data/cast-infinity/runs/*.json', (route) =>
+    route.fulfill({ json: { results: { default: { html } } } }),
+  )
+  await start(page, 'benchmarks/cast-infinity/')
   const frame = page.locator('iframe').first().contentFrame()
   await frame.getByText('暂停').click()
   await expect(frame.getByText('继续')).toBeVisible()
@@ -42,12 +47,12 @@ test('窄屏页面不越界', async ({ page }) => {
     'models/',
     'lab/',
     'benchmarks/mrbench/',
-    'benchmarks/double-pendulum/',
+    'benchmarks/poker-rogue/',
     'benchmarks/cast-infinity/',
   ]) {
     await start(page, path)
     if (path.includes('mrbench')) await page.locator('.numbers, .stat').first().waitFor()
-    if (path.includes('pendulum')) await page.locator('.work').first().waitFor()
+    if (path.includes('poker-rogue')) await page.getByRole('table', { name: '策略成绩' }).waitFor()
     if (path.includes('infinity')) {
       await page.locator('.work').first().waitFor()
       await page.getByText('展开完整提示词').click()

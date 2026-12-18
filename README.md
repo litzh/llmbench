@@ -83,7 +83,7 @@ answer: "3"
 1 + 2 等于多少？只返回数字。
 ```
 
-外部作品评测参考 [双摆示例](content/benchmarks/double-pendulum/)，使用 `execution: external`、`scoring: manual` 和 `output: html`。单一提示词可以省略头部。作品目录 `runs/<实验ID>/` 包括 `run.yaml` 中的 `model`、`date` 和一份 `artifact.html`。多题使用 `artifacts/<题号>.html`。HTML 需自包含且不超过 3 MiB，构建后仅以 JSON 形式发布。公开作品会在沙箱中自动运行，导入的本地作品需主动点击预览。请只预览可信文件。
+外部作品评测使用 `execution: external`、`scoring: manual` 和 `output: html`。单一提示词可以省略头部。作品目录 `runs/<实验ID>/` 包括 `run.yaml` 中的 `model`、`date` 和一份 `artifact.html`。多题使用 `artifacts/<题号>.html`。HTML 需自包含且不超过 3 MiB，构建后仅以 JSON 形式发布。公开作品会在沙箱中自动运行，导入的本地作品需主动点击预览。请只预览可信文件。
 
 [魔金永](content/benchmarks/cast-infinity/) 展示了带外观图和独立参考实现的评测。
 
