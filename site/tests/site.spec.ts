@@ -73,7 +73,7 @@ async function captureClipboard(page: Page) {
 const deepseekId = 'deepseek-v4.1-flash-1214-high-dsh'
 const kimiId = 'kimi-k3.1-pro-high-kimi-code'
 
-test('魔金永只复制题面，区分参评与参考作品，沙箱可操作', async ({ page }) => {
+test('魔金永只复制题面，可预览和下载参考图', async ({ page }) => {
   await start(page, 'benchmarks/cast-infinity/')
   const clipboard = await captureClipboard(page)
   await page.getByRole('button', { name: '复制提示词' }).click()
@@ -87,17 +87,15 @@ test('魔金永只复制题面，区分参评与参考作品，沙箱可操作',
   const download = page.waitForEvent('download')
   await page.getByText('下载全部图片').click()
   expect((await download).suggestedFilename()).toBe('cast-infinity-images.zip')
+})
+
+test('魔金永区分参评与参考作品，展示评测来源', async ({ page }) => {
+  await start(page, 'benchmarks/cast-infinity/')
   const submission = page.locator(`[data-run="${deepseekId}"]`)
   const reference = page.locator('[data-run="reference-chatgpt"]')
   await expect(submission).toContainText('DeepSeek')
   await expect(reference).toContainText('参考实现')
   await expect(reference).toContainText('未使用本题提示词')
-  const tint = submission.frameLocator('iframe').getByRole('button', { name: '层色' })
-  await tint.click()
-  await expect(tint).toHaveAttribute('aria-pressed', 'true')
-  const layers = reference.frameLocator('iframe').getByRole('button', { name: '分层', exact: true })
-  await layers.click()
-  await expect(layers).toHaveAttribute('aria-pressed', 'true')
   await page.getByText('评测说明').click()
   await expect(page.getByRole('link', { name: /Huzzle/ })).toHaveAttribute(
     'href',
@@ -113,6 +111,20 @@ test('魔金永只复制题面，区分参评与参考作品，沙箱可操作',
   await expect(results.and(page.locator(`[href$="?run=${kimiId}"]`))).toContainText('Kimi-K3.1-Pro')
   await expect(results.and(page.locator('[href$="?run=reference-chatgpt"]'))).toHaveCount(0)
 })
+
+// Open each 3D work first so the interaction doesn't depend on scrolling past other lazy iframes.
+for (const [run, name] of [
+  [deepseekId, '层色'],
+  ['reference-chatgpt', '分层'],
+]) {
+  test(`魔金永沙箱可切换「${name}」视图`, async ({ page }) => {
+    await start(page, `benchmarks/cast-infinity/?run=${run}`)
+    const work = page.locator(`[data-run="${run}"]`)
+    const toggle = work.frameLocator('iframe').getByRole('button', { name, exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  })
+}
 
 test('带版本号的 Kimi 作品可直接定位，评价和单条附加提示词分开查看', async ({ page }) => {
   const data: Work = JSON.parse(readFileSync(`dist/data/cast-infinity/runs/${kimiId}.json`, 'utf8'))
