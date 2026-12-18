@@ -1,0 +1,16 @@
+model: gemini-4-neon
+date: 2026-12-18
+tool: antigravity-cli 1.5.32
+effort: high
+
+usage:
+  elapsed_seconds: 802
+  input_tokens: 180974
+  cached_input_tokens: 2966863
+  output_tokens: 97171
+  total_tokens: 3245008
+  note: 系统和 Chrome 升级后，原有的 Chrome 自动化工具一度卡住。耗时及各项 Token 用量均已剔除这段开销。总量包含缓存命中。
+
+execution:
+  turns: 1
+  human_interventions: 0
