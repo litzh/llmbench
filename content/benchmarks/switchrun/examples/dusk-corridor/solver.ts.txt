@@ -1,0 +1,112 @@
+import fs from "node:fs"
+import {compile, initial, step, compress, type State} from "./sdk/game.ts"
+import {Game, verify} from "./sdk/sdk.ts"
+const map = JSON.parse(fs.readFileSync('map.json', 'utf8'))
+const w=compile(map), start=initial(w)
+const status=(s:State)=>[s.frame,s.frame%180,s.mask,s.x/256,s.y/256,s.vx,s.vy,s.status].join(" ")
+type Path={s: State, prev?: Path}
+const init: Path={s:start}
+function moves(p:Path){let r=[];while(p.prev){r.push(p.s.input);p=p.prev}return r.reverse()}
+function stats(p:Path){let r=[];while(p.prev){if(p.s.grounded!==p.prev.s.grounded||p.s.mask!==p.prev.s.mask||Math.abs(p.s.vx-p.prev.s.vx)>4||p.s.status!=='playing')r.push(status(p.s));p=p.prev}console.log(r.reverse().join('\n'))}
+function iterate(p:Path,k:number,n=1){for(let i=0;i<n&&p.s.status==='playing';i++)p={s:step(w,p.s,k),prev:p};return p}
+function run(p:Path,dir:number,cond:(s:State)=>boolean,limit:number=700,dbg=false){
+ let k=dir>0?10:9, ps=[p], best=p;
+ for(let i=1;i<=limit;i++){
+  let ns=new Map<number,Path>()
+  for(let node of ps){
+   let s=node.s
+   let canjump=s.grounded || s.vy < -36
+   for(let j=0;j<=(canjump?1:0);j++) {
+    let q=iterate(node,k+j*4)
+    let t=q.s
+    if(t.status!=='playing'&&t.status!=='won')continue
+    if(cond(t))return q
+    if(dir*(t.x-best.s.x)>0){best=q}
+    if(dir*(t.x-best.s.x)<-200)continue
+    let key=(((t.x*4096+t.y)*200+t.vy)*66+t.vx)*8+t.mask
+    if(!ns.has(key))ns.set(key,q)
+   }
+  }
+  if(!ns.size)break
+  ps=[...ns.values()]
+  if(dbg&&!(i%20))console.log("i",i,status(best.s),ps.length)
+ }
+ console.log('stuck',status(best.s))
+ return best
+}
+let R=run(init,1,s=>s.mask===1,700,false)
+console.log(status(R.s))
+function back(p:Path,n:number){while(n-->0)p=p.prev!;return p}
+let L=run(back(R,5),-1,s=>s.y>6*256,700,false)
+console.log(status(L.s))
+let D=iterate(iterate(L,10,14),0,69)
+let M=run(D,1,s=>s.mask===5)
+console.log(status(M.s))
+let N=run(iterate(iterate(M,10,7),0,10),-1,s=>s.mask===7)
+console.log(status(N.s))
+let P=run(back(N,4),1,s=>s.mask===3,200)
+console.log(status(P.s))
+let T=P
+while(!T.s.grounded&&T.s.status==='playing')T=iterate(T,10)
+console.log(status(T.s))
+let U=iterate(T,0,2333-190-T.s.frame)
+let V=run(U,1,s=>s.x>=56*256)
+console.log(status(V.s))
+function save(W:Path){let solution=new Game(map).replay(compress(moves(W)))
+let res=verify(map,solution);console.log(res.valid,res.frames,res.error)
+if(res.valid)fs.writeFileSync('submission/solution.json', JSON.stringify(solution))}
+function score(p:Path,dir=1){let s=p.s;const left=32-s.vx*dir;return dir*s.x-s.frame*32-left*(left-1)/2}
+function byscore(ps:Path[],dir=1){return ps.sort((a,b)=>score(b,dir)-score(a,dir))}
+function drift(ps:Path[],n:number,ks=[0,9,10],filter=(q:Path)=>true){
+ for(let i=0;i<n;i++){
+  let ns=new Map<number,Path>()
+  for(let p of ps)for(let k of ks){
+   let q=iterate(p,k)
+   let s=q.s
+   if(s.status!=='playing'||!filter(q))continue
+   let key=(((s.x*4096+s.y)*200+s.vy)*66+s.vx)*8+s.mask
+   if(!ns.has(key))ns.set(key,q)
+  }
+  ps=[...ns.values()]
+ }
+ return ps
+}
+let F=byscore(drift([V],28),-1)[0]
+console.log("drop1",status(F.s),score(F,-1))
+let H=run(F,-1,s=>s.mask===2)
+console.log(status(H.s))
+let Z=back(H,7)
+let X=byscore(drift([Z],17,[0,9,10,1]).filter(p=>p.s.mask===2))[0]
+console.log("turn",status(X.s),score(X))
+let I=run(X,1,s=>s.x>=24*256&&s.grounded)
+console.log('before',status(I.s))
+let E=iterate(I,10,7)
+for(let i=0;i<6;i++){
+ let E0=iterate(E,10,i)
+ console.log("jump",status(E0.s))
+ let Q=iterate(E0,14)
+ if(Q.s.vy!==0){
+ let a=0,ps=[Q]
+ while(ps[0].s.y>12*256&&a++<25)ps=drift(ps,1,[4,13,14])
+ let J=byscore(ps)[0]
+ console.log("up",status(J.s),score(J))
+ let A=run(J,1,s=>s.y>12*256)
+ let G=byscore(drift([A],22))[0]
+ console.log("drop2",status(A.s),status(G.s),score(G))
+ let W=run(G,1,s=>s.status==='won')
+ console.log(status(W.s));if(i===0)save(W)
+ }
+}
+let J0=byscore(drift([iterate(E,14)],15,[4,13,14]))[0]
+console.log("J0",status(J0.s),score(J0))
+for(let i=0;i<=5;i++){
+ let A0=iterate(J0,10,24-i)
+ let A1=drift([A0],i+1).filter(q=>q.s.y>12*256)
+ let exit=byscore(drift(A1,22))[0]
+ console.log("A0",status(A0.s),A1.length,exit&&status(exit.s),exit&&score(exit))
+}
+for(let n=6;n<=12;n++){
+ let zz=back(H,n)
+ let earlier=byscore(drift([zz],n+10,[0,9,10,1],p=>p.s.mask===2||p.s.x<=232+(3049+8-p.s.frame)*32).filter(p=>p.s.mask===2))[0]
+ console.log("checking",n,status(earlier.s),score(earlier))
+}

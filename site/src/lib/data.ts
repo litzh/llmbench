@@ -55,7 +55,8 @@ export interface Benchmark {
   dataset: string
   hash: string
   execution: 'browser' | 'external'
-  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue'
+  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun'
+  switchrun?: { version: string; examples: { id: string; name: string; mapId: string }[] }
   poker?: {
     baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]
     labels: Record<string, string>

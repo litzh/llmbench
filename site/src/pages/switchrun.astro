@@ -1,0 +1,25 @@
+---
+import SwitchRun from '../components/switchrun/SwitchRun'
+import '../components/switchrun/style.css'
+import { readFileSync } from 'node:fs'
+import { loadCatalog } from '../lib/catalog'
+import { benchUrl } from '../lib/data'
+const examples = loadCatalog().benchmarks.find(b=>b.id==='switchrun')?.switchrun?.examples ?? []
+const challenges = examples.map(({id})=>({
+  id, map: JSON.parse(readFileSync('public/data/switchrun/examples/'+id+'/map.json','utf8'))
+}))
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e1017" />
+    <link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, '/')+'mark.svg'} />
+    <title>SwitchRun · LLMBench</title>
+  </head>
+  <body>
+    <SwitchRun client:load challenges={challenges} back={benchUrl('switchrun')} />
+    <noscript>请启用 JavaScript 运行关卡。</noscript>
+  </body>
+</html>

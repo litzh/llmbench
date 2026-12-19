@@ -1,0 +1,7 @@
+id: switchrun
+title: SwitchRun · 跳跃解谜
+description: 让一个 Agent 设计关卡，另一个独立编程求解。只公开地图和出题者的时间，看谁能用更少的帧通关。
+topic: agent
+execution: external
+scoring: switchrun
+output: json

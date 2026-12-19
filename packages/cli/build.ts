@@ -18,6 +18,7 @@ import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
+import { compileSwitchRun } from './switchrun.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { generate } from '../generator/index.ts'
 import {
@@ -73,7 +74,7 @@ const config = z.strictObject({
   topic: slug,
   version: z.number().int().positive().default(1),
   execution: z.enum(['browser', 'external']),
-  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue']),
+  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue', 'switchrun']),
   output: z.enum(['html', 'text', 'json']).default('text'),
   images: z
     .array(
@@ -225,7 +226,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   if (spec.scoring === 'poker-rogue')
     ensure(spec.version === POKER_TASK_VERSION, '任务包与评测目录版本不一致')
   ensure(
-    spec.scoring === 'poker-rogue'
+    spec.scoring === 'poker-rogue' || spec.scoring === 'switchrun'
       ? spec.execution === 'external' && spec.output === 'json'
       : spec.scoring === 'manual'
         ? spec.execution === 'external' && spec.output === 'html'
@@ -236,8 +237,11 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   const topic = z
     .strictObject({ name: desc })
     .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
-  const dataset = spec.dataset?.id ?? 'v' + spec.version
-  const bank = spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec)
+  const trial = spec.scoring === 'switchrun' ? compileSwitchRun(folder, out) : undefined
+  const dataset = spec.dataset?.id ?? 'v' + (trial?.info.version ?? spec.version)
+  const bank =
+    trial?.bank ??
+    (spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec))
   if (spec.images) {
     ensure(spec.execution === 'external', '参考图附件仅适用于外部执行的评测')
     const images = await prepareImages(folder, out, spec.images)
@@ -323,8 +327,8 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     id,
     bank.questions.length,
     '题',
-    runs.filter((r) => !r.reference).length,
-    '项公开结果',
+    trial?.info.examples.length ?? runs.filter((r) => !r.reference).length,
+    trial ? '场示例对局' : '项公开结果',
     hash.slice(0, 12),
   )
   return {
@@ -334,6 +338,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     sources: spec.sources,
     execution: spec.execution,
     scoring: spec.scoring,
+    switchrun: trial?.info,
     poker,
     topic,
     dataset,

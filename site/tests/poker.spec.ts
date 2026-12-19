@@ -33,8 +33,9 @@ test('本地试跑入口展示完整仓库、操作指南和两个终端的命�
 test('首页、可交互到达率和逐局数据下载，基线不算作参评模型', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: /智能体编程/ }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(1)
-  const card = page.locator('a.benchmark')
+  const topic = catalog.benchmarks.filter((item) => item.topic === benchmark.topic)
+  await expect(page.locator('.benchmark')).toHaveCount(topic.length)
+  const card = page.locator('a.benchmark[href$="/poker-rogue/"]')
   await expect(card).toContainText(new Set(entries.map((r) => r.model)).size + ' 个模型')
   await card.click()
   await expect(page.locator('.pk-focus')).toContainText('398 / 1,000 局')

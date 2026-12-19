@@ -13,6 +13,8 @@ npm run dev
 
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
+[SwitchRun 跳跃解谜](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/) 收录了《暮色回廊》的两份解法和同屏回放。进入[如何测试](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)下载独立任务包、验题或导入按键。也可打开[地图编辑器](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+
 ## 用自己的模型测试
 
 1. 进入 MRBench，点击「开始测试」。也可以在逐题页测试单题或筛选出的题目。
@@ -90,6 +92,12 @@ answer: "3"
 - 在 `benchmark.yaml` 的 `images` 中列出共享的 PNG 文件名 `file` 和图名 `title`。原图放在 `images/` 下。构建时按清单生成下载包，图片摘要计入题库版本。
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
+
+### SwitchRun 跳跃解谜
+
+让 A 设计地图并提交自己的解法。验证通过后，只将生成的解题包交给独立会话中的 B。两方可以使用 TypeScript 编程和搜索，成绩按实际通关帧数比较。运行 `npm run switchrun -- kit creator` 生成出题包。详见[发题和验题流程](packages/engine/switchrun/README.md)、[地图规则](packages/engine/switchrun/kit/RULES.md)和 [TypeScript SDK](packages/engine/switchrun/kit/SDK.md)。
+
+只在盲测结束、允许公开双方解法后收录示例。参照 [暮色回廊](content/benchmarks/switchrun/examples/dusk-corridor/) 在 `content/benchmarks/switchrun/examples/<id>/` 放置 `map.json`、`author.json`、`solver.json` 和 `review.md`。网站「保存双方回放」导出的 ZIP 可提供前三个文件。可选的 `solver.ts.txt` 仅作为源代码文本展示。构建时会复验双方解法、重算参考时间，独立生成不含答案的解题包。示例不计入模型榜单。
 
 ### Poker Rogue 自动玩家挑战
 

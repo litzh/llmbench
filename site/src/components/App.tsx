@@ -20,6 +20,7 @@ import {
   Play,
   Clock3,
   Spade,
+  Gamepad2,
 } from 'lucide-react'
 import {
   assets,
@@ -39,6 +40,7 @@ import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
 import Poker from './Poker'
+import SwitchRunBench from './switchrun/Benchmark'
 
 function Home({ list }: { list: Benchmark[] }) {
   const [topic, setTopic] = useState(''),
@@ -52,7 +54,13 @@ function Home({ list }: { list: Benchmark[] }) {
         b.description,
         b.topic,
         b.id,
-        b.poker ? '扑克 回放 策略 json' : b.execution === 'external' ? 'html' : '',
+        b.switchrun
+          ? '跳跃 地图 TypeScript 编程 竞速 ' + b.switchrun.examples.map((e) => e.name).join(' ')
+          : b.poker
+            ? '扑克 回放 策略 json'
+            : b.execution === 'external'
+              ? 'html'
+              : '',
       ]
         .join(' ')
         .toLowerCase()
@@ -114,8 +122,8 @@ function Home({ list }: { list: Benchmark[] }) {
                   <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
                 )}
                 <span className="label">
-                  {b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
-                  {b.poker ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
+                  {b.switchrun ? <Gamepad2 /> : b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
+                  {b.poker || b.switchrun ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
                 </span>
               </div>
               <div className="caption">
@@ -128,15 +136,20 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span className={'pill ' + (ext ? 'warm' : 'teal')}>{b.topic}</span>
                   <span>
                     <FileText />
-                    {b.poker
-                      ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
-                      : b.count + ' 道题'}
+                    {b.switchrun
+                      ? b.count + ' 场示例对局'
+                      : b.poker
+                        ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
+                        : b.count + ' 道题'}
                   </span>
                   <span>
                     <Layers />
-                    {b.poker && !models
-                      ? b.poker.baselines.length + ' 种基线'
-                      : models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
+                    {b.switchrun
+                      ? 'TypeScript SDK'
+                      : b.poker && !models
+                        ? b.poker.baselines.length + ' 种基线'
+                        : models +
+                          (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
                   </span>
                 </div>
               </div>
@@ -347,7 +360,9 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
       </header>
       <main id="main" className="wrap">
         {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存实验。</p>}
-        {b ? (
+        {b?.switchrun ? (
+          <SwitchRunBench b={b} info={b.switchrun} />
+        ) : b ? (
           <Detail b={b} start={start} lib={lib} />
         ) : page === 'models' ? (
           <Models list={list} />

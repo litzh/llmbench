@@ -43,16 +43,26 @@ export function NewExperiment({
       <Dialog title="新建实验" close={close}>
         <div className="choices">
           {list.map((item) => (
-            <button key={item.id} onClick={() => select(item)}>
+            <button
+              key={item.id}
+              onClick={() => {
+                if (item.switchrun) {
+                  close()
+                  window.location.assign(benchUrl(item.id) + '#test')
+                } else select(item)
+              }}
+            >
               {item.execution === 'external' ? <Code2 /> : <Box />}
               <span>
                 <b>{item.title}</b>
                 <small className="sub">
-                  {item.poker
-                    ? '导入策略成绩 JSON'
-                    : item.execution === 'external'
-                      ? '导入本地 HTML 作品'
-                      : '连接模型 API 测试'}
+                  {item.switchrun
+                    ? '下载任务包并验证通关解法'
+                    : item.poker
+                      ? '导入策略成绩 JSON'
+                      : item.execution === 'external'
+                        ? '导入本地 HTML 作品'
+                        : '连接模型 API 测试'}
                 </small>
               </span>
               <ChevronRight />
