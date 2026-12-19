@@ -99,7 +99,7 @@ answer: "3"
 
 `npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。把输出目录里的 `results.json` 导入对抗页即可查看。私有报告 `report.json` 留在组织者本机。
 
-详见[维护地图、求解器和运行对抗](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
+正式提交参照 [DeepSeek 首次提交](content/benchmarks/switchrun/runs/deepseek-v4.1-flash-1214-high-dsh/)，在模型页和对抗成绩页分别展示保密图、公开图通关数。内置求解器在「公开基准」单列。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
 
 ### Poker Rogue 自动玩家挑战
 

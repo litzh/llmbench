@@ -148,7 +148,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <Layers />
                     {b.switchrun
-                      ? b.switchrun.solvers.length + ' 个公开求解器'
+                      ? models ? models + ' 个参评模型' : b.switchrun.solvers.length + ' 个公开求解器'
                       : b.poker && !models
                         ? b.poker.baselines.length + ' 种基线'
                         : models +

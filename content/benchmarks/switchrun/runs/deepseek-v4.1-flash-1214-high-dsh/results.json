@@ -1,0 +1,156 @@
+{
+  "protocol": "switchrun-league-1",
+  "sandbox": "local",
+  "timeoutMs": 30000,
+  "solvers": [
+    {
+      "id": "deepseek-v4.1-flash-high",
+      "pool": "public"
+    }
+  ],
+  "maps": [
+    {
+      "id": "practice-1",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 2955,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "practice-2",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 6020,
+          "points": 116.38655462184875
+        }
+      ]
+    },
+    {
+      "id": "practice-3",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 2996,
+          "points": 119.06474820143885
+        }
+      ]
+    },
+    {
+      "id": "practice-4",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 1800,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 5849,
+          "points": 96.92307692307692
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 25610,
+          "points": 94.35173299101412
+        }
+      ]
+    },
+    {
+      "id": "sprint",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 3702,
+          "points": 100
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 21572,
+          "points": 100.98039215686275
+        }
+      ]
+    },
+    {
+      "id": "dusk-corridor",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 28836,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "switchback-clocktower",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 28837,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-001",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 7876,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-002",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 28840,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-003",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 28838,
+          "points": 0
+        }
+      ]
+    }
+  ]
+}

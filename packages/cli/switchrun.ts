@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { ensure, type Bank } from '../engine/types.ts'
 import { VERSION } from '../engine/switchrun/game.ts'
 import { kitFiles } from '../engine/switchrun/kit.ts'
 import { developmentDeck, publicPrograms } from '../engine/switchrun/development.ts'
-import { parseResults } from '../engine/switchrun/league.ts'
+import { baselineIds } from '../engine/switchrun/arena.ts'
+import { parseResults, standings, type Pool } from '../engine/switchrun/league.ts'
 
 export function archiveTask(files = kitFiles()) {
   return zipSync(
@@ -55,3 +56,35 @@ export function compileSwitchRun(folder: string, out: string) {
 }
 
 export type SwitchRunData = ReturnType<typeof compileSwitchRun>
+
+// A submission contains just one frozen solver. Never run it or read a private
+// report when building the site. The public baseline snapshot is independent.
+export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['info']) {
+  ensure(
+    readdirSync(folder).every((file) =>
+      ['run.yaml', 'results.json', 'review.md', '.DS_Store'].includes(file),
+    ),
+    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json 和公开 review.md',
+  )
+  const results = parseResults(JSON.parse(readFileSync(join(folder, 'results.json'), 'utf8')))
+  const [solver] = results.solvers
+  ensure(
+    results.solvers.length === 1 &&
+      solver.pool === 'public' &&
+      !baselineIds.some((id) => id === solver.id),
+    '正式提交只能包含一个具名参评求解器',
+  )
+  const ids = new Set(info.examples.map((map) => map.id))
+  ensure(
+    results.maps.every((m) => m.pool === 'private' || ids.has(m.id)),
+    '正式提交包含未登记的公开地图',
+  )
+  function summarize(pool: Pool) {
+    const [row] = standings(results, pool)
+    ensure(row, '正式提交需同时包含保密图和公开图成绩')
+    return { solved: row.solved, total: row.total, score: row.score }
+  }
+  return { results, summary: { private: summarize('private'), public: summarize('public') } }
+}
+
+export type SwitchRunSummary = ReturnType<typeof compileSwitchRunSubmission>['summary']

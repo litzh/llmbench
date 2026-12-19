@@ -879,6 +879,9 @@ body:has(#progress:not(:empty)) #foot {
 .modelrow:hover {
   background: var(--soft);
 }
+.modelrow > b {
+  white-space: pre-line;
+}
 .caseFilters {
   display: flex;
   gap: 10px;

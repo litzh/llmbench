@@ -18,7 +18,7 @@ import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
-import { compileSwitchRun } from './switchrun.ts'
+import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { generate } from '../generator/index.ts'
 import {
@@ -265,7 +265,6 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   write(join(out, 'scoring.json'), bank.keys)
   const poker = spec.scoring === 'poker-rogue' ? compilePoker(folder, out) : undefined
   const runs = []
-  if (trial) ensure(!children(join(folder, 'runs')).length, 'SwitchRun 仅收录整批对抗结果 results.json')
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
     const { additional_prompts, ...info } = parseRun(
@@ -282,7 +281,12 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const review = existsText(join(path, 'review.md'))
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (poker) {
+    if (trial) {
+      ensure(!info.example && !info.reference, 'SwitchRun 内置基准与正式提交分开收录')
+      const { results, summary } = compileSwitchRunSubmission(path, trial.info)
+      write(dest, { results, review, reviewTree })
+      runs.push({ ...meta, suite: 'all', protocol: 'external', switchrun: summary })
+    } else if (poker) {
       const stats = compilePokerResults(path, out, key)
       const strategy = existsText(join(path, 'strategy.md'))
       write(dest, {

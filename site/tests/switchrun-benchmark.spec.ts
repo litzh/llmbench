@@ -19,6 +19,7 @@ const zip = async (page: Page, trigger: () => Promise<void>) => {
   return unzipSync(readFileSync(await (await download).path()))
 }
 const bench = 'benchmarks/switchrun/'
+const submissionId = 'deepseek-v4.1-flash-1214-high-dsh'
 
 const ok = { status: 'ok', points: 100, elapsedMs: 222 }
 const miss = { status: 'unsolved', points: 0, elapsedMs: 333 }
@@ -38,8 +39,67 @@ const mixed = {
   ],
 }
 
-test('公开示例按通关数排位，部分通过过滤不改变全组成绩，点击地图可试玩', async ({ page }) => {
+test('正式提交默认显示保密与公开成绩，能筛选、查看用量及下载脱敏记录', async ({ page }) => {
   await page.goto(bench)
+  const submission = page.locator('[data-run="' + submissionId + '"]')
+  await expect(submission).toContainText('DeepSeek-V4.1-Flash-1214')
+  await expect(submission).toContainText('DeepSeek Harness 0.3.0-rc.4 · high')
+  const stats = submission.locator('.sr-stats > div')
+  await expect(stats.nth(0)).toContainText('0 / 3')
+  await expect(stats.nth(0)).toContainText('平均速度分 0.00')
+  await expect(stats.nth(1)).toContainText('8 / 10')
+  await expect(stats.nth(1)).toContainText('平均速度分 86.77')
+  await expect(stats.nth(2)).toContainText('54 分 5 秒')
+  await expect(stats.nth(3)).toContainText('57,833,938')
+  await expect(stats.nth(3)).toContainText('99.7%')
+  await expect(submission.locator('.runDetails')).toContainText('57,411,968')
+  await expect(submission.locator('.reviewBody')).toContainText('5,000 个候选状态')
+  const rows = page.getByRole('table', { name: '逐图成绩' }).locator('tbody tr')
+  await expect(rows).toHaveCount(13)
+  await button(page, '保密图').click()
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('map-001')
+  await expect(rows.first()).toContainText('7.876 秒')
+  await expect(rows.getByRole('link')).toHaveCount(0)
+  await button(page, '公开图').click()
+  await expect(rows).toHaveCount(10)
+  await expect(rows.filter({ hasText: '通关' })).toHaveCount(8)
+  await expect(rows.filter({ hasText: '暮色回廊' })).toContainText('未解')
+  const download = page.waitForEvent('download')
+  await button(page, '导出成绩').click()
+  expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(
+    JSON.parse(
+      readFileSync(
+        '../content/benchmarks/switchrun/runs/' + submissionId + '/results.json',
+        'utf8',
+      ),
+    ),
+  )
+  await page.getByRole('link', { name: '候鸟渡口' }).click()
+  await expect(input(page, '选择地图')).toHaveValue('transfer')
+  await page.goBack()
+  await expect(submission).toBeVisible()
+  await button(page, '公开基准').click()
+  await expect(submission).toHaveCount(0)
+  await expect(page.locator('.sr-rank')).toHaveCount(3)
+})
+
+test('首页和模型页都可以直接进入 DeepSeek 正式提交', async ({ page }) => {
+  for (const [url, selector] of [
+    ['./', '.feed a'],
+    ['models/', 'a.modelrow'],
+  ]) {
+    await page.goto(url)
+    const link = page.locator(selector + '[href$="/switchrun/?run=' + submissionId + '"]')
+    await expect(link).toContainText('保密 0/3')
+    await expect(link).toContainText('公开 8/10')
+    await link.click()
+    await expect(page.locator('[data-run="' + submissionId + '"]')).toContainText('正式提交')
+  }
+})
+
+test('公开示例按通关数排位，部分通过过滤不改变全组成绩，点击地图可试玩', async ({ page }) => {
+  await page.goto(bench + '#baselines')
   const list = page.locator('.sr-rank')
   const table = page.getByRole('table', { name: '逐图对抗' })
   await expect(list).toHaveCount(3)
@@ -69,7 +129,7 @@ test('公开示例按通关数排位，部分通过过滤不改变全组成绩�
 
 test('导入混合结果优先看保密图，同分并列，拒绝原始报告并保留上次有效结果', async ({ page }) => {
   await page.goto(bench + '#arena')
-  await expect(page.locator('.sr-rank')).toHaveCount(3)
+  await expect(page.locator('.sr-breakdown')).toBeVisible()
   const loader = input(page, '导入对抗成绩')
   await loader.setInputFiles(file(mixed))
   const group = page.getByRole('group', { name: '成绩分组' })
@@ -87,8 +147,9 @@ test('导入混合结果优先看保密图，同分并列，拒绝原始报告�
   const download = page.waitForEvent('download')
   await button(page, '导出成绩').click()
   expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(mixed)
-  await button(page, '返回公开示例').click()
-  await expect(page.locator('.sr-rank').first()).toContainText('多路探索')
+  await button(page, '返回正式提交').click()
+  await expect(page.locator('.sr-subject')).toContainText('DeepSeek')
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('步骤提供单一无引擎任务包，可选择两个库并追加新提交', async ({ page }) => {
@@ -159,9 +220,10 @@ test('新建实验进入测试步骤，手机端各页和表格不撑宽页面',
   await button(page, '新建实验').click()
   await page.getByRole('button', { name: /SwitchRun/ }).click()
   await expect(button(page, '如何测试')).toHaveAttribute('aria-pressed', 'true')
-  for (const name of ['如何测试', '评测说明', '公开地图', '对抗成绩']) {
+  for (const name of ['如何测试', '评测说明', '公开地图', '公开基准', '对抗成绩']) {
     await button(page, name).click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
+    if (name === '对抗成绩') await expect(page.locator('.sr-breakdown')).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth), name).toBeLessThanOrEqual(360)
   }
 })

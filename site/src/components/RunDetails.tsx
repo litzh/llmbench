@@ -2,7 +2,7 @@ import { Clock3, Coins, MessagesSquare, ReceiptText } from 'lucide-react'
 import { fmt, type ExternalRun, type Run } from '../lib/data'
 import { POKER_COUNT } from '../../../packages/engine/poker.ts'
 
-function duration(seconds: number) {
+export function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
   const rest = +(seconds % 60).toFixed(3)

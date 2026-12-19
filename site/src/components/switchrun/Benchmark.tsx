@@ -6,13 +6,20 @@ import { parseResults, type Results } from '../../../../packages/engine/switchru
 import type { Level } from '../../../../packages/engine/switchrun/game'
 import type { Report } from '../../../../packages/engine/switchrun/judge'
 import { Instructions } from './Instructions'
+import SubmissionView, { type Submission } from './Submission'
 import { Matrix } from './Matrix'
 import Trace, { verifyTrace } from './Trace'
 import './benchmark.css'
 
 type Info = NonNullable<Benchmark['switchrun']>
 type MapInfo = Info['examples'][number]
-const tabs = { arena: '对抗成绩', test: '如何测试', maps: '公开地图', rules: '评测说明' }
+const tabs = {
+  arena: '对抗成绩',
+  baselines: '公开基准',
+  test: '如何测试',
+  maps: '公开地图',
+  rules: '评测说明',
+}
 function ImportFile({
   label,
   open,
@@ -143,17 +150,32 @@ function MapBrowser({
 }
 
 export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }) {
+  const submissions = b.runs
+    .filter((r): r is Submission => r.protocol === 'external' && !!r.switchrun)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const [runId, setRunId] = useState('')
+  const run = submissions.find((r) => r.id === runId) ?? submissions[0]
   const [tab, setTab] = useState('arena')
   const [selected, select] = useState(info.examples[0])
   const [demo, setDemo] = useState<Results>()
   const [local, setLocal] = useState<Results>()
   const [revision, bump] = useState(0)
   const [error, setError] = useState('')
-  const current = local ?? demo
+  const current = tab === 'baselines' ? demo : local
+  const upload = (
+    <ImportFile
+      label="导入对抗成绩"
+      open={(data) => {
+        setLocal(parseResults(data))
+        bump((v) => v + 1)
+      }}
+    />
+  )
   useEffect(() => {
     function open() {
       const query = new URLSearchParams(location.search)
       const page = location.hash.slice(1)
+      setRunId(query.get('run') ?? '')
       const example = info.examples.find((e) => e.id === query.get('example'))
       if (example) select(example)
       setTab(
@@ -175,7 +197,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
     }
   }, [info])
   useEffect(() => {
-    if (!info.published) return
+    if (tab !== 'baselines' || !info.published || demo) return
     let active = true
     load(assets(b, 'results.json'))
       .then(parseResults)
@@ -188,13 +210,13 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
     return () => {
       active = false
     }
-  }, [b, info])
-  function go(page: string, id = selected.id) {
-    history.pushState(
-      null,
-      '',
-      (page === 'maps' ? '?example=' + id : location.pathname) + '#' + page,
-    )
+  }, [b, info, tab, demo])
+  function go(page: string, id = selected.id, target = runId) {
+    const query = new URLSearchParams()
+    if (target) query.set('run', target)
+    if (page === 'maps') query.set('example', id)
+    setRunId(target)
+    history.pushState(null, '', location.pathname + (query.size ? '?' + query : '') + '#' + page)
     select(info.examples.find((e) => e.id === id) ?? info.examples[0])
     setTab(page)
   }
@@ -228,37 +250,67 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
         </div>
       </div>
       <Tabs items={tabs} value={tab} change={(page) => go(page)} />
-      {tab === 'arena' && (
+      {tab === 'arena' && !local && (
+        <>
+          {submissions.length > 1 && (
+            <div className="sr-line">
+              <label>
+                正式提交
+                <select
+                  aria-label="选择正式提交"
+                  value={run.id}
+                  onChange={(e) => go('arena', selected.id, e.target.value)}
+                >
+                  {submissions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {[r.name, r.effort, r.tool, r.date].filter(Boolean).join(' · ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {run ? (
+            <SubmissionView
+              key={run.id}
+              b={b}
+              run={run}
+              showMap={(id) => go('maps', id)}
+              actions={upload}
+            />
+          ) : (
+            <div className="sr-line">
+              <span>暂无正式提交</span>
+              {upload}
+            </div>
+          )}
+        </>
+      )}
+      {(tab === 'baselines' || (tab === 'arena' && local)) && (
         <>
           <div className="sr-line sr-source">
             <div>
-              <h3>{local ? '本地对抗结果' : '公开基准示例'}</h3>
+              <h3>{tab === 'baselines' ? '公开基准示例' : '本地对抗结果'}</h3>
               <p>
-                {local
-                  ? '仅在当前页面读取，分组独立计分。'
-                  : '内置求解器作为对照，可使用引擎。参赛提交需自行模拟。'}
+                {tab === 'baselines'
+                  ? '内置求解器作为对照，可使用引擎。参赛提交需自行模拟。'
+                  : '仅在当前页面读取，分组独立计分。'}
               </p>
             </div>
             <div className="sr-links">
-              {local && <button onClick={() => setLocal(undefined)}>返回公开示例</button>}
+              {tab === 'arena' && <button onClick={() => setLocal(undefined)}>返回正式提交</button>}
               {current && (
                 <button onClick={() => download('results.json', JSON.stringify(current, null, 2))}>
                   <Download />
                   导出成绩
                 </button>
               )}
-              <ImportFile
-                label="导入对抗成绩"
-                open={(data) => {
-                  setLocal(parseResults(data))
-                  bump((v) => v + 1)
-                }}
-              />
+              {tab === 'arena' && upload}
             </div>
           </div>
           {current ? (
             <Matrix
-              key={local ? revision : 'demo'}
+              key={tab === 'baselines' ? 'demo' : revision}
               results={current}
               info={info}
               showMap={(id) => go('maps', id)}
@@ -266,15 +318,15 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
           ) : error ? (
             <p role="alert">{error}</p>
           ) : (
-            <div className="empty">
-              {info.published ? '正在读取成绩…' : '请导入对抗产生的 results.json'}
-            </div>
+            <div className="empty">{info.published ? '正在读取成绩…' : '暂无公开基准成绩'}</div>
           )}
-          <p className="sr-note">
-            导入 <code>results.json</code> 可查看本地对抗，文件仅在浏览器内读取。
-            <a href="#test">查看测试步骤</a>
-          </p>
         </>
+      )}
+      {tab === 'arena' && (
+        <p className="sr-note">
+          导入 <code>results.json</code> 可查看本地对抗，文件仅在浏览器内读取。
+          <a href="#test">查看测试步骤</a>
+        </p>
       )}
       {tab === 'test' && <Instructions />}
       {tab === 'maps' && (

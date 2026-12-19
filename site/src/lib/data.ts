@@ -1,5 +1,5 @@
 import type { AdditionalPrompt, Execution, RecordedUsage } from '../../../packages/cli/run.ts'
-import type { SwitchRunData } from '../../../packages/cli/switchrun.ts'
+import type { SwitchRunData, SwitchRunSummary } from '../../../packages/cli/switchrun.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
 import type { PokerSummary } from '../../../packages/engine/poker.ts'
@@ -32,6 +32,7 @@ interface RunBase {
 export type ExternalRun = RunBase & {
   protocol: 'external'
   poker?: PokerSummary & { labels?: Record<string, string> }
+  switchrun?: SwitchRunSummary
   usage?: RecordedUsage
   execution?: Execution
 }
@@ -127,6 +128,10 @@ export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/
 export const pct = (value: number, total = 1) =>
   total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
 export function runResult(r: Run, short = false) {
+  if (r.protocol === 'external' && r.switchrun) {
+    const { private: hidden, public: open } = r.switchrun
+    return [`保密 ${hidden.solved}/${hidden.total}`, `公开 ${open.solved}/${open.total}`].join(short ? '\n' : ' · ')
+  }
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'

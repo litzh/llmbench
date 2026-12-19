@@ -406,3 +406,240 @@
     margin-inline: -8px;
   }
 }
+
+/* A submitted solver is shown separately from the organizer's baselines. */
+.sr-subject {
+  margin: 22px 0 18px;
+}
+.sr-model {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.sr-model .badge {
+  width: 46px;
+  height: 46px;
+  font-size: 25px;
+  border-radius: 12px;
+}
+.sr-model h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  margin: 0;
+  letter-spacing: -0.35px;
+}
+.sr-model .pill {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.sr-model p {
+  font-size: 13px;
+  margin: 3px 0 0;
+}
+.sr-model time {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .sr-model time,
+  .sr-model .badge {
+    display: none;
+  }
+}
+.sr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 20px 0;
+}
+.sr-stats > div {
+  padding: 0 var(--space);
+  color: var(--muted);
+}
+.sr-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+.sr-stats span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.sr-stats svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.sr-stats > div > div {
+  margin: 6px 0;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.sr-stats strong {
+  font-size: clamp(22px, 2.2vw, 29px);
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -0.55px;
+}
+.sr-stats small {
+  font-size: 13px;
+}
+.sr-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+.sr-detail aside {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.sr-detail aside section {
+  padding: var(--space);
+  min-width: 0;
+}
+.sr-detail .runDetails dl {
+  gap: 9px 16px;
+  font-size: 13px;
+}
+.sr-detail .runDetails dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.sr-detail .runDetails p {
+  margin-bottom: 0;
+  line-height: 1.7;
+}
+.sr-detail .reviewBody p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.sr-breakdown {
+  margin-top: 0;
+}
+.sr-breakdown .sr-scroll {
+  max-height: none;
+  margin-top: 14px;
+}
+.sr-breakdown .sr-cell {
+  display: inline-block;
+  min-width: 54px;
+  font-size: 13px;
+  padding: 3px 8px;
+}
+.sr-breakdown :is(th, td):last-child {
+  text-align: right;
+  padding-right: 14px;
+}
+.sr-breakdown tbody :is(th, td) {
+  padding-block: 9px;
+  font-weight: 400;
+}
+.sr-breakdown .sr-anon {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sr-breakdown .sr-anon svg {
+  width: 14px;
+}
+.sr-breakdown .sr-runtime {
+  display: grid;
+  grid-template-columns: 1fr 75px;
+  align-items: center;
+  gap: 10px;
+  justify-content: end;
+  max-width: 177px;
+  margin-left: auto;
+  font-size: 13px;
+}
+.sr-runtime .sr-meter div {
+  background: var(--accent);
+  opacity: 0.7;
+}
+@media (max-width: 930px) {
+  .sr-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sr-detail aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sr-stats > div {
+    padding: 0 16px;
+  }
+}
+@media (max-width: 720px) {
+  .sr-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px 0;
+    row-gap: 18px;
+  }
+  .sr-stats > div:nth-child(3) {
+    border: 0;
+  }
+  .sr-stats > div > div {
+    font-size: 16px;
+  }
+  .sr-stats strong {
+    font-size: clamp(18px, 5.4vw, 22px);
+  }
+  .sr-stats small,
+  .sr-stats span {
+    font-size: 12px;
+  }
+  .sr-detail aside {
+    grid-template-columns: 1fr;
+  }
+  .sr-model h2 {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .sr-model .badge {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+  .sr-model {
+    gap: 9px;
+  }
+  .sr-model p {
+    font-size: 12px;
+  }
+  .sr-bench .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .sr-bench .tabs button {
+    font-size: clamp(12px, 3.6vw, 14px);
+  }
+  .sr-detail,
+  .sr-detail aside {
+    gap: 14px;
+  }
+  .sr-breakdown .sr-cell {
+    min-width: 42px;
+    font-size: 12px;
+  }
+  .sr-breakdown .sr-anon {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .sr-breakdown :is(th, td):last-child {
+    padding-right: 5px;
+  }
+  .sr-breakdown .sr-runtime {
+    display: block;
+    font-size: 12px;
+  }
+  .sr-runtime .sr-meter {
+    display: none;
+  }
+}

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
-import { compileSwitchRun } from '../packages/cli/switchrun.ts'
+import { compileSwitchRun, compileSwitchRunSubmission } from '../packages/cli/switchrun.ts'
 import { kitFiles } from '../packages/engine/switchrun/kit.ts'
 import { compile } from '../packages/engine/switchrun/game.ts'
 import { judge, mapId } from '../packages/engine/switchrun/judge.ts'
@@ -84,7 +84,46 @@ test('静态发布仅包含公开地图、无引擎任务包、说明与已登�
   assert.deepEqual(standings(results, 'private'), [])
 })
 
-test('拒绝夹带私密数据、未登记的编号和保密组静态快照', (t) => {
+test('正式提交从脱敏逐局数据分组计分，空解计零，不允许混入其他程序或私有材料', (t) => {
+  const { folder, out } = fixture(t)
+  const { info } = compileSwitchRun(folder, out)
+  const dir = join(folder, 'runs', 'deepseek-v4.1-flash-1214-high-dsh')
+  const file = join(dir, 'results.json')
+  const load = () => compileSwitchRunSubmission(dir, info)
+  const { results, summary } = load()
+  assert.deepEqual(summary.private, { solved: 0, total: 3, score: 0 })
+  assert.equal(summary.public.solved, 8)
+  assert.equal(summary.public.total, 10)
+  assert.equal(summary.public.score.toFixed(2), '86.77')
+  assert.deepEqual(results, read(file))
+  for (const data of [
+    { ...results, solvers: [{ id: 'explore', pool: 'public' }] },
+    { ...results, solvers: [{ id: 'solver-001', pool: 'private' }] },
+    { ...results, maps: results.maps.filter((m) => m.pool === 'public') },
+    { ...results, maps: results.maps.filter((m) => m.pool === 'private') },
+    { ...results, maps: [{ ...results.maps[0], id: 'unknown' }, ...results.maps.slice(1)] },
+    {
+      ...results,
+      maps: results.maps.map((m) => ({ ...m, games: [{ ...m.games[0], proof: [] }] })),
+    },
+    {
+      ...results,
+      solvers: [...results.solvers, { id: 'another', pool: 'public' }],
+      maps: results.maps.map((m) => ({ ...m, games: [...m.games, ...m.games] })),
+    },
+  ]) {
+    writeFileSync(file, JSON.stringify(data))
+    assert.throws(load, /公开图|参评求解器|地图|脱敏/)
+  }
+  writeFileSync(file, JSON.stringify(results))
+  for (const name of ['report.json', 'solver.ts', '.switchrun-dev.json']) {
+    writeFileSync(join(dir, name), 'not public')
+    assert.throws(load, /提交目录/)
+    rmSync(join(dir, name))
+  }
+})
+
+test('公开基准拒绝夹带私密数据、未登记的编号和保密组静态快照', (t) => {
   const { folder, out } = fixture(t)
   const path = join(folder, 'results.json')
   const original = read(path)

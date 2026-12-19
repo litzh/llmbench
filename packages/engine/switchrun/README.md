@@ -65,4 +65,14 @@ npm run switchrun:match -- --maps all --solvers all --out runs/switchrun/combine
 - `results.json` 仅含协议、运行模式、时限、公开标识、匿名编号、对局状态、耗时和得分。导入网页「对抗成绩」查看。网页会复核结构并重算分组排名，无法认证来源。保密编号只在本批次有效。
 - `report.json` 含真实编号、地图、作者证明、提交摘要和通过复验的按键，保留在组织者本机。开发试跑的同名报告格式不同。
 
-更新网站示例时，重跑第一条命令，将对应的 `results.json` 复制到 `content/benchmarks/switchrun/results.json`，再运行 `npm run build`。网站只接受已登记的公开图和公开求解器，构建时不会执行提交。旧单图记录保留在 `content/benchmarks/switchrun/archive/`。
+## 收录正式提交
+
+同一份程序在两组地图上各测一次。用 `--solver` 单独复测，选择 `--maps all`。先核对组织者报告里的源码摘要和每局判定，再参照 [DeepSeek 的提交目录](../../../content/benchmarks/switchrun/runs/deepseek-v4.1-flash-1214-high-dsh/) 建立 `content/benchmarks/switchrun/runs/<提交编号>/`。
+
+- `run.yaml` 记录已登记的模型、日期、工具、思考档位与开发用量。开发耗时和逐图求解耗时分开记录。
+- `results.json` 使用该次对抗输出的脱敏文件，只含一个具名参评程序。保密图只展示匿名编号、判定、耗时和得分。
+- 可选的 `review.md` 用于撰写可公开的解法分析。请把程序、原始报告、作者解法和内部核验笔记保存在组织者目录。
+
+运行 `npm run build` 后，网页按逐局结果重新统计两组成绩。多份提交可分别查看。不同批次的匿名编号无法证明使用了同一张图。
+
+「公开基准」使用单独的 `content/benchmarks/switchrun/results.json`。更新时重跑第一条对抗命令，复制该批次的脱敏文件。这里只接受已登记的公开图和公开求解器。构建时不会执行提交。旧单图记录保留在 `content/benchmarks/switchrun/archive/`。
