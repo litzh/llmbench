@@ -54,6 +54,7 @@ import { bind, judge, mapId, eventsOf } from '../../../../packages/engine/switch
 import { PlaybackInfo, saveBest, loadBest } from './PlaybackInfo'
 import { solutions, sprint } from '../../../../packages/engine/switchrun/solutions'
 import { colors } from './paint'
+import { base, load as loadJson } from '../../lib/data'
 import Board from './Board'
 import Editor from './Editor'
 
@@ -286,11 +287,14 @@ export default function SwitchRun({
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<'help' | 'files' | null>(null)
   const course = options[index]
+  const activeChallenge = challenges[index - examples.length]
+  const [showReference, setShowReference] = useState(false)
   const [version, setVersion] = useState(0)
   const [auto, setAuto] = useState(false)
   const [duel, setDuel] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    setShowReference(params.get('mode') === 'public')
     const i = Number(params.get('level')) - 1
     const challenge = challenges.findIndex((c) => c.id === params.get('example'))
     if (challenge >= 0) setIndex(examples.length + challenge)
@@ -300,6 +304,17 @@ export default function SwitchRun({
     if (params.get('compare') === '1') setDuel(true)
     if (challenge >= 0 || options[i] || params.has('play') || params.has('compare')) setVersion(1)
   }, [])
+  useEffect(() => {
+    if (!showReference || !activeChallenge || course.reference != null) return
+    let active = true
+    loadJson<Level>(base + 'data/switchrun/examples/' + activeChallenge.id + '/map-public.json')
+      .then((map) => {
+        if (active && mapId(compile(map)) === mapId(course.world))
+          setOptions((old) => old.map((item, i) => i === index ? { ...item, reference: map.referenceFrames } : item))
+      })
+      .catch(() => { /* The challenge remains playable without a reference. */ })
+    return () => { active = false }
+  }, [activeChallenge, showReference, index, course])
   function remember(data: Course) {
     setOptions((old) => old.map((item, i) => (index === i ? data : item)))
   }
@@ -325,7 +340,8 @@ export default function SwitchRun({
       <header>
         <div className="wrap between">
           {back ? (
-            <a href={back} aria-label="返回 SwitchRun 评测" className="bench-back">
+            <a href={back + (activeChallenge ? '?example=' + activeChallenge.id + (showReference ? '&mode=public' : '') : '')}
+              aria-label="返回 SwitchRun 评测" className="bench-back">
               <Brand />
             </a>
           ) : (

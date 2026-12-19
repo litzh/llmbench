@@ -1,0 +1,17 @@
+model: gemini-helium
+date: 2026-12-19
+tool: antigravity-cli 1.6.0
+effort: high
+execution:
+  reference_frames_visible: true
+
+usage:
+  elapsed_seconds: 1080
+  model_calls: 82
+  tool_calls: 84
+  input_tokens: 315474
+  cached_input_tokens: 10262396
+  output_tokens: 162586
+  total_tokens: 10740456
+  max_context_tokens: 232512
+  note: 统计范围为第 1 轮解题。

@@ -1,0 +1,16 @@
+model: k3-1-pro
+date: 2026-12-19
+tool: pi 1.10.0
+effort: high
+execution:
+  reference_frames_visible: true
+usage:
+  elapsed_seconds: 2487.025
+  model_calls: 207
+  input_tokens: 218829
+  cached_input_tokens: 25779708
+  cache_write_tokens: 0
+  output_tokens: 78505
+  reasoning_tokens: 43149
+  total_tokens: 26077042
+  note: 解题对话从 14:11:34 持续至 14:53:01（UTC+8），其中模型响应累计约 31 分 55 秒。推理 Token 已计入输出。

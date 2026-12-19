@@ -23,9 +23,15 @@ const amount = z
   .nonnegative()
   .nullish()
   .transform((v) => v ?? undefined)
-const recordedUsage = z
+export const recordedUsage = z
   .strictObject({
     elapsed_seconds: amount,
+    first_pass_seconds: amount,
+    model_calls: count,
+    tool_calls: count,
+    max_context_tokens: count,
+    max_input_tokens: count,
+    max_output_tokens: count,
     development_games: z
       .int()
       .min(0)
@@ -34,11 +40,25 @@ const recordedUsage = z
       .transform((v) => v ?? undefined),
     input_tokens: count,
     cached_input_tokens: count,
+    cache_write_tokens: count,
     output_tokens: count,
+    reasoning_tokens: count,
     total_tokens: count,
     cost_usd: amount,
     note: z.string().trim().min(1).optional(),
   })
+  .refine(
+    ({ first_pass_seconds, elapsed_seconds }) =>
+      first_pass_seconds == null ||
+      elapsed_seconds == null ||
+      first_pass_seconds <= elapsed_seconds,
+    { path: ['first_pass_seconds'], message: '首次通关耗时不能超过最终提交耗时' },
+  )
+  .refine(
+    ({ reasoning_tokens, output_tokens }) =>
+      reasoning_tokens == null || output_tokens == null || reasoning_tokens <= output_tokens,
+    { path: ['reasoning_tokens'], message: '推理用量应包含在输出用量中' },
+  )
   .refine(
     ({ input_tokens, cached_input_tokens, output_tokens, total_tokens }) =>
       input_tokens == null ||
@@ -51,6 +71,7 @@ const recordedUsage = z
 const execution = z.strictObject({
   turns: count,
   human_interventions: count,
+  reference_frames_visible: z.boolean().optional(),
 })
 export type RecordedUsage = z.infer<typeof recordedUsage>
 export type Execution = z.infer<typeof execution>

@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun } from './switchrun.ts'
+import { readInput } from '../engine/switchrun/check.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { generate } from '../generator/index.ts'
 import {
@@ -281,7 +282,23 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const review = existsText(join(path, 'review.md'))
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (poker) {
+    if (trial) {
+      ensure(
+        typeof info.execution?.reference_frames_visible === 'boolean',
+        key + ' 需要标明解题时是否公开参考成绩',
+      )
+      const file = join(path, 'solution.json')
+      const stats = trial.scoreSubmission(readInput(file))
+      mkdirSync(dirname(dest), { recursive: true })
+      copyFileSync(file, dest)
+      if (review) write(join(out, 'runs', key, 'review.json'), { review, reviewTree })
+      runs.push({
+        ...meta,
+        suite: 'all',
+        protocol: 'external',
+        switchrun: { ...stats, hasReview: !!review },
+      })
+    } else if (poker) {
       const stats = compilePokerResults(path, out, key)
       const strategy = existsText(join(path, 'strategy.md'))
       write(dest, {
@@ -327,8 +344,8 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     id,
     bank.questions.length,
     '题',
-    trial?.info.examples.length ?? runs.filter((r) => !r.reference).length,
-    trial ? '场示例对局' : '项公开结果',
+    runs.filter((r) => !r.reference).length,
+    '项公开结果',
     hash.slice(0, 12),
   )
   return {
@@ -361,7 +378,9 @@ export async function build() {
     for (const name of children(join(content, 'benchmarks')))
       benchmarks.push(await compile(name, next, models))
     ensure(benchmarks.length, '没有评测')
-    benchmarks.sort((a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'))
+    benchmarks.sort(
+      (a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'),
+    )
     const catalog = { version: 2, scorer: ENGINE, benchmarks }
     write(join(next, 'catalog.json'), catalog)
     if (existsSync(dataDir)) {

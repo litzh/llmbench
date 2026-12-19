@@ -1,4 +1,5 @@
 import type { AdditionalPrompt, Execution, RecordedUsage } from '../../../packages/cli/run.ts'
+import type { SwitchRunData } from '../../../packages/cli/switchrun.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
 import type { PokerSummary } from '../../../packages/engine/poker.ts'
@@ -31,6 +32,7 @@ interface RunBase {
 export type ExternalRun = RunBase & {
   protocol: 'external'
   poker?: PokerSummary & { labels?: Record<string, string> }
+  switchrun?: ReturnType<SwitchRunData['scoreSubmission']> & { hasReview: boolean }
   usage?: RecordedUsage
   execution?: Execution
 }
@@ -56,7 +58,7 @@ export interface Benchmark {
   hash: string
   execution: 'browser' | 'external'
   scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun'
-  switchrun?: { version: string; examples: { id: string; name: string; mapId: string }[] }
+  switchrun?: SwitchRunData['info']
   poker?: {
     baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]
     labels: Record<string, string>
@@ -92,7 +94,12 @@ export interface Answer {
   response: string | null
   iou?: number
   recovered?: boolean
-  checkpoints?: { answer: string | null; elapsed_seconds: number; correct?: boolean; valid?: boolean }[]
+  checkpoints?: {
+    answer: string | null
+    elapsed_seconds: number
+    correct?: boolean
+    valid?: boolean
+  }[]
 }
 export interface ScoredRun extends ReviewData {
   results: Record<string, Answer>
@@ -121,6 +128,13 @@ export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/
 export const pct = (value: number, total = 1) =>
   total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
 export function runResult(r: Run, short = false) {
+  if (r.protocol === 'external' && r.switchrun)
+    return (
+      (r.execution?.reference_frames_visible ? '公开赛道' : '隐藏赛道') +
+      ' · ' +
+      r.switchrun.frames +
+      ' 帧'
+    )
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'

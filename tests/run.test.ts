@@ -9,6 +9,15 @@ import { slug } from '../packages/engine/types.ts'
 
 const meta = { model: 'Full-Model-1.2', date: '2026-12-17' }
 
+test('首次通关耗时可留空，记录时不应超过最终提交耗时', () => {
+  const record = (first_pass_seconds?: number) =>
+    parseRun({ ...meta, usage: { first_pass_seconds, elapsed_seconds: 8.5 } }, true).usage
+  assert.equal(record()?.first_pass_seconds, undefined)
+  assert.equal(record(8.5)?.first_pass_seconds, 8.5)
+  assert.throws(() => record(9), /首次通关/)
+  assert.throws(() => record(-1))
+})
+
 test('实验 ID 保留版本号中的点，其他 ID 和目录边界仍受限制', () => {
   for (const id of ['kimi-k3.1-pro-high-kimi-code', 'deepseek-v4.1-flash-1214-high-dsh', 'run-1'])
     assert.equal(runId.parse(id), id)
@@ -96,7 +105,8 @@ test('外部运行记录兼容空费用与缺省字段，保留显式零值', ()
 })
 
 test('开发局数允许缺省和零局，限制为开发额度内的整数', () => {
-  const usage = (development_games: number) => parseRun({ ...meta, usage: { development_games } }, true)
+  const usage = (development_games: number) =>
+    parseRun({ ...meta, usage: { development_games } }, true)
   for (const n of [0, 474, 1000]) assert.equal(usage(n).usage?.development_games, n)
   for (const n of [-1, 0.1, 1001]) assert.throws(() => usage(n))
   assert.equal(parseRun({ ...meta, usage: {} }, true).usage?.development_games, undefined)
@@ -109,9 +119,29 @@ test('缓存用量独立计数，校验完整的分项，保留仅提供的总�
   assert.equal(parseRun({ ...meta, usage: { total_tokens: 25 } }, true).usage?.total_tokens, 25)
 })
 
+test('推理用量属于输出，保留零缓存写入与参考成绩的可见性', () => {
+  const usage = {
+    input_tokens: 218829,
+    cached_input_tokens: 25779708,
+    cache_write_tokens: 0,
+    output_tokens: 78505,
+    reasoning_tokens: 43149,
+    total_tokens: 26077042,
+  }
+  const execution = { reference_frames_visible: true }
+  const run = parseRun({ ...meta, execution, usage }, true)
+  assert.deepEqual(run.usage, usage)
+  assert.equal(run.execution?.reference_frames_visible, true)
+  assert.throws(() => parseRun({ ...meta, usage: { ...usage, reasoning_tokens: 78506 } }, true))
+  assert.throws(() => parseRun({ ...meta, usage: { ...usage, total_tokens: 26120191 } }, true))
+})
+
 test('拒绝无效指标和额外字段，推理评测不接受手填用量', () => {
   for (const extra of [
     { usage: { elapsed_seconds: -1 } },
+    { usage: { model_calls: -1 } },
+    { usage: { tool_calls: 1.5 } },
+    { usage: { max_context_tokens: -1 } },
     { usage: { cost_usd: -0.1 } },
     { usage: { input_tokens: 1.2 } },
     { usage: { unknown: 1 } },

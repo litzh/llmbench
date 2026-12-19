@@ -1,6 +1,18 @@
 import { compile, compress, toLevel, type Level } from './game.ts'
 import { bind, judge, mapId } from './judge.ts'
 
+export type TestMode = 'hidden' | 'public'
+
+// Always project from the organizer's verified map. A hidden map omits the key entirely.
+export function solverMap(map: Level, mode: TestMode = 'hidden'): Level {
+  const level = toLevel(compile(map))
+  if (mode === 'public') {
+    if (!map.referenceFrames) throw new Error('公开参考成绩需要已验证的出题者解法')
+    level.referenceFrames = map.referenceFrames
+  }
+  return level
+}
+
 // Use the same proof and public field whitelist in the CLI, site builder and browser.
 export function certify(level: Level, input: unknown) {
   const world = compile(level)

@@ -13,7 +13,7 @@ npm run dev
 
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
-[SwitchRun 跳跃解谜](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/) 收录了《暮色回廊》的两份解法和同屏回放。进入[如何测试](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)下载独立任务包、验题或导入按键。也可打开[地图编辑器](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+[SwitchRun 跳跃解谜](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/) 收录了《暮色回廊》的双路线对局、[《折返钟塔》的作者回放](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/?example=switchback-clocktower)和[模型提交成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#results)。进入[如何测试](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)下载独立任务包、验题或导入按键。也可打开[地图编辑器](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
 ## 用自己的模型测试
 
@@ -97,7 +97,11 @@ answer: "3"
 
 让 A 设计地图并提交自己的解法。验证通过后，只将生成的解题包交给独立会话中的 B。两方可以使用 TypeScript 编程和搜索，成绩按实际通关帧数比较。运行 `npm run switchrun -- kit creator` 生成出题包。详见[发题和验题流程](packages/engine/switchrun/README.md)、[地图规则](packages/engine/switchrun/kit/RULES.md)和 [TypeScript SDK](packages/engine/switchrun/kit/SDK.md)。
 
-只在盲测结束、允许公开双方解法后收录示例。参照 [暮色回廊](content/benchmarks/switchrun/examples/dusk-corridor/) 在 `content/benchmarks/switchrun/examples/<id>/` 放置 `map.json`、`author.json`、`solver.json` 和 `review.md`。网站「保存双方回放」导出的 ZIP 可提供前三个文件。可选的 `solver.ts.txt` 仅作为源代码文本展示。构建时会复验双方解法、重算参考时间，独立生成不含答案的解题包。示例不计入模型榜单。
+只在允许公开解法后收录示例。在 `content/benchmarks/switchrun/examples/<id>/` 放置 `map.json`、`author.json` 和 `review.md`。单人示例参照[折返钟塔](content/benchmarks/switchrun/examples/switchback-clocktower/) 用 `creator.yaml` 记录作者和制图用量。双路线示例参照[暮色回廊](content/benchmarks/switchrun/examples/dusk-corridor/) 增加 `solver.json`，可以另附 `solver.ts.txt` 展示解题源码。构建时会复验解法、重算参考时间，独立生成不含答案的解题包。示例不计入模型榜单。
+
+收录模型提交时，参照 [Gemini Helium](content/benchmarks/switchrun/runs/gemini-helium-high-antigravity-cli/) 将运行配置和解题用量写入 `runs/<id>/run.yaml`，把带有版本和地图标识的原始解法保存为同目录的 `solution.json`。构建时按 `mapId` 找到地图并复验通关帧数。「提交成绩」按地图分别展示，游戏时间按每秒 60 帧计算，`elapsed_seconds` 只记录模型解题耗时。
+
+收录时按 [Kimi-K3.1-Pro 的记录](content/benchmarks/switchrun/runs/kimi-k3.1-pro-high-pi/) 填写 `execution.reference_frames_visible`。`false` 表示默认的隐藏赛道，`true` 表示公开赛道。两条赛道分开排名。网页和命令行生成的解题包默认隐藏参考帧数，公开成绩需选择「公开参考成绩」或传入 `--mode public`。双方回放压缩包中的 `test.json` 记录测试条件，以及按日志选填的 `usage.first_pass_seconds` 和 `usage.elapsed_seconds`。同目录下的 `review.md` 可用于说明搜索过程，独立复验中的改进不计入模型成绩。
 
 ### Poker Rogue 自动玩家挑战
 

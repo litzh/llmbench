@@ -31,10 +31,17 @@ npm run switchrun -- publish-map "$A/map.json" "$A/solution.json"
 npm run switchrun -- kit solver runs/switchrun/published/public/map.json
 ```
 
-- `publish-map` 会从出生点重放，忽略作者自报的成绩。规范化的地图与实际参考帧数写入 `runs/switchrun/published/public/map.json`，绑定地图和版本的解法单独写入 `runs/switchrun/published/private/solution.json`。
+- `publish-map` 会从出生点重放，忽略作者自报的成绩。规范化的地图写入 `runs/switchrun/published/public/map.json`，绑定地图和版本的解法单独写入 `runs/switchrun/published/private/solution.json`。
 - `kit solver` 在组织者机器上重新验题。默认从发布目录的 `private` 中读取证明。对其他位置的地图可显式加 `--solution 作者解法.json`。缺少有效的通关证明时不会发包。
-- 只将 `runs/switchrun/solver/` 提供给解题者。该目录仅含公开地图和参考帧数、任务说明、SDK、验题工具与空提交目录。不要向解题者开放仓库、出题者工作区、私有解法、轨迹或验题日志。
+- `publish-map` 和 `kit solver` 分别接受 `--mode hidden`（默认）和 `--mode public`。隐藏模式完全省略 `referenceFrames`，公开模式写入经复验的作者帧数。发包时必须显式指定 `--mode public` 才会提供参考成绩，即使输入地图中已有该字段。两种模式的地图标识、物理与计分都相同。
+- 只将一个解题包目录提供给解题者。该目录仅含题面地图、任务说明、SDK、验题工具与空提交目录。不要向解题者开放仓库、出题者工作区、私有解法、轨迹或验题日志。
 - 生成目录默认位于 `runs/switchrun/`。使用 `--out 新目录` 可以指定其他输出位置。目录必须不存在，避免覆盖文件或带入此前的解法。所有生成的任务包都可以离开仓库直接运行，无需安装依赖。
+
+要做对照测试，可以用同一份已发布的地图另生成公开赛道的解题包。两个会话独立运行，使用相同预算，成绩分开统计。
+
+```sh
+npm run switchrun -- kit solver runs/switchrun/published/public/map.json --mode public --out runs/switchrun/solver-public
+```
 
 拿到答题者交付的 `solution.json` 后，用原始公开地图独立验题。
 

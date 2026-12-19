@@ -113,8 +113,11 @@ function Home({ list }: { list: Benchmark[] }) {
         {entries.map((b) => {
           const ext = b.execution === 'external'
           const models = new Set(b.runs.filter((r) => !r.reference).map((r) => r.model)).size
+          const query = search.trim().toLowerCase()
+          const example = query && b.switchrun?.examples.find((e) => e.name.toLowerCase().includes(query))
           return (
-            <a key={b.id} className={'benchmark ' + (ext ? 'html' : 'mr')} href={benchUrl(b.id)}>
+            <a key={b.id} className={'benchmark ' + (ext ? 'html' : 'mr')}
+              href={benchUrl(b.id) + (example ? '?example=' + example.id : '')}>
               <div className="art">
                 {b.cover ? (
                   <img className="cover" alt="" src={assets(b, 'cover.svg')} />
@@ -137,7 +140,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <FileText />
                     {b.switchrun
-                      ? b.count + ' 场示例对局'
+                      ? b.count + ' 张示例地图'
                       : b.poker
                         ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
                         : b.count + ' 道题'}
@@ -145,7 +148,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <Layers />
                     {b.switchrun
-                      ? 'TypeScript SDK'
+                      ? b.runs.length ? b.runs.length + ' 份提交' : 'TypeScript SDK'
                       : b.poker && !models
                         ? b.poker.baselines.length + ' 种基线'
                         : models +

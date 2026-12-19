@@ -26,6 +26,7 @@ import Board from './Board'
 
 export type Challenge = { map: Level; author: Replay }
 export type Match = Challenge & { solver: Replay }
+export type Routes = Challenge & { solver?: Replay }
 
 const seconds = (frames: number) => (frames / FPS).toFixed(3)
 function lead(delta: number) {
@@ -40,14 +41,30 @@ function splits(path: State[], map: Level) {
     const ids = buttons
       .filter(
         ({ tile, x, y }) =>
-          Number(tile) === color! + 1 && touches(path[frame], x, y) && !touches(path[frame - 1], x, y),
+          Number(tile) === color! + 1 &&
+          touches(path[frame], x, y) &&
+          !touches(path[frame - 1], x, y),
       )
       .map(({ x, y }) => x + ',' + y)
       .join('|')
     return { frame, color: color!, label: ['红', '蓝', '黄'][color!] + '色开关', ids }
   })
 }
-function checkpoints(a: State[], b: State[], map: Level) {
+type Point = { a: number; b?: number; label: string; color: number }
+function checkpoints(a: State[], b: State[] | undefined, map: Level): Point[] {
+  if (!b) {
+    const points: Point[] = []
+    for (const { kind, color, frame } of eventsOf(a)) {
+      if (kind === 'switch') {
+        points.push({ a: frame, color: color!, label: ['红', '蓝', '黄'][color!] + '色开关' })
+      } else if (kind === 'bounce') {
+        // The engine launches a stomp at -68 and a spring bounce at -92.
+        const label = a[frame].vy === -68 ? '踩怪反弹' : '弹簧起跳'
+        points.push({ a: frame, color: 3, label })
+      }
+    }
+    return [...points, { a: a.length - 1, label: '终点', color: -1 }]
+  }
   const left = splits(a, map),
     right = splits(b, map)
   const rows = [{ a: a.length - 1, b: b.length - 1, label: '终点', color: -1 }]
@@ -60,15 +77,27 @@ function checkpoints(a: State[], b: State[], map: Level) {
   return rows
 }
 
-export default function Race({ match, children }: { match: Match; children?: React.ReactNode }) {
+export default function Race({
+  match,
+  authorName = '出题者',
+  solverName = '解题者',
+  review,
+  children,
+}: {
+  match: Routes
+  authorName?: string
+  solverName?: string
+  review?: React.ReactNode
+  children?: React.ReactNode
+}) {
   const { world, a, b, points } = useMemo(() => {
     const world = compile(match.map)
     const a = verify(world, match.author.moves),
-      b = verify(world, match.solver.moves)
+      b = match.solver && verify(world, match.solver.moves)
     return { world, a, b, points: checkpoints(a, b, match.map) }
   }, [match])
-  const duration = Math.max(a.length, b.length) - 1,
-    gap = a.length - b.length
+  const duration = Math.max(a.length, b?.length ?? 0) - 1
+  const gap = b ? a.length - b.length : undefined
   const [frame, setFrame] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -81,6 +110,7 @@ export default function Race({ match, children }: { match: Match; children?: Rea
     setFrame(Math.min(duration, Math.max(0, n)))
   }
   function toggle() {
+    if (!playing) stage.current?.scrollIntoView({ block: 'nearest' })
     if (finished) setFrame(0)
     setPlaying(!playing)
   }
@@ -90,15 +120,17 @@ export default function Race({ match, children }: { match: Match; children?: Rea
       setPlaying(false)
       return
     }
-    let id = 0,
-      prev = performance.now(),
-      debt = 0
+    let id = 0
+    let prev: number | undefined
+    let debt = 0
     function tick(now: number) {
-      debt += (Math.min(150, now - prev) * speed * FPS) / 1000
+      // The first animation timestamp can precede the click. Measure only between callbacks.
+      const elapsed = Math.max(0, Math.min(150, now - (prev ?? now)))
       prev = now
+      debt += (elapsed * speed * FPS) / 1000
       const count = Math.floor(debt)
       debt -= count
-      if (count) setFrame((f) => Math.min(duration, f + count))
+      if (count > 0) setFrame((f) => Math.min(duration, f + count))
       id = requestAnimationFrame(tick)
     }
     const stop = () => setPlaying(false)
@@ -114,11 +146,11 @@ export default function Race({ match, children }: { match: Match; children?: Rea
     stage.current?.scrollIntoView({ block: 'nearest' })
   }
   const s = a[Math.min(frame, a.length - 1)],
-    other = b[Math.min(frame, b.length - 1)]
+    other = b?.[Math.min(frame, b.length - 1)]
   const current = s.frame < frame ? { ...s, frame } : s
   return (
     <>
-      <section className="sr-stage" ref={stage} aria-label="双路线回放">
+      <section className="sr-stage" ref={stage} aria-label={b ? '双路线回放' : '作者回放'}>
         <div className="sr-bar">
           <div className="sr-ident">
             <h2>{world.name}</h2>
@@ -128,14 +160,16 @@ export default function Race({ match, children }: { match: Match; children?: Rea
           </div>
           <div className="sr-times">
             <span>
-              <i />A 出题者 <b>{a.length - 1} 帧</b>
+              <i />A {authorName} <b>{a.length - 1} 帧</b>
               <em>{seconds(a.length - 1)} s</em>
             </span>
-            <span>
-              <i />B 解题者 <b>{b.length - 1} 帧</b>
-              <em>{seconds(b.length - 1)} s</em>
-            </span>
-            <strong>{lead(gap)}</strong>
+            {b && (
+              <span>
+                <i />B {solverName} <b>{b.length - 1} 帧</b>
+                <em>{seconds(b.length - 1)} s</em>
+              </span>
+            )}
+            {gap != null && <strong>{lead(gap)}</strong>}
           </div>
         </div>
         <div className="sr-scene">
@@ -145,20 +179,24 @@ export default function Race({ match, children }: { match: Match; children?: Rea
             theme={0}
             follow={follow}
             path={trail ? a : undefined}
-            second={{ state: other, path: trail ? b : undefined }}
+            second={other && { state: other, path: trail ? b : undefined }}
           />
           <button type="button" aria-label={playing ? '暂停画面' : '播放画面'} onClick={toggle}>
             {(!frame || finished) && !playing && (
               <span>
                 {finished ? <RotateCcw /> : <Play fill="currentColor" />}
-                {finished ? '重新播放' : '同屏回放'}
+                {finished ? '重新播放' : b ? '同屏回放' : '播放作者解法'}
               </span>
             )}
           </button>
         </div>
         <div className="sr-transport">
           <div className="sr-play">
-            <button className="sr-go" onClick={toggle} aria-label={playing ? '暂停回放' : '播放回放'}>
+            <button
+              className="sr-go"
+              onClick={toggle}
+              aria-label={playing ? '暂停回放' : '播放回放'}
+            >
               {playing ? (
                 <Pause fill="currentColor" />
               ) : finished ? (
@@ -170,7 +208,12 @@ export default function Race({ match, children }: { match: Match; children?: Rea
             <button aria-label="回到起点" title="回到起点" onClick={() => jump(0)}>
               <SkipBack />
             </button>
-            <button aria-label="上一帧" title="上一帧" disabled={!frame} onClick={() => jump(frame - 1)}>
+            <button
+              aria-label="上一帧"
+              title="上一帧"
+              disabled={!frame}
+              onClick={() => jump(frame - 1)}
+            >
               <StepBack />
             </button>
             <button
@@ -194,15 +237,17 @@ export default function Race({ match, children }: { match: Match; children?: Rea
               value={frame}
               onChange={(e) => jump(+e.target.value)}
             />
-            {points.slice(0, -1).map(({ a: t, label, color }, i) => (
-              <button
-                key={i}
-                style={{ left: (t / duration) * 100 + '%', color: colors[color] }}
-                title={label + ' · ' + t + ' 帧'}
-                aria-label={label + ' · ' + t + ' 帧'}
-                onClick={() => jump(t)}
-              />
-            ))}
+            {points
+              .filter(({ color }) => colors[color])
+              .map(({ a: t, label, color }, i) => (
+                <button
+                  key={i}
+                  style={{ left: (t / duration) * 100 + '%', color: colors[color] }}
+                  title={label + ' · ' + t + ' 帧'}
+                  aria-label={label + ' · ' + t + ' 帧'}
+                  onClick={() => jump(t)}
+                />
+              ))}
           </div>
           <span className="sr-time">
             <b>{frame}</b> / {duration} 帧
@@ -246,44 +291,70 @@ export default function Race({ match, children }: { match: Match; children?: Rea
         </div>
       </section>
       <div className="sr-caption">
-        <span>
-          两条路线独立模拟，地图显示 A 的机关状态。
-          {current.mask !== other.mask ? '当前 A、B 的机关状态不同。' : ''}
-        </span>
+        {other ? (
+          <span>
+            两条路线独立模拟，地图显示 A 的机关状态。
+            {current.mask !== other.mask ? '当前 A、B 的机关状态不同。' : ''}
+          </span>
+        ) : (
+          <span>作者解法 · 已逐帧验证</span>
+        )}
         <span>
           <Timer size={15} />
-          相差 {seconds(Math.abs(gap))} 秒 · {FPS} 帧 / 秒
+          {gap == null ? '通关 ' + seconds(duration) : '相差 ' + seconds(Math.abs(gap))} 秒 · {FPS}{' '}
+          帧 / 秒
         </span>
       </div>
       <div className="sr-details">
-        <section className="panel sr-splits">
+        <section className={'panel sr-splits' + (b ? '' : ' sr-solo')}>
           <h3>
             <Flag size={18} />
-            分段成绩
+            {b ? '分段成绩' : '关键动作'}
           </h3>
-          <p>点击记录跳到两人中先到达的那一帧。</p>
+          <p>
+            {b
+              ? '点击记录跳到两人中先到达的那一帧。'
+              : '点击记录可跳到对应动作，逐帧查看起跳和落点。'}
+          </p>
           <div className="sr-line sr-head">
-            <span>位置</span>
-            <span>A · 帧</span>
-            <span>B · 帧</span>
-            <span>领先方</span>
+            <span>{b ? '位置' : '动作'}</span>
+            <span>{b ? 'A · 帧' : '帧数'}</span>
+            {b ? (
+              <>
+                <span>B · 帧</span>
+                <span>领先方</span>
+              </>
+            ) : (
+              <span>用时</span>
+            )}
           </div>
           {points.map(({ label, color, a: at, b: bt }, i) => (
             <button
               key={i}
               className="sr-line"
-              aria-pressed={frame === Math.min(at, bt)}
-              onClick={() => seekPoint(Math.min(at, bt))}
+              aria-pressed={frame === Math.min(at, bt ?? at)}
+              onClick={() => seekPoint(Math.min(at, bt ?? at))}
             >
               <span>
-                {color < 0 ? <Flag size={13} /> : <i style={{ background: colors[color] }} />}
+                {color < 0 ? (
+                  <Flag size={13} />
+                ) : (
+                  <i style={{ background: colors[color] ?? 'var(--accent)' }} />
+                )}
                 {label}
               </span>
               <span>{at}</span>
-              <span>{bt}</span>
-              <b>{lead(at - bt)}</b>
+              {bt == null ? (
+                <b>{seconds(at)} 秒</b>
+              ) : (
+                <>
+                  <span>{bt}</span>
+                  <b>{lead(at - bt)}</b>
+                </>
+              )}
             </button>
           ))}
+          {review}
         </section>
         {children}
       </div>

@@ -88,24 +88,38 @@ test('出题和解题目录脱离仓库可用。成绩从输入重算，公开�
   const run = (...args: string[]) => JSON.parse(invoke(dir, [cli, ...args]))
   run('kit', 'creator', '--out', creator)
   invoke(creator, ['examples/create.ts'])
-  assert.equal(JSON.parse(invoke(creator, ['sdk/check.ts', 'validate', 'examples/map.json'])).cost, 0)
+  assert.equal(
+    JSON.parse(invoke(creator, ['sdk/check.ts', 'validate', 'examples/map.json'])).cost,
+    0,
+  )
   assert.equal(
     JSON.parse(
       invoke(creator, ['sdk/check.ts', 'verify', 'examples/map.json', 'examples/solution.json']),
     ).frames,
     114,
   )
-  const write = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data))
+  const write = (file: string, data: unknown) =>
+    writeFileSync(join(dir, file), JSON.stringify(data))
   write('map.json', { ...levels[1], referenceFrames: 1 })
   write('proof.json', solutions[1])
   const published = run('publish-map', 'map.json', 'proof.json', '--out', 'published')
-  assert.equal(published.referenceFrames, 554)
+  assert.equal(published.mode, 'hidden')
+  assert.ok(!('referenceFrames' in published))
   const publicMap = JSON.parse(readFileSync(published.publicMap, 'utf8'))
-  assert.deepEqual(publicMap, { version: VERSION, ...levels[1], referenceFrames: 554 })
+  assert.deepEqual(publicMap, { version: VERSION, ...levels[1] })
+  const known = run('publish-map', 'map.json', 'proof.json', '--mode', 'public', '--out', 'known')
+  assert.equal(known.referenceFrames, 554)
+  assert.equal(known.mapId, published.mapId)
+  assert.deepEqual(JSON.parse(readFileSync(known.publicMap, 'utf8')), {
+    ...publicMap,
+    referenceFrames: 554,
+  })
   const proof = JSON.parse(readFileSync(published.privateSolution, 'utf8'))
   assert.equal(proof.mapId, published.mapId)
   assert.deepEqual(proof.moves, solutions[1])
-  run('kit', 'solver', published.publicMap, '--out', solver)
+  const hidden = run('kit', 'solver', known.publicMap, '--out', solver)
+  assert.equal(hidden.mode, 'hidden')
+  assert.ok(!('referenceFrames' in hidden))
   assert.deepEqual(readdirSync(solver).sort(), [
     'RULES.md',
     'SDK.md',
@@ -123,6 +137,25 @@ test('出题和解题目录脱离仓库可用。成绩从输入重算，公开�
     'sdk.ts',
   ])
   assert.deepEqual(JSON.parse(readFileSync(join(solver, 'map.json'), 'utf8')), publicMap)
+  assert.match(readFileSync(join(solver, 'TASK.md'), 'utf8'), /隐藏参考成绩/)
+  const visible = run('kit', 'solver', published.publicMap, '--mode', 'public', '--out', 'visible')
+  assert.equal(visible.referenceFrames, 554)
+  assert.match(readFileSync(join(visible.dir, 'TASK.md'), 'utf8'), /公开参考成绩/)
+  assert.deepEqual(JSON.parse(readFileSync(join(visible.dir, 'map.json'), 'utf8')), {
+    ...publicMap,
+    referenceFrames: 554,
+  })
+  assert.equal(
+    JSON.parse(
+      invoke(
+        dir,
+        [cli, 'kit', 'solver', published.publicMap, '--mode', 'invalid', '--out', 'invalid'],
+        1,
+      ),
+    ).valid,
+    false,
+  )
+  assert.equal(existsSync(join(dir, 'invalid')), false)
   const report = JSON.parse(
     invoke(solver, [
       'sdk/check.ts',
@@ -138,9 +171,22 @@ test('出题和解题目录脱离仓库可用。成绩从输入重算，公开�
   assert.equal(report.valid, true)
   assert.equal(JSON.parse(readFileSync(join(solver, 'trace.json'), 'utf8')).length, 555)
   assert.match(readFileSync(join(solver, 'preview.svg'), 'utf8'), /<polyline/)
-  assert.match(invoke(dir, [cli, 'kit', 'solver', published.publicMap, '--out', solver], 1), /EEXIST/)
+  assert.match(
+    invoke(dir, [cli, 'kit', 'solver', published.publicMap, '--out', solver], 1),
+    /EEXIST/,
+  )
   assert.equal(
-    run('kit', 'solver', 'map.json', '--solution', 'proof.json', '--out', 'direct').referenceFrames,
+    run(
+      'kit',
+      'solver',
+      'map.json',
+      '--solution',
+      'proof.json',
+      '--mode',
+      'public',
+      '--out',
+      'direct',
+    ).referenceFrames,
     554,
   )
   write('published/private/solution.json', { ...proof, moves: [[1, 2]] })

@@ -1,0 +1,10 @@
+name: Gemini Helium
+date: 2026-12-19
+usage:
+  elapsed_seconds: 716
+  input_tokens: 225317
+  cached_input_tokens: 5553776
+  output_tokens: 92641
+  total_tokens: 5871734
+  max_input_tokens: 143765
+  max_output_tokens: 18656
