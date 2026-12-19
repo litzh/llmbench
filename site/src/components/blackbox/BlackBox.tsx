@@ -30,7 +30,7 @@ import { Dialog, Intro } from '../ui'
 import { Log, Practice, TrialView, newPlay, type Play } from './Practice'
 import { Pair } from './Board'
 import { checkCode } from './judge'
-import Setup, { type SetupConfig } from './Setup'
+import ModelTest, { useModelTestLink, type TestConfig } from '../ModelTest'
 import './blackbox.css'
 
 export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
@@ -57,17 +57,12 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     notify('')
     if (r) select(puzzles.find((q) => q.id === r.trials[0]?.id) ?? puzzles[0])
   }
+  useModelTestLink(true, () => {
+    if (!handle.current) open('setup')
+  })
   useEffect(() => {
-    function setupFromLink() {
-      if (location.hash !== '#test') return
-      window.history.replaceState(null, '', location.pathname + location.search)
-      if (!handle.current) open('setup')
-    }
-    setupFromLink()
-    window.addEventListener('hashchange', setupFromLink)
     target.current = new URLSearchParams(location.search).get('local')
     return () => {
-      window.removeEventListener('hashchange', setupFromLink)
       handle.current?.abort()
     }
   }, [])
@@ -92,7 +87,8 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const state = live ?? trial ?? play
   const step = trial || (!record && play.answers) ? 2 : state.sealed ? 1 : 0
   const list = record ? record.ids.map((id) => puzzles.find((q) => q.id === id)!) : puzzles
-  async function run({ url, key, options, selection }: SetupConfig) {
+  async function run({ url, key, options, scope, name }: TestConfig) {
+    const selection = puzzles.filter((q) => scope.ids.includes(q.id))
     if (handle.current) return
     open('')
     notify('')
@@ -120,7 +116,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       model: options.model,
       timeout: options.timeout,
       effort: options.effort,
-      name: options.model + ' · ' + (selection.length === 1 ? selection[0].title : '全部例题'),
+      name: name || options.model + ' · ' + (selection.length === 1 ? selection[0].title : '全部例题'),
       trials: [],
     }
     view(r)
@@ -365,7 +361,28 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         </div>
       </div>
       {!record && <div className="bx-hint">{hint}</div>}
-      {modal === 'setup' && <Setup p={p} close={() => open('')} run={run} />}
+      {modal === 'setup' && (
+        <ModelTest
+          b={b}
+          initialScope={p.id}
+          close={() => open('')}
+          run={run}
+          scopes={[
+            ...puzzles.map((q) => ({
+              id: q.id,
+              label: q.id + ' · ' + q.title,
+              ids: [q.id],
+              requests: q.limit + 1,
+            })),
+            {
+              id: 'all',
+              label: '全部例题 · ' + puzzles.length + ' 题',
+              ids: puzzles.map((q) => q.id),
+              requests: puzzles.reduce((n, q) => n + q.limit + 1, 0),
+            },
+          ]}
+        />
+      )}
       {modal === 'prompt' && (
         <Dialog kind="wide" title="题面与提示词" close={() => open('')}>
           <pre>{prompt(p, record?.timeout ?? 600)}</pre>

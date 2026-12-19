@@ -395,7 +395,7 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
 test('流式 Checkpoint 续轮、导出、删除与重新导入', async ({ page }) => {
   requests.length = 0
   await start(page, 'benchmarks/mrbench/')
-  await page.getByText('开始测试').click()
+  await page.getByRole('button', { name: '模型测试' }).click()
   await fill(page)
   await page.getByLabel('评测协议').selectOption('checkpoint')
   await page.getByText('检测连接').click()
@@ -431,7 +431,7 @@ test('流式 Checkpoint 续轮、导出、删除与重新导入', async ({ page 
 test('暂停派题、刷新和续跑不重问已完成题目', async ({ page }) => {
   requests.length = 0
   await start(page, 'benchmarks/mrbench/')
-  await page.getByText('开始测试').click()
+  await page.getByRole('button', { name: '模型测试' }).click()
   await fill(page, 'slow')
   await page.locator('dialog').getByText('开始测试').click()
   await page.getByText('暂停派题').click()

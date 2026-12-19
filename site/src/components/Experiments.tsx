@@ -63,7 +63,7 @@ export function NewExperiment({
                       ? '导入策略成绩 JSON'
                       : item.execution === 'external'
                         ? '导入本地 HTML 作品'
-                        : '连接模型 API 测试'}
+                        : '模型测试 · 连接 API'}
                 </small>
               </span>
               <ChevronRight />

@@ -17,7 +17,7 @@ import {
   List,
   Laptop,
   Upload,
-  Play,
+  Bot,
   Clock3,
   Spade,
   Gamepad2,
@@ -41,6 +41,7 @@ import Reasoning from './Reasoning'
 import Works from './Works'
 import Poker from './Poker'
 import BlackBox from './blackbox/BlackBox'
+import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
 
 function Home({ list }: { list: Benchmark[] }) {
@@ -149,7 +150,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <Layers />
                     {b.scoring === 'blackbox'
-                      ? '手动试玩 · API 测试'
+                      ? '手动试玩 · 模型测试'
                       : b.switchrun
                         ? models
                           ? models + ' 个参评模型'
@@ -241,6 +242,7 @@ function Models({ list }: { list: Benchmark[] }) {
   )
 }
 function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start }) {
+  useModelTestLink(b.execution === 'browser', () => start(b))
   const [items, setItems] = useState<Item[]>([]),
     [error, setError] = useState(false)
   useEffect(() => {
@@ -280,7 +282,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         desc={
           b.poker
             ? `${b.topic} · ${b.dataset} · 每种策略使用相同的 ${b.poker.baselines[0].stats.count.toLocaleString('zh-CN')} 个种子`
-            : `${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地 API 测试'}`
+            : `${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地模型测试'}`
         }
       >
         {external ? (
@@ -290,8 +292,8 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           </button>
         ) : (
           <button className="primary" onClick={() => start(b)}>
-            <Play />
-            开始测试
+            <Bot />
+            模型测试
           </button>
         )}
       </Intro>

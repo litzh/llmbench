@@ -1,0 +1,565 @@
+import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react'
+import {
+  Check,
+  KeyRound,
+  LoaderCircle,
+  Play,
+  Radio,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react'
+import { ensure, sha, type Options } from '../../../packages/engine/types.ts'
+import { RequestError } from '../../../packages/engine/chat.ts'
+import {
+  connection,
+  defaults,
+  modelOptions,
+  profiles,
+  profileStorage,
+  writeProfiles,
+  type Profile,
+} from '../lib/connections'
+import { probe } from '../lib/probe'
+import type { Benchmark } from '../lib/data'
+import type { Live } from '../lib/local'
+import { Dialog } from './ui'
+import './model-test.css'
+
+export function useModelTestLink(enabled: boolean, open: () => void) {
+  const launch = useEffectEvent(open)
+  useEffect(() => {
+    if (!enabled) return
+    function fromLink() {
+      if (location.hash !== '#test') return
+      window.history.replaceState(null, '', location.pathname + location.search)
+      launch()
+    }
+    fromLink()
+    window.addEventListener('hashchange', fromLink)
+    return () => window.removeEventListener('hashchange', fromLink)
+  }, [enabled])
+}
+
+interface Scope {
+  id: string
+  label: string
+  ids: string[]
+  requests?: number
+}
+export type TestConfig = ReturnType<typeof connection> & { name: string; scope: Scope }
+interface Props {
+  b: Benchmark
+  scopes: Scope[]
+  initialScope: string
+  resume?: Live
+  close: () => void
+  run: (config: TestConfig) => void | Promise<void>
+}
+
+export default function ModelTest({ b, scopes, initialScope, resume, close, run }: Props) {
+  const old = resume?.experiment
+  const blackbox = b.scoring === 'blackbox'
+  const [saved, setSaved] = useState(profiles)
+  const [selected, select] = useState('')
+  const [label, setLabel] = useState('')
+  const [confirmDelete, confirm] = useState(false)
+  const [base, address] = useState('')
+  const [key, secret] = useState('')
+  const [remember, rememberKey] = useState(false)
+  const [o, set] = useState<Options>(old?.config ?? defaults)
+  const [name, title] = useState(resume?.name ?? '')
+  const [scopeId, choose] = useState(initialScope)
+  const [testing, test] = useState(false)
+  const [starting, start] = useState(false)
+  const [message, show] = useState('')
+  const [error, fail] = useState('')
+  const abort = useRef<AbortController | null>(null)
+  const preset = saved.find((p) => p.name === selected)
+  const scope = scopes.find((s) => s.id === scopeId) ?? scopes[0]
+  const count = scope.ids.length - (old?.predictions.length ?? 0)
+  const checkpoint = o.protocol === 'checkpoint'
+  const requests = scope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
+  const disabled = starting || testing
+
+  function resetNotice() {
+    confirm(false)
+    fail('')
+    show('')
+  }
+  function change(update: Partial<Options>) {
+    set((prev) => ({ ...prev, ...update }))
+    resetNotice()
+  }
+  function load(p?: Profile) {
+    resetNotice()
+    select(p?.name ?? '')
+    setLabel(p?.name ?? '')
+    address(p?.base ?? '')
+    secret(p?.apiKey ?? '')
+    rememberKey(!!p?.apiKey)
+    if (!old) change(p?.options ?? modelOptions(defaults))
+  }
+  useEffect(() => {
+    // An update in another tab must not cause this tab to write back a forgotten key.
+    function sync(e: StorageEvent) {
+      if (e.key !== profileStorage && e.key !== null) return
+      setSaved(profiles())
+      load()
+      show('其他页面已修改本地预设，请重新选择连接。')
+    }
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      abort.current?.abort()
+    }
+  }, [])
+
+  function persist(next: Profile[]) {
+    writeProfiles(next)
+    setSaved(next)
+    resetNotice()
+  }
+  function save() {
+    resetNotice()
+    try {
+      const { url, base: raw, options } = connection(base, key, o, [label, name], remember)
+      const presetName =
+        label.trim() ||
+        [
+          new URL(url).host,
+          options.model,
+          options.effort,
+          options.thinking === 'default' ? '' : options.thinking,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      ensure(!remember || key, '请先填写要保存的 API Key')
+      ensure(
+        !saved.some((p) => p.name === presetName && p.name !== selected),
+        '已有同名预设，请换一个名称或选择原预设更新。',
+      )
+      const profile: Profile = {
+        name: presetName,
+        base: raw,
+        options: modelOptions(options),
+        ...(remember ? { apiKey: key } : {}),
+      }
+      persist([profile, ...saved.filter((p) => p.name !== selected)])
+      select(presetName)
+      setLabel(presetName)
+      show(remember ? '预设和密钥已保存在此浏览器。' : '已保存预设，未保存密钥。')
+    } catch (e) {
+      fail((e as Error).message)
+    }
+  }
+  function toggleRemember(checked: boolean) {
+    resetNotice()
+    try {
+      if (!checked && preset?.apiKey) {
+        persist(saved.map((p) => (p === preset ? { ...p, apiKey: undefined } : p)))
+        show('已移除本机保存的密钥，本次仍可使用。')
+      }
+      rememberKey(checked)
+    } catch (e) {
+      fail((e as Error).message)
+    }
+  }
+  function remove() {
+    if (!confirmDelete) {
+      confirm(true)
+      return
+    }
+    try {
+      persist(saved.filter((p) => p.name !== selected))
+      load()
+      show('已删除该预设及其保存的密钥。')
+    } catch (e) {
+      fail((e as Error).message)
+    }
+  }
+  async function config() {
+    const c = connection(base, key, o, [label, name])
+    if (old) ensure((await sha(c.url)) === old.endpointHash, '续跑请使用原服务地址')
+    return c
+  }
+  async function check() {
+    resetNotice()
+    test(true)
+    const controller = new AbortController()
+    abort.current = controller
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+    try {
+      const c = await config()
+      show(await probe(c.url, c.key, c.options, blackbox, signal))
+    } catch (e) {
+      fail(
+        signal.aborted
+          ? '连接检测超时，请重试。'
+          : e instanceof RequestError
+            ? e.message + '，请核对密钥、模型及参数。'
+            : e instanceof TypeError || e instanceof SyntaxError
+              ? '检测失败，请检查服务地址、跨域权限和接口格式。'
+              : (e as Error).message,
+      )
+    } finally {
+      abort.current = null
+      test(false)
+    }
+  }
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (disabled) return
+    resetNotice()
+    start(true)
+    try {
+      await run({ ...(await config()), name: name.trim(), scope })
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      start(false)
+    }
+  }
+  const numberField = (
+    text: string,
+    prop:
+      | 'timeout'
+      | 'concurrency'
+      | 'retries'
+      | 'rpm'
+      | 'temperature'
+      | 'maxTokens'
+      | 'inputPrice'
+      | 'outputPrice',
+    min: number,
+    max: number,
+    optional = false,
+  ) => (
+    <label>
+      {text}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={optional ? 'any' : 1}
+        required={!optional}
+        placeholder={optional ? '默认' : undefined}
+        value={o[prop] ?? ''}
+        onChange={(e) => change({ [prop]: e.target.value === '' ? undefined : +e.target.value })}
+      />
+    </label>
+  )
+
+  return (
+    <Dialog
+      title={old ? '继续实验' : '模型测试'}
+      close={() => {
+        if (!starting) close()
+      }}
+      kind="modelDialog"
+    >
+      <form className="liveForm" autoComplete="off" onSubmit={submit}>
+        <div className="modelColumns">
+          <fieldset disabled={disabled}>
+            <h3>
+              <KeyRound />
+              连接设置
+            </h3>
+            <div className="pairFields">
+              <label>
+                本地预设
+                <select
+                  value={selected}
+                  onChange={(e) => load(saved.find((p) => p.name === e.target.value))}
+                >
+                  <option value="">新建连接</option>
+                  {saved.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!old && (
+                <label>
+                  预设名称
+                  <input
+                    value={label}
+                    maxLength={200}
+                    placeholder="留空自动命名"
+                    onChange={(e) => {
+                      setLabel(e.target.value)
+                      resetNotice()
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            <label>
+              服务地址
+              <input
+                type="url"
+                required
+                placeholder="https://api.openai.com/v1"
+                value={base}
+                onChange={(e) => {
+                  address(e.target.value)
+                  secret('')
+                  rememberKey(false)
+                  resetNotice()
+                }}
+              />
+            </label>
+            <div className="keyField">
+              <label>
+                API Key
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder="仅本机服务可留空"
+                  value={key}
+                  onChange={(e) => {
+                    secret(e.target.value)
+                    resetNotice()
+                  }}
+                />
+              </label>
+              {!old && (
+                <>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => toggleRemember(e.target.checked)}
+                    />
+                    在此浏览器记住密钥
+                  </label>
+                  {remember && (
+                    <small className="keyWarning">
+                      {preset?.apiKey && preset.apiKey === key
+                        ? '密钥已明文保存在本机，取消勾选会立即移除。'
+                        : '点击保存或更新预设后，密钥将以明文保存在本机。同源网页脚本可读取，请勿在共享设备使用。'}
+                    </small>
+                  )}
+                </>
+              )}
+            </div>
+            <div className="pairFields modelFields">
+              <label>
+                模型 ID
+                <input
+                  disabled={!!old}
+                  required
+                  value={o.model}
+                  placeholder="服务商的模型 ID"
+                  onChange={(e) => change({ model: e.target.value })}
+                />
+              </label>
+              <label>
+                思考档位
+                <input
+                  disabled={!!old}
+                  list="efforts"
+                  value={o.effort}
+                  placeholder="默认"
+                  onChange={(e) => change({ effort: e.target.value })}
+                />
+                <datalist id="efforts">
+                  {['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </datalist>
+              </label>
+            </div>
+            <div className="actions modelControls">
+              {!old && (
+                <button type="button" onClick={save}>
+                  <Save />
+                  {preset ? '更新预设' : '保存预设'}
+                </button>
+              )}
+              <button type="button" onClick={check}>
+                {testing ? <LoaderCircle className="probing" /> : <Radio />}
+                {testing ? '检测中…' : '检测连接'}
+              </button>
+              {!old && preset && (
+                <button
+                  type="button"
+                  className={confirmDelete ? 'danger compact' : 'square ghost'}
+                  title="删除预设"
+                  aria-label={confirmDelete ? '确认删除预设' : '删除预设'}
+                  onClick={remove}
+                >
+                  {confirmDelete ? '确认删除' : <Trash2 />}
+                </button>
+              )}
+            </div>
+            <small className="probeInfo">
+              检测会发送{blackbox || checkpoint ? ' 1～2 次请求' : ' 1 次请求'}，可能产生费用。
+            </small>
+            {message && (
+              <p role="status">
+                <Check />
+                {message}
+              </p>
+            )}
+          </fieldset>
+          <fieldset disabled={disabled || !!old}>
+            <div className="row">
+              <h3>
+                <SlidersHorizontal />
+                测试设置
+              </h3>
+              <span className="pill teal">{b.title}</span>
+            </div>
+            <label>
+              测试范围
+              <select
+                value={scope.id}
+                onChange={(e) => {
+                  choose(e.target.value)
+                  resetNotice()
+                }}
+              >
+                {scopes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="pairFields">
+              <label>
+                评测协议
+                {blackbox ? (
+                  <input readOnly value="黑盒工具调用" />
+                ) : (
+                  <select
+                    value={o.protocol}
+                    onChange={(e) => change({ protocol: e.target.value as Options['protocol'] })}
+                  >
+                    <option value="strict">Strict</option>
+                    <option value="checkpoint">Checkpoint</option>
+                  </select>
+                )}
+              </label>
+              {numberField('每题限时（秒）', 'timeout', 1, 3600)}
+            </div>
+            <div className="pairFields">
+              <label>
+                实验名称
+                <input
+                  maxLength={60}
+                  placeholder="留空自动命名"
+                  value={name}
+                  onChange={(e) => {
+                    title(e.target.value)
+                    resetNotice()
+                  }}
+                />
+              </label>
+              {blackbox ? (
+                <label>
+                  执行方式
+                  <input value="逐题串行" readOnly />
+                </label>
+              ) : (
+                numberField('并发数', 'concurrency', 1, 16)
+              )}
+            </div>
+            <small className="protocolNote">
+              {old
+                ? '续跑沿用原实验参数和服务地址。选择预设仅填入地址和已保存的密钥。'
+                : blackbox
+                  ? '模型通过工具探索规律。领卷后工具关闭，同一题的多轮请求共用时限。'
+                  : checkpoint
+                    ? '每题最多 8 次查时或暂存，所有轮次共用时限。'
+                    : '每题独立单轮作答，不提供工具。'}
+            </small>
+            <details>
+              <summary>{blackbox ? '高级设置' : '高级设置与费用'}</summary>
+              <div className="modelAdvanced">
+                <label>
+                  思考模式 · 部分网关支持
+                  <select
+                    value={o.thinking}
+                    onChange={(e) => change({ thinking: e.target.value as Options['thinking'] })}
+                  >
+                    <option value="default">不发送 thinking 参数</option>
+                    <option value="enabled">开启</option>
+                    <option value="disabled">关闭</option>
+                  </select>
+                </label>
+                <div className="pairFields">
+                  {numberField('温度', 'temperature', 0, 2, true)}
+                  {numberField('输出上限 · 0 默认', 'maxTokens', 0, 1000000)}
+                </div>
+                <label>
+                  输出上限字段
+                  <select
+                    value={o.tokenField}
+                    onChange={(e) => change({ tokenField: e.target.value as Options['tokenField'] })}
+                  >
+                    <option>max_completion_tokens</option>
+                    <option>max_tokens</option>
+                  </select>
+                </label>
+                <div className="actions">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={o.stream}
+                      onChange={(e) => change({ stream: e.target.checked })}
+                    />
+                    流式输出
+                  </label>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      disabled={!o.stream}
+                      checked={o.streamUsage}
+                      onChange={(e) => change({ streamUsage: e.target.checked })}
+                    />
+                    请求用量
+                  </label>
+                </div>
+                {!blackbox && (
+                  <>
+                    <div className="pairFields">
+                      {numberField('每分钟请求数 · 0 不限', 'rpm', 0, 6000)}
+                      {numberField('网络重试次数', 'retries', 0, 5)}
+                    </div>
+                    <div className="pairFields">
+                      {numberField('每百万输入 $', 'inputPrice', 0, 100000, true)}
+                      {numberField('每百万输出 $', 'outputPrice', 0, 100000, true)}
+                    </div>
+                  </>
+                )}
+              </div>
+            </details>
+          </fieldset>
+        </div>
+        <div className="modelFooter">
+          {error && <p role="alert">{error}</p>}
+          <div className="row">
+            <div>
+              <b>
+                {old ? '剩余 ' : ''}
+                {count} 道题 · 本轮最多 {requests} 次请求
+              </b>
+              <small>
+                {old
+                  ? '中断题可能重复计费，检查点中断时间计入时限。'
+                  : '浏览器直连 Chat Completions，需允许跨域请求，可能产生费用。'}
+              </small>
+            </div>
+            <button type="submit" className="primary" disabled={disabled}>
+              <Play />
+              {old ? '继续运行' : '开始测试'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

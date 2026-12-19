@@ -64,6 +64,14 @@ answers 是按试卷顺序排列的输出数组，保持 JSON 类型。
 rule 是简短的规律说明。
 solution 是字符串，包含可直接执行的同步 JavaScript 函数 function solve(input) { ... }，直接返回单个输出。函数还会在其他用例上复测，不可使用外部库或网络。`
 }
+const getTests = {
+  type: 'function',
+  function: {
+    name: 'get_tests',
+    description: '领取试卷，永久关闭所有工具。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+}
 function definitions(p: Puzzle) {
   return [
     {
@@ -79,14 +87,7 @@ function definitions(p: Puzzle) {
         },
       },
     },
-    {
-      type: 'function',
-      function: {
-        name: 'get_tests',
-        description: '领取试卷，永久关闭所有工具。',
-        parameters: { type: 'object', properties: {}, additionalProperties: false },
-      },
-    },
+    getTests,
   ]
 }
 function parse(calls: unknown) {
@@ -112,6 +113,59 @@ function parse(calls: unknown) {
       return { id: c.id as string, action: { name: 'get_tests' } as const }
   } catch {}
   return null
+}
+// Exercise the same tool-call parser and tool shutdown as a real run without issuing a puzzle.
+export async function probeTools(
+  options: Options,
+  url: string,
+  key: string,
+  signal: AbortSignal,
+  send: typeof fetch = fetch,
+) {
+  const { body } = payload(
+    { ...options, protocol: 'strict' },
+    '这是连接检测。请先调用一次 get_tests({})，收到工具回复后只输出 OK。',
+    undefined,
+    [],
+  )
+  async function turn(sealed: boolean) {
+    const res = await postChat(
+      url,
+      key,
+      { ...body, tools: [getTests], tool_choice: sealed ? 'none' : 'auto' },
+      signal,
+      send,
+    )
+    return readCompletion(
+      res,
+      { names: sealed ? [] : ['get_tests'], parse },
+      { input: null, output: null },
+      () => {},
+    )
+  }
+  const first = await turn(false)
+  ensure(
+    first.status === 'function' && first.call.action.name === 'get_tests',
+    '接口已响应，但未正确调用 get_tests。请检查模型的工具调用能力。',
+  )
+  body.messages.push(
+    {
+      role: 'assistant',
+      content: first.content || null,
+      ...(first.reasoning ? { reasoning_content: first.reasoning } : {}),
+      tool_calls: [
+        { type: 'function', id: first.call.id, function: { name: 'get_tests', arguments: '{}' } },
+      ],
+    },
+    {
+      role: 'tool',
+      tool_call_id: first.call.id,
+      content: JSON.stringify({ tests: [], message: '工具已关闭，请回复 OK。' }),
+    },
+  )
+  const last = await turn(true)
+  ensure(last.status === 'ok', '已调用工具，但未能在关卷后返回正常终答。')
+  return '多轮工具往返成功，已验证关卷后的终答。'
 }
 export interface Submission {
   answers: unknown[]
