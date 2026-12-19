@@ -175,7 +175,12 @@ function inspect(input: unknown): Validation & { world?: World } {
     errors.push({ message: '地图包含未知字段' })
   if (version !== undefined && version !== VERSION && version !== LEGACY_MAP_VERSION)
     errors.push({ message: '不支持的规则版本，请使用 ' + VERSION })
-  if (typeof name !== 'string' || !name.trim() || name.length > 24 || /[\u0000-\u001f]/.test(name))
+  if (
+    typeof name !== 'string' ||
+    !name.trim() ||
+    name.trim().length > 24 ||
+    /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(name)
+  )
     errors.push({ message: '地图名称需要 1 至 24 个可见字符' })
   if (
     referenceFrames !== undefined &&
@@ -245,13 +250,12 @@ function inspect(input: unknown): Validation & { world?: World } {
   for (const m of w.movers) {
     const span = (m.tile === '<' ? 2 : 1) + (m.axis === 'x' ? 3 : 0)
     const depth = m.axis === 'y' ? 4 : 1
-    for (let y = m.y; y < m.y + depth; y++)
-      for (let x = m.x; x < m.x + span; x++) {
+    if (m.x + span > width || m.y + depth > rows.length)
+      errors.push({ message: '移动轨迹超出地图', x: m.x, y: m.y })
+    for (let y = m.y; y < Math.min(rows.length, m.y + depth); y++)
+      for (let x = m.x; x < Math.min(width, m.x + span); x++) {
         const index = y * width + x
-        if (x >= width || y >= rows.length) {
-          if (x === width || y === rows.length)
-            errors.push({ message: '移动轨迹超出地图', x: m.x, y: m.y })
-        } else if (reserved.has(index) || ((x !== m.x || y !== m.y) && rows[y][x] !== '.')) {
+        if (reserved.has(index) || ((x !== m.x || y !== m.y) && rows[y][x] !== '.')) {
           errors.push({ message: '移动轨迹重叠或被遮挡', x, y })
         } else reserved.add(index)
       }

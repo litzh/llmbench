@@ -29,12 +29,17 @@ export function validMoves(input: unknown): input is Move[] {
   return true
 }
 
+type ExecutionOptions = {
+  container?: string
+  entryArgs?: string[]
+  onDiagnostic?: (tail: string) => void
+}
+
 export async function execute(
   cwd: string,
   map: unknown,
   timeoutMs: number,
-  container?: string,
-  entryArgs: string[] = [],
+  { container, entryArgs = [], onDiagnostic }: ExecutionOptions = {},
 ): Promise<Execution> {
   const child = container
     ? spawn('docker', ['start', '--attach', '--interactive', container])
@@ -44,6 +49,7 @@ export async function execute(
   let bytes = 0
   let failure: { status: 'timeout' | 'error'; error: string } | undefined
   const chunks: Buffer[] = []
+  const logs: Buffer[] = []
   const stop = (error: string, status: 'error' | 'timeout' = 'error') => {
     if (failure) return
     failure = { status, error }
@@ -57,18 +63,20 @@ export async function execute(
     return !!failure
   }
   child.stdin.on('error', () => stop('无法发送地图'))
-  child.stderr.on('data', overLimit)
+  child.stderr.on('data', (chunk: Buffer) => {
+    if (!overLimit(chunk) && onDiagnostic) logs.push(chunk)
+  })
   child.stdout.on('data', (chunk: Buffer) => {
-    if (overLimit(chunk)) return
+    if (failure) return
     if (started === undefined) {
       if (chunk.toString() !== '!') return stop('运行环境启动信号无效')
-      bytes = 0
       clearTimeout(timer)
       started = performance.now()
       timer = setTimeout(() => stop('求解超时', 'timeout'), timeoutMs)
       child.stdin.end(JSON.stringify({ map, budget: { timeMs: timeoutMs } }))
       return
     }
+    if (overLimit(chunk)) return
     chunks.push(chunk)
     if (elapsed === undefined && chunk.includes(10)) {
       // Stop the clock on a newline, then require a clean exit with exactly one reply.
@@ -81,6 +89,9 @@ export async function execute(
   if (started === undefined)
     throw new Error(failure?.error ?? '求解器运行环境启动失败，请检查 Node.js 24 和沙箱配置')
   const elapsedMs = elapsed ?? Math.ceil(performance.now() - started)
+  // Only the development client can opt in. Keep diagnostics out of Execution and reports.
+  if (onDiagnostic && logs.length)
+    onDiagnostic(Buffer.concat(logs).subarray(-2048).toString('utf8'))
   if (failure) return { ...failure, elapsedMs }
   if (elapsedMs > timeoutMs) return { status: 'timeout', elapsedMs, error: '求解超时' }
   if (code !== 0)

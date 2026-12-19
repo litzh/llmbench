@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import {
+  appendFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { baselineIds, layoutKey, makeCard, pace, TIME_LIMIT, type Card } from './arena.ts'
@@ -8,6 +15,7 @@ import { readInput, save } from './check.ts'
 import { developmentDeck, publicPrograms } from './development.ts'
 import type { Replay } from './judge.ts'
 import { aliases, LEAGUE, parseResults, standings, type Entry, type Game } from './league.ts'
+import { checkUnlocked, defaultRoot, libraryRoot, outputPath } from './paths.ts'
 import { runSolver, type SolverResult } from './runner.ts'
 
 export const matchUsage = `match [--maps public|private|all] [--solvers public|private|all]
@@ -104,15 +112,7 @@ function programsFor(root: string, selection?: string, solver?: string, name = '
 
 export async function match(args: string[]) {
   const {
-    values: {
-      out,
-      root = 'runs/switchrun/private',
-      maps = 'public',
-      solvers,
-      solver,
-      name,
-      docker,
-    },
+    values: { out, root: library = defaultRoot, maps = 'public', solvers, solver, name, docker },
   } = parseArgs({
     args,
     options: {
@@ -128,7 +128,7 @@ export async function match(args: string[]) {
   const selections = ['public', 'private', 'all']
   if (
     !out ||
-    !root ||
+    !library ||
     !selections.includes(maps) ||
     (solvers !== undefined && !selections.includes(solvers)) ||
     solver === '' ||
@@ -137,9 +137,13 @@ export async function match(args: string[]) {
     throw new Error(matchUsage)
 
   // Snapshot and validate both axes before launching any submission.
+  const root = libraryRoot(library)
+  const destination = outputPath(root, out)
+  if (maps !== 'public') checkUnlocked(root)
   const cards = mapsFor(root, maps)
   const programs = programsFor(root, solvers ?? (solver ? undefined : 'public'), solver, name)
-  return runMatch(cards, programs, out, docker)
+  const result = await runMatch(cards, programs, destination, docker)
+  return { ...result, out }
 }
 
 // Candidate maps are evaluated from memory, never by temporarily adding them to the library.
@@ -168,6 +172,11 @@ async function runMatch(cards: (Card & Entry)[], programs: Program[], out: strin
   mkdirSync(out, { mode: 0o700 })
   const sandbox = docker ? 'docker' : 'local'
   const meta = { protocol: LEAGUE, sandbox, timeoutMs: TIME_LIMIT }
+  const solvers = programs.map(({ id, pool, digest }) => ({ id, pool, digest }))
+  // A failed launch or cleanup aborts the batch. Keep completed games locally
+  // for diagnosis without ever publishing an incomplete results.json.
+  const partial = join(out, 'partial.jsonl')
+  save(partial, JSON.stringify({ ...meta, solvers }), 0o600)
   const rounds = []
   for (const [i, card] of cards.entries()) {
     const map = card.pool === 'private' ? { ...card.map, name: labels[i].id } : card.map
@@ -181,6 +190,16 @@ async function runMatch(cards: (Card & Entry)[], programs: Program[], out: strin
       })
       const points = result.proof ? pace(reference, frames(result.proof)) : 0
       games.push({ ...result, points })
+      appendFileSync(
+        partial,
+        JSON.stringify({
+          map: card.id,
+          mapId: card.author.mapId,
+          solver: programs[j].id,
+          ...result,
+          points,
+        }) + '\n',
+      )
       console.error(labels[i].id, players[j].id, result.status, result.elapsedMs + ' ms')
     }
     rounds.push({ ...card, games })
@@ -199,13 +218,9 @@ async function runMatch(cards: (Card & Entry)[], programs: Program[], out: strin
       })),
     })),
   })
-  save(join(out, 'report.json'), {
-    ...meta,
-    solvers: programs.map(({ id, pool, digest }) => ({ id, pool, digest })),
-    maps: rounds,
-  })
-  chmodSync(join(out, 'report.json'), 0o600)
+  save(join(out, 'report.json'), { ...meta, solvers, maps: rounds }, 0o600)
   save(join(out, 'results.json'), results)
+  unlinkSync(partial)
   const summary = Object.fromEntries(
     (['public', 'private'] as const)
       .filter((pool) => labels.some((map) => map.pool === pool))

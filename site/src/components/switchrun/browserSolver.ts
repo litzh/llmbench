@@ -48,8 +48,14 @@ export async function runBaseline(id: Baseline, map: Level, signal: AbortSignal)
       resolve(trial)
     }
     const cancel = () => finish({ status: 'cancelled', elapsedMs: elapsed() })
-    const fail = () =>
-      finish({ status: 'error', elapsedMs: elapsed(), error: '后台求解器运行失败' })
+    const fail = (detail?: string) =>
+      finish({
+        status: 'error',
+        elapsedMs: elapsed(),
+        error: detail
+          ? '后台求解器运行失败，' + detail.slice(0, 180)
+          : '后台求解器运行失败，请重试',
+      })
     const timeout = () => finish({ status: 'timeout', elapsedMs: TIME_LIMIT })
 
     // A slow or failed module load must not count as a map defeating the solver.
@@ -57,9 +63,9 @@ export async function runBaseline(id: Baseline, map: Level, signal: AbortSignal)
     signal.addEventListener('abort', cancel, { once: true })
     worker.onerror = (event) => {
       event.preventDefault()
-      fail()
+      fail(event.message)
     }
-    worker.onmessageerror = fail
+    worker.onmessageerror = () => fail('无法读取运行结果')
     worker.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (done) return
       if (started === undefined) {
@@ -70,12 +76,14 @@ export async function runBaseline(id: Baseline, map: Level, signal: AbortSignal)
         try {
           worker.postMessage({ id, map: { ...toLevel(world), name: 'map-001' } })
         } catch {
-          fail()
+          fail('无法向线程发送地图')
         }
         return
       }
       const elapsedMs = elapsed()
       if (elapsedMs > TIME_LIMIT) return timeout()
+      if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string')
+        return fail(data.error)
       if (!Array.isArray(data))
         return finish({ status: 'invalid', elapsedMs, error: '按键格式无效' })
       if (!data.length) return finish({ status: 'unsolved', elapsedMs })

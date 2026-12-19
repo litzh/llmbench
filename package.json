@@ -21,6 +21,7 @@
     "switchrun:serve": "node packages/engine/switchrun/cli.ts serve",
     "switchrun:match": "node packages/engine/switchrun/cli.ts match",
     "switchrun:kit": "node packages/engine/switchrun/cli.ts kit",
+    "switchrun:designer-kit": "node packages/engine/switchrun/cli.ts designer-kit",
     "poker:kit": "node tools/poker-rogue/pack.mjs",
     "poker:verify": "node tools/poker-rogue/verify-catalog.mjs",
     "poker:serve": "node tools/poker-rogue/serve.mjs",

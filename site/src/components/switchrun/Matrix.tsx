@@ -15,6 +15,16 @@ const passes = (games: Game[]) => games.filter((g) => g.status === 'ok').length
 const group = { public: '公开地图', private: '保密地图' }
 const groups = Object.keys(group) as Pool[]
 
+export function ScoreRule() {
+  return (
+    <p className="sr-score-rule">
+      先比通关数，再比组内均分。速度分 = 100 × 作者通关帧数 ÷ 求解器通关帧数，最高 120
+      分。未通关计零分。
+      <a href="#rules">评测说明</a>
+    </p>
+  )
+}
+
 export function Matrix({
   results,
   info,
@@ -93,6 +103,7 @@ export function Matrix({
           </div>
         ))}
       </div>
+      <ScoreRule />
       <section className="panel sr-grid">
         <div className="sr-line">
           <h3>逐图对抗</h3>
@@ -200,7 +211,7 @@ export function Matrix({
             </tbody>
           </table>
         </div>
-        <p>先比通关数，平局再比全组平均速度分。未通关计零分。筛选只影响表格，计算耗时不计分。</p>
+        <p>筛选只影响表格，计算耗时不计分。</p>
       </section>
     </>
   )

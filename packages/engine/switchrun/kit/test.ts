@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
 import { readSolver, run } from './client.ts'
 import type { Frame, Level, Move } from './types.ts'
 
-const usage = 'node test.ts --status\nnode test.ts submission/solver.ts [--map id]'
+const usage = 'node test.ts --status\nnode test.ts submission/solver.ts [--map id] [--debug]'
 type MapEntry = { id: string; map: Level }
 type Reply =
   | { type: 'status'; ids: string[]; checks: number }
@@ -43,6 +43,7 @@ async function query(payload: Request): Promise<Reply> {
   const { port, token } = connection()
   const socket = connect(port, '127.0.0.1')
   socket.setTimeout(10_000, () => socket.destroy())
+  let data: Reply | { type: 'error' }
   try {
     socket.write(JSON.stringify({ ...payload, token }) + '\n')
     socket.setEncoding('utf8')
@@ -51,24 +52,27 @@ async function query(payload: Request): Promise<Reply> {
       raw += chunk
       if (raw.length > 2 * 1024 * 1024) throw Error()
     }
-    const data = JSON.parse(raw)
-    if (data.type !== (payload.op === 'verify' ? 'result' : payload.op)) throw Error()
-    return data
+    data = JSON.parse(raw)
   } catch {
-    throw Error('开发服务连接或请求失败，请检查 node test.ts --status 或联系组织者')
+    throw Error('无法读取开发服务响应，请检查 node test.ts --status 或联系组织者')
   } finally {
     socket.destroy()
   }
+  if (data?.type === 'error') throw Error('开发服务拒绝了请求，请检查连接凭据、地图编号和操作序列')
+  if (data?.type !== (payload.op === 'verify' ? 'result' : payload.op))
+    throw Error('开发服务响应格式不符，请联系组织者检查任务包版本')
+  return data
 }
 
 function save(file: string, data: unknown) {
   writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 }
 
-async function trial(out: string, source: string, { id, map }: MapEntry) {
+async function trial(out: string, source: string, { id, map }: MapEntry, debug = false) {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw Error('开发服务返回的地图编号无效')
   save(join(out, 'maps', id + '.json'), map)
-  const result = await run(source, map)
+  if (debug) console.error('[试跑] ' + id)
+  const result = await run(source, map, debug)
   const { elapsedMs } = result
   if (result.status !== 'ok' && result.status !== 'unsolved') return { id, ...result }
   const moves = result.status === 'ok' ? result.moves : []
@@ -83,10 +87,10 @@ async function trial(out: string, source: string, { id, map }: MapEntry) {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { status: { type: 'boolean' }, map: { type: 'string' } },
+    options: { status: { type: 'boolean' }, map: { type: 'string' }, debug: { type: 'boolean' } },
   })
   if (values.status) {
-    if (positionals.length || values.map !== undefined) throw Error(usage)
+    if (positionals.length || values.map !== undefined || values.debug) throw Error(usage)
     return query({ op: 'status' })
   }
   if (positionals.length !== 1 || values.map === '') throw Error(usage)
@@ -95,16 +99,18 @@ async function main() {
   if (deck.type !== 'maps') throw Error('缺少公开地图')
   const maps = deck.maps.filter(({ id }) => !values.map || id === values.map)
   if (!maps.length) throw Error('找不到公开地图，请使用 node test.ts --status 查看编号')
-  mkdirSync('dev-runs', { recursive: true, mode: 0o700 })
-  const out = mkdtempSync(join('dev-runs', 'run-'))
+  const runs = join(import.meta.dirname, 'dev-runs')
+  mkdirSync(runs, { recursive: true, mode: 0o700 })
+  if (!lstatSync(runs).isDirectory()) throw Error('dev-runs 必须是任务目录下的普通目录')
+  const out = mkdtempSync(join(runs, 'run-'))
   mkdirSync(join(out, 'traces'))
   mkdirSync(join(out, 'maps'))
   const results = []
-  for (const item of maps) results.push(await trial(out, source, item))
+  for (const item of maps) results.push(await trial(out, source, item, values.debug))
   const passed = results.filter((result) => result.status === 'ok').length
   const report = { passed, total: results.length, results }
   save(join(out, 'report.json'), report)
-  return { out, ...report }
+  return { out: relative(process.cwd(), out), ...report }
 }
 
 try {

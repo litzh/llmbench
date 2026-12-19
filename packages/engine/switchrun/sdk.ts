@@ -10,6 +10,7 @@ import {
   JUMP,
   RUN,
   VERSION,
+  LIMIT,
   PLAYER_WIDTH,
   compile,
   validate,
@@ -27,7 +28,18 @@ import {
 } from './game.ts'
 import { judge, bind, mapId } from './judge.ts'
 
-export { compile, validate, compress, UNIT, FPS, LIMIT, VERSION, COST, BUDGET, PERIODS } from './game.ts'
+export {
+  compile,
+  validate,
+  compress,
+  UNIT,
+  FPS,
+  LIMIT,
+  VERSION,
+  COST,
+  BUDGET,
+  PERIODS,
+} from './game.ts'
 export type { Level, Motion, World, State, Move } from './game.ts'
 export { mapId, bind, eventsOf } from './judge.ts'
 export type { FrameEvent, Replay, Report } from './judge.ts'
@@ -75,7 +87,8 @@ export class MapBuilder {
   fill(x: number, y: number, width: number, height: number, tile: string) {
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1)
       throw new RangeError('填充区域需要正整数宽高')
-    if ((tile === 'S' || tile === 'G') && width * height > 1) throw new Error('起点和终点只能占一格')
+    if ((tile === 'S' || tile === 'G') && width * height > 1)
+      throw new Error('起点和终点只能占一格')
     this.check(x, y)
     this.check(x + width - 1, y + height - 1)
     for (let j = y; j < y + height; j++) {
@@ -139,6 +152,26 @@ export class Game {
     return { ...this.state }
   }
   restore(snapshot: State) {
+    const s = snapshot
+    if (
+      !s ||
+      ![s.frame, s.input, s.mask, s.x, s.y, s.vx, s.vy].every(Number.isSafeInteger) ||
+      s.frame < 0 ||
+      s.frame > LIMIT ||
+      s.input < 0 ||
+      s.input > 15 ||
+      (s.input & 3) === 3 ||
+      s.mask < 0 ||
+      s.mask > 7 ||
+      s.x < 0 ||
+      s.x + PLAYER_WIDTH > this.world.width * UNIT ||
+      s.y < 0 ||
+      s.y >= (this.world.height + 1) * UNIT ||
+      typeof s.grounded !== 'boolean' ||
+      typeof s.bouncing !== 'boolean' ||
+      !['playing', 'won', 'pit', 'spikes', 'crushed', 'enemy', 'timeout'].includes(s.status)
+    )
+      throw new Error('无效的游戏快照')
     this.state = { ...snapshot }
   }
   getState() {
@@ -154,7 +187,9 @@ export class Game {
     return this.world.rows[y]?.[x]
   }
   isSolid(x: number, y: number) {
-    return x < 0 || x >= this.world.width || y < 0 || solid(this.getTile(x, y) ?? '.', this.state.mask)
+    return (
+      x < 0 || x >= this.world.width || y < 0 || solid(this.getTile(x, y) ?? '.', this.state.mask)
+    )
   }
 
   getEntities(frame = this.state.frame) {
@@ -239,7 +274,7 @@ export function preview(level: Level, history: State[] = []) {
       `<rect x="${x + 1}" y="${y + 1}" width="${width + dx - 2}" height="${size + dy - 2}" fill="#253456" stroke="#90ceff" stroke-dasharray="4 3"/>`,
     )
     parts.push(
-      `<text x="${x + dx + 12}" y="${y + dy + 16}" fill="#fff" font-family="monospace" font-size="11" text-anchor="middle">${m.period}</text>`,
+      `<text x="${x + dx + width / 2}" y="${y + dy + 16}" fill="#fff" font-family="monospace" font-size="11" text-anchor="middle">${m.period}</text>`,
     )
   }
   for (const [j, row] of world.rows.entries()) {
@@ -261,8 +296,12 @@ export function preview(level: Level, history: State[] = []) {
     }
   }
   if (history.length) {
+    if (history.some((s) => !Number.isSafeInteger(s.x) || !Number.isSafeInteger(s.y)))
+      throw new Error('轨迹坐标应为有限整数')
     const px = (units: number) => ((units * size) / UNIT).toFixed(2)
-    const points = history.map((s) => px(s.x + PLAYER_WIDTH / 2) + ',' + px(s.y + UNIT / 2)).join(' ')
+    const points = history
+      .map((s) => px(s.x + PLAYER_WIDTH / 2) + ',' + px(s.y + UNIT / 2))
+      .join(' ')
     parts.push(
       `<polyline points="${points}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 2"/>`,
     )

@@ -267,8 +267,9 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
+    const submission = trial && compileSwitchRunSubmission(path, trial.info)
     const { additional_prompts, ...info } = parseRun(
-      yaml(join(path, 'run.yaml')),
+      submission?.metadata ?? yaml(join(path, 'run.yaml')),
       spec.execution === 'external',
     )
     const m = models.get(info.model)
@@ -281,9 +282,9 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const review = existsText(join(path, 'review.md'))
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (trial) {
+    if (submission) {
       ensure(!info.example && !info.reference, 'SwitchRun 内置基准与正式提交分开收录')
-      const { results, summary } = compileSwitchRunSubmission(path, trial.info)
+      const { results, summary } = submission
       write(dest, { results, review, reviewTree })
       runs.push({ ...meta, suite: 'all', protocol: 'external', switchrun: summary })
     } else if (poker) {

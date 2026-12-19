@@ -37,12 +37,14 @@ const elapsed = (ms: number) => (ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(2)
 export function useTrials(world: World, start: boolean, editing: boolean) {
   const [results, setResults] = useState<Results>({})
   const [queue, setQueue] = useState<Baseline[]>([])
+  const [interrupted, setInterrupted] = useState(false)
   const current = useRef<AbortController | null>(null)
   function stop() {
     current.current?.abort()
   }
   async function run(ids = baselineIds) {
     if (current.current) return
+    setInterrupted(false)
     const controller = new AbortController()
     current.current = controller
     const level = toLevel(world)
@@ -63,21 +65,24 @@ export function useTrials(world: World, start: boolean, editing: boolean) {
     setQueue([])
   }
   useEffect(() => {
-    if (start) void run()
+    if (start && !editing) void run()
     return () => {
       current.current?.abort()
       current.current = null
     }
   }, [])
   useEffect(() => {
-    if (editing) stop()
+    if (editing && current.current) {
+      setInterrupted(true)
+      stop()
+    }
   }, [editing])
   const solved: RouteChoice[] = []
   for (const id of baselineIds) {
     const trial = results[id]
     if (trial?.status === 'ok') solved.push({ id, label: baselines[id], moves: trial.moves })
   }
-  return { results, queue, run, stop, solved }
+  return { results, queue, run, stop, solved, interrupted }
 }
 
 export function useMatchup(solved: RouteChoice[], originals: RouteChoice[]) {
@@ -95,7 +100,11 @@ export function useMatchup(solved: RouteChoice[], originals: RouteChoice[]) {
     if (first.id === id && second) setWhite(second.id)
     setGold(id)
   }
-  return { choices, first, second, pickWhite, pickGold }
+  function pickPair(main: string, other: string) {
+    setWhite(main)
+    setGold(other)
+  }
+  return { choices, first, second, pickWhite, pickGold, pickPair }
 }
 
 function Versus({ matchup, play }: Pick<Props, 'matchup' | 'play'>) {
@@ -132,6 +141,7 @@ function Versus({ matchup, play }: Pick<Props, 'matchup' | 'play'>) {
 }
 
 type Props = {
+  custom: boolean
   trials: ReturnType<typeof useTrials>
   matchup: ReturnType<typeof useMatchup>
   active?: Move[]
@@ -140,12 +150,21 @@ type Props = {
   openFiles: () => void
 }
 
-export default function SolverPanel({ trials, matchup, active, play, save, openFiles }: Props) {
+export default function SolverPanel({
+  custom,
+  trials,
+  matchup,
+  active,
+  play,
+  save,
+  openFiles,
+}: Props) {
   const { queue, results, run, stop, solved } = trials
   const games = baselineIds.map((id) => results[id])
-  const target = games.every((g): g is Trial => !!g && g.status !== 'cancelled')
-    ? challengeTarget(games)
-    : null
+  const target =
+    custom && games.every((g): g is Trial => !!g && g.status !== 'cancelled')
+      ? challengeTarget(games)
+      : null
   const issues = games.some((g) => g?.status === 'invalid' || g?.status === 'error')
   const needsProof = target?.targetMet && !matchup.choices.length
   return (
@@ -248,30 +267,45 @@ export default function SolverPanel({ trials, matchup, active, play, save, openF
           )
         })}
       </div>
-      <div className="solver-target" role="status">
-        <strong className={target?.targetMet && !needsProof ? 'met' : ''}>
-          {target?.targetMet && !needsProof && <CircleCheck />}
-          {needsProof
-            ? '待证明可解'
-            : target
-              ? target.targetMet
-                ? '难度达标'
-                : issues
-                  ? '请复查异常'
-                  : '难度未达标'
-              : queue.length
-                ? '正在试跑'
-                : '难度目标'}
-        </strong>
-        <span>{target ? target.defeated + ' / 3 未解或超时' : '至少 2 项未解或超时'}</span>
-      </div>
-      {solved.length > 0 && <Versus matchup={matchup} play={play} />}
+      {custom ? (
+        <div className="solver-target" role="status">
+          <strong className={target?.targetMet && !needsProof ? 'met' : ''}>
+            {target?.targetMet && !needsProof && <CircleCheck />}
+            {needsProof
+              ? '待证明可解'
+              : target
+                ? target.targetMet
+                  ? '难度达标'
+                  : issues
+                    ? '请复查异常'
+                    : '难度未达标'
+                : queue.length
+                  ? '正在试跑'
+                  : '难度目标'}
+          </strong>
+          <span>{target ? target.defeated + ' / 3 未解或超时' : '至少 2 项未解或超时'}</span>
+        </div>
+      ) : (
+        <div className="solver-target" role="status">
+          <strong>{queue.length ? '正在试跑' : '求解器通关'}</strong>
+          <span>
+            {solved.length} / {baselineIds.length} 项通关
+          </span>
+        </div>
+      )}
+      {(solved.length > 0 || matchup.choices.length > 2) && (
+        <Versus matchup={matchup} play={play} />
+      )}
       <p className="solver-note">
-        {needsProof
-          ? '还没有通关证明，请手动通关或导入有效解法。'
-          : issues
-            ? '异常或无效操作不计入未解，请重试。'
-            : '试跑仅供制图参考，正式成绩由本地裁判复测。'}
+        {trials.interrupted
+          ? '打开编辑器时已停止求解，点击「重试」可重新运行。'
+          : needsProof
+            ? '还没有通关证明，请手动通关或导入有效解法。'
+            : issues
+              ? '异常或无效操作不计入未解，请重试。'
+              : custom
+                ? '试跑仅供制图参考，正式成绩由本地裁判复测。'
+                : '通关后可播放或下载解法，选择两条路线可同屏对比。'}
       </p>
     </section>
   )

@@ -8,14 +8,18 @@
 
 ## 开发步骤
 
-使用 Node.js 24 或更高版本，无需安装依赖。若已有程序，跳过第一行。
+使用 Node.js 24 或更高版本，无需安装依赖。在求解器包根目录运行以下命令，已有的程序会保留。
 
 ```sh
-cp -n examples/solver.ts submission/solver.ts
+if [ ! -e submission/solver.ts ]; then
+  cp examples/solver.ts submission/solver.ts
+fi
 node check.ts submission/solver.ts
 node test.ts --status
 node test.ts submission/solver.ts --map practice-1
 node test.ts submission/solver.ts
 ```
 
-示例只演示接口，恒返回空数组。离线检查可验证输出格式。开发服务提供公开地图，可不限次数试跑。每次试跑保存本次程序的成绩和逐帧轨迹，供你核对实现。正式评测另用保密地图。交付时请说明实际开发耗时、使用的计算资源及测试结果。
+示例只演示接口，恒返回空数组。离线检查通过表示程序可调用且返回格式正确。求解器包不附地图 JSON。用 `--status` 查看本次公开地图清单，可不限次数试跑。程序加载或运行失败时，给 `check.ts` 或 `test.ts` 加上 `--debug` 查看本机日志。
+
+每次试跑都会保存成绩，按键送达裁判后还会保存逐帧轨迹。正式评测另用保密地图。交付时请说明实际开发耗时、使用的计算资源及测试结果。

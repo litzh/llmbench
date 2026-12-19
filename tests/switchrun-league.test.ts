@@ -138,6 +138,7 @@ test('混合矩阵冻结后再开赛，向求解器隐藏保密图原名，脱�
   // Changes made after the first launch cannot affect later cells.
   for (const file of [mapPath, solution, privateSolver, extra]) writeFileSync(file, 'invalid')
   const summary = await run
+  assert.equal(existsSync(join(out, 'partial.jsonl')), false)
   const text = readFileSync(join(out, 'results.json'), 'utf8')
   const published = parseResults(JSON.parse(text))
   const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'))
@@ -168,6 +169,26 @@ test('混合矩阵冻结后再开赛，向求解器隐藏保密图原名，脱�
   )
   assert.ok(!text.includes(out))
   await assert.rejects(match([...args, '--solver', extra]), /EEXIST/)
+})
+
+test('对抗中断时仅留下本机对局记录，不生成可发布的残缺成绩', async (t) => {
+  const { args, extra, out, progress } = fixture(t)
+  progress.mock.mockImplementation(() => {
+    throw new Error('模拟评测中断')
+  })
+  await assert.rejects(match([...args, '--solver', extra]), /模拟评测中断/)
+  const partial = join(out, 'partial.jsonl')
+  if (process.platform !== 'win32') assert.equal(statSync(partial).mode & 0o777, 0o600)
+  const lines = readFileSync(partial, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].solvers[0].id, 'submission')
+  assert.equal(lines[1].map, 'practice-1')
+  assert.equal(lines[1].status, 'unsolved')
+  assert.equal(existsSync(join(out, 'results.json')), false)
+  assert.equal(existsSync(join(out, 'report.json')), false)
 })
 
 test('只有内置基线能加载 SDK，--solver 默认单独测试且同名也不能获得特权', async (t) => {

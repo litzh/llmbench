@@ -6,6 +6,10 @@ import type { Level } from '../../../../packages/engine/switchrun/game.ts'
 
 const solvers = { sprint, beam, explore }
 self.onmessage = ({ data }: MessageEvent<{ id: Baseline; map: Level }>) => {
-  self.postMessage(solvers[data.id](data.map, { timeMs: TIME_LIMIT }))
+  try {
+    self.postMessage(solvers[data.id](data.map, { timeMs: TIME_LIMIT }))
+  } catch (error) {
+    self.postMessage({ error: error instanceof Error ? error.message : '求解器异常退出' })
+  }
 }
 self.postMessage('ready')

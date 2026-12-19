@@ -7,10 +7,11 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { createServer, type Socket } from 'node:net'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { developmentDeck } from './development.ts'
@@ -18,6 +19,15 @@ import { compile, toLevel } from './game.ts'
 import { judge, mapId } from './judge.ts'
 import { kitFiles } from './kit.ts'
 import { validMoves } from './kit/execute.ts'
+import {
+  contains,
+  defaultRoot,
+  defaultWorkspace,
+  locations,
+  overlaps,
+  physicalPath,
+  repo,
+} from './paths.ts'
 
 const connection = '.switchrun-dev.json'
 const token = z.string().regex(/^[0-9a-f]{64}$/)
@@ -33,15 +43,20 @@ const rejected = {
 
 // Only trusted organizer input determines the kit location. Never traverse directories
 // supplied by a request, or read the contents of a participant's submission.
-function prepare(root: string) {
-  const repo = resolve(import.meta.dirname, '../../..')
-  const contains = (dir: string, path: string) => path === dir || path.startsWith(dir + sep)
+function prepare(workspace: string) {
+  const root = physicalPath(workspace)
+  const libraries = locations(defaultRoot)
+  // In-repo workspaces belong under runs/.
   const conflicts = (path: string) =>
     contains(path, repo) ||
-    contains(join(repo, 'packages'), path) ||
-    contains(join(repo, 'content'), path) ||
-    contains(join(repo, 'runs/switchrun/private'), path)
-  if (conflicts(root)) throw Error('请使用与源码、题库分开的独立工作目录')
+    (contains(repo, path) && !contains(join(repo, 'runs'), path)) ||
+    libraries.some((dir) => overlaps(dir, path))
+  if (
+    conflicts(workspace) ||
+    conflicts(root) ||
+    lstatSync(workspace, { throwIfNoEntry: false })?.isSymbolicLink()
+  )
+    throw Error('请使用与源码、题库分开的独立工作目录')
   mkdirSync(root, { recursive: true, mode: 0o700 })
   if (!lstatSync(root).isDirectory() || conflicts(realpathSync(root)))
     throw Error('请使用与源码、题库分开的独立工作目录')
@@ -133,7 +148,7 @@ export async function serve(args: string[]) {
   })
   const model = values.model ?? 'local'
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(model)) throw Error('模型编号无效')
-  const workspace = resolve(values.workspace ?? 'runs/switchrun/dev')
+  const workspace = resolve(values.workspace ?? defaultWorkspace)
   const config = prepare(workspace)
   const secret = randomBytes(32).toString('hex')
   const respond = handler(secret)
@@ -141,16 +156,31 @@ export async function serve(args: string[]) {
   server.maxConnections = 32
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
+  const temp = config + '.' + randomBytes(10).toString('hex')
   try {
     const address = server.address()
     if (!address || typeof address === 'string') throw Error('开发服务未能监听本机端口')
     const { port } = address
-    const temp = config + '.' + randomBytes(10).toString('hex')
     writeFileSync(temp, JSON.stringify({ port, token: secret }) + '\n', { flag: 'wx', mode: 0o600 })
+    const published = lstatSync(temp)
     renameSync(temp, config)
+    const stop = () => server.close()
+    function cleanup() {
+      process.off('SIGINT', stop)
+      process.off('SIGTERM', stop)
+      process.off('exit', cleanup)
+      // A new server may already have rotated the credential in this workspace.
+      const file = lstatSync(config, { throwIfNoEntry: false })
+      if (file?.dev === published.dev && file.ino === published.ino) rmSync(config, { force: true })
+    }
+    process.once('SIGINT', stop)
+    process.once('SIGTERM', stop)
+    process.once('exit', cleanup)
+    server.once('close', cleanup)
     console.log(JSON.stringify({ model, workspace, config, port }))
   } catch (error) {
     server.close()
+    rmSync(temp, { force: true })
     throw error
   }
 }

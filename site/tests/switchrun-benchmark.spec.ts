@@ -43,6 +43,12 @@ test('正式提交默认显示保密与公开成绩，能筛选、查看用量�
   await page.goto(bench)
   const submission = page.locator('[data-run="' + submissionId + '"]')
   await expect(submission).toContainText('DeepSeek-V4.1-Flash-1214')
+  await expect(submission).toContainText('评测集 v1')
+  await expect(submission).toContainText('最高 120 分')
+  await expect(page.getByRole('link', { name: '直接试玩' })).toHaveAttribute(
+    'href',
+    /\/switchrun\/$/,
+  )
   await expect(submission).toContainText('DeepSeek Harness 0.3.0-rc.4 · high')
   const stats = submission.locator('.sr-stats > div')
   await expect(stats.nth(0)).toContainText('0 / 3')
@@ -79,7 +85,7 @@ test('正式提交默认显示保密与公开成绩，能筛选、查看用量�
   await expect(input(page, '选择地图')).toHaveValue('transfer')
   await page.goBack()
   await expect(submission).toBeVisible()
-  await button(page, '公开基准').click()
+  await button(page, '求解器对比').click()
   await expect(submission).toHaveCount(0)
   await expect(page.locator('.sr-rank')).toHaveCount(3)
 })
@@ -152,7 +158,7 @@ test('导入混合结果优先看保密图，同分并列，拒绝原始报告�
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('求解器开发步骤只提供无引擎任务包，可选择两个库并追加新提交', async ({ page }) => {
+test('求解器开发提供无引擎任务包，区分公开基准、自定义对抗和正式复测命令', async ({ page }) => {
   await page.goto(bench + '#test')
   await expect(page.locator('.sr-steps')).toContainText('npm run switchrun:serve')
   const files = await zip(page, () => page.getByRole('link', { name: '下载求解器包' }).click())
@@ -161,12 +167,38 @@ test('求解器开发步骤只提供无引擎任务包，可选择两个库并�
     /sdk|\.switchrun-dev|game\.ts|solution|maps\/|judge/,
   )
   expect(strFromU8(files['examples/solver.ts'])).toContain('return []')
+  await button(page, '自定义对抗').click()
   await input(page, '地图库').selectOption('private')
   await input(page, '求解器库').selectOption('all')
   await input(page, '追加本次提交').check()
   await expect(page.locator('.sr-code').last()).toContainText(
     '--maps private --solvers all --solver runs/switchrun/dev/submission/solver.ts --name challenger',
   )
+  await button(page, '正式复测').click()
+  await expect(page.locator('.sr-steps')).toContainText('评测集 v1')
+  await expect(input(page, '求解器库')).toHaveCount(0)
+  await input(page, '输出批次').fill('07')
+  await input(page, '参评编号').fill('beam')
+  await expect(page.getByRole('alert')).toContainText('编号')
+  await input(page, '参评编号').fill('bad name')
+  await expect(page.locator('pre').filter({ hasText: 'switchrun:match' })).toHaveCount(0)
+  await input(page, '参评编号').fill('deepseek-v4.1-flash-high')
+  await input(page, '使用 Docker').check()
+  await expect(page.locator('.sr-code pre').last()).toHaveText(
+    'npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/solver.ts --name deepseek-v4.1-flash-high --docker --out runs/switchrun/round-07',
+  )
+  await input(page, '工作区编号').fill('../')
+  await expect(page.locator('pre').filter({ hasText: 'switchrun:' })).toHaveCount(0)
+  await input(page, '工作区编号').fill('02')
+  await expect(page.locator('.sr-code pre').first()).toContainText(
+    'switchrun:serve -- --workspace runs/switchrun/dev-02',
+  )
+  await expect(page.locator('.sr-code pre').last()).toContainText(
+    '--solver runs/switchrun/dev-02/submission/solver.ts',
+  )
+  await input(page, '输出批次').fill('../')
+  await expect(page.getByRole('alert')).toContainText('数字批次')
+  await expect(page.locator('pre').filter({ hasText: 'switchrun:match' })).toHaveCount(0)
   await button(page, '评测说明').click()
   await expect(page.getByRole('link', { name: '游戏规则' })).toHaveAttribute('href', /RULES.md$/)
 })
@@ -188,6 +220,13 @@ test('试跑轨迹按地图自动匹配，逐帧复验，支持异常首帧与�
   await upload.setInputFiles(file(trace))
   await expect(input(page, '选择地图')).toHaveValue('dusk-corridor')
   await expect(page.locator('.sr-trace')).toContainText('通关 · 3598 帧')
+  await expect(page.locator('.sr-trace')).toContainText('格')
+  await input(page, '播放速度').selectOption('1.5')
+  const board = page.getByRole('group', { name: '轨迹回放' })
+  await board.press('ArrowRight')
+  await expect(input(page, '回放进度')).toHaveValue('1')
+  await board.press('ArrowLeft')
+  await expect(input(page, '回放进度')).toHaveValue('0')
   await button(page, '播放').evaluate((play: HTMLButtonElement) => {
     const first = performance.now() - 2
     const raf = window.requestAnimationFrame.bind(window)
@@ -220,12 +259,48 @@ test('新建实验进入测试步骤，手机端各页和表格不撑宽页面',
   await button(page, '新建实验').click()
   await page.getByRole('button', { name: /SwitchRun/ }).click()
   await expect(button(page, '如何测试')).toHaveAttribute('aria-pressed', 'true')
-  for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '公开基准', '对抗成绩']) {
+  for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '求解器对比', '正式提交']) {
     await button(page, name).click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
-    if (name === '对抗成绩') await expect(page.locator('.sr-breakdown')).toBeVisible()
+    if (name === '正式提交') await expect(page.locator('.sr-breakdown')).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth), name).toBeLessThanOrEqual(360)
   }
+})
+
+test('导入轨迹期间切换地图，已失效的加载不能切回旧地图', async ({ page }) => {
+  await page.goto(bench + '?example=practice-1#maps')
+  await expect(page.locator('.sr-maps canvas')).toBeVisible()
+  const world = compile(sample('map'))
+  const trace = {
+    id: 'dusk-corridor',
+    mapId: mapId(world),
+    status: 'unsolved',
+    moves: [],
+    history: judge(world, []).history,
+  }
+  const path = '**/data/switchrun/maps/dusk-corridor.json'
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(path, async (route) => {
+    await waiting
+    await route.continue()
+  })
+  const request = page.waitForRequest(path)
+  await input(page, '导入试跑轨迹').setInputFiles(file(trace))
+  await request
+  await input(page, '选择地图').selectOption('practice-3')
+  await expect(page.locator('.sr-maps canvas')).toBeVisible()
+  const response = page.waitForResponse(path)
+  release()
+  await (await response).finished()
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  await expect(input(page, '选择地图')).toHaveValue('practice-3')
+  await expect(page.locator('.sr-trace')).toHaveCount(0)
 })
 
 test('制图包独立提供 SDK，验收命令隔离地图来源，导入只读取脱敏成绩', async ({ page }) => {
@@ -273,6 +348,11 @@ test('制图包独立提供 SDK，验收命令隔离地图来源，导入只读�
   await expect(summary.locator('strong')).toHaveText(['达标', '未达标'])
   await expect(summary).toContainText('2 / 3')
   await expect(summary).toContainText('1 / 3')
+  await input(page, '批次').fill('24')
+  await expect(summary).toHaveCount(0)
+  await expect(page.getByText(/验收选项已更改/)).toBeVisible()
+  await input(page, '批次').fill('23')
+  await expect(summary.locator('strong')).toHaveText(['达标', '未达标'])
   await button(page, '查看逐图对抗').click()
   await expect(page.getByRole('table', { name: '逐图对抗' }).locator('tbody tr')).toHaveCount(2)
   await button(page, '关闭').click()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
   Bot,
   Brush,
@@ -8,6 +8,8 @@ import {
   Download,
   FolderOpen,
   Grid2x2,
+  Pause,
+  Play,
   Redo2,
   Save,
   ZoomIn,
@@ -20,6 +22,7 @@ import {
 import {
   BUDGET,
   COST,
+  FPS,
   HEIGHT,
   LEGACY_MAP_VERSION,
   PERIODS,
@@ -66,6 +69,17 @@ type Mode = 'pen' | 'fill' | 'select' | 'paste'
 type Settings = Pick<Motion, 'axis' | 'period'>
 type Patch = Point & { tile: string; config?: Settings }
 type Drag = { tool: Mode; start: Point; last: Point; tile: string; preview: Level; pointer: number }
+
+function sameLevel(a: Level, b: Level) {
+  // Ignore ordering of movement parameters and explicit defaults on freshly painted tiles.
+  return (
+    a === b ||
+    (a.name === b.name &&
+      a.rows.length === b.rows.length &&
+      a.rows.every((row, i) => row === b.rows[i]) &&
+      JSON.stringify(draftWorld(a).motion) === JSON.stringify(draftWorld(b).motion))
+  )
+}
 
 function bounds(a: Point, b: Point): Area {
   return {
@@ -161,6 +175,9 @@ export default function Editor({
 }) {
   const [history, setHistory] = useState(() => [toLevel(source)])
   const [index, setIndex] = useState(0)
+  const [saved, setSaved] = useState(history[0])
+  const dirty = useMemo(() => !sameLevel(history[index], saved), [history, index, saved])
+  const renaming = useRef(false)
   const [preview, setPreview] = useState<Level>()
   const level = preview ?? history[index]
   const world = useMemo(() => draftWorld(level), [level])
@@ -178,34 +195,71 @@ export default function Editor({
   const [zoom, setZoom] = useState(false)
   const [mask, setMask] = useState(0)
   const [frame, setFrame] = useState(0)
+  const [playing, setPlaying] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const canvasBox = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const invalidSize = !validSize(+w, +h)
   const moving = brush === '<' || brush === '>'
-  const marks = report.errors.flatMap(({ x, y }) =>
-    x !== undefined && y !== undefined ? [{ x, y }] : [],
+  const marks = useMemo(
+    () =>
+      report.errors.flatMap(({ x, y }) => (x !== undefined && y !== undefined ? [{ x, y }] : [])),
+    [report],
   )
+  useEffect(() => {
+    if (!dirty) return
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  useEffect(() => {
+    if (!playing) return
+    let last = performance.now()
+    let raf = requestAnimationFrame(tick)
+    function tick(now: number) {
+      const advance = Math.floor(((now - last) * FPS) / 1000)
+      if (advance > 0) {
+        setFrame((f) => (f + Math.min(advance, 9)) % 720)
+        last += (advance * 1000) / FPS
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
 
   function notice(text = '', bad = false) {
     setError(bad ? text : '')
     setMessage(bad ? '' : text)
   }
-  function clearSelection() {
+  function cancelDrag() {
     setSelection(undefined)
     setPreview(undefined)
-    setMode('pen')
     drag.current = null
   }
-  function commit(next: Level) {
+  function clearSelection() {
+    cancelDrag()
+    setMode('pen')
+  }
+  function commit(next: Level, rename = false) {
     setPreview(undefined)
-    const steps = [...history.slice(Math.max(0, index - 49), index + 1), next]
+    if (sameLevel(history[index], next)) return
+    const end = rename && renaming.current ? index : index + 1
+    const steps = history.slice(Math.max(0, end - 50), end)
+    // Coalesce consecutive input events until blur. Returning to the old name undoes the edit.
+    if (sameLevel(steps.at(-1)!, next)) renaming.current = false
+    else {
+      renaming.current = rename
+      steps.push(next)
+    }
     setHistory(steps)
     setIndex(steps.length - 1)
   }
   function replace(next: Level) {
     clearSelection()
+    setPlaying(false)
     setMask(0)
     setFrame(0)
     setCursor(undefined)
@@ -216,6 +270,7 @@ export default function Editor({
   function jump(to: number) {
     if (!history[to]) return
     clearSelection()
+    setPlaying(false)
     setW(String(history[to].rows[0].length))
     setH(String(history[to].rows.length))
     setCursor(undefined)
@@ -234,6 +289,10 @@ export default function Editor({
     notice()
   }
   function draw(e: PointerEvent<HTMLCanvasElement>) {
+    if (e.type === 'pointercancel' || e.type === 'lostpointercapture') {
+      if (drag.current?.pointer === e.pointerId) cancelDrag()
+      return
+    }
     if (!e.isPrimary) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = Math.max(
@@ -248,6 +307,7 @@ export default function Editor({
     if (!cursor || cursor.x !== x || cursor.y !== y) setCursor(p)
     if (e.type === 'pointerdown') {
       if (e.button !== 0 && e.button !== 2) return
+      setPlaying(false)
       notice()
       if (e.altKey) {
         selectTool(level.rows[y][x])
@@ -285,10 +345,6 @@ export default function Editor({
     }
     const d = drag.current
     if (!d || d.pointer !== e.pointerId) return
-    if (e.type === 'pointercancel') {
-      clearSelection()
-      return
-    }
     if (e.type === 'pointermove' && x === d.last.x && y === d.last.y) return
     const area = bounds(d.start, p)
     if (d.tool === 'pen') {
@@ -308,31 +364,39 @@ export default function Editor({
     }
   }
 
+  const key = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLSelectElement ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    if (e.key === 'Escape') {
+      clearSelection()
+      notice()
+      return
+    }
+    if (!(e.metaKey || e.ctrlKey) || drag.current) return
+    const code = e.key.toLowerCase()
+    if (code === 'z') jump(index + (e.shiftKey ? 1 : -1))
+    else if (code === 'y') jump(index + 1)
+    else if (code === 'c' && selection) copy()
+    else if (code === 'v' && clipboard) setMode('paste')
+    else return
+    e.preventDefault()
+  })
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement ||
-        document.querySelector('dialog[open]')
-      )
-        return
-      if (e.key === 'Escape') {
-        clearSelection()
-        notice()
-        return
-      }
-      if (!(e.metaKey || e.ctrlKey) || drag.current) return
-      const code = e.key.toLowerCase()
-      if (code === 'z') jump(index + (e.shiftKey ? 1 : -1))
-      else if (code === 'y') jump(index + 1)
-      else if (code === 'c' && selection) copy()
-      else if (code === 'v' && clipboard) setMode('paste')
-      else return
-      e.preventDefault()
+    function blur() {
+      if (drag.current) cancelDrag()
+      setPlaying(false)
     }
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  })
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
 
   async function upload(file: File) {
     try {
@@ -350,15 +414,21 @@ export default function Editor({
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
     )
-    a.download = data.name + '.json'
+    a.download = data.name.replace(/[\\/:*?"<>|]/g, '-') + '.json'
     a.click()
+    setSaved(level)
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     notice('已导出地图草稿。点击「应用并试玩」，通关后可导出包含解法的地图包。')
   }
   function local(save: boolean) {
     try {
       if (save) {
-        localStorage.setItem(draftKey, JSON.stringify(level))
+        const prior = localStorage.getItem(draftKey)
+        const raw = JSON.stringify(level)
+        if (prior && prior !== raw && !window.confirm('保存后将覆盖本机已有草稿，继续保存吗？'))
+          return
+        localStorage.setItem(draftKey, raw)
+        setSaved(level)
         notice('草稿已保存在当前浏览器。')
       } else {
         const raw =
@@ -377,7 +447,15 @@ export default function Editor({
           !data.rows.every((row) => typeof row === 'string' && row.length === data.rows[0].length)
         )
           throw new Error()
-        replace(toLevel(draftWorld(data)))
+        const next = toLevel(draftWorld(data))
+        if (
+          dirty &&
+          !sameLevel(level, next) &&
+          !window.confirm('当前修改尚未保存，确定打开本地草稿吗？')
+        )
+          return
+        replace(next)
+        setSaved(next)
         notice('已打开本地草稿。')
       }
     } catch {
@@ -387,7 +465,6 @@ export default function Editor({
   function locate(p: Point) {
     setCursor(p)
     setSelection({ ...p, width: 1, height: 1 })
-    setMode('select')
     const box = canvasBox.current
     if (!box) return
     box.scrollIntoView({ block: 'nearest' })
@@ -398,7 +475,7 @@ export default function Editor({
   }
   const selectionBox =
     mode === 'paste' && clipboard && cursor ? { ...clipboard.area, ...cursor } : selection
-  const state = { ...initial(world), mask, frame }
+  const state = useMemo(() => ({ ...initial(world), mask, frame }), [world, mask, frame])
   const valid = report.errors.length === 0
   return (
     <main className="wrap editor">
@@ -410,8 +487,11 @@ export default function Editor({
           maxLength={24}
           placeholder="地图名称"
           onChange={(e) => {
-            commit({ ...level, name: e.target.value })
+            commit({ ...level, name: e.target.value }, true)
             notice()
+          }}
+          onBlur={() => {
+            renaming.current = false
           }}
         />
         <div className="actions">
@@ -433,7 +513,11 @@ export default function Editor({
             <Download />
             导出
           </button>
-          <button onClick={cancel}>
+          <button
+            onClick={() => {
+              if (!dirty || window.confirm('有尚未保存的修改，确定放弃并退出编辑器吗？')) cancel()
+            }}
+          >
             <X />
             取消
           </button>
@@ -629,12 +713,22 @@ export default function Editor({
                 min="0"
                 max="720"
                 value={frame}
-                onChange={(e) => setFrame(+e.target.value)}
+                onChange={(e) => {
+                  setPlaying(false)
+                  setFrame(+e.target.value)
+                }}
               />
               <span>{frame} 帧</span>
             </label>
             <button
+              aria-label={playing ? '暂停动态预览' : '播放动态预览'}
+              onClick={() => setPlaying(!playing)}
+            >
+              {playing ? <Pause /> : <Play />}
+            </button>
+            <button
               onClick={() => {
+                setPlaying(false)
                 setMask(0)
                 setFrame(0)
               }}
@@ -670,7 +764,9 @@ export default function Editor({
                 disabled={invalidSize || (+w === width && +h === height)}
                 onClick={() => {
                   replace(resize(level, +w, +h))
-                  notice()
+                  notice(
+                    +w < width || +h < height ? '已裁剪画布，点击「撤销」可恢复原尺寸和地块。' : '',
+                  )
                 }}
               >
                 调整
@@ -684,7 +780,7 @@ export default function Editor({
                 disabled={invalidSize}
                 onClick={() => {
                   replace(blankMap(+w, +h))
-                  notice()
+                  notice('已新建空白地图，点击「撤销」可恢复上一步。')
                 }}
               >
                 空白地图
@@ -692,7 +788,7 @@ export default function Editor({
               <button
                 onClick={() => {
                   replace(toLevel(source))
-                  notice()
+                  notice('已还原原图，点击「撤销」可恢复上一步。')
                 }}
               >
                 还原原图

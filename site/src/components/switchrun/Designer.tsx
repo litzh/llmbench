@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowRight, Blocks, ClipboardCheck, Download, LockKeyhole, Ruler } from 'lucide-react'
 import { BUDGET, COST, LIMIT } from '../../../../packages/engine/switchrun/game'
 import {
@@ -18,7 +18,7 @@ const modes = {
 }
 export const designerPages = [...Object.keys(modes), 'designer/zip']
 const prompt =
-  '阅读 TASK.md、RULES.md 和 SDK.md，在当前目录独立设计 3 张核心难点不同的原创地图。用 TypeScript 模拟并优化通关路线，每图争取让至少两个内置基准未能通关。运行 node calibrate.ts submission 校准，提交 submission/ 下每张图的 map.json 和 solution.json，另附难点、作者帧数与基准成绩。'
+  '阅读 TASK.md、RULES.md 和 SDK.md，在当前目录独立设计 3 张核心难点不同的原创地图。用 TypeScript 模拟并优化通关路线，每图争取让至少两个内置求解器未能通关。运行 node calibrate.ts submission 校准，提交 submission/ 下每张图的 map.json 和 solution.json，另附难点、作者通关帧数与校准成绩。'
 type Navigation = (page: string) => void
 type OpenResults = (results: Results) => void
 
@@ -50,7 +50,7 @@ function Requirements({ b }: { b: Benchmark }) {
           <dt>移动台、巡逻怪</dt>
           <dd>{COST['<']} 点</dd>
         </dl>
-        <p>每格或每件单独计费。起终点各一个，出生后不操作需存活 60 帧，移动物的轨迹要留空。</p>
+        <p>每格或每件单独计费。起终点各一个，出生后不操作需安全静止 60 帧，移动物的轨迹要留空。</p>
         <a href={assets(b, 'RULES.md')} download>
           <Download />
           下载完整游戏规则
@@ -62,12 +62,12 @@ function Requirements({ b }: { b: Benchmark }) {
           选图建议
         </h3>
         <p>
-          一批建议做 3 张，分别考察折返、机关联动和移动时机。每图争取让 3 个内置基准中至少 2
+          一批建议做 3 张，分别考察折返、机关联动和移动时机。每图争取让 3 个内置求解器中至少 2
           个未解或超时。
         </p>
         <p>优先保留能拉开求解器表现的地图。数量和难度是建议，单张图也可以验收。</p>
         <a href="#baselines">
-          查看公开基准表现
+          查看求解器对比
           <ArrowRight />
         </a>
       </section>
@@ -104,7 +104,7 @@ function Author({ b, manual, next }: { b: Benchmark; manual: boolean; next: () =
           </p>
           <h4>2　检查并试玩</h4>
           <p>
-            静态检查通过后，点「求解器试玩」让三个内置基准在浏览器里依次试跑。可播放成功路线，或选择两条路线同屏对比。也可点「应用并试玩」，用
+            静态检查通过后，点「求解器试玩」让三个内置求解器在浏览器里依次试跑。可播放成功路线，或选择两条路线同屏对比。也可点「应用并试玩」，用
             ← → 移动、Shift 助跑、空格跳跃，R 重开。
           </p>
           <h4>3　导出地图包</h4>
@@ -122,14 +122,16 @@ function Author({ b, manual, next }: { b: Benchmark; manual: boolean; next: () =
           <h4>1　准备独立目录</h4>
           <p>
             制图包内含官方模拟器、TypeScript
-            SDK、制图示例和三个内置基准。把解压目录单独交给制图者。使用 Node.js 24 即可离线运行。
+            SDK、制图示例和三个内置求解器。把解压目录单独交给制图者。使用 Node.js 24 即可离线运行。
           </p>
           <div className="sr-prompt">
             <p>{prompt}</p>
             <CopyText text={prompt} label="复制提示词" />
           </div>
           <h4>2　跑通示例</h4>
-          <p>在包根目录运行。示例会生成一张跨越尖刺的地图和通关证明，校准时每个基准限时 30 秒。</p>
+          <p>
+            在包根目录运行。示例会生成一张跨越尖刺的地图和通关证明，校准时每个求解器限时 30 秒。
+          </p>
           <Code>{'node example.ts\nnode calibrate.ts example'}</Code>
           <h4>3　校准并交付</h4>
           <p>
@@ -151,24 +153,35 @@ function Author({ b, manual, next }: { b: Benchmark; manual: boolean; next: () =
   )
 }
 
-function CheckResults({ showResults }: { showResults: OpenResults }) {
-  const [results, setResults] = useState<Results>()
+function CheckResults({ command, showResults }: { command: string; showResults: OpenResults }) {
+  const [last, setLast] = useState<{ command: string; data: Results }>()
+  const results = last?.command === command ? last.data : undefined
   const targets = results && designTargets(results)
   function read(data: unknown) {
     const parsed = parseResults(data)
     if (parsed.maps.some((m) => m.pool !== 'private'))
       throw Error('请导入保密地图验收目录中的 results.json。')
-    setResults(parsed)
+    setLast({ command, data: parsed })
   }
   return (
     <>
       <h4>2　查看校准结果</h4>
       <p>
-        打开本机 <code>review.json</code> 核对编号、作者帧数和提醒。这里只读取脱敏的{' '}
+        打开本机 <code>review.json</code> 核对编号、作者通关帧数和提醒。这里只读取脱敏的{' '}
         <code>results.json</code>，文件留在浏览器内。
       </p>
+      {last && !results && (
+        <p role="status">验收选项已更改。请导入对应的结果，或切回原选项查看上次结果。</p>
+      )}
       <div className="sr-links">
-        <ImportFile label="导入验收结果" open={read} onError={() => setResults(undefined)} />
+        <ImportFile
+          key={command}
+          label="导入验收结果"
+          open={read}
+          onError={() => {
+            if (results) setLast(undefined)
+          }}
+        />
         {results && (
           <button onClick={() => showResults(results)}>
             查看逐图对抗
@@ -181,7 +194,7 @@ function CheckResults({ showResults }: { showResults: OpenResults }) {
           {!targets ? (
             <p>
               已读取 {results.maps.length}{' '}
-              张地图。缺少完整的三个内置基准，可查看逐图对抗，暂不判断难度目标。
+              张地图。三个内置求解器的成绩不全，可查看逐图对抗，暂不判断难度目标。
             </p>
           ) : (
             results.maps.map(({ id }, i) => {
@@ -286,9 +299,7 @@ function Review({
       {pool !== 'public' && (
         <p>
           请先将可信的保密程序放入 <code>runs/switchrun/private/solvers/</code>。
-          {pool === 'private'
-            ? '只选保密程序时不判定公开基准目标。'
-            : '难度目标只统计三个内置基准。'}
+          {pool === 'private' ? '只选保密程序时不判断难度目标。' : '难度目标只统计三个内置求解器。'}
         </p>
       )}
       {validBatch && validId && <Code>{cmd}</Code>}
@@ -296,7 +307,7 @@ function Review({
         每次使用新批次。这一步只测试候选图，尚未入库。只运行已审查的程序，已准备好容器环境时可加{' '}
         <code>--docker</code>。
       </p>
-      <CheckResults key={cmd} showResults={showResults} />
+      <CheckResults command={cmd} showResults={showResults} />
       <h4>3　确认收录</h4>
       <p>
         核对本地报告和批次后再执行。将{zip ? '指定地图' : '整批地图'}写入{' '}
@@ -313,7 +324,7 @@ function Review({
         </Code>
       )}
       <p>
-        入库后，去<a href="#test">如何测试</a>选择保密地图库运行正式对抗。
+        入库后，去<a href="#test">如何测试</a>选择「正式复测」，在全部公开图和保密图上测试提交。
       </p>
     </section>
   )
@@ -332,9 +343,11 @@ function AdmissionRules() {
           每图两个 JSON 文件，各不超过 128
           KiB。布局合法，解法刚好在最后一帧通关。地图编号和布局均不能与公开库、保密库或同批地图重复。
         </p>
-        <p>改名、留白、镜像、换色或调整移动周期仍会判重。请人工检查其他近似变体。</p>
+        <p>
+          改名、留白、镜像、整体换色或调整移动周期仍会判重。查重保留运动方向和开关与砖块的对应关系。请人工检查其他近似变体。
+        </p>
         <h4>建议目标</h4>
-        <p>每图至少两个内置基准未解或超时，程序异常和无效操作不计。是否收录由组织者决定。</p>
+        <p>每图至少两个内置求解器未解或超时，程序异常和无效操作不计。是否收录由组织者决定。</p>
       </section>
       <section className="panel">
         <h3>
@@ -364,13 +377,14 @@ export function Designer({
 }) {
   const active = page === 'designer/zip' ? 'designer/review' : page
   const manual = active === 'designer/manual'
+  const steps = useRef<HTMLDivElement>(null)
   function navigate(target: string) {
     go(target)
-    document.querySelector('.sr-design > .sr-line')?.scrollIntoView({ block: 'nearest' })
+    steps.current?.scrollIntoView({ block: 'nearest' })
   }
   return (
     <div className="sr-design">
-      <div className="sr-line">
+      <div className="sr-line" ref={steps}>
         <div className="switch" role="group" aria-label="地图开发步骤">
           {Object.entries(modes).map(([key, label]) => (
             <button

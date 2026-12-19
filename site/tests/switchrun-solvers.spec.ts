@@ -28,7 +28,7 @@ test('公开地图一键试跑，单机复验三条路线，逐帧同屏比较�
   await page.getByRole('link', { name: '求解器试玩' }).click()
   const panel = page.getByRole('region', { name: '求解器试玩' })
   await expect(panel.locator('.ok')).toHaveCount(3)
-  await expect(panel.getByRole('status')).toContainText('难度未达标')
+  await expect(panel.getByRole('status')).toContainText('3 / 3 项通关')
   await button(page, '播放距离束搜解法').click()
   await button(page, '暂停').click()
   const progress = page.getByLabel('回放进度')
@@ -128,7 +128,7 @@ test('运行中可停止，切换关卡时终止旧任务', async ({ page }) => 
   await button(page, '停止').click()
   await expect(button(page, '全部运行')).toBeEnabled()
   await expect(page.locator('.solver-row small')).toHaveText(['已停止', '未运行', '未运行'])
-  await expect(page.locator('.solver-target')).toContainText('难度目标')
+  await expect(page.locator('.solver-target')).toContainText('0 / 3 项通关')
   await button(page, '运行多路探索').click()
   await expect(page.locator('[data-baseline="explore"]')).toContainText('求解中')
   await button(page, '下一关').click()
@@ -154,4 +154,45 @@ test('只有 JSON 地图且三个求解器均未解时仍需通关证明', async
   await expect(page.locator('.solver-panel .unsolved')).toHaveCount(3)
   await expect(page.locator('.solver-target')).toContainText('待证明可解')
   await expect(page.locator('.solver-play')).toHaveCount(0)
+})
+
+test('求解器预览导入对比时保留示例主解法和试跑结果', async ({ page }) => {
+  await page.goto('switchrun/')
+  await button(page, '运行定向冲刺').click()
+  await button(page, '播放定向冲刺解法').click()
+  await button(page, '暂停').click()
+  const progress = page.getByLabel('回放进度')
+  const trial = await progress.getAttribute('max')
+  expect(trial).not.toBe('362')
+  await button(page, '关卡文件').click()
+  await expect(button(page, '导出地图包')).toHaveCount(0)
+  await page.getByLabel('导入对比解法').setInputFiles({
+    name: 'solution.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(solutions[0])),
+  })
+  await expect(page.locator('.race')).toContainText('白色 ' + trial + ' 帧')
+  await expect(page.locator('.race')).toContainText('金色 362 帧')
+  await expect(page.getByLabel('白色路线')).toHaveValue('sprint')
+  await expect(page.getByLabel('金色路线')).toHaveValue('other')
+  await expect(button(page, '播放定向冲刺解法')).toBeEnabled()
+  await button(page, '解法回放').click()
+  await expect(progress).toHaveAttribute('max', '362')
+  await button(page, '下一关').click()
+  await button(page, '上一关').click()
+  await expect(progress).toHaveAttribute('max', '362')
+})
+
+test('求解参数仅首次生效，编辑链接不在后台运行', async ({ page }) => {
+  await page.goto('switchrun/?example=practice-1&solve=1')
+  await expect(page.locator('.solver-row .ok')).toHaveCount(3)
+  await button(page, '下一关').click()
+  await expect(page).toHaveURL(/\?example=practice-2$/)
+  const rows = page.locator('.solver-row small')
+  const idle = ['未运行', '未运行', '未运行']
+  await expect(rows).toHaveText(idle)
+  await page.goto('switchrun/?editor=1&solve=1')
+  await button(page, '取消').click()
+  await expect(rows).toHaveText(idle)
+  await expect(button(page, '手动挑战')).toHaveAttribute('aria-pressed', 'true')
 })

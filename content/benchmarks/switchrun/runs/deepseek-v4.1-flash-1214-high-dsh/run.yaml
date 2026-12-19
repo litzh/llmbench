@@ -1,5 +1,6 @@
 model: DeepSeek-V4.1-Flash-1214
 date: 2026-12-19
+map_set: v1
 tool: DeepSeek Harness 0.3.0-rc.4
 effort: high
 

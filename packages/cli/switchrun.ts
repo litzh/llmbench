@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { ensure, type Bank } from '../engine/types.ts'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import { ensure, slug, type Bank } from '../engine/types.ts'
 import { VERSION } from '../engine/switchrun/game.ts'
 import { kitFiles } from '../engine/switchrun/kit.ts'
 import { designerKitFiles } from '../engine/switchrun/designer-kit.ts'
@@ -10,13 +12,29 @@ import { baselineIds } from '../engine/switchrun/arena.ts'
 import { parseResults, standings, type Pool } from '../engine/switchrun/league.ts'
 
 export function archiveTask(files = kitFiles()) {
+  // fflate writes local calendar fields to DOS timestamps. Pin local midnight in every TZ.
   return zipSync(
     Object.fromEntries(Object.entries(files).map(([key, text]) => [key, strToU8(text)])),
     { level: 6, mtime: new Date(2000, 0, 1) },
   )
 }
 
+// A frozen set is independent of later additions to the development deck.
+// Only the count of private maps can be checked from the published results.
+const mapSetsSchema = z.record(
+  slug,
+  z.strictObject({
+    public: z
+      .record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/), z.string().regex(/^[a-f0-9]{16}$/))
+      .refine((maps) => Object.keys(maps).length > 0, '评测集需包含公开地图'),
+    privateCount: z.int().positive(),
+  }),
+)
+
 export function compileSwitchRun(folder: string, out: string) {
+  const manifest = join(folder, 'map-sets.json')
+  ensure(lstatSync(manifest).isFile(), '评测集清单需为普通文件')
+  const mapSets = mapSetsSchema.parse(JSON.parse(readFileSync(manifest, 'utf8')))
   const files = kitFiles()
   const bank: Bank = { questions: [], keys: {} }
   mkdirSync(join(out, 'maps'), { recursive: true })
@@ -44,8 +62,9 @@ export function compileSwitchRun(folder: string, out: string) {
   })
   // Publishing a snapshot must never execute submitted programs or copy the private report.
   const snapshot = join(folder, 'results.json')
-  const published = existsSync(snapshot)
-  if (published) {
+  const stat = lstatSync(snapshot, { throwIfNoEntry: false })
+  if (stat) {
+    ensure(stat.isFile(), '公开基准 results.json 需为普通文件')
     const report = parseResults(JSON.parse(readFileSync(snapshot, 'utf8')))
     ensure(
       report.maps.every((m) => m.pool === 'public' && examples.some((e) => e.id === m.id)) &&
@@ -54,7 +73,7 @@ export function compileSwitchRun(folder: string, out: string) {
     )
     writeFileSync(join(out, 'results.json'), JSON.stringify(report, null, 2) + '\n')
   }
-  return { bank, info: { version: VERSION, examples, solvers, published } }
+  return { bank, info: { version: VERSION, examples, solvers, published: !!stat, mapSets } }
 }
 
 export type SwitchRunData = ReturnType<typeof compileSwitchRun>
@@ -63,11 +82,20 @@ export type SwitchRunData = ReturnType<typeof compileSwitchRun>
 // report when building the site. The public baseline snapshot is independent.
 export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['info']) {
   ensure(
-    readdirSync(folder).every((file) =>
-      ['run.yaml', 'results.json', 'review.md', '.DS_Store'].includes(file),
-    ),
-    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json 和公开 review.md',
+    lstatSync(folder).isDirectory() &&
+      readdirSync(folder, { withFileTypes: true }).every(
+        (file) =>
+          file.isFile() &&
+          ['run.yaml', 'results.json', 'review.md', '.DS_Store'].includes(file.name),
+      ),
+    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json 和公开 review.md 普通文件',
   )
+  const { map_set: mapSet, ...metadata } = z
+    .object({ map_set: slug })
+    .passthrough()
+    .parse(parse(readFileSync(join(folder, 'run.yaml'), 'utf8')))
+  ensure(Object.hasOwn(info.mapSets, mapSet), '未登记的 SwitchRun 评测集 ' + mapSet)
+  const expected = info.mapSets[mapSet]
   const results = parseResults(JSON.parse(readFileSync(join(folder, 'results.json'), 'utf8')))
   const [solver] = results.solvers
   ensure(
@@ -76,17 +104,26 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
       !baselineIds.some((id) => id === solver.id),
     '正式提交只能包含一个具名参评求解器',
   )
-  const ids = new Set(info.examples.map((map) => map.id))
+  const ids = new Set(results.maps.filter((m) => m.pool === 'public').map((m) => m.id))
+  const required = Object.keys(expected.public)
   ensure(
-    results.maps.every((m) => m.pool === 'private' || ids.has(m.id)),
-    '正式提交包含未登记的公开地图',
+    ids.size === required.length && required.every((id) => ids.has(id)),
+    '正式提交的公开地图必须与评测集 ' + mapSet + ' 完全一致',
+  )
+  ensure(
+    results.maps.length - ids.size === expected.privateCount,
+    '正式提交的保密地图数量应为 ' + expected.privateCount + '（评测集 ' + mapSet + '）',
   )
   function summarize(pool: Pool) {
     const [row] = standings(results, pool)
     ensure(row, '正式提交需同时包含保密图和公开图成绩')
     return { solved: row.solved, total: row.total, score: row.score }
   }
-  return { results, summary: { private: summarize('private'), public: summarize('public') } }
+  return {
+    metadata,
+    results,
+    summary: { mapSet, private: summarize('private'), public: summarize('public') },
+  }
 }
 
 export type SwitchRunSummary = ReturnType<typeof compileSwitchRunSubmission>['summary']

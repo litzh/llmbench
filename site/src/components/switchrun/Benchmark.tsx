@@ -16,11 +16,11 @@ import './benchmark.css'
 type Info = NonNullable<Benchmark['switchrun']>
 type MapInfo = Info['examples'][number]
 const tabs = {
-  arena: '对抗成绩',
-  baselines: '公开基准',
+  arena: '正式提交',
+  baselines: '求解器对比',
+  maps: '公开地图',
   test: '如何测试',
   designer: '开发地图',
-  maps: '公开地图',
   rules: '评测说明',
 }
 async function readMap(b: Benchmark, entry: MapInfo) {
@@ -57,11 +57,12 @@ function MapBrowser({
       active = false
     }
   }, [b, selected, map])
-  async function review(input: unknown) {
+  async function review(input: unknown, signal: AbortSignal) {
     const t = input as { id?: string; mapId?: string } | null
     const entry = info.examples.find((e) => e.id === t?.id && e.mapId === t?.mapId)
     if (!entry) throw Error('请导入与本版公开地图匹配的试跑轨迹。')
     const map = await readMap(b, entry)
+    if (signal.aborted) return
     const report = verifyTrace(map, input)
     setTrace((prev) => ({ entry, report, revision: (prev?.revision ?? 0) + 1 }))
     setPreview({ entry, map })
@@ -115,7 +116,7 @@ function MapBrowser({
         <span>选择 dev-runs 里的 traces/地图编号.json，将自动匹配地图并复验按键。</span>
         <div className="sr-links">
           {report && <button onClick={() => setTrace(undefined)}>清除轨迹</button>}
-          <ImportFile label="导入试跑轨迹" open={review} />
+          <ImportFile key={selected.id} label="导入试跑轨迹" open={review} />
         </div>
       </div>
     </section>
@@ -175,6 +176,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
   useEffect(() => {
     if (tab !== 'baselines' || !info.published || demo) return
     let active = true
+    setError('')
     load(assets(b, 'results.json'))
       .then(parseResults)
       .then((results) => {
@@ -188,6 +190,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
     }
   }, [b, info, tab, demo])
   function go(page: string, id = selected.id, target = runId) {
+    setPreview(undefined)
     const query = new URLSearchParams()
     if (target) query.set('run', target)
     if (page === 'maps') query.set('example', id)
@@ -215,23 +218,27 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
           </p>
         </div>
         {!designing && (
-          <div className="sr-links">
+          <div className="sr-links sr-actions">
+            <a className="sr-link sr-primary" href={base + 'switchrun/'}>
+              <Gamepad2 />
+              直接试玩
+            </a>
             <a className="sr-link" href={base + 'switchrun/?editor=1'}>
               <Blocks />
               地图编辑器
             </a>
-            <a
-              className="sr-link sr-primary"
-              href={assets(b, 'task.zip')}
-              download="SwitchRun-task.zip"
-            >
+            <a className="sr-link" href={assets(b, 'task.zip')} download="SwitchRun-task.zip">
               <Download />
               下载求解器包
             </a>
           </div>
         )}
       </div>
-      <Tabs items={tabs} value={designing ? 'designer' : tab} change={(page) => go(page)} />
+      <Tabs
+        items={local ? { ...tabs, arena: '本地对抗' } : tabs}
+        value={designing ? 'designer' : tab}
+        change={(page) => go(page)}
+      />
       {designing && <Designer b={b} page={tab} go={(page) => go(page)} showResults={setPreview} />}
       {designing && preview && (
         <Dialog title="验收结果" kind="large" close={() => setPreview(undefined)}>
@@ -316,7 +323,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
           <a href="#test">查看测试步骤</a>
         </p>
       )}
-      {tab === 'test' && <Instructions />}
+      {tab === 'test' && <Instructions info={info} />}
       {tab === 'maps' && (
         <MapBrowser b={b} info={info} selected={selected} go={(id) => go('maps', id)} />
       )}

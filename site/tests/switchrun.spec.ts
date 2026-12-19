@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { sprint } from '../../packages/engine/switchrun/solutions.ts'
 
 test('折返时再次触发同一个开关，拖动或单步回放可恢复前一帧', async ({ page }) => {
   await page.goto('switchrun/?level=2')
@@ -108,7 +109,10 @@ test('外部解法对比时主路线可先到达，地图绑定不匹配会拒�
   await other.setInputFiles(file({ ...replay, mapId: 'different' }))
   await expect(page.getByRole('alert')).toContainText('地图不匹配')
   await other.setInputFiles(file({ ...replay, moves: [[40, 0], ...replay.moves] }))
-  await expect(page.getByRole('button', { name: '同屏对比' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '同屏对比' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await expect(page.getByLabel('回放进度')).toHaveAttribute('max', '402')
   await page.getByRole('button', { name: '帧分析' }).click()
   await page.getByLabel('目标帧').fill('362')
@@ -116,4 +120,44 @@ test('外部解法对比时主路线可先到达，地图绑定不匹配会拒�
   await expect(page.locator('.result')).toHaveCount(0)
   await page.getByRole('button', { name: '继续' }).click()
   await expect(page.locator('.result')).toContainText('相差 40 帧')
+})
+
+test('挑战链接无解法时等待输入，聚焦按钮后空格可原生切关', async ({ page }) => {
+  await page.goto('switchrun/?example=practice-1&play=1')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('手动挑战')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button('开始挑战')).toBeVisible()
+  await expect(page.locator('.frames')).toHaveText('0 帧')
+  await button('下一关').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('heading', { name: '折返峡谷' })).toBeVisible()
+  await expect(button('解法回放')).toBeDisabled()
+  await expect(page.locator('.frames')).toHaveText('0 帧')
+  await button('查看示例解法').click()
+  await expect(page.getByLabel('回放进度')).toBeVisible()
+  await expect(button('解法回放')).toBeEnabled()
+  await button('上一关').click()
+  await expect(button('解法回放')).toBeDisabled()
+  await button('下一关').click()
+  await expect(button('解法回放')).toBeEnabled()
+})
+
+test('多次导入主解法后仍能查看教学原解', async ({ page }) => {
+  await page.goto('switchrun/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const moves of [sprint, [[5, 0], ...sprint]]) {
+    await button('关卡文件').click()
+    await page.getByLabel('验证并回放解法').setInputFiles({
+      name: 'solution.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(moves)),
+    })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  const progress = page.getByLabel('回放进度')
+  await expect(progress).toHaveAttribute('max', '289')
+  await button('回放示例解法').click()
+  await expect(progress).toHaveAttribute('max', '362')
+  await button('导入解法').click()
+  await expect(progress).toHaveAttribute('max', '289')
 })

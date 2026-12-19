@@ -22,6 +22,8 @@ try {
   else if (cmd === 'validate' || cmd === 'verify') run(() => check([cmd, ...args]))
   else if (cmd === 'kit' || cmd === 'designer-kit') {
     const { values } = parseArgs({ args, options: { out: { type: 'string' } } })
+    if (values.out !== undefined && !values.out.trim())
+      throw new Error('--out 需要指定 ZIP 文件路径')
     const designer = cmd === 'designer-kit'
     const path = resolve(values.out ?? 'runs/switchrun/' + (designer ? 'designer.zip' : 'task.zip'))
     mkdirSync(dirname(path), { recursive: true })

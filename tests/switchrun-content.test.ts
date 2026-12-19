@@ -8,14 +8,21 @@ import {
   writeFileSync,
   cpSync,
   mkdirSync,
+  symlinkSync,
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
-import { compileSwitchRun, compileSwitchRunSubmission } from '../packages/cli/switchrun.ts'
+import {
+  archiveTask,
+  compileSwitchRun,
+  compileSwitchRunSubmission,
+} from '../packages/cli/switchrun.ts'
 import { kitFiles } from '../packages/engine/switchrun/kit.ts'
-import { compile } from '../packages/engine/switchrun/game.ts'
+import { compile, validate } from '../packages/engine/switchrun/game.ts'
+import { layoutKey } from '../packages/engine/switchrun/arena.ts'
+import { Game, MapBuilder, preview } from '../packages/engine/switchrun/sdk.ts'
 import { judge, mapId } from '../packages/engine/switchrun/judge.ts'
 import { developmentDeck } from '../packages/engine/switchrun/development.ts'
 import { parseResults, standings } from '../packages/engine/switchrun/league.ts'
@@ -100,6 +107,11 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
   const file = join(dir, 'results.json')
   const load = () => compileSwitchRunSubmission(dir, info)
   const { results, summary } = load()
+  assert.equal(summary.mapSet, 'v1')
+  assert.deepEqual(
+    info.mapSets.v1.public,
+    Object.fromEntries(info.examples.map((m) => [m.id, m.mapId])),
+  )
   assert.deepEqual(summary.private, { solved: 0, total: 3, score: 0 })
   assert.equal(summary.public.solved, 8)
   assert.equal(summary.public.total, 10)
@@ -110,6 +122,12 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
     { ...results, solvers: [{ id: 'solver-001', pool: 'private' }] },
     { ...results, maps: results.maps.filter((m) => m.pool === 'public') },
     { ...results, maps: results.maps.filter((m) => m.pool === 'private') },
+    { ...results, maps: results.maps.filter((m) => m.id !== 'sprint') },
+    { ...results, maps: results.maps.filter((m) => m.id !== 'map-003') },
+    {
+      ...results,
+      maps: [...results.maps, { ...results.maps.at(-1), id: 'map-004', pool: 'private' }],
+    },
     { ...results, maps: [{ ...results.maps[0], id: 'unknown' }, ...results.maps.slice(1)] },
     {
       ...results,
@@ -130,6 +148,90 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
     assert.throws(load, /提交目录/)
     rmSync(join(dir, name))
   }
+})
+
+test('正式成绩绑定冻结评测集，独立于开发库变化，拒绝未知版本、链接文件和空条目', (t) => {
+  const { folder, out } = fixture(t)
+  const { info } = compileSwitchRun(folder, out)
+  const dir = join(folder, 'runs', 'deepseek-v4.1-flash-1214-high-dsh')
+  const load = () => compileSwitchRunSubmission(dir, info)
+  info.examples.pop()
+  assert.equal(load().summary.public.total, 10)
+  const run = join(dir, 'run.yaml')
+  const original = readFileSync(run, 'utf8')
+  writeFileSync(run, original.replace('map_set: v1', 'map_set: unknown'))
+  assert.throws(load, /未登记/)
+  writeFileSync(run, original)
+  const { results } = load()
+  for (const key of ['maps', 'solvers']) {
+    assert.throws(() => parseResults({ ...results, [key]: [null] }), /字段缺失/)
+    assert.throws(() => parseResults({ ...results, [key]: null }), /数组/)
+  }
+  if (process.platform !== 'win32') {
+    rmSync(join(dir, 'results.json'))
+    symlinkSync(join(folder, 'results.json'), join(dir, 'results.json'))
+    assert.throws(load, /普通文件/)
+  }
+})
+
+test('ZIP 固定本地日历时间，跨时区生成相同字节', () => {
+  const saved = process.env.TZ
+  try {
+    process.env.TZ = 'UTC'
+    const zip = archiveTask()
+    for (const tz of ['Asia/Shanghai', 'America/Los_Angeles']) {
+      process.env.TZ = tz
+      assert.deepEqual(archiveTask(), zip)
+    }
+  } finally {
+    if (saved === undefined) delete process.env.TZ
+    else process.env.TZ = saved
+  }
+})
+
+test('判重区分运动轴和通道关系，忽略整体换色、周期、留白和镜像', () => {
+  const builder = new MapBuilder(22, 10)
+    .setSpawn(1, 8)
+    .setGoal(19, 8)
+    .fill(0, 9, 22, 1, '#')
+    .set(4, 2, '<')
+    .set(10, 4, '>')
+    .set(2, 8, '1')
+    .set(5, 8, '2')
+    .set(8, 6, 'r')
+    .set(14, 6, 'B')
+  const original = builder.export()
+  const key = layoutKey(original)
+  assert.equal(layoutKey(builder.setMotion(4, 2, 'x', 60).export()), key)
+  const up = builder.setMotion(4, 2, 'y', 120).export()
+  assert.notEqual(layoutKey(up), key)
+  assert.notEqual(layoutKey(builder.setMotion(10, 4, 'y', 120).export()), layoutKey(up))
+  const renamed = builder.setMotion(10, 4, 'x', 240).set(2, 8, '2').set(5, 8, '1')
+  assert.notEqual(layoutKey(renamed.export()), layoutKey(up))
+  const recolored = renamed.set(8, 6, 'b').set(14, 6, 'R').export()
+  assert.equal(layoutKey(recolored), layoutKey(up))
+  const mirrored = {
+    ...recolored,
+    rows: ['.'.repeat(24), ...recolored.rows.map((r) => '..' + [...r].reverse().join(''))],
+    motion: [{ x: 19, y: 3, axis: 'y' as const, period: 60 }],
+  }
+  assert.deepEqual(validate(mirrored).errors, [])
+  assert.equal(layoutKey(mirrored), layoutKey(up))
+})
+
+test('编辑诊断去重，拒绝控制字符、非法快照和非有限轨迹', () => {
+  const builder = new MapBuilder(16, 10).setSpawn(1, 8).setGoal(12, 8).fill(0, 9, 16, 1, '#')
+  const map = builder.export()
+  assert.equal(compile({ ...map, name: '  ' + '图'.repeat(24) + '  ' }).name, '图'.repeat(24))
+  for (const c of ['\u007f', '\u0086', '\u202e'])
+    assert.throws(() => compile({ ...map, name: '图' + c }), /名称/)
+  assert.equal(builder.set(15, 2, '<').setMotion(15, 2, 'y', 120).validate().errors.length, 1)
+  const game = new Game(map)
+  const valid = game.snapshot()
+  for (const patch of [{ frame: 3601 }, { mask: 8 }, { input: 3 }, { y: NaN }])
+    assert.throws(() => game.restore({ ...valid, ...patch }), /快照/)
+  assert.deepEqual(game.snapshot(), valid)
+  assert.throws(() => preview(map, [{ ...valid, x: Infinity }]), /坐标/)
 })
 
 test('公开基准拒绝夹带私密数据、未登记的编号和保密组静态快照', (t) => {

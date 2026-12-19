@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { decodeMapPackage, zipLimit } from './map-package.ts'
 import { layoutKey, type Card } from './arena.ts'
@@ -9,9 +9,9 @@ import { card, readFolders, validId } from './designer/folders.ts'
 import { compile, validate } from './game.ts'
 import { judge } from './judge.ts'
 import { designTargets, parseResults } from './league.ts'
+import { checkUnlocked, defaultRoot, libraryRoot, outputPath } from './paths.ts'
 import { calibrate, mapsFor } from './tournament.ts'
 
-const defaultRoot = 'runs/switchrun/private'
 const protocol = 'switchrun-review-1'
 const sha256 = (data: string) => createHash('sha256').update(data).digest('hex')
 
@@ -23,6 +23,7 @@ export const acceptanceUsage = `review --input 地图目录或单图.zip --out �
 
 function candidates(input: string, id?: string) {
   const stat = lstatSync(input)
+  if (stat.isSymbolicLink()) throw new Error('请提供普通 ZIP 文件或地图目录，不能使用符号链接')
   if (stat.isFile() && /\.zip$/i.test(input)) {
     if (stat.size > zipLimit) throw new Error('单图 ZIP 文件不得超过 512 KiB')
     const key = validId(id ?? basename(input).slice(0, -4))
@@ -30,11 +31,6 @@ function candidates(input: string, id?: string) {
     return [card(key, map, solution)]
   }
   return readFolders(input, id)
-}
-
-function checkRoot(root: string) {
-  const stats = lstatSync(resolve(root), { throwIfNoEntry: false })
-  if (stats && !stats.isDirectory()) throw new Error('保密库根目录无效')
 }
 
 function checkLibrary(root: string, cards: Card[]) {
@@ -60,8 +56,8 @@ export async function review(args: string[]) {
   const {
     input,
     id,
-    out,
-    root = defaultRoot,
+    out: destination,
+    root: library = defaultRoot,
     solvers = 'public',
     docker,
   } = parseArgs({
@@ -75,14 +71,12 @@ export async function review(args: string[]) {
       docker: { type: 'boolean' },
     },
   }).values
-  if (!input || !out || !root || !['public', 'private', 'all'].includes(solvers))
+  if (!input || !destination || !library || !['public', 'private', 'all'].includes(solvers))
     throw new Error(acceptanceUsage)
-  for (const path of [resolve(root, 'maps'), resolve(root, 'solvers')]) {
-    if (resolve(out) === path || resolve(out).startsWith(path + sep))
-      throw new Error('验收目录不可写入 maps/ 或 solvers/')
-  }
+  const root = libraryRoot(library)
+  const out = outputPath(root, destination)
+  checkUnlocked(root)
   const cards = candidates(resolve(input), id)
-  checkRoot(root)
   checkLibrary(root, cards)
   await calibrate(cards, root, solvers, out, docker)
   const raw = readFile(out, 'results.json')
@@ -101,21 +95,25 @@ export async function review(args: string[]) {
   })
   // The normal local match report already contains the canonical maps and bound proofs.
   // A completed review pins those exact bytes. This checks accidental edits, not authorship.
-  save(join(out, 'review.json'), {
-    protocol,
-    root: resolve(root),
-    reportHash: sha256(readFile(out, 'report.json')),
-    resultsHash: sha256(raw),
-    maps,
-  })
-  return { valid: true, out, maps }
+  save(
+    join(out, 'review.json'),
+    {
+      protocol,
+      root,
+      reportHash: sha256(readFile(out, 'report.json')),
+      resultsHash: sha256(raw),
+      maps,
+    },
+    0o600,
+  )
+  return { valid: true, out: destination, maps }
 }
 
 export function admit(args: string[]) {
   const {
     from,
     id,
-    root = defaultRoot,
+    root: library = defaultRoot,
     confirm,
   } = parseArgs({
     args,
@@ -126,11 +124,12 @@ export function admit(args: string[]) {
       confirm: { type: 'boolean' },
     },
   }).values
-  if (!from || !root || !confirm) throw new Error(acceptanceUsage)
+  if (!from || !library || !confirm) throw new Error(acceptanceUsage)
+  const root = libraryRoot(library)
   if (id !== undefined) validId(id)
   if (!lstatSync(from).isDirectory()) throw new Error('请提供本地验收目录')
   const snapshot = JSON.parse(readFile(from, 'review.json'))
-  if (snapshot?.protocol !== protocol || snapshot.root !== resolve(root))
+  if (snapshot?.protocol !== protocol || snapshot.root !== root)
     throw new Error('请使用验收时的保密库和验收目录')
   const report = readFile(from, 'report.json')
   if (
@@ -142,15 +141,31 @@ export function admit(args: string[]) {
   const selected = maps.filter((m) => id === undefined || id === m.id)
   if (!selected.length) throw new Error('验收报告中无此地图')
   const cards = selected.map((m) => card(validId(m.id), m.map, m.author))
-  checkRoot(root)
   // Exclusive staging serializes the duplicate check and publication across admissions.
   const dir = join(root, 'maps')
   const stage = join(root, '.admit')
   mkdirSync(root, { recursive: true, mode: 0o700 })
-  mkdirSync(stage, { mode: 0o700 })
+  try {
+    mkdirSync(stage, { mode: 0o700 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') checkUnlocked(root)
+    throw error
+  }
   const added: string[] = []
+  let preserve = false
   try {
     checkLibrary(root, cards)
+    // After interruption, reconcile these IDs against maps/ and the original review.
+    save(
+      join(stage, 'manifest.json'),
+      {
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+        from: resolve(from),
+        ids: cards.map(({ id }) => id),
+      },
+      0o600,
+    )
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     for (const { id, map, author } of cards) {
       const folder = join(stage, id)
@@ -167,10 +182,32 @@ export function admit(args: string[]) {
       added.push(id)
     }
   } catch (error) {
-    for (const id of added) renameSync(join(dir, id), join(stage, id))
+    const failed: string[] = []
+    const errors = [error]
+    for (const id of added) {
+      try {
+        renameSync(join(dir, id), join(stage, id))
+      } catch (rollback) {
+        failed.push(id)
+        errors.push(rollback)
+      }
+    }
+    if (failed.length) {
+      preserve = true
+      throw new AggregateError(
+        errors,
+        '入库失败（' +
+          (error as Error).message +
+          '），以下地图未能回滚：' +
+          failed.join('、') +
+          '。已保留 ' +
+          stage +
+          '，请对照 manifest.json 与 maps/ 核实后恢复。',
+      )
+    }
     throw error
   } finally {
-    rmSync(stage, { recursive: true, force: true })
+    if (!preserve) rmSync(stage, { recursive: true, force: true })
   }
   return { valid: true, added }
 }

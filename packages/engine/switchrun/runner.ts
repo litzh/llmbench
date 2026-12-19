@@ -66,6 +66,12 @@ async function docker(args: string[]) {
   return stdout.trim()
 }
 
+// Docker parses --mount as CSV. Quote the whole src= field, including its key.
+function readOnlyMount(cwd: string) {
+  const source = /[,"\r\n]/.test(cwd) ? '"src=' + cwd.replaceAll('"', '""') + '"' : 'src=' + cwd
+  return '--mount=type=bind,' + source + ',dst=/work,readonly'
+}
+
 async function judge(
   cwd: string,
   map: Level,
@@ -73,7 +79,7 @@ async function judge(
   entryArgs: string[],
   container?: string,
 ): Promise<SolverResult> {
-  const result = await execute(cwd, map, timeoutMs, container, entryArgs)
+  const result = await execute(cwd, map, timeoutMs, { container, entryArgs })
   if (result.status !== 'ok') return result
   const { elapsedMs, moves } = result
   try {
@@ -115,7 +121,7 @@ export async function runSolver(
       '--log-driver=none',
       '--ipc=none',
       '--workdir=/work',
-      '--mount=type=bind,src=' + cwd + ',dst=/work,readonly',
+      readOnlyMount(cwd),
       '--entrypoint=/usr/bin/env',
       'node:24-slim',
       '-i',
@@ -124,12 +130,24 @@ export async function runSolver(
       ...entryArgs,
     ])
     if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Docker 未返回有效的容器 ID')
+    // Killing an attached Docker CLI alone does not kill the container. Preserve the
+    // original outcome if removal also fails, and never score an infrastructure outage.
+    const outcome = await judge(cwd, map, timeoutMs, entryArgs, id).then(
+      (result) => ({ result }),
+      (error: Error) => ({ error }),
+    )
     try {
-      return await judge(cwd, map, timeoutMs, entryArgs, id)
-    } finally {
-      // Killing an attached Docker CLI alone does not kill the container.
       await docker(['rm', '--force', id])
+    } catch (cleanup) {
+      const message = 'Docker 容器清理失败，请检查 ' + id
+      if ('error' in outcome)
+        throw new AggregateError([outcome.error, cleanup], outcome.error.message + '。' + message)
+      throw new Error(message + '。清理前对局状态为 ' + outcome.result.status, {
+        cause: { cleanup, result: outcome.result },
+      })
     }
+    if ('error' in outcome) throw outcome.error
+    return outcome.result
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -55,6 +55,12 @@ test('提交无法加载引擎、外部文件或运行时模块', async () => {
     )
     assert.equal(result.status, 'error', path)
   }
+  const baseline = "import '../sdk/game.ts'; " + solver
+  const chained = await runSolver(baseline, level, {
+    ...local,
+    baselineGame: "import '../sdk/game.ts'",
+  })
+  assert.equal(chained.status, 'error')
 })
 
 test('父进程独立验算，区分空解、无效回放、伪造成绩和执行失败', async () => {
@@ -75,6 +81,9 @@ test('父进程独立验算，区分空解、无效回放、伪造成绩和执�
     assert.equal(result.proof, undefined)
   }
   assert.equal((await runSolver('export default () => []', level, local)).status, 'error')
+  const failure = await runSolver('throw Error("solver-private-log")', level, local)
+  assert.equal(failure.status, 'error')
+  assert.doesNotMatch(JSON.stringify(failure), /solver-private-log/)
 })
 
 test('导入模块和求解均受时限约束，拒绝超限日志与多份输出', async () => {
@@ -180,4 +189,46 @@ test('Docker 只挂载独立目录，正常、超时及启动失败都强制清�
     assert.deepEqual(calls[i + 1], ['start', '--attach', '--interactive', id])
     assert.deepEqual(calls[i + 2], ['rm', '--force', id])
   }
+})
+
+test('Docker 挂载路径按 CSV 转义，清理失败时保留已完成判定或启动异常', async (t) => {
+  const file = replacePath(t)
+  const previous = process.env.TMPDIR
+  const dir = file + '-path,with"quote'
+  mkdirSync(dir)
+  process.env.TMPDIR = dir
+  t.after(() => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+  })
+  const id = 'b'.repeat(64)
+  writeFileSync(
+    file,
+    `#!${process.execPath}
+    const { existsSync, writeFileSync } = require('node:fs')
+    const [cmd, ...args] = process.argv.slice(2)
+    if (cmd === 'create') {
+      writeFileSync(__filename + '.mount', args.find(flag => flag.startsWith('--mount=')))
+      console.log('${id}')
+    } else if (cmd === 'start') {
+      if (existsSync(__filename + '.fail')) process.exit(125)
+      process.stdout.write('!')
+      process.stdin.resume()
+      process.stdin.on('end', () => console.log('[]'))
+    } else if (cmd === 'rm') process.exit(1)
+  `,
+    { mode: 0o755 },
+  )
+  const start = () => runSolver(solver, level, { ...local, sandbox: 'docker' })
+  await assert.rejects(start(), /清理失败.*unsolved/)
+  assert.match(
+    readFileSync(file + '.mount', 'utf8'),
+    /^--mount=type=bind,"src=.*-path,with""quote\/switchrun-[^/]+\/work",dst=\/work,readonly$/,
+  )
+  writeFileSync(file + '.fail', '')
+  await assert.rejects(start(), (error: AggregateError) => {
+    assert.equal(error.errors.length, 2)
+    assert.match(error.message, /启动失败.*清理失败/)
+    return true
+  })
 })

@@ -130,6 +130,15 @@ test('服务拒绝向混杂目录、链接目录或已改动的任务包写入',
   assert.equal(readFileSync(join(outdated, 'TASK.md'), 'utf8'), 'saved')
   assert.deepEqual(readdirSync(outdated), ['TASK.md'])
   assert.equal(existsSync(join(outdated, '.switchrun-dev.json')), false)
+  const parent = join(root, 'runs', 'switchrun')
+  await assert.rejects(start(parent), /独立工作目录/)
+  assert.equal(existsSync(parent), false)
+  const privateDir = join(parent, 'private')
+  mkdirSync(privateDir, { recursive: true })
+  const alias = join(root, 'alias')
+  symlinkSync(privateDir, alias)
+  await assert.rejects(start(join(alias, 'nested', 'work')), /独立工作目录/)
+  assert.deepEqual(readdirSync(privateDir), [])
 })
 
 // Only skip if loopback itself is prohibited. Any failure in the service is a test failure.
@@ -231,6 +240,8 @@ test('仅可读取公开题面与复验本人按键，无模拟接口、文件�
   assert.equal(idle.status, 'invalid')
   assert.equal(idle.history.length, 3601)
   assert.equal(idle.history[3600].status, 'timeout')
+  const longest = Array.from({ length: 3600 }, (_, i) => [1, i % 2 ? 10 : 14])
+  assert.equal((await request(server, { ...submission, moves: longest })).type, 'result')
   const report = await request(server, { ...submission, moves: sprint })
   assert.deepEqual(report, {
     type: 'result',
@@ -258,6 +269,7 @@ test('重启只更新连接凭据，客户端逐图隔离、记录本次按键�
   writeFileSync(join(work, solver), source)
   const previous = await start(t, root, work)
   await previous.stop()
+  assert.equal(existsSync(join(work, '.switchrun-dev.json')), false)
   const server = await start(t, root, work)
   assert.notEqual(previous.token, server.token)
   assert.equal((await request(server, { op: 'status', token: previous.token })).type, 'error')
@@ -310,4 +322,37 @@ test('重启只更新连接凭据，客户端逐图隔离、记录本次按键�
   assert.equal(invalid.trace, undefined)
   assert.equal((await client('--status')).checks, ids.length + 2)
   await assert.rejects(client(solver, '--map', 'map-001'), /找不到公开地图/)
+
+  writeFileSync(join(work, solver), 'export function solve(){throw Error("debug-tail")}')
+  const { stdout, stderr } = await invoke(
+    root,
+    join(work, 'test.ts'),
+    join(work, solver),
+    '--map',
+    id,
+    '--debug',
+  )
+  const dir = join(root, JSON.parse(stdout).out)
+  assert.equal(dirname(dir), join(work, 'dev-runs'))
+  assert.match(stderr, /debug-tail/)
+  assert.doesNotMatch(stdout + readFileSync(join(dir, 'report.json'), 'utf8'), /debug-tail/)
+})
+
+test('开发服务退出时只移除自己发布的凭据，发布失败时移除临时文件', async (t) => {
+  if (!(await loopback(t))) return
+  const root = directory(t)
+  const work = join(root, 'workspace')
+  const config = join(work, '.switchrun-dev.json')
+  const first = await start(t, root, work)
+  const second = await start(t, root, work)
+  await first.stop()
+  assert.equal(read(config).token, second.token)
+  await second.stop()
+  assert.equal(existsSync(config), false)
+  mkdirSync(config)
+  await assert.rejects(invoke(root, cli, 'serve', '--workspace', work))
+  assert.deepEqual(
+    readdirSync(work).filter((name) => name.startsWith('.switchrun-dev.json')),
+    ['.switchrun-dev.json'],
+  )
 })

@@ -2,9 +2,9 @@ import { unzipSync } from 'fflate'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   Action,
@@ -17,6 +17,7 @@ import {
 } from '../packages/engine/switchrun/sdk.ts'
 import { levels } from '../packages/engine/switchrun/levels.ts'
 import { solutions } from '../packages/engine/switchrun/solutions.ts'
+import { kitFiles } from '../packages/engine/switchrun/kit.ts'
 
 test('SDK 制图、成本、移动物配置和预览使用与网站相同的规则', () => {
   assert.throws(() => new MapBuilder(64, 32))
@@ -98,10 +99,58 @@ test('kit 命令仅分发求解器包，制图包独立生成，两者均拒绝�
   const author = unzipSync(readFileSync(designer))
   assert.ok(author['sdk.ts'] && author['calibrate.ts'] && !author['test.ts'])
   assert.equal(JSON.parse(invoke(cwd, build, 1)).valid, false)
+  for (const cmd of ['kit', 'designer-kit'])
+    assert.match(JSON.parse(invoke(cwd, [cli, cmd, '--out', ''], 1)).error, /--out/)
   for (const mode of ['solver', 'creator', 'designer', 'program']) {
     assert.equal(JSON.parse(invoke(cwd, [cli, 'kit', mode], 1)).valid, false)
   }
 })
+
+test('离线检查明确区分接口和通关，仅 --debug 在标准错误中显示截断日志', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'sr-debug-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  for (const [name, text] of Object.entries(kitFiles())) {
+    const path = join(cwd, name)
+    mkdirSync(name.endsWith('/') ? path : dirname(path), { recursive: true })
+    if (!name.endsWith('/')) writeFileSync(path, text)
+  }
+  const path = 'submission/solver.ts'
+  function check(...flags: string[]) {
+    return spawnSync(process.execPath, ['check.ts', path, ...flags], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+  }
+  writeFileSync(join(cwd, path), 'export function solve() {return [[1, 0]]}')
+  const ok = JSON.parse(check().stdout)
+  assert.equal(ok.valid, true)
+  assert.match(ok.message, /尚未验证通关/)
+  writeFileSync(
+    join(cwd, path),
+    `
+    export function solve() {
+      console.warn('discard-head' + 'x'.repeat(4096))
+      console.error('\\x1b[31mrecent-log\\x1b[0m')
+      throw Error('debug-tail')
+    }
+  `,
+  )
+  const normal = check()
+  assert.equal(normal.status, 1)
+  assert.equal(normal.stderr, '')
+  const debug = check('--debug')
+  assert.equal(debug.status, 1)
+  assert.equal(JSON.parse(debug.stdout).status, 'error')
+  assert.doesNotMatch(debug.stdout + normal.stdout, /debug-tail|recent-log/)
+  assert.match(debug.stderr, /recent-log/)
+  assert.match(debug.stderr, /debug-tail/)
+  assert.doesNotMatch(debug.stderr, /discard-head|\x1b/)
+  assert.ok(Buffer.byteLength(debug.stderr) <= 2048 + Buffer.byteLength('[求解器日志] \n'))
+  writeFileSync(join(cwd, path), 'export function solve( {')
+  assert.match(check('--debug').stderr, /SyntaxError|ERR_INVALID_TYPESCRIPT_SYNTAX/)
+})
+
 test('组织者可用 CLI 校验地图和通关证明，失败时能定位并检查轨迹', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'sr-verify-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))

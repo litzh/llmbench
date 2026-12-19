@@ -1,24 +1,27 @@
 import assert from 'node:assert/strict'
-import {
+import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
 import { admit, review } from '../packages/engine/switchrun/acceptance.ts'
+import { readInput } from '../packages/engine/switchrun/check.ts'
 import { developmentDeck } from '../packages/engine/switchrun/development.ts'
 import { parseResults } from '../packages/engine/switchrun/league.ts'
 import { Action, Game, MapBuilder } from '../packages/engine/switchrun/sdk.ts'
-import { mapsFor } from '../packages/engine/switchrun/tournament.ts'
+import { mapsFor, match } from '../packages/engine/switchrun/tournament.ts'
 
 function course(goal = 5) {
   const map = new MapBuilder(16, 10, '私有-' + goal)
@@ -173,7 +176,10 @@ test('只读取规定的两个 JSON，拒绝归档额外路径、非法编号、
   if (process.platform !== 'win32') {
     const folder = input + '-other'
     mkdirSync(folder)
+    symlinkSync(zip, input + '.zip-link.zip')
+    await assert.rejects(inspect(input + '.zip-link.zip'), /符号链接/)
     symlinkSync(join(input, 'map.json'), join(folder, 'map.json'))
+    assert.throws(() => readInput(join(folder, 'map.json')), /普通 JSON/)
     writeFileSync(join(folder, 'solution.json'), JSON.stringify(author))
     await assert.rejects(inspect(folder), /普通文件/)
   }
@@ -181,4 +187,84 @@ test('只读取规定的两个 JSON，拒绝归档额外路径、非法编号、
   await assert.rejects(inspect(input), /普通文件/)
   assert.equal(existsSync(out), false)
   assert.equal(existsSync(root), false)
+})
+
+test('验收和对抗在创建新目录前识别锁目录与链接指向的保密库', async (t) => {
+  const { root, input, out, commit } = fixture(t)
+  put(input, course())
+  const inspect = (dest: string, base = root) =>
+    review(['--input', input, '--root', base, '--out', dest])
+  const rejected = async (dest: string) => {
+    await assert.rejects(inspect(dest), /验收目录/)
+    await assert.rejects(match(['--root', root, '--out', dest]), /对抗输出目录/)
+    assert.equal(existsSync(dest), false)
+  }
+  await rejected(join(root, '.admit'))
+  await rejected(join(root, '.admit', 'test'))
+  await rejected(join(root, 'solvers', 'missing', 'session'))
+  assert.equal(existsSync(root), false)
+  if (process.platform === 'win32') return
+  const alias = join(dirname(root), 'alias')
+  symlinkSync(dirname(root), alias)
+  await rejected(join(alias, 'library', 'maps', 'session'))
+  assert.equal(existsSync(root), false)
+  await inspect(out, join(alias, 'library'))
+  assert.deepEqual(admit(commit).added, ['submission'])
+  assert.equal(statSync(join(out, 'review.json')).mode & 0o777, 0o600)
+})
+
+test('保密库、验收快照与对抗报告均不能写到已解压的求解器工作区', async (t) => {
+  const { root, input, out } = fixture(t)
+  put(input, course())
+  const workspace = input + '-dev'
+  mkdirSync(workspace)
+  for (const name of ['TASK.md', 'client.ts', 'test.ts']) writeFileSync(join(workspace, name), '')
+  const nested = join(workspace, 'new', 'report')
+  for (const args of [
+    ['--root', root, '--out', nested],
+    ['--root', nested, '--out', out],
+  ]) {
+    await assert.rejects(review([...args, '--input', input]), /求解器工作区/)
+    await assert.rejects(match(args), /求解器工作区/)
+  }
+  assert.equal(existsSync(out), false)
+  assert.equal(existsSync(join(workspace, 'new')), false)
+})
+
+test('发布和回滚同时失败时继续回滚剩余地图，保留现场，阻止不完整的保密批次', async (t) => {
+  const { root, input, out, args, commit } = fixture(t)
+  const bots = join(root, 'solvers')
+  mkdirSync(bots, { recursive: true })
+  writeFileSync(join(bots, 'empty.ts'), 'export const solve = () => []')
+  for (const [i, id] of ['a', 'b', 'c'].entries()) put(join(input, id), course(5 + i))
+  await review([...args, '--input', input, '--solvers', 'private'])
+  const base = realpathSync(root)
+  const stage = join(base, '.admit')
+  const dir = join(base, 'maps')
+  const rename = fs.renameSync
+  const mock = t.mock.method(fs, 'renameSync', (src: string, dest: string) => {
+    if (src === join(stage, 'c')) throw new Error('模拟发布失败')
+    if (src === join(dir, 'a')) throw new Error('模拟回滚失败')
+    rename(src, dest)
+  })
+  syncBuiltinESMExports()
+  try {
+    assert.throws(() => admit(commit), /模拟发布失败.*回滚：a.*manifest/)
+  } finally {
+    mock.mock.restore()
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(readdirSync(dir), ['a'])
+  assert.deepEqual(readdirSync(stage).sort(), ['b', 'c', 'manifest.json'])
+  const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8'))
+  assert.deepEqual(manifest.ids, ['a', 'b', 'c'])
+  assert.equal(manifest.from, out)
+  assert.throws(() => admit(commit), /上次入库中断/)
+  await assert.rejects(
+    match(['--maps', 'private', '--root', root, '--out', out + '2']),
+    /上次入库中断/,
+  )
+  rename(stage, join(base, 'backup'))
+  for (const id of ['b', 'c']) assert.deepEqual(admit([...commit, '--id', id]).added, [id])
+  assert.deepEqual(readdirSync(dir).sort(), ['a', 'b', 'c'])
 })

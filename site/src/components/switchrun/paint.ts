@@ -57,6 +57,12 @@ export function painter(canvas: HTMLCanvasElement, theme: number) {
   const c = canvas.getContext('2d')!
   c.imageSmoothingEnabled = false
   const sky = scenery(W, H, theme)
+  // Fill variable camera sizes without distorting the sun or the pixel landscape.
+  const scale = Math.max(canvas.width / W, canvas.height / H)
+  const skyWidth = canvas.width / scale
+  const skyHeight = canvas.height / scale
+  const skyLeft = (W - skyWidth) / 2
+  const skyTop = (H - skyHeight) / 3
   function box(x: number, y: number, w: number, h: number, color: string) {
     c.fillStyle = color
     c.fillRect(Math.round(x), Math.round(y), w, h)
@@ -191,7 +197,8 @@ export function painter(canvas: HTMLCanvasElement, theme: number) {
       for (let j = -9; j <= 9; j++) {
         const a = 10 - Math.abs(j)
         box(x + 12 - a, cy + j, a * 2, 1, ink)
-        if (a > 2) box(x + 14 - a, cy + j, a * 2 - 4, 1, j < -4 ? lights[k] : j > 4 ? darks[k] : col)
+        if (a > 2)
+          box(x + 14 - a, cy + j, a * 2 - 4, 1, j < -4 ? lights[k] : j > 4 ? darks[k] : col)
       }
       box(x + 8, cy - 1, 8, 2, '#fff')
       if (!on) box(x + 11, cy - 4, 2, 8, '#fff')
@@ -237,7 +244,7 @@ export function painter(canvas: HTMLCanvasElement, theme: number) {
     const W = world.width * TILE,
       H = world.height * TILE
     const { width, height } = canvas
-    c.drawImage(sky, 0, 0, width, height)
+    c.drawImage(sky, skyLeft, skyTop, skyWidth, skyHeight, 0, 0, width, height)
     c.save()
     const cx = Math.max(0, Math.min(W - width, px(s.x) + 9 - width / 2))
     const cy = Math.max(0, Math.min(H - height, px(s.y) + 12 - height / 2))

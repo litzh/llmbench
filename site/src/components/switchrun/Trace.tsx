@@ -7,10 +7,13 @@ import {
   type Level,
   type State,
 } from '../../../../packages/engine/switchrun/game'
-import { judge, mapId, type Report } from '../../../../packages/engine/switchrun/judge'
+import { eventsOf, judge, mapId, type Report } from '../../../../packages/engine/switchrun/judge'
 import Board from './Board'
+import { Position, playbackRates } from './PlaybackInfo'
 
 export function verifyTrace(map: Level, data: unknown) {
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    throw Error('请选择试跑轨迹 JSON 文件')
   const world = compile(map)
   const t = data as { mapId: string; moves: unknown[]; status: string; history: State[] }
   if (t.mapId !== mapId(world) || !Array.isArray(t.history) || !Array.isArray(t.moves))
@@ -36,31 +39,58 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
   const [follow, setFollow] = useState(false)
   const max = report?.frames ?? 0
   const state = report?.history[frame] ?? initial(world)
+  const switches = useMemo(
+    () => (report ? eventsOf(report.history).filter((e) => e.kind === 'switch') : []),
+    [report],
+  )
+  function toggle() {
+    if (frame === max) setFrame(0)
+    setPlaying(!playing)
+  }
   function seek(f: number) {
     setPlaying(false)
     setFrame(Math.max(0, Math.min(max, f)))
   }
   useEffect(() => {
     if (!playing) return
-    const start = performance.now()
-    const offset = frame
+    let previous = performance.now()
+    let cursor = frame
     let request = 0
     function tick(now: number) {
       // A frame can have a timestamp just before the click that started playback.
-      const next = Math.min(
-        max,
-        offset + Math.floor((Math.max(0, now - start) * rate * FPS) / 1000),
-      )
+      cursor += (Math.max(0, Math.min(150, now - previous)) * rate * FPS) / 1000
+      previous = now
+      const next = Math.min(max, Math.floor(cursor))
       setFrame(next)
       if (next < max) request = requestAnimationFrame(tick)
       else setPlaying(false)
     }
     request = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(request)
+    const pause = () => setPlaying(false)
+    document.addEventListener('visibilitychange', pause)
+    return () => {
+      document.removeEventListener('visibilitychange', pause)
+      cancelAnimationFrame(request)
+    }
   }, [playing, rate, max])
   return (
     <>
-      <div className="sr-board">
+      <div
+        className="sr-board"
+        tabIndex={max ? 0 : undefined}
+        role={max ? 'group' : undefined}
+        aria-label={max ? '轨迹回放' : undefined}
+        onKeyDown={(e) => {
+          if (!max || e.altKey || e.ctrlKey || e.metaKey) return
+          if (e.code === 'Space') {
+            e.preventDefault()
+            if (!e.repeat) toggle()
+          } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+            e.preventDefault()
+            seek(frame + (e.code === 'ArrowLeft' ? -1 : 1))
+          }
+        }}
+      >
         <Board world={world} state={state} theme={0} follow={follow} path={report?.history} />
       </div>
       {report && (
@@ -92,12 +122,7 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
                   >
                     <StepBack />
                   </button>
-                  <button
-                    onClick={() => {
-                      if (frame === max) setFrame(0)
-                      setPlaying(!playing)
-                    }}
-                  >
+                  <button onClick={toggle}>
                     {playing ? (
                       <>
                         <Pause />
@@ -122,7 +147,7 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
                     value={rate}
                     onChange={(e) => setRate(Number(e.target.value))}
                   >
-                    {[0.25, 0.5, 1, 2, 4].map((r) => (
+                    {playbackRates.map((r) => (
                       <option key={r} value={r}>
                         {r}×
                       </option>
@@ -137,11 +162,31 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
                     跟随
                   </label>
                 </div>
-                <span>
-                  第 {frame} 帧　·　位置 ({state.x}, {state.y})　·　按键 {state.input}　·　机关{' '}
-                  {state.mask}
-                </span>
+                <span>选中画布后，用空格播放或暂停，← → 逐帧查看</span>
               </div>
+              <div className="sr-trace-state">
+                <Position name={'第 ' + frame + ' 帧'} s={state} />
+                <div className="sr-trace-keys" aria-label="当前按键">
+                  {['←', '→', '跳跃', '加速'].map((label, i) => (
+                    <kbd key={label} className={state.input & (1 << i) ? 'active' : ''}>
+                      {label}
+                    </kbd>
+                  ))}
+                </div>
+              </div>
+              {!!switches.length && (
+                <div className="sr-trace-events" role="group" aria-label="机关切换">
+                  {switches.map(({ color, frame: f }) => (
+                    <button
+                      key={f + '-' + color}
+                      aria-pressed={frame === f}
+                      onClick={() => seek(f)}
+                    >
+                      {f} · {['红', '蓝', '黄'][color!]}切换
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>

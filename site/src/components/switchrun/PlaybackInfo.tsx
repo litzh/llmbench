@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/engine/switchrun/game'
 import { bind, judge, type FrameEvent } from '../../../../packages/engine/switchrun/judge'
 
+export const playbackRates = [0.25, 0.5, 1, 1.5, 2, 4]
 const storageKey = (id: string) => 'switchrun.best.' + id
 export function loadBest(world: World, id: string) {
   try {
@@ -39,7 +40,7 @@ const labels = {
   failed: '失败',
 }
 const unit = (n: number) => (n / UNIT).toFixed(2)
-function Position({ s, name }: { s: State; name: string }) {
+export function Position({ s, name }: { s: State; name: string }) {
   return (
     <div className="position">
       <strong>{name}</strong>

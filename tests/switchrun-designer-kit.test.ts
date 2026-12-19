@@ -43,6 +43,16 @@ function unpack(t: TestContext) {
 test('制图包在空目录生成示例、静态检查、验证通关证明并运行内置三基准', (t) => {
   const { root, run } = unpack(t)
   assert.deepEqual(readdirSync(join(root, 'submission')), [])
+  for (const file of ['TASK.md', 'SDK.md']) {
+    const guide = readFileSync(join(root, file), 'utf8')
+    assert.match(guide, /\]\(RULES\.md\)/)
+    assert.doesNotMatch(guide, /\.\.\//)
+  }
+  assert.match(readFileSync(join(root, 'RULES.md'), 'utf8'), /游戏规则/)
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(root, 'public-layouts.json'), 'utf8')).map(([id]: string[]) => id),
+    developmentDeck().map(({ id }) => id),
+  )
   const map = 'example/map.json'
   const result = JSON.parse(run(['check.ts', 'validate', map]))
   assert.equal(result.valid, true)

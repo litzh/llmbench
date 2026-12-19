@@ -14,6 +14,7 @@ import { parseResults, type Pool, type Results } from '../../../../packages/engi
 import { Badge } from '../ui'
 import Review from '../Review'
 import { duration, WorkDetails } from '../RunDetails'
+import { ScoreRule } from './Matrix'
 
 export type Submission = ExternalRun & { switchrun: NonNullable<ExternalRun['switchrun']> }
 type Detail = ReviewData & { results: Results }
@@ -23,10 +24,12 @@ const statuses = { ok: '通关', unsolved: '未解', invalid: '无效', timeout:
 function Breakdowns({
   results,
   info,
+  mapSet,
   showMap,
 }: {
   results: Results
   info: NonNullable<Benchmark['switchrun']>
+  mapSet: string
   showMap: (id: string) => void
 }) {
   const [filter, setFilter] = useState<Pool | 'all'>('all')
@@ -62,7 +65,11 @@ function Breakdowns({
           </thead>
           <tbody>
             {visible.map(({ id, pool, games: [g] }) => {
-              const map = pool === 'public' && info.examples.find((m) => m.id === id)
+              const map =
+                pool === 'public' &&
+                info.examples.find(
+                  (m) => m.id === id && m.mapId === info.mapSets[mapSet].public[id],
+                )
               return (
                 <tr key={id}>
                   <th scope="row">
@@ -79,6 +86,8 @@ function Breakdowns({
                         {map.name}
                         <ChevronRight />
                       </a>
+                    ) : pool === 'public' ? (
+                      <span title="当前版本已更新或下线此图">{id} · 历史图</span>
                     ) : (
                       <span className="sr-anon">
                         <LockKeyhole aria-hidden="true" />
@@ -131,6 +140,8 @@ export default function SubmissionView({
   const [error, setError] = useState(false)
   useEffect(() => {
     let active = true
+    setError(false)
+    setDetail(undefined)
     runData<Detail>(b, run.id)
       .then((data) => {
         if (active) setDetail({ ...data, results: parseResults(data.results) })
@@ -153,7 +164,7 @@ export default function SubmissionView({
           <div>
             <h2>
               {run.name}
-              <span className="pill teal">正式提交</span>
+              <span className="pill teal">正式提交 · 评测集 {stats.mapSet}</span>
             </h2>
             <p>
               {workSettings(run)}
@@ -218,11 +229,17 @@ export default function SubmissionView({
           )}
         </div>
       </div>
+      <ScoreRule />
       {error ? (
         <p role="alert">读取提交详情失败，请刷新重试。</p>
       ) : detail ? (
         <div className="sr-detail">
-          <Breakdowns results={detail.results} info={b.switchrun!} showMap={showMap} />
+          <Breakdowns
+            results={detail.results}
+            info={b.switchrun!}
+            mapSet={stats.mapSet}
+            showMap={showMap}
+          />
           <aside>
             <section className="panel">
               <WorkDetails run={run} title="开发用量" />

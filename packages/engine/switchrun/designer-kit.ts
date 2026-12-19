@@ -7,10 +7,12 @@ import { jsonFile } from './kit.ts'
 // copy a workspace, public submissions, reference solutions or the private pool.
 export function designerKitFiles(folder?: string): Record<string, string> {
   const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8')
+  const guide = (file: string) =>
+    read('designer/' + file).replaceAll('](../kit/RULES.md)', '](RULES.md)')
   const files: Record<string, string> = {
     'package.json': jsonFile({ private: true, type: 'module', engines: { node: '>=24' } }),
-    'TASK.md': read('designer/TASK.md'),
-    'SDK.md': read('designer/SDK.md'),
+    'TASK.md': guide('TASK.md'),
+    'SDK.md': guide('SDK.md'),
     'RULES.md': read('kit/RULES.md'),
     'public-layouts.json': jsonFile(
       developmentDeck(folder).map(({ id, map }) => [id, layoutKey(map)]),

@@ -16,6 +16,14 @@ export type Results = {
   maps: (Entry & { games: Game[] })[]
 }
 
+export function validPublicId(id: unknown): id is string {
+  return (
+    typeof id === 'string' &&
+    /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(id) &&
+    !/^(map|solver)-\d+$/i.test(id)
+  )
+}
+
 // Reserve the numbered names even in a public-only batch. The same names
 // identify private maps in the solver input, console and published matrix.
 export function aliases(kind: 'map' | 'solver', entries: Entry[]): Entry[] {
@@ -24,12 +32,7 @@ export function aliases(kind: 'map' | 'solver', entries: Entry[]): Entry[] {
   let serial = 0
   return entries.map(({ id, pool }) => {
     if (pool === 'private') id = kind + '-' + String(++serial).padStart(3, '0')
-    else if (
-      pool !== 'public' ||
-      typeof id !== 'string' ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(id) ||
-      /^(map|solver)-\d+$/i.test(id)
-    )
+    else if (pool !== 'public' || !validPublicId(id))
       throw new Error('公开编号无效或占用了保密编号')
     if (seen.has(id)) throw new Error('公开编号重复')
     seen.add(id)
@@ -62,10 +65,13 @@ export function parseResults(input: unknown): Results {
   const { maps, solvers } = result
   for (const kind of ['map', 'solver'] as const) {
     const entries = kind === 'map' ? maps : solvers
-    const expected = aliases(kind, entries)
-    for (const [i, entry] of entries.entries()) {
+    if (!Array.isArray(entries)) throw new Error('地图和求解器应为数组')
+    for (const entry of entries) {
       if (kind === 'map') fields(entry, 'id', 'pool', 'games')
       else fields(entry, 'id', 'pool')
+    }
+    const expected = aliases(kind, entries)
+    for (const [i, entry] of entries.entries()) {
       if (entry.id !== expected[i].id) throw new Error('保密编号必须连续且已脱敏')
     }
   }

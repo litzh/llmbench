@@ -10,17 +10,30 @@ type BoardProps = View & {
   end?: PointerEventHandler<HTMLCanvasElement>
 }
 
-export default function Board({ world, state, theme, draw, end, ...view }: BoardProps) {
+export default function Board({
+  world,
+  state,
+  theme,
+  draw,
+  end,
+  follow,
+  grid,
+  debug,
+  marks,
+  selection,
+  path,
+  second,
+}: BoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<ReturnType<typeof painter>>(undefined)
-  const width = (view.follow ? Math.min(18, world.width) : world.width) * TILE
-  const height = (view.follow ? Math.min(10, world.height) : world.height) * TILE
+  const width = (follow ? Math.min(18, world.width) : world.width) * TILE
+  const height = (follow ? Math.min(10, world.height) : world.height) * TILE
   useEffect(() => {
     paint.current = painter(canvas.current!, theme)
   }, [theme, width, height])
   useEffect(() => {
-    paint.current!(world, state, view)
-  })
+    paint.current!(world, state, { follow, grid, debug, marks, selection, path, second })
+  }, [theme, world, state, follow, grid, debug, marks, selection, path, second])
   return (
     <canvas
       width={width}
@@ -32,6 +45,7 @@ export default function Board({ world, state, theme, draw, end, ...view }: Board
       onPointerMove={draw}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
     />
   )
 }

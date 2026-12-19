@@ -97,11 +97,11 @@ answer: "3"
 
 每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。公开地图可以反复试跑。提交冻结后，组织者用保密图单独排名。
 
-`npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。把输出目录里的 `results.json` 导入对抗页即可查看。私有报告 `report.json` 留在组织者本机。
+`npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。在「正式提交」点击「导入对抗成绩」，选择输出目录里的 `results.json` 即可查看。私有报告 `report.json` 留在组织者本机。
 
 制图者可以使用[独立制图包](packages/engine/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](packages/engine/switchrun/README.md#开发和验收保密地图)。
 
-正式提交参照 [DeepSeek 首次提交](content/benchmarks/switchrun/runs/deepseek-v4.1-flash-1214-high-dsh/)，在模型页和对抗成绩页分别展示保密图、公开图通关数。内置求解器在「公开基准」单列。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
+正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。参照 [DeepSeek 首次提交](content/benchmarks/switchrun/runs/deepseek-v4.1-flash-1214-high-dsh/) 在 `run.yaml` 声明 [评测集版本](content/benchmarks/switchrun/map-sets.json)。在「正式提交」查看两组成绩，在「求解器对比」查看公开基准。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
 
 ### Poker Rogue 自动玩家挑战
 
