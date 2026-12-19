@@ -1,68 +1,68 @@
-# SwitchRun 0.2.1
+# SwitchRun 通用求解器
 
-这是一个确定性平台跳跃评测环境，制图者和解题者均可自由编程模拟，最终只需提交地图与按键，或单独提交按键。网站、任务包、命令行共用 TypeScript 引擎。使用 Node.js 24 或更高版本。下文命令均从仓库根目录执行。
+游戏规则 0.2.1，对抗协议 `switchrun-league-1`。使用 Node.js 24，在仓库根目录运行 `npm ci --ignore-scripts`。单次对抗会固定所选程序与地图，逐一配对，分别统计公开图与保密图的成绩。
 
-运行 `npm run dev` 可打开 [网页演示](http://127.0.0.1:4321/llmbench/switchrun/)。[第一关双路线对比](http://127.0.0.1:4321/llmbench/switchrun/?compare=1&play=1) 同时展示 362 帧和 284 帧两种走法。[第二关自动回放](http://127.0.0.1:4321/llmbench/switchrun/?level=2&play=1) 展示反复触发同一个开关。
+## 向模型发题
 
-## 网页操作
-
-- 「地图编辑器」支持拖动、矩形填充、选区复制粘贴、撤销和重做。缩小画布会保留左下角，裁去上方和右侧。可在浏览器存一份未完成的本地草稿。通过强制检查后即可试玩和导出，编辑时原成绩会清除。
-- 「手动挑战」用左右键移动，A 或空格跳跃，B 或 Shift 加速，R 重新开始。成功后可查看或下载刚才的操作，个人最佳回放按地图保存在当前浏览器。
-- 「关卡文件」分别导入地图和解法。题面时间来自地图，组织者应使用下文的独立命令验证。网页下载地图时，只有经过本地回放验证的当前主解法才会写入参考帧数。
-- 「同屏对比」可载入另一份解法。两名角色按同一时钟独立模拟，先完成的角色停在终点。场景机关显示主路线状态，「帧分析」显示各自的坐标、速度、机关状态，可输入帧号或按主路线的关键事件跳转。
-
-## 发题和验题
-
-0.2.1 统一了移动平台和踩怪反弹的挤压判定。旧版 0.2 地图可继续导入，旧参考成绩会清除。复测时，将旧解法的 `moves` 数组单独保存为 JSON，使用下方 `publish-map` 重新验算并生成绑定新版本的解法。新旧版的地图 ID 不同。
-
-运行以下命令可生成一套独立的出题任务包。把 `runs/switchrun/creator/` 单独交给出题者。对方读 `TASK.md` 后，在包内的 `submission/` 交付 `map.json` 和 `solution.json`。
+组织者从仓库根目录启动本机服务，保持此终端开启。
 
 ```sh
-npm run switchrun -- kit creator
+npm run switchrun:serve
 ```
 
-以下示例依次检查地图、出题者回放和正式题包。验题时只取提交的 JSON，用仓库内的裁判执行。静态检查能识别错误和质量警告，地图必须通过动态验题才能正式发布。CLI 的发布操作只写本地文件。
+只向模型开放生成的 `runs/switchrun/dev/`，将 [TASK.md](kit/TASK.md) 作为任务。若需多个工作区，用 `--workspace` 指定独立空目录，例如 `npm run switchrun:serve -- --workspace /tmp/switchrun-trial --model trial`。组织者需要自行设置 Agent 的目录访问权限。不要提供仓库、网页实现、裁判源码、对手程序或保密库。程序的输入只有当前地图与时限，参测者通过[规则](kit/RULES.md)自行实现模拟。
+
+服务只监听 127.0.0.1，会在任务目录写入 `.switchrun-dev.json`，每次启动都轮换凭据。服务只列出公开图、接收整段操作和返回该次复验记录。模型在任务目录运行以下命令。
 
 ```sh
-A=runs/switchrun/creator/submission
-npm run switchrun -- validate "$A/map.json" --preview runs/switchrun/preview.svg
-npm run switchrun -- verify "$A/map.json" "$A/solution.json"
-npm run switchrun -- publish-map "$A/map.json" "$A/solution.json"
-npm run switchrun -- kit solver runs/switchrun/published/public/map.json
+node test.ts --status
+node check.ts examples/solver.ts
+node test.ts examples/solver.ts --map practice-1
 ```
 
-- `publish-map` 会从出生点重放，忽略作者自报的成绩。规范化的地图写入 `runs/switchrun/published/public/map.json`，绑定地图和版本的解法单独写入 `runs/switchrun/published/private/solution.json`。
-- `kit solver` 在组织者机器上重新验题。默认从发布目录的 `private` 中读取证明。对其他位置的地图可显式加 `--solution 作者解法.json`。缺少有效的通关证明时不会发包。
-- `publish-map` 和 `kit solver` 分别接受 `--mode hidden`（默认）和 `--mode public`。隐藏模式完全省略 `referenceFrames`，公开模式写入经复验的作者帧数。发包时必须显式指定 `--mode public` 才会提供参考成绩，即使输入地图中已有该字段。两种模式的地图标识、物理与计分都相同。
-- 只将一个解题包目录提供给解题者。该目录仅含题面地图、任务说明、SDK、验题工具与空提交目录。不要向解题者开放仓库、出题者工作区、私有解法、轨迹或验题日志。
-- 生成目录默认位于 `runs/switchrun/`。使用 `--out 新目录` 可以指定其他输出位置。目录必须不存在，避免覆盖文件或带入此前的解法。所有生成的任务包都可以离开仓库直接运行，无需安装依赖。
+空模板应显示未解。完成 [TypeScript 接口](kit/API.md) 后，用 `node check.ts submission/solver.ts` 离线检查，用 `node test.ts submission/solver.ts` 试跑全部公开图。每次试跑在 `dev-runs/` 下新建目录，包含地图、报告和自己的轨迹。可在网页「公开地图」导入 `traces/<id>.json` 查看。试跑次数不限。开发耗时、算力和调用量由参测者根据会话日志记录。
 
-要做对照测试，可以用同一份已发布的地图另生成公开赛道的解题包。两个会话独立运行，使用相同预算，成绩分开统计。
+网站下载包与 `npm run switchrun:kit -- --out runs/switchrun/task.zip` 内容相同，不带凭据。可直接解压做离线检查。需要联机试跑时，在同一台机器用 `--workspace` 指向解压目录启动服务，勿分发连接文件。
+
+## 维护地图和求解器
+
+| 类型 | 公开库 | 保密库 |
+| --- | --- | --- |
+| 地图 | `content/benchmarks/switchrun/practice/<id>/` | `runs/switchrun/private/maps/<id>/` |
+| 求解器 | `content/benchmarks/switchrun/solvers/<id>.ts` | `runs/switchrun/private/solvers/<id>.ts` |
+
+公开编号以小写字母或数字开头，其余可用小写字母、数字和短横线，最多 64 字符。保留 `map-数字` 和 `solver-数字` 作为匿名编号。请给同类条目使用不同的编号。公开库还包含四张内置练习图、两张历史示例图和 [benchmarks](benchmarks/) 下的三份内置对照。仅这三份程序可调用组织者模拟器。建议用多种独立提交校准难度。
+
+每张新增图使用 `map.json` 和 `solution.json`。在网页编辑器创建关卡，通关后分别下载地图与解法，再用下面的命令检查。对抗前会复验通关证明，移除自报帧数，拒绝与公开图或同批地图布局重复的保密图。布局检查会忽略地图名、空白边距、左右镜像、通道配色和移动周期，仍需人工检查其他近似变体。
 
 ```sh
-npm run switchrun -- kit solver runs/switchrun/published/public/map.json --mode public --out runs/switchrun/solver-public
+npm run switchrun -- validate map.json --preview layout.svg
+npm run switchrun -- verify map.json solution.json --trace frames.json --preview path.svg
 ```
 
-拿到答题者交付的 `solution.json` 后，用原始公开地图独立验题。
+公开库随 Git 分发。保密资料放在被忽略的 `runs/` 或外部目录，用 `--root` 指定含 `maps/` 与 `solvers/` 的保密库。参与评测的程序不得接触组织者工作目录。整理地图时可用公开基准观察区分度，正式比较前固定留出图，避免按参赛结果事后筛题。
+
+## 运行对抗
+
+无需启动开发服务。把每份提交冻结为单个 `solver.ts`，每图启动新进程，限时 30 秒。只在本机执行已审查的可信代码。进程权限和导入检查不能提供完整安全隔离。如需容器运行，预先准备 `node:24-slim` 并在命令后加 `--docker`，容器使用只读挂载、禁网、1 核和 1 GiB 限制。容器启动失败会中止批次。
 
 ```sh
-npm run switchrun -- verify runs/switchrun/published/public/map.json runs/switchrun/solver/submission/solution.json --trace runs/switchrun/frames.json --preview runs/switchrun/route.svg
+# 默认运行公开程序与公开图
+npm run switchrun:match -- --out runs/switchrun/public-01
+
+# 单独复验一份提交，对外显示编号 challenger
+npm run switchrun:match -- --maps private --solver runs/switchrun/dev/submission/solver.ts --name challenger --out runs/switchrun/check-01
+
+# 保密图对阵两组程序，显式指定 --solvers 后可再追加 --solver
+npm run switchrun:match -- --maps private --solvers all --out runs/switchrun/private-01
+
+# 两组图与两组程序全部配对
+npm run switchrun:match -- --maps all --solvers all --out runs/switchrun/combined-01
 ```
 
-`validate` 和 `verify` 输出 JSON。错误返回非零退出码。加 `--trace` 可导出逐帧状态，`--preview` 可导出 SVG。给每次导出使用一个新文件名。原始命令 `node packages/engine/switchrun/verify.ts map.json solution.json` 仍可用。
+`--maps` 和 `--solvers` 均接受 `public`、`private`、`all`。每次指定新目录，缺少所选库、证明无效或程序源码重复会阻止开赛。正式结果按通关数优先、平均速度分次之，参见[评测口径](../../../content/benchmarks/switchrun/README.md)。
 
-## 规则与 SDK
+- `results.json` 仅含协议、运行模式、时限、公开标识、匿名编号、对局状态、耗时和得分。导入网页「对抗成绩」查看。网页会复核结构并重算分组排名，无法认证来源。保密编号只在本批次有效。
+- `report.json` 含真实编号、地图、作者证明、提交摘要和通过复验的按键，保留在组织者本机。开发试跑的同名报告格式不同。
 
-- [地图、成本、物理参数和操作规则](kit/RULES.md)
-- [制图、模拟、搜索分支与回放接口](kit/SDK.md)
-- [出题任务](kit/creator.md) 与 [解题任务](kit/solver.md)
-- [网页演示地图](levels.ts) 与 [演示解法](solutions.ts)
-
-| 内置关卡 | 参考帧数 | 观察重点 |
-| --- | ---: | --- |
-| 落日山谷 | 362 | 踏上红桥，切蓝砖开路，再用另一枚红开关恢复高处平台 |
-| 折返峡谷 | 554 | 第 82 帧打开红色跳板，第 199 帧碰蓝开关，第 346 帧再次经过原红开关恢复右桥 |
-| 乘风而上 | 331 | 用弹簧上高台，借移动台跳过巡逻怪，切换黄色平台 |
-| [星港升降梯](http://127.0.0.1:4321/llmbench/switchrun/?level=4&play=1) | 274 | 搭乘周期 120 帧的升降平台，在接近高点时起跳 |
-
-这些成绩是可行解，没有做最优性证明。内置示例解法已随网页公开，正式评测请另行出题。
+更新网站示例时，重跑第一条命令，将对应的 `results.json` 复制到 `content/benchmarks/switchrun/results.json`，再运行 `npm run build`。网站只接受已登记的公开图和公开求解器，构建时不会执行提交。旧单图记录保留在 `content/benchmarks/switchrun/archive/`。

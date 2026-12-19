@@ -30,6 +30,8 @@ dist/
 /tools/poker-rogue/engine/saves/
 .poker-dev.json
 .poker-dev.json.*
+.switchrun-dev.json
+.switchrun-dev.json.*
 dev-runs/
 /models.local.yaml
 *.local.json

@@ -32,7 +32,6 @@ interface RunBase {
 export type ExternalRun = RunBase & {
   protocol: 'external'
   poker?: PokerSummary & { labels?: Record<string, string> }
-  switchrun?: ReturnType<SwitchRunData['scoreSubmission']> & { hasReview: boolean }
   usage?: RecordedUsage
   execution?: Execution
 }
@@ -128,13 +127,6 @@ export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/
 export const pct = (value: number, total = 1) =>
   total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
 export function runResult(r: Run, short = false) {
-  if (r.protocol === 'external' && r.switchrun)
-    return (
-      (r.execution?.reference_frames_visible ? '公开赛道' : '隐藏赛道') +
-      ' · ' +
-      r.switchrun.frames +
-      ' 帧'
-    )
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'

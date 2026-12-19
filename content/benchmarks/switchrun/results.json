@@ -1,0 +1,231 @@
+{
+  "protocol": "switchrun-league-1",
+  "sandbox": "local",
+  "timeoutMs": 30000,
+  "solvers": [
+    {
+      "id": "sprint",
+      "pool": "public"
+    },
+    {
+      "id": "beam",
+      "pool": "public"
+    },
+    {
+      "id": "explore",
+      "pool": "public"
+    }
+  ],
+  "maps": [
+    {
+      "id": "practice-1",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 54,
+          "points": 120
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 71,
+          "points": 120
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 82,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "practice-2",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 48,
+          "points": 0
+        },
+        {
+          "status": "unsolved",
+          "elapsedMs": 64,
+          "points": 0
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 126,
+          "points": 119.91341991341992
+        }
+      ]
+    },
+    {
+      "id": "practice-3",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 78,
+          "points": 119.92753623188406
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 84,
+          "points": 114.93055555555556
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 110,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "practice-4",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 55,
+          "points": 120
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 70,
+          "points": 120
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 85,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 74,
+          "points": 100
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 82,
+          "points": 100
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 100,
+          "points": 100
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 46,
+          "points": 0
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 114,
+          "points": 103.96039603960396
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 149,
+          "points": 106.67634252539914
+        }
+      ]
+    },
+    {
+      "id": "sprint",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 48,
+          "points": 100
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 71,
+          "points": 100
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 81,
+          "points": 100
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 108,
+          "points": 0
+        },
+        {
+          "status": "unsolved",
+          "elapsedMs": 294,
+          "points": 0
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 166,
+          "points": 93.29710144927536
+        }
+      ]
+    },
+    {
+      "id": "dusk-corridor",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 72,
+          "points": 0
+        },
+        {
+          "status": "unsolved",
+          "elapsedMs": 265,
+          "points": 0
+        },
+        {
+          "status": "unsolved",
+          "elapsedMs": 543,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "switchback-clocktower",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 160,
+          "points": 0
+        },
+        {
+          "status": "unsolved",
+          "elapsedMs": 325,
+          "points": 0
+        },
+        {
+          "status": "ok",
+          "elapsedMs": 492,
+          "points": 44.735856125889846
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+import { execFile } from 'node:child_process'
+import {
+  chmodSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { execute, nodeArgs, outputLimit, startupMs } from './kit/execute.ts'
+import type { Level } from './game.ts'
+import type { Replay } from './judge.ts'
+import { certify, solverMap } from './publish.ts'
+
+export type SolverOptions = {
+  sandbox: 'docker' | 'local'
+  timeoutMs: number
+  baselineGame?: string
+}
+export type SolverResult = {
+  status: 'ok' | 'unsolved' | 'timeout' | 'error' | 'invalid'
+  elapsedMs: number
+  proof?: Replay
+  error?: string
+}
+
+const worker = readFileSync(new URL('runner-worker.mjs', import.meta.url), 'utf8')
+
+// Keep the outer temporary directory private. Inside the read-only mount the
+// non-root container user needs read access even with a restrictive host umask.
+function stage(root: string, source: string, baselineGame?: string) {
+  const cwd = join(root, 'work')
+  const dirs = [cwd, join(cwd, 'submission')]
+  const files = [
+    ['package.json', '{"type":"module"}'],
+    ['submission/solver.ts', source],
+    ['runner-worker.mjs', worker],
+  ]
+  if (baselineGame) {
+    dirs.push(join(cwd, 'sdk'))
+    files.push(['sdk/game.ts', baselineGame])
+  }
+  for (const path of dirs) {
+    mkdirSync(path)
+    chmodSync(path, 0o755)
+  }
+  for (const [name, data] of files) {
+    const path = join(cwd, name)
+    writeFileSync(path, data)
+    chmodSync(path, 0o644)
+  }
+  return cwd
+}
+
+const exec = promisify(execFile)
+async function docker(args: string[]) {
+  const { stdout } = await exec('docker', args, {
+    timeout: startupMs,
+    killSignal: 'SIGKILL',
+    maxBuffer: outputLimit,
+  })
+  return stdout.trim()
+}
+
+async function judge(
+  cwd: string,
+  map: Level,
+  timeoutMs: number,
+  entryArgs: string[],
+  container?: string,
+): Promise<SolverResult> {
+  const result = await execute(cwd, map, timeoutMs, container, entryArgs)
+  if (result.status !== 'ok') return result
+  const { elapsedMs, moves } = result
+  try {
+    return { status: 'ok', elapsedMs, proof: certify(map, moves).proof }
+  } catch (e) {
+    return { status: 'invalid', elapsedMs, error: (e as Error).message }
+  }
+}
+
+// 'local' is only for trusted development code. Never fall back to it on a
+// Docker error. Infrastructure errors reject so a batch cannot score an outage.
+export async function runSolver(
+  source: string,
+  level: Level,
+  { sandbox, timeoutMs, baselineGame }: SolverOptions,
+): Promise<SolverResult> {
+  if (sandbox !== 'local' && sandbox !== 'docker') throw new Error('需要明确选择 docker 或 local')
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)
+    throw new Error('求解时限必须为有效的正整数毫秒数')
+  const map = solverMap(level)
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'switchrun-'))
+  try {
+    const cwd = stage(root, source, baselineGame)
+    const entryArgs = baselineGame ? ['../sdk/game.ts'] : []
+    if (sandbox === 'local') return await judge(cwd, map, timeoutMs, entryArgs)
+    const id = await docker([
+      'create',
+      '--interactive',
+      '--pull=never',
+      '--network=none',
+      '--read-only',
+      '--cpus=1',
+      '--memory=1g',
+      '--memory-swap=1g',
+      '--pids-limit=64',
+      '--cap-drop=ALL',
+      '--security-opt=no-new-privileges',
+      '--user=65534:65534',
+      '--log-driver=none',
+      '--ipc=none',
+      '--workdir=/work',
+      '--mount=type=bind,src=' + cwd + ',dst=/work,readonly',
+      '--entrypoint=/usr/bin/env',
+      'node:24-slim',
+      '-i',
+      '/usr/local/bin/node',
+      ...nodeArgs,
+      ...entryArgs,
+    ])
+    if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Docker 未返回有效的容器 ID')
+    try {
+      return await judge(cwd, map, timeoutMs, entryArgs, id)
+    } finally {
+      // Killing an attached Docker CLI alone does not kill the container.
+      await docker(['rm', '--force', id])
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}

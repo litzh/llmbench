@@ -55,7 +55,7 @@ function Home({ list }: { list: Benchmark[] }) {
         b.topic,
         b.id,
         b.switchrun
-          ? '跳跃 地图 TypeScript 编程 竞速 ' + b.switchrun.examples.map((e) => e.name).join(' ')
+          ? '跳跃 地图 TypeScript 编程 接口 对抗 通用求解器 ' + b.switchrun.examples.map((e) => e.name).join(' ')
           : b.poker
             ? '扑克 回放 策略 json'
             : b.execution === 'external'
@@ -140,7 +140,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <FileText />
                     {b.switchrun
-                      ? b.count + ' 张示例地图'
+                      ? b.count + ' 张公开地图'
                       : b.poker
                         ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
                         : b.count + ' 道题'}
@@ -148,7 +148,7 @@ function Home({ list }: { list: Benchmark[] }) {
                   <span>
                     <Layers />
                     {b.switchrun
-                      ? b.runs.length ? b.runs.length + ' 份提交' : 'TypeScript SDK'
+                      ? b.switchrun.solvers.length + ' 个公开求解器'
                       : b.poker && !models
                         ? b.poker.baselines.length + ' 种基线'
                         : models +

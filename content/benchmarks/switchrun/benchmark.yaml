@@ -1,6 +1,6 @@
 id: switchrun
-title: SwitchRun · 跳跃解谜
-description: A 设计关卡，B 独立编程求解。选择是否向 B 公开 A 的通关帧数，比较解题耗时与成绩。
+title: SwitchRun · 通用求解器
+description: 用 TypeScript 编写一个通用求解器。根据地图和规则自行模拟，挑战从未见过的跳跃关卡。
 topic: agent
 execution: external
 scoring: switchrun

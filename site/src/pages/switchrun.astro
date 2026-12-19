@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { loadCatalog } from '../lib/catalog'
 import { benchUrl } from '../lib/data'
 const examples = loadCatalog().benchmarks.find(b=>b.id==='switchrun')?.switchrun?.examples ?? []
-const challenges = examples.map(({id})=>({
-  id, map: JSON.parse(readFileSync('public/data/switchrun/examples/'+id+'/map.json','utf8'))
+const challenges = examples.filter(({id})=>!/^practice-[1-4]$/.test(id)).map(({id})=>({
+  id, map: JSON.parse(readFileSync('public/data/switchrun/maps/'+id+'.json','utf8'))
 }))
 ---
 <!doctype html>

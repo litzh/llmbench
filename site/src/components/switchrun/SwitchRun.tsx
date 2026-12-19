@@ -54,7 +54,6 @@ import { bind, judge, mapId, eventsOf } from '../../../../packages/engine/switch
 import { PlaybackInfo, saveBest, loadBest } from './PlaybackInfo'
 import { solutions, sprint } from '../../../../packages/engine/switchrun/solutions'
 import { colors } from './paint'
-import { base, load as loadJson } from '../../lib/data'
 import Board from './Board'
 import Editor from './Editor'
 
@@ -287,16 +286,22 @@ export default function SwitchRun({
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<'help' | 'files' | null>(null)
   const course = options[index]
-  const activeChallenge = challenges[index - examples.length]
-  const [showReference, setShowReference] = useState(false)
+  const activeId = index < examples.length
+    ? 'practice-' + (index + 1)
+    : challenges[index - examples.length]?.id
   const [version, setVersion] = useState(0)
   const [auto, setAuto] = useState(false)
   const [duel, setDuel] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    setShowReference(params.get('mode') === 'public')
-    const i = Number(params.get('level')) - 1
-    const challenge = challenges.findIndex((c) => c.id === params.get('example'))
+    const id = params.get('example')
+    const practice = examples.findIndex((_, i) => 'practice-' + (i + 1) === id)
+    const i = practice >= 0 ? practice : Number(params.get('level')) - 1
+    const challenge = challenges.findIndex((c) => c.id === id)
+    // Keep standalone tutorial replays out of the benchmark's play and authoring links.
+    if (challenge >= 0 || practice >= 0 || params.get('editor') === '1') {
+      setOptions((old) => old.map(({ world }) => ({ world })))
+    }
     if (challenge >= 0) setIndex(examples.length + challenge)
     else if (options[i]) setIndex(i)
     if (params.get('editor') === '1') setEditing(true)
@@ -304,17 +309,6 @@ export default function SwitchRun({
     if (params.get('compare') === '1') setDuel(true)
     if (challenge >= 0 || options[i] || params.has('play') || params.has('compare')) setVersion(1)
   }, [])
-  useEffect(() => {
-    if (!showReference || !activeChallenge || course.reference != null) return
-    let active = true
-    loadJson<Level>(base + 'data/switchrun/examples/' + activeChallenge.id + '/map-public.json')
-      .then((map) => {
-        if (active && mapId(compile(map)) === mapId(course.world))
-          setOptions((old) => old.map((item, i) => i === index ? { ...item, reference: map.referenceFrames } : item))
-      })
-      .catch(() => { /* The challenge remains playable without a reference. */ })
-    return () => { active = false }
-  }, [activeChallenge, showReference, index, course])
   function remember(data: Course) {
     setOptions((old) => old.map((item, i) => (index === i ? data : item)))
   }
@@ -340,7 +334,7 @@ export default function SwitchRun({
       <header>
         <div className="wrap between">
           {back ? (
-            <a href={back + (activeChallenge ? '?example=' + activeChallenge.id + (showReference ? '&mode=public' : '') : '')}
+            <a href={back + (activeId ? '?example=' + activeId : '') + '#maps'}
               aria-label="返回 SwitchRun 评测" className="bench-back">
               <Brand />
             </a>

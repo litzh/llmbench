@@ -19,7 +19,6 @@ import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun } from './switchrun.ts'
-import { readInput } from '../engine/switchrun/check.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { generate } from '../generator/index.ts'
 import {
@@ -266,6 +265,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   write(join(out, 'scoring.json'), bank.keys)
   const poker = spec.scoring === 'poker-rogue' ? compilePoker(folder, out) : undefined
   const runs = []
+  if (trial) ensure(!children(join(folder, 'runs')).length, 'SwitchRun 仅收录整批对抗结果 results.json')
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
     const { additional_prompts, ...info } = parseRun(
@@ -282,23 +282,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const review = existsText(join(path, 'review.md'))
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (trial) {
-      ensure(
-        typeof info.execution?.reference_frames_visible === 'boolean',
-        key + ' 需要标明解题时是否公开参考成绩',
-      )
-      const file = join(path, 'solution.json')
-      const stats = trial.scoreSubmission(readInput(file))
-      mkdirSync(dirname(dest), { recursive: true })
-      copyFileSync(file, dest)
-      if (review) write(join(out, 'runs', key, 'review.json'), { review, reviewTree })
-      runs.push({
-        ...meta,
-        suite: 'all',
-        protocol: 'external',
-        switchrun: { ...stats, hasReview: !!review },
-      })
-    } else if (poker) {
+    if (poker) {
       const stats = compilePokerResults(path, out, key)
       const strategy = existsText(join(path, 'strategy.md'))
       write(dest, {

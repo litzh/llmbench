@@ -57,7 +57,7 @@ export function NewExperiment({
                 <b>{item.title}</b>
                 <small className="sub">
                   {item.switchrun
-                    ? '下载任务包并验证通关解法'
+                    ? '开发通用求解器，导入整批对抗成绩'
                     : item.poker
                       ? '导入策略成绩 JSON'
                       : item.execution === 'external'

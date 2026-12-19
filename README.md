@@ -13,7 +13,7 @@ npm run dev
 
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
-[SwitchRun 跳跃解谜](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/) 收录了《暮色回廊》的双路线对局、[《折返钟塔》的作者回放](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/?example=switchback-clocktower)和[模型提交成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#results)。进入[如何测试](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)下载独立任务包、验题或导入按键。也可打开[地图编辑器](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+[SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[下载任务包和本机试跑](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
 ## 用自己的模型测试
 
@@ -93,15 +93,13 @@ answer: "3"
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
 
-### SwitchRun 跳跃解谜
+### SwitchRun 通用求解器
 
-让 A 设计地图并提交自己的解法。验证通过后，只将生成的解题包交给独立会话中的 B。两方可以使用 TypeScript 编程和搜索，成绩按实际通关帧数比较。运行 `npm run switchrun -- kit creator` 生成出题包。详见[发题和验题流程](packages/engine/switchrun/README.md)、[地图规则](packages/engine/switchrun/kit/RULES.md)和 [TypeScript SDK](packages/engine/switchrun/kit/SDK.md)。
+每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。公开地图可以反复试跑。提交冻结后，组织者用保密图单独排名。
 
-只在允许公开解法后收录示例。在 `content/benchmarks/switchrun/examples/<id>/` 放置 `map.json`、`author.json` 和 `review.md`。单人示例参照[折返钟塔](content/benchmarks/switchrun/examples/switchback-clocktower/) 用 `creator.yaml` 记录作者和制图用量。双路线示例参照[暮色回廊](content/benchmarks/switchrun/examples/dusk-corridor/) 增加 `solver.json`，可以另附 `solver.ts.txt` 展示解题源码。构建时会复验解法、重算参考时间，独立生成不含答案的解题包。示例不计入模型榜单。
+`npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。把输出目录里的 `results.json` 导入对抗页即可查看。私有报告 `report.json` 留在组织者本机。
 
-收录模型提交时，参照 [Gemini Helium](content/benchmarks/switchrun/runs/gemini-helium-high-antigravity-cli/) 将运行配置和解题用量写入 `runs/<id>/run.yaml`，把带有版本和地图标识的原始解法保存为同目录的 `solution.json`。构建时按 `mapId` 找到地图并复验通关帧数。「提交成绩」按地图分别展示，游戏时间按每秒 60 帧计算，`elapsed_seconds` 只记录模型解题耗时。
-
-收录时按 [Kimi-K3.1-Pro 的记录](content/benchmarks/switchrun/runs/kimi-k3.1-pro-high-pi/) 填写 `execution.reference_frames_visible`。`false` 表示默认的隐藏赛道，`true` 表示公开赛道。两条赛道分开排名。网页和命令行生成的解题包默认隐藏参考帧数，公开成绩需选择「公开参考成绩」或传入 `--mode public`。双方回放压缩包中的 `test.json` 记录测试条件，以及按日志选填的 `usage.first_pass_seconds` 和 `usage.elapsed_seconds`。同目录下的 `review.md` 可用于说明搜索过程，独立复验中的改进不计入模型成绩。
+详见[维护地图、求解器和运行对抗](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
 
 ### Poker Rogue 自动玩家挑战
 

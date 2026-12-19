@@ -1,7 +1,8 @@
+import { unzipSync } from 'fflate'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -80,137 +81,36 @@ function invoke(cwd: string, args: string[], status = 0) {
 }
 const cli = fileURLToPath(new URL('../packages/engine/switchrun/cli.ts', import.meta.url))
 
-test('出题和解题目录脱离仓库可用。成绩从输入重算，公开文件与私有证明隔离', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'switchrun-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const creator = join(dir, 'creator')
-  const solver = join(dir, 'solver')
-  const run = (...args: string[]) => JSON.parse(invoke(dir, [cli, ...args]))
-  run('kit', 'creator', '--out', creator)
-  invoke(creator, ['examples/create.ts'])
-  assert.equal(
-    JSON.parse(invoke(creator, ['sdk/check.ts', 'validate', 'examples/map.json'])).cost,
-    0,
-  )
-  assert.equal(
-    JSON.parse(
-      invoke(creator, ['sdk/check.ts', 'verify', 'examples/map.json', 'examples/solution.json']),
-    ).frames,
-    114,
-  )
-  const write = (file: string, data: unknown) =>
-    writeFileSync(join(dir, file), JSON.stringify(data))
-  write('map.json', { ...levels[1], referenceFrames: 1 })
-  write('proof.json', solutions[1])
-  const published = run('publish-map', 'map.json', 'proof.json', '--out', 'published')
-  assert.equal(published.mode, 'hidden')
-  assert.ok(!('referenceFrames' in published))
-  const publicMap = JSON.parse(readFileSync(published.publicMap, 'utf8'))
-  assert.deepEqual(publicMap, { version: VERSION, ...levels[1] })
-  const known = run('publish-map', 'map.json', 'proof.json', '--mode', 'public', '--out', 'known')
-  assert.equal(known.referenceFrames, 554)
-  assert.equal(known.mapId, published.mapId)
-  assert.deepEqual(JSON.parse(readFileSync(known.publicMap, 'utf8')), {
-    ...publicMap,
-    referenceFrames: 554,
-  })
-  const proof = JSON.parse(readFileSync(published.privateSolution, 'utf8'))
-  assert.equal(proof.mapId, published.mapId)
-  assert.deepEqual(proof.moves, solutions[1])
-  const hidden = run('kit', 'solver', known.publicMap, '--out', solver)
-  assert.equal(hidden.mode, 'hidden')
-  assert.ok(!('referenceFrames' in hidden))
-  assert.deepEqual(readdirSync(solver).sort(), [
-    'RULES.md',
-    'SDK.md',
-    'TASK.md',
-    'map.json',
-    'package.json',
-    'sdk',
-    'submission',
-  ])
-  assert.deepEqual(readdirSync(join(solver, 'submission')), [])
-  assert.deepEqual(readdirSync(join(solver, 'sdk')).sort(), [
-    'check.ts',
-    'game.ts',
-    'judge.ts',
-    'sdk.ts',
-  ])
-  assert.deepEqual(JSON.parse(readFileSync(join(solver, 'map.json'), 'utf8')), publicMap)
-  assert.match(readFileSync(join(solver, 'TASK.md'), 'utf8'), /隐藏参考成绩/)
-  const visible = run('kit', 'solver', published.publicMap, '--mode', 'public', '--out', 'visible')
-  assert.equal(visible.referenceFrames, 554)
-  assert.match(readFileSync(join(visible.dir, 'TASK.md'), 'utf8'), /公开参考成绩/)
-  assert.deepEqual(JSON.parse(readFileSync(join(visible.dir, 'map.json'), 'utf8')), {
-    ...publicMap,
-    referenceFrames: 554,
-  })
-  assert.equal(
-    JSON.parse(
-      invoke(
-        dir,
-        [cli, 'kit', 'solver', published.publicMap, '--mode', 'invalid', '--out', 'invalid'],
-        1,
-      ),
-    ).valid,
-    false,
-  )
-  assert.equal(existsSync(join(dir, 'invalid')), false)
-  const report = JSON.parse(
-    invoke(solver, [
-      'sdk/check.ts',
-      'verify',
-      'map.json',
-      published.privateSolution,
-      '--trace',
-      'trace.json',
-      '--preview',
-      'preview.svg',
-    ]),
-  )
-  assert.equal(report.valid, true)
-  assert.equal(JSON.parse(readFileSync(join(solver, 'trace.json'), 'utf8')).length, 555)
-  assert.match(readFileSync(join(solver, 'preview.svg'), 'utf8'), /<polyline/)
-  assert.match(
-    invoke(dir, [cli, 'kit', 'solver', published.publicMap, '--out', solver], 1),
-    /EEXIST/,
-  )
-  assert.equal(
-    run(
-      'kit',
-      'solver',
-      'map.json',
-      '--solution',
-      'proof.json',
-      '--mode',
-      'public',
-      '--out',
-      'direct',
-    ).referenceFrames,
-    554,
-  )
-  write('published/private/solution.json', { ...proof, moves: [[1, 2]] })
-  const rejected = invoke(dir, [cli, 'kit', 'solver', published.publicMap, '--out', 'tampered'], 1)
-  assert.equal(JSON.parse(rejected).valid, false)
-  assert.equal(existsSync(join(dir, 'tampered')), false)
+test('命令行只分发通用任务包，拒绝旧模式与覆盖文件', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'sr-task-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const path = join(cwd, 'offline.zip')
+  const args = [cli, 'kit', '--out', path]
+  const result = JSON.parse(invoke(cwd, args))
+  assert.equal(result.path, path)
+  const files = unzipSync(readFileSync(path))
+  assert.ok(files['TASK.md'] && files['examples/solver.ts'] && files['test.ts'])
+  assert.equal(files['sdk/game.ts'], undefined)
+  assert.equal(JSON.parse(invoke(cwd, args, 1)).valid, false)
+  for (const mode of ['solver', 'creator', 'designer', 'program']) {
+    assert.equal(JSON.parse(invoke(cwd, [cli, 'kit', mode], 1)).valid, false)
+  }
 })
-
-test('缺少证明、解法无效或地图含未知字段时拒绝发包', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'switchrun-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const invalid = (...args: string[]) => JSON.parse(invoke(dir, [cli, ...args, '--out', 'bad'], 1))
-  const map = { ...levels[0], referenceFrames: 362 }
-  writeFileSync(join(dir, 'map.json'), JSON.stringify(map))
-  assert.equal(invalid('kit', 'solver', 'map.json').valid, false)
-  writeFileSync(join(dir, 'proof.json'), '[[1,2]]')
-  assert.equal(invalid('publish-map', 'map.json', 'proof.json').valid, false)
-  const failure = JSON.parse(invoke(dir, [cli, 'verify', 'map.json', 'proof.json'], 1))
-  assert.equal(failure.failureFrame, 1)
-  assert.match(failure.error, /未能通关/)
-  writeFileSync(join(dir, 'map.json'), JSON.stringify({ ...map, solution: solutions[0] }))
-  const diagnostic = JSON.parse(invoke(dir, [cli, 'validate', 'map.json'], 1))
-  assert.ok(diagnostic.errors.some((e: { message: string }) => e.message.includes('未知字段')))
-  writeFileSync(join(dir, 'proof.json'), JSON.stringify(solutions[0]))
-  assert.equal(invalid('publish-map', 'map.json', 'proof.json').valid, false)
-  assert.equal(existsSync(join(dir, 'bad')), false)
+test('组织者可用 CLI 校验地图和通关证明，失败时能定位并检查轨迹', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'sr-verify-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  writeFileSync(join(cwd, 'map.json'), JSON.stringify(levels[1]))
+  writeFileSync(join(cwd, 'proof.json'), JSON.stringify(solutions[1]))
+  const validation = JSON.parse(invoke(cwd, [cli, 'validate', 'map.json', '--preview', 'out.svg']))
+  assert.equal(validation.valid, true)
+  assert.match(readFileSync(join(cwd, 'out.svg'), 'utf8'), /<svg/)
+  const args = [cli, 'verify', 'map.json', 'proof.json']
+  const report = JSON.parse(invoke(cwd, [...args, '--trace', 'frames.json']))
+  assert.equal(report.mapId, validation.mapId)
+  assert.equal(report.frames, 554)
+  assert.equal(JSON.parse(readFileSync(join(cwd, 'frames.json'), 'utf8')).length, 555)
+  writeFileSync(join(cwd, 'proof.json'), '[[1,2]]')
+  assert.equal(JSON.parse(invoke(cwd, args, 1)).failureFrame, 1)
+  writeFileSync(join(cwd, 'map.json'), JSON.stringify({ ...levels[1], extra: 1 }))
+  assert.equal(JSON.parse(invoke(cwd, [cli, 'validate', 'map.json'], 1)).valid, false)
 })

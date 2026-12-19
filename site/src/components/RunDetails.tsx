@@ -1,7 +1,6 @@
 import { Clock3, Coins, MessagesSquare, ReceiptText } from 'lucide-react'
 import { fmt, type ExternalRun, type Run } from '../lib/data'
 import { POKER_COUNT } from '../../../packages/engine/poker.ts'
-import type { RecordedUsage } from '../../../packages/cli/run'
 
 function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600)
@@ -64,29 +63,15 @@ function Field({ label, value }: { label: string; value?: string | number | null
   )
 }
 
-export function UsageRows(props: { run: Run } | { creator: RecordedUsage }) {
-  const run = 'run' in props ? props.run : undefined
-  const external =
-    'creator' in props ? props.creator : run?.protocol === 'external' ? run.usage : undefined
-  const u = external ?? run?.usage
+export function UsageRows({ run }: { run: Run }) {
+  const external = run.protocol === 'external' ? run.usage : undefined
+  const u = run.usage
   if (!u) return null
   const cached = external?.cached_input_tokens
-  const input = cached != null && u.input_tokens != null ? cached + u.input_tokens : undefined
-  const task =
-    'creator' in props ? '制图' : run?.protocol === 'external' && run.switchrun ? '解题' : ''
-  const showBreakdown = run?.protocol === 'external' || !run?.usage?.unmetered_requests
+  const showBreakdown = run.protocol === 'external' || !run.usage?.unmetered_requests
   return (
     <>
-      {u.elapsed_seconds != null && (
-        <Field
-          label={(task || '总') + '耗时'}
-          value={
-            task && u.elapsed_seconds >= 60
-              ? duration(u.elapsed_seconds) + '（' + fmt(u.elapsed_seconds) + ' 秒）'
-              : duration(u.elapsed_seconds)
-          }
-        />
-      )}
+      {u.elapsed_seconds != null && <Field label="总耗时" value={duration(u.elapsed_seconds)} />}
       {external?.first_pass_seconds != null && (
         <>
           <Field label="首次通关耗时" value={duration(external.first_pass_seconds)} />
@@ -105,17 +90,6 @@ export function UsageRows(props: { run: Run } | { creator: RecordedUsage }) {
       )}
       <Field label="缓存命中 Token" value={cached} />
       <Field label="缓存写入 Token" value={external?.cache_write_tokens} />
-      {task && input != null && cached != null && (
-        <>
-          <Field label="总输入 Token（含缓存）" value={input} />
-          {input > 0 && (
-            <Field
-              label="缓存命中率"
-              value={((100 * cached) / input).toFixed('creator' in props ? 2 : 1) + '%'}
-            />
-          )}
-        </>
-      )}
       {showBreakdown && (
         <Field
           label={external?.reasoning_tokens == null ? '输出 Token' : '输出 Token（含推理）'}
@@ -123,9 +97,6 @@ export function UsageRows(props: { run: Run } | { creator: RecordedUsage }) {
         />
       )}
       <Field label="其中推理 Token" value={external?.reasoning_tokens} />
-      {'creator' in props && u.input_tokens != null && u.output_tokens != null && (
-        <Field label="非缓存合计" value={u.input_tokens + u.output_tokens} />
-      )}
       <Field
         label={!external ? '已计量 Token' : cached == null ? '总 Token' : '总 Token（含缓存）'}
         value={u.total_tokens}
