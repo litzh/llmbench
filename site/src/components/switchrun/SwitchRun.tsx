@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { strToU8, zipSync } from 'fflate'
 import {
   ArrowLeft,
   Crosshair,
@@ -51,13 +52,37 @@ import {
 } from '../../../../packages/engine/switchrun/game'
 import { levels } from '../../../../packages/engine/switchrun/levels'
 import { bind, judge, mapId, eventsOf } from '../../../../packages/engine/switchrun/judge'
+import { certify } from '../../../../packages/engine/switchrun/publish'
+import { decodeMapPackage, zipLimit } from '../../../../packages/engine/switchrun/map-package'
+import SolverPanel, { useMatchup, useTrials, type RouteChoice } from './SolverPanel'
 import { PlaybackInfo, saveBest, loadBest } from './PlaybackInfo'
 import { solutions, sprint } from '../../../../packages/engine/switchrun/solutions'
 import { colors } from './paint'
 import Board from './Board'
-import Editor from './Editor'
+import Editor, { blankMap } from './Editor'
 
-type Course = { world: World; moves?: Move[]; reference?: number; other?: Move[]; compare?: boolean }
+type Course = {
+  world: World
+  moves?: Move[]
+  reference?: number
+  other?: Move[]
+  compare?: boolean
+  author?: Move[]
+  source?: string
+}
+function withProof(level: Level, solution: unknown): Course {
+  const {
+    map: { referenceFrames, ...map },
+    proof,
+  } = certify(level, solution)
+  return {
+    world: compile(map),
+    moves: proof.moves,
+    author: proof.moves,
+    reference: referenceFrames,
+    source: '作者解法',
+  }
+}
 const examples: Course[] = levels.map((level, i) => ({
   world: compile(level),
   moves: solutions[i],
@@ -88,17 +113,46 @@ const messages = {
   spikes: '碰到尖刺',
   timeout: '时间用尽',
 }
-function download(name: string, content: unknown) {
+function saveFile(name: string, file: Blob) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }),
-  )
-  a.download = name + '.json'
+  a.href = URL.createObjectURL(file)
+  a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+function download(name: string, content: unknown) {
+  saveFile(
+    name + '.json',
+    new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }),
+  )
+}
 
-function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+function MapPackage({ world, moves }: { world: World; moves: Move[] }) {
+  function pack() {
+    // Only the verified main replay belongs in the package, even during a comparison.
+    const zip = zipSync({
+      'map.json': strToU8(JSON.stringify(toLevel(world), null, 2)),
+      'solution.json': strToU8(JSON.stringify(bind(world, moves))),
+    })
+    saveFile('switchrun-map.zip', new Blob([new Uint8Array(zip)], { type: 'application/zip' }))
+  }
+  return (
+    <button className="primary" onClick={pack}>
+      <Download />
+      导出地图包
+    </button>
+  )
+}
+
+function Dialog({
+  title,
+  close,
+  children,
+}: {
+  title: string
+  close: () => void
+  children: ReactNode
+}) {
   const el = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     el.current?.showModal()
@@ -152,10 +206,23 @@ function Guide() {
         查看解法
       </h3>
       <p>
-        回放时用空格播放或暂停，← → 逐帧查看。时间轴上的彩色标记对应机关切换。按「轨迹」查看整条路线。
+        回放时用空格播放或暂停，← →
+        逐帧查看。时间轴上的彩色标记对应机关切换。按「轨迹」查看整条路线。
       </p>
       <p>
         打开「帧分析」查看位置、速度和关键事件。「关卡文件」可载入另一份解法同屏对比。两名角色独立模拟，画面中的机关以白色角色为准。
+      </p>
+      <h3>
+        <Blocks />
+        制作保密地图
+      </h3>
+      <p>
+        编辑器检查通过后可手动试玩，或点击「求解器试玩」。也可在「关卡文件」导入 JSON
+        地图或含通关证明的 ZIP。文件只在当前浏览器读取。
+      </p>
+      <h3>求解器试玩</h3>
+      <p>
+        单独或全部运行三个内置求解器。通关后点击「播放」查看路线，还可选择两条路线对比。播放求解器路线时打开「关卡文件」即可导出带这条路线的地图包。作者原解仍可单独播放。
       </p>
     </>
   )
@@ -163,12 +230,14 @@ function Guide() {
 
 function Files({
   course,
+  custom,
   moves,
   total,
   load,
   close,
 }: {
   course: Course
+  custom: boolean
   moves?: Move[]
   total?: number
   load: (s: Course, own: boolean) => void
@@ -178,6 +247,13 @@ function Files({
   const { name } = course.world
   async function upload(file: File, mode: number) {
     try {
+      if (!mode && /\.zip$/i.test(file.name)) {
+        if (file.size > zipLimit) throw new Error('单图 ZIP 不得超过 512 KiB')
+        const { map, solution } = decodeMapPackage(new Uint8Array(await file.arrayBuffer()))
+        load(withProof(map, solution), false)
+        close()
+        return
+      }
       if (file.size > 128 * 1024) throw new Error('文件超过 128 KiB')
       const data = JSON.parse(await file.text())
       if (mode) {
@@ -191,6 +267,7 @@ function Files({
             {
               ...course,
               moves: accepted,
+              source: '导入解法',
               other: course.moves,
               reference: course.reference ?? total,
               compare: false,
@@ -213,7 +290,10 @@ function Files({
       <div className="files">
         <button
           onClick={() =>
-            download(name, { ...toLevel(course.world), referenceFrames: moves ? total : undefined })
+            download(name, {
+              ...toLevel(course.world),
+              referenceFrames: moves ? total : undefined,
+            })
           }
         >
           <Download />
@@ -227,8 +307,18 @@ function Files({
           下载解法
         </button>
       </div>
-      <h3>导入 JSON</h3>
-      <p>先打开地图，再导入解法。已有主解法时，可另外载入一个对手。导入时会逐帧验算。</p>
+      {custom && moves && (
+        <>
+          <h3>交给组织者验收</h3>
+          <p>ZIP 内含 map.json 和当前主解法 solution.json。保密地图包只交给组织者。</p>
+          <MapPackage world={course.world} moves={moves} />
+        </>
+      )}
+      <h3>导入本地文件</h3>
+      <p>
+        选择 JSON 地图，或导入含 map.json 和 solution.json 的单图
+        ZIP。打开地图后可运行内置求解器。文件仅在当前浏览器中读取。
+      </p>
       <div className="files">
         {['导入地图', '验证并回放解法', ...(moves ? ['导入对比解法'] : [])].map((label, i) => (
           <label key={label}>
@@ -237,7 +327,7 @@ function Files({
             <input
               aria-label={label}
               type="file"
-              accept=".json,application/json"
+              accept={i ? '.json,application/json' : '.json,.zip,application/json,application/zip'}
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) void upload(file, i)
@@ -274,23 +364,27 @@ export default function SwitchRun({
   challenges = [],
   back,
 }: {
-  challenges?: { id: string; map: Level }[]
+  challenges?: { id: string; map: Level; solution?: unknown }[]
   back?: string
 }) {
   const [options, setOptions] = useState<Course[]>(() => [
     ...examples,
-    ...challenges.map(({ map }) => ({ world: compile(map), reference: map.referenceFrames })),
+    ...challenges.map(({ map, solution }) =>
+      solution === undefined
+        ? { world: compile(map), reference: map.referenceFrames }
+        : withProof(map, solution),
+    ),
   ])
   const presetCount = examples.length + challenges.length
   const [index, setIndex] = useState(0)
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<'help' | 'files' | null>(null)
   const course = options[index]
-  const activeId = index < examples.length
-    ? 'practice-' + (index + 1)
-    : challenges[index - examples.length]?.id
+  const activeId =
+    index < examples.length ? 'practice-' + (index + 1) : challenges[index - examples.length]?.id
   const [version, setVersion] = useState(0)
   const [auto, setAuto] = useState(false)
+  const [solve, setSolve] = useState(false)
   const [duel, setDuel] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -300,20 +394,35 @@ export default function SwitchRun({
     const challenge = challenges.findIndex((c) => c.id === id)
     // Keep standalone tutorial replays out of the benchmark's play and authoring links.
     if (challenge >= 0 || practice >= 0 || params.get('editor') === '1') {
-      setOptions((old) => old.map(({ world }) => ({ world })))
+      setOptions((old) =>
+        old.map((item, i) => (i < examples.length ? { world: item.world } : item)),
+      )
     }
     if (challenge >= 0) setIndex(examples.length + challenge)
     else if (options[i]) setIndex(i)
-    if (params.get('editor') === '1') setEditing(true)
+    if (params.get('editor') === '1') {
+      if (params.get('blank') === '1') load({ world: compile(blankMap()) }, false)
+      setEditing(true)
+    }
     if (params.get('play') === '1') setAuto(true)
+    if (params.get('files') === '1') setDialog('files')
+    if (params.get('solve') === '1') setSolve(true)
     if (params.get('compare') === '1') setDuel(true)
-    if (challenge >= 0 || options[i] || params.has('play') || params.has('compare')) setVersion(1)
+    if (
+      challenge >= 0 ||
+      options[i] ||
+      params.has('play') ||
+      params.has('compare') ||
+      params.has('solve')
+    )
+      setVersion(1)
   }, [])
   function remember(data: Course) {
     setOptions((old) => old.map((item, i) => (index === i ? data : item)))
   }
-  function load(data: Course, solution: boolean) {
+  function load(data: Course, solution: boolean, run = false) {
     setAuto(false)
+    setSolve(run)
     setDuel(!!data.compare)
     if (solution) remember(data)
     else {
@@ -327,15 +436,19 @@ export default function SwitchRun({
     setIndex(i)
     setDuel(false)
     setAuto(false)
+    setSolve(new URLSearchParams(window.location.search).get('solve') === '1')
     setVersion((v) => v + 1)
   }
   return (
     <>
       <header>
-        <div className="wrap between">
+        <div className={editing ? 'wrap between' : 'wrap between sr-game-header'}>
           {back ? (
-            <a href={back + (activeId ? '?example=' + activeId : '') + '#maps'}
-              aria-label="返回 SwitchRun 评测" className="bench-back">
+            <a
+              href={back + (activeId ? '?example=' + activeId + '#maps' : '#designer/manual')}
+              aria-label="返回 SwitchRun 评测"
+              className="bench-back"
+            >
               <Brand />
             </a>
           ) : (
@@ -370,14 +483,27 @@ export default function SwitchRun({
         <Editor
           source={course.world}
           theme={index % 3}
-          save={(world) => load({ world }, false)}
+          save={(world, run) => load({ world }, false, run)}
           cancel={() => setEditing(false)}
         />
       )}
       <div hidden={editing}>
         <Game
           key={version}
-          {...{ index, options, course, select, load, auto, remember, duel, presetCount }}
+          {...{
+            index,
+            options,
+            course,
+            select,
+            load,
+            auto,
+            remember,
+            duel,
+            presetCount,
+            back,
+            editing,
+            solve,
+          }}
           openFiles={() => setDialog('files')}
           blocked={editing || !!dialog}
           files={dialog === 'files'}
@@ -389,6 +515,9 @@ export default function SwitchRun({
 }
 
 interface GameProps {
+  editing: boolean
+  solve: boolean
+  back?: string
   course: Course
   presetCount: number
   index: number
@@ -404,6 +533,9 @@ interface GameProps {
   remember: (s: Course) => void
 }
 function Game({
+  editing,
+  solve,
+  back,
   course,
   presetCount,
   index,
@@ -418,16 +550,36 @@ function Game({
   openFiles,
   remember,
 }: GameProps) {
-  const { world, moves } = course
-  const label = (i: number) => (i < examples.length ? '0' + (i + 1) : i < presetCount ? '挑战' : '自制')
+  const { world } = course
+  const trials = useTrials(world, solve, editing)
+  const [watch, setWatch] = useState<{
+    main: RouteChoice
+    other?: RouteChoice
+  }>()
+  const moves = watch?.main.moves ?? course.moves
+  const other = watch ? watch.other?.moves : course.other
+  const label = (i: number) =>
+    i < examples.length ? '0' + (i + 1) : i < presetCount ? '挑战' : '自制'
   const [manual, setManual] = useState(!course.moves)
-  const own = moves && moves !== examples[index]?.moves
+  const own = course.moves && course.moves !== examples[index]?.moves
+  const originals: RouteChoice[] = []
+  if (course.author) originals.push({ id: 'author', label: '作者解法', moves: course.author })
+  if (course.moves && course.moves !== course.author)
+    originals.push({
+      id: 'primary',
+      label: course.source ?? (own ? '我的回放' : '示例解法'),
+      moves: course.moves,
+    })
+  if (course.other && course.other !== course.author && course.other !== course.moves) {
+    originals.push({ id: 'other', label: '对比解法', moves: course.other })
+  }
+  const matchup = useMatchup(trials.solved, originals)
   const replay = useMemo(() => (moves ? verify(world, moves) : [initial(world)]), [world, moves])
   const [compare, setCompare] = useState(duel && !!moves && !!course.other)
-  const rival = useMemo(() => (course.other ? verify(world, course.other) : []), [world, course.other])
+  const rival = useMemo(() => (other ? verify(world, other) : []), [world, other])
   const duration = replay.length - 1
   const total = compare ? Math.max(duration, rival.length - 1) : duration
-  const reference = course.reference ?? (duration || undefined)
+  const reference = course.reference ?? course.moves?.reduce((n, [f]) => n + f, 0)
   const [follow, setFollow] = useState(false)
   const [debug, setDebug] = useState(false)
   const [best, setBest] = useState<Move[]>()
@@ -463,7 +615,11 @@ function Game({
     () =>
       events
         .filter((e) => e.kind === 'switch')
-        .map(({ frame, color }) => ({ frame, k: color!, name: channels[color!] })),
+        .map(({ frame, color }) => ({
+          frame,
+          k: color!,
+          name: channels[color!],
+        })),
     [events],
   )
   function show(s: State) {
@@ -477,6 +633,17 @@ function Game({
     held.current.clear()
     history.current = []
     show(initial(world))
+  }
+  function play(main: RouteChoice, opponent?: RouteChoice) {
+    reset(false, !!opponent)
+    if (!opponent) matchup.pickWhite(main.id)
+    setWatch({ main, other: opponent })
+    setRunning(true)
+    stage.current?.scrollIntoView({ block: 'nearest' })
+  }
+  function chooseMode(human: boolean, dual = false) {
+    setWatch(undefined)
+    reset(human, dual)
   }
   function seek(f: number) {
     setRunning(false)
@@ -540,7 +707,7 @@ function Game({
       previous = performance.now(),
       debt = 0
     function tick(now: number) {
-      debt += (Math.min(150, now - previous) * FPS * (manual ? 1 : speed)) / 1000
+      debt += (Math.max(0, Math.min(150, now - previous)) * FPS * (manual ? 1 : speed)) / 1000
       previous = now
       let current = cursor.current
       while (debt >= 1 && current.status === 'playing') {
@@ -560,7 +727,13 @@ function Game({
         if (manual && current.status === 'won') {
           const recorded = compress(history.current)
           setBest(saveBest(world, key, recorded))
-          remember({ world, reference, moves: recorded, other: moves ?? course.other })
+          remember({
+            world,
+            reference,
+            moves: recorded,
+            other: moves ?? course.other,
+            author: course.author,
+          })
         }
       } else raf = requestAnimationFrame(tick)
     }
@@ -601,10 +774,17 @@ function Game({
     </div>
   )
   return (
-    <main className="wrap">
+    <main className="wrap sr-player">
       {files && (
         <Dialog title="关卡文件" close={close}>
-          <Files course={course} moves={moves} total={duration || reference} load={load} close={close} />
+          <Files
+            course={watch ? { ...course, moves, other, source: watch.main.label } : course}
+            custom={index >= presetCount || !!course.author}
+            moves={moves}
+            total={duration || reference}
+            load={load}
+            close={close}
+          />
         </Dialog>
       )}
       <div className="titlebar">
@@ -641,259 +821,325 @@ function Game({
           </div>
         </div>
         <div className="modes">
-          <button aria-pressed={!manual && !compare} disabled={!moves} onClick={() => reset(false)}>
+          <button
+            aria-pressed={!manual && !compare && (!watch || !course.moves)}
+            disabled={!course.moves && !matchup.first}
+            onClick={() => (course.moves ? chooseMode(false) : play(matchup.first))}
+          >
             <Play />
-            {own ? '我的回放' : '解法回放'}
+            {course.source ?? (own ? '我的回放' : '解法回放')}
           </button>
           <button
             aria-pressed={compare}
-            disabled={!moves}
-            onClick={() => (course.other ? reset(false, true) : openFiles())}
+            disabled={!course.moves && !matchup.second}
+            onClick={() => {
+              if (trials.solved.length && matchup.second) play(matchup.first, matchup.second)
+              else if (course.other) chooseMode(false, true)
+              else openFiles()
+            }}
           >
             <GitCompareArrows />
             同屏对比
           </button>
-          <button aria-pressed={manual} onClick={() => reset(true)}>
+          <button aria-pressed={manual} onClick={() => chooseMode(true)}>
             <Gamepad2 />
             手动挑战
           </button>
         </div>
       </div>
-      <section className="stage" ref={stage}>
-        <div className={follow || index >= examples.length ? 'screen controls-above' : 'screen'}>
-          <Board
-            world={world}
-            state={state}
-            path={!manual && route ? replay : undefined}
-            theme={index % 3}
-            debug={debug}
-            follow={follow}
-            second={
-              compare
-                ? {
-                    state: rival[Math.min(state.frame, rival.length - 1)],
-                    path: route ? rival : undefined,
-                  }
-                : undefined
-            }
-          />
-          <div className="timer">
-            <Timer />
-            {time(state.frame)}
-          </div>
-          <div className="view-tools">
-            <button
-              className="trail"
-              aria-label="切换角色跟随"
-              aria-pressed={follow}
-              onClick={() => setFollow(!follow)}
-            >
-              <Crosshair />
-              {follow ? '跟随' : '全图'}
-            </button>
-            {!manual && (
-              <button className="trail" aria-pressed={route} onClick={() => setRoute(!route)}>
-                <Route />
-                轨迹
+      <div className="player-layout">
+        <section className="stage" ref={stage}>
+          <div className={follow || index >= examples.length ? 'screen controls-above' : 'screen'}>
+            <Board
+              world={world}
+              state={state}
+              path={!manual && route ? replay : undefined}
+              theme={index % 3}
+              debug={debug}
+              follow={follow}
+              second={
+                compare
+                  ? {
+                      state: rival[Math.min(state.frame, rival.length - 1)],
+                      path: route ? rival : undefined,
+                    }
+                  : undefined
+              }
+            />
+            <div className="timer">
+              <Timer />
+              {time(state.frame)}
+            </div>
+            <div className="view-tools">
+              <button
+                className="trail"
+                aria-label="切换角色跟随"
+                aria-pressed={follow}
+                onClick={() => setFollow(!follow)}
+              >
+                <Crosshair />
+                {follow ? '跟随' : '全图'}
               </button>
-            )}
-          </div>
-          {finished && (
-            <div className="result">
-              <strong>
-                {victory ? <Trophy /> : <X />}
-                {compare ? '对比结束' : messages[state.status]}
-              </strong>
-              <span>
-                {compare
-                  ? '相差 ' + Math.abs(rival.length - 1 - duration) + ' 帧'
-                  : state.frame + ' 帧 · ' + time(state.frame)}
-              </span>
-              {manual && victory ? (
-                <button onClick={() => reset(false)}>查看我的回放</button>
-              ) : (
-                <button
-                  onClick={() => {
-                    if (manual) reset()
-                    else toggle()
-                  }}
-                >
-                  {manual ? '再试一次' : '重新播放'}
+              {!manual && (
+                <button className="trail" aria-pressed={route} onClick={() => setRoute(!route)}>
+                  <Route />
+                  轨迹
                 </button>
               )}
             </div>
-          )}
-        </div>
-        <div className="transport">
-          <button className="primary" onClick={toggle}>
-            {running ? (
-              <Pause fill="currentColor" />
-            ) : finished ? (
-              <RotateCcw />
-            ) : (
-              <Play fill="currentColor" />
-            )}
-            {running
-              ? '暂停'
-              : finished
-                ? manual
-                  ? '重试'
-                  : '重播'
-                : state.frame
-                  ? '继续'
-                  : manual
-                    ? '开始挑战'
-                    : '播放解法'}
-          </button>
-          {!manual ? (
-            <>
-              <div className="steps">
-                <button aria-label="回到开头" onClick={() => seek(0)}>
-                  <SkipBack fill="currentColor" />
-                </button>
-                <button aria-label="上一帧" onClick={() => seek(state.frame - 1)}>
-                  <StepBack />
-                </button>
-                <button aria-label="下一帧" onClick={() => seek(state.frame + 1)}>
-                  <StepForward />
-                </button>
-              </div>
-              <div className="track">
-                <div className="line">
-                  <div style={{ width: progress + '%' }} />
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={total}
-                  value={state.frame}
-                  aria-label="回放进度"
-                  onChange={(e) => seek(+e.target.value)}
-                />
-                {markers.map(({ frame, k, name }) => (
+            {finished && (
+              <div className="result">
+                <strong>
+                  {victory ? <Trophy /> : <X />}
+                  {compare ? '对比结束' : messages[state.status]}
+                </strong>
+                <span>
+                  {compare
+                    ? '相差 ' + Math.abs(rival.length - 1 - duration) + ' 帧'
+                    : state.frame + ' 帧 · ' + time(state.frame)}
+                </span>
+                {manual && victory ? (
+                  <div className="win-actions">
+                    <button onClick={() => reset(false)}>查看我的回放</button>
+                    {index >= presetCount && moves && !files && (
+                      <MapPackage world={world} moves={moves} />
+                    )}
+                  </div>
+                ) : (
                   <button
-                    key={frame + name}
-                    aria-label={name + '色切换 · 第 ' + frame + ' 帧'}
-                    title={name + '色切换 · 第 ' + frame + ' 帧'}
-                    onClick={() => seek(frame)}
-                    style={{ left: (frame / total) * 100 + '%', color: colors[k] }}
+                    onClick={() => {
+                      if (manual) reset()
+                      else toggle()
+                    }}
+                  >
+                    {manual ? '再试一次' : '重新播放'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {watch && (
+            <div className="route-labels" aria-label="回放路线">
+              <span>
+                {compare && '白色 · '}
+                {watch.main.label} <b>{duration} 帧</b>
+              </span>
+              {compare && watch.other && (
+                <span>
+                  金色 · {watch.other.label} <b>{rival.length - 1} 帧</b>
+                </span>
+              )}
+            </div>
+          )}
+          <div className="transport">
+            <button className="primary" onClick={toggle}>
+              {running ? (
+                <Pause fill="currentColor" />
+              ) : finished ? (
+                <RotateCcw />
+              ) : (
+                <Play fill="currentColor" />
+              )}
+              {running
+                ? '暂停'
+                : finished
+                  ? manual
+                    ? '重试'
+                    : '重播'
+                  : state.frame
+                    ? '继续'
+                    : manual
+                      ? '开始挑战'
+                      : '播放解法'}
+            </button>
+            {!manual ? (
+              <>
+                <div className="steps">
+                  <button aria-label="回到开头" onClick={() => seek(0)}>
+                    <SkipBack fill="currentColor" />
+                  </button>
+                  <button aria-label="上一帧" onClick={() => seek(state.frame - 1)}>
+                    <StepBack />
+                  </button>
+                  <button aria-label="下一帧" onClick={() => seek(state.frame + 1)}>
+                    <StepForward />
+                  </button>
+                </div>
+                <div className="track">
+                  <div className="line">
+                    <div style={{ width: progress + '%' }} />
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max={total}
+                    value={state.frame}
+                    aria-label="回放进度"
+                    onChange={(e) => seek(+e.target.value)}
                   />
+                  {markers.map(({ frame, k, name }) => (
+                    <button
+                      key={frame + name}
+                      aria-label={name + '色切换 · 第 ' + frame + ' 帧'}
+                      title={name + '色切换 · 第 ' + frame + ' 帧'}
+                      onClick={() => seek(frame)}
+                      style={{
+                        left: (frame / total) * 100 + '%',
+                        color: colors[k],
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="frames">
+                  <b>{state.frame}</b> / {total} 帧
+                </span>
+                <label className="speed">
+                  {speed}×<ChevronDown />
+                  <select
+                    aria-label="回放速度"
+                    value={speed}
+                    onChange={(e) => {
+                      setSpeed(+e.target.value)
+                      e.target.blur()
+                    }}
+                  >
+                    {[0.25, 0.5, 1, 1.5, 2].map((v) => (
+                      <option key={v} value={v}>
+                        {v}×
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <button aria-label="重新开始" onClick={() => reset()}>
+                  <RotateCcw />
+                </button>
+                <span className="hint">
+                  {finished
+                    ? '按 R 重开'
+                    : running
+                      ? '长按跳得更高，按 R 重开'
+                      : '按方向键或点击下方按键开始'}
+                </span>
+                <span className="frames">
+                  <b>{state.frame}</b> 帧
+                </span>
+              </>
+            )}
+            {expandable && (
+              <button
+                className="expand"
+                aria-label={full ? '退出全屏' : '全屏'}
+                onClick={() =>
+                  full ? document.exitFullscreen() : stage.current?.requestFullscreen()
+                }
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            )}
+          </div>
+          {manual && <div className="touch">{controls}</div>}
+        </section>
+        <SolverPanel
+          trials={trials}
+          matchup={matchup}
+          active={watch?.main.moves}
+          play={play}
+          save={(choice) => download(world.name + '-' + choice.label, bind(world, choice.moves))}
+          openFiles={openFiles}
+        />
+        <div className="player-details">
+          {index >= presetCount && moves && back && (
+            <p className="map-handoff">
+              {watch
+                ? '打开「关卡文件」可导出当前主路线的地图包。'
+                : '地图包包含当前主解法，请仅交给组织者。'}
+              <a href={back + '#designer/zip'} target="_blank" rel="noopener">
+                查看本地验收步骤 ↗
+              </a>
+            </p>
+          )}
+          <div className="summary">
+            <div className="readout keyread">
+              <span>
+                <Keyboard />
+                {manual ? '移动控制' : '实时按键'}
+              </span>
+              {controls}
+            </div>
+            {!!active.length && (
+              <div className="readout switches">
+                <span>
+                  <Repeat2 />
+                  机关状态
+                </span>
+                {active.map((k) => (
+                  <div className="signal" key={k}>
+                    <i style={{ background: colors[k] }} />
+                    {channels[k]} <b>{state.mask & (1 << k) ? '+' : '−'}</b>
+                  </div>
                 ))}
               </div>
-              <span className="frames">
-                <b>{state.frame}</b> / {total} 帧
+            )}
+            <div className="readout ref">
+              <span>
+                <Flag />
+                {world.referenceFrames ? '题面时间' : '参考时间'}
               </span>
-              <label className="speed">
-                {speed}×<ChevronDown />
-                <select
-                  aria-label="回放速度"
-                  value={speed}
-                  onChange={(e) => {
-                    setSpeed(+e.target.value)
-                    e.target.blur()
-                  }}
-                >
-                  {[0.25, 0.5, 1, 1.5, 2].map((v) => (
-                    <option key={v} value={v}>
-                      {v}×
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          ) : (
-            <>
-              <button aria-label="重新开始" onClick={() => reset()}>
-                <RotateCcw />
-              </button>
-              <span className="hint">
-                {finished
-                  ? '按 R 重开'
-                  : running
-                    ? '长按跳得更高，按 R 重开'
-                    : '按方向键或点击下方按键开始'}
-              </span>
-              <span className="frames">
-                <b>{state.frame}</b> 帧
-              </span>
-            </>
-          )}
-          {expandable && (
-            <button
-              className="expand"
-              aria-label={full ? '退出全屏' : '全屏'}
-              onClick={() => (full ? document.exitFullscreen() : stage.current?.requestFullscreen())}
-            >
-              {full ? <Minimize /> : <Maximize />}
-            </button>
-          )}
-        </div>
-        {manual && <div className="touch">{controls}</div>}
-      </section>
-      <div className="summary">
-        <div className="readout keyread">
-          <span>
-            <Keyboard />
-            {manual ? '移动控制' : '实时按键'}
-          </span>
-          {controls}
-        </div>
-        {!!active.length && (
-          <div className="readout switches">
-            <span>
-              <Repeat2 />
-              机关状态
-            </span>
-            {active.map((k) => (
-              <div className="signal" key={k}>
-                <i style={{ background: colors[k] }} />
-                {channels[k]} <b>{state.mask & (1 << k) ? '+' : '−'}</b>
-              </div>
-            ))}
+              <b>{reference ? time(reference) : '暂无'}</b>
+            </div>
           </div>
-        )}
-        <div className="readout ref">
-          <span>
-            <Flag />
-            {world.referenceFrames ? '题面时间' : '参考时间'}
-          </span>
-          <b>{reference ? time(reference) : '暂无'}</b>
+          <section className="inspect">
+            <div className="inspect-head">
+              <button aria-pressed={debug} onClick={() => setDebug(!debug)}>
+                <Scan />
+                帧分析
+              </button>
+              <span>
+                {world.width} × {world.height} 格
+              </span>
+              {compare && (
+                <span className="race">
+                  <b>白色 {duration} 帧</b>
+                  <b>金色 {rival.length - 1} 帧</b>
+                </span>
+              )}
+              {best && (
+                <button
+                  onClick={() =>
+                    load(
+                      {
+                        world,
+                        moves: best,
+                        reference,
+                        other: moves,
+                        author: course.author,
+                      },
+                      true,
+                    )
+                  }
+                >
+                  <Trophy />
+                  回放最佳 · {best.reduce((n, [f]) => n + f, 0)} 帧
+                </button>
+              )}
+            </div>
+            {compare && <p>两条路线分别模拟，场景机关以白色角色为准。</p>}
+            {debug && (
+              <PlaybackInfo
+                state={state}
+                events={events}
+                manual={manual}
+                seek={seek}
+                total={total}
+                second={compare ? rival[Math.min(state.frame, rival.length - 1)] : undefined}
+              />
+            )}
+          </section>
         </div>
       </div>
-      <section className="inspect">
-        <div className="inspect-head">
-          <button aria-pressed={debug} onClick={() => setDebug(!debug)}>
-            <Scan />
-            帧分析
-          </button>
-          <span>
-            {world.width} × {world.height} 格
-          </span>
-          {compare && (
-            <span className="race">
-              <b>白色 {duration} 帧</b>
-              <b>金色 {rival.length - 1} 帧</b>
-            </span>
-          )}
-          {best && (
-            <button onClick={() => load({ world, moves: best, reference, other: moves }, true)}>
-              <Trophy />
-              回放最佳 · {best.reduce((n, [f]) => n + f, 0)} 帧
-            </button>
-          )}
-        </div>
-        {compare && <p>两条路线分别模拟，场景机关以白色角色为准。</p>}
-        {debug && (
-          <PlaybackInfo
-            state={state}
-            events={events}
-            manual={manual}
-            seek={seek}
-            total={total}
-            second={compare ? rival[Math.min(state.frame, rival.length - 1)] : undefined}
-          />
-        )}
-      </section>
     </main>
   )
 }

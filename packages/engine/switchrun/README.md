@@ -22,7 +22,52 @@ node test.ts examples/solver.ts --map practice-1
 
 空模板应显示未解。完成 [TypeScript 接口](kit/API.md) 后，用 `node check.ts submission/solver.ts` 离线检查，用 `node test.ts submission/solver.ts` 试跑全部公开图。每次试跑在 `dev-runs/` 下新建目录，包含地图、报告和自己的轨迹。可在网页「公开地图」导入 `traces/<id>.json` 查看。试跑次数不限。开发耗时、算力和调用量由参测者根据会话日志记录。
 
-网站下载包与 `npm run switchrun:kit -- --out runs/switchrun/task.zip` 内容相同，不带凭据。可直接解压做离线检查。需要联机试跑时，在同一台机器用 `--workspace` 指向解压目录启动服务，勿分发连接文件。
+网站的求解器包与 `npm run switchrun:kit -- --out runs/switchrun/task.zip` 内容相同，不带凭据。可直接解压做离线检查。需要联机试跑时，在同一台机器用 `--workspace` 指向解压目录启动服务，勿分发连接文件。
+
+## 开发和验收保密地图
+
+### 准备候选地图
+
+**AI 制图**　从「开发地图」下载制图包，也可以在仓库根目录运行 `npm run switchrun -- designer-kit` 生成 `runs/switchrun/designer.zip`。将包解压到独立目录，只向制图者开放。包内有官方模拟器、三个内置基准、[制图任务](designer/TASK.md)、[SDK 文档](designer/SDK.md)和游戏规则。勿与求解器包或组织者目录混用。制图者使用 Node.js 24 在解压目录中运行以下命令。
+
+```sh
+node example.ts
+node calibrate.ts example
+# 按 SDK.md 在 submission/<id>/ 生成 map.json 和 solution.json 后运行
+node calibrate.ts submission
+```
+
+每批建议交付 3 张核心难点不同的原创图，每张争取让 3 个内置基准中至少 2 个未解或超时。程序异常和无效操作不计入此目标。检查是否能绕过关键机关，并尽可能缩短作者路线。将 `submission/` 交给组织者，每张图的编号目录只放两个 JSON 文件，各不超过 128 KiB，编号规则见下文。
+
+**手动制图**　在「开发地图 → 手动制图」新建空白地图。静态检查通过后点击「应用并试玩」。通关后点击「导出地图包」，也可以在「关卡文件」中导出。把 `switchrun-map.zip` 原样交给组织者。编辑器单独导出的地图草稿缺少解法，修改布局后需重新通关。
+
+**浏览器试玩**　在编辑器中点「求解器试玩」即可启动三个内置求解器。已有地图可从「关卡文件」导入 JSON 或含通关证明的单图 ZIP，再点击「全部运行」或单独运行一项。文件由浏览器本地读取。每个求解器单独限时 30 秒，可随时停止。通关后可播放、逐帧检查或下载解法，选择白色与金色路线可同屏对比。导出地图包时使用当前主路线，双人对比时取白色路线。浏览器成绩仅供制图参考，正式验收以本地裁判复测为准。
+
+### 组织者验收
+
+在仓库根目录准备 `runs/switchrun/inbox/`，放入收到的目录或 ZIP。根据提交格式选择对应命令，每次使用新的输出目录。验收只运行候选图，不改变保密库。
+
+```sh
+# 批量目录
+npm run switchrun -- review --input runs/switchrun/inbox/submission --solvers public --out runs/switchrun/review-01
+
+# 单图 ZIP，也可以将 --input 指向只含两个 JSON 的单图目录
+npm run switchrun -- review --input runs/switchrun/inbox/switchrun-map.zip --id tower-01 --solvers public --out runs/switchrun/review-02
+```
+
+工具先复验所有证明，检查公开库、现有保密库和同批候选图中的重复编号或布局，再用选定的求解器校准。使用 `--solvers all` 可加测组织者的保密求解器。仅用 `--solvers private` 时不判断三个内置基准的难度目标。只执行已审查的程序，容器使用条件见下文。
+
+- 在本地 `review.json` 中对照真实编号和匿名编号，查看作者帧数、资源、提醒及难度目标。数量和难度仅供选图参考。`report.json` 保存验收时的地图、证明和对局，两个文件及终端摘要均只留在本机。
+- 在「开发地图 → 验收入库」中导入同一批次的 `results.json` 查看脱敏的逐图结果。匿名编号只在当前批次有效，网页无法认证文件来源。
+
+确认收录后执行对应的入库命令。默认收录整批，加上 `--id` 和真实地图编号可只收一张。自定义保密库时，验收与入库两步使用相同的 `--root`。
+
+```sh
+npm run switchrun -- admit --from runs/switchrun/review-01 --confirm
+npm run switchrun -- admit --from runs/switchrun/review-02 --id tower-01 --confirm
+```
+
+入库使用本地验收快照，复核文件摘要、证明和当前地图库，拒绝覆盖。更改提交内容后请使用新目录重新验收。正式对抗前固定测试图集，保密图和作者解法均不进入求解器开发目录或静态网站。
 
 ## 维护地图和求解器
 
@@ -33,7 +78,7 @@ node test.ts examples/solver.ts --map practice-1
 
 公开编号以小写字母或数字开头，其余可用小写字母、数字和短横线，最多 64 字符。保留 `map-数字` 和 `solver-数字` 作为匿名编号。请给同类条目使用不同的编号。公开库还包含四张内置练习图、两张历史示例图和 [benchmarks](benchmarks/) 下的三份内置对照。仅这三份程序可调用组织者模拟器。建议用多种独立提交校准难度。
 
-每张新增图使用 `map.json` 和 `solution.json`。在网页编辑器创建关卡，通关后分别下载地图与解法，再用下面的命令检查。对抗前会复验通关证明，移除自报帧数，拒绝与公开图或同批地图布局重复的保密图。布局检查会忽略地图名、空白边距、左右镜像、通道配色和移动周期，仍需人工检查其他近似变体。
+若要单独检查地图或定位证明失败的帧，可直接运行以下命令。对抗前会复验通关证明，移除自报帧数，拒绝与公开图或同批地图布局重复的保密图。布局检查会忽略地图名、空白边距、左右镜像、通道配色和移动周期，仍需人工检查其他近似变体。
 
 ```sh
 npm run switchrun -- validate map.json --preview layout.svg

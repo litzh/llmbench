@@ -326,6 +326,29 @@ button.trail:hover:not(:disabled) {
   background: #ffffff15;
   color: var(--mint);
 }
+.win-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.win-actions button.primary {
+  height: 38px;
+}
+.win-actions button svg {
+  color: inherit;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.map-handoff {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+}
+.map-handoff a {
+  color: var(--mint);
+}
 .transport {
   padding: 17px 21px;
   gap: 18px;
@@ -849,10 +872,12 @@ p {
   .result span {
     font-size: 11px;
   }
-  .result button {
+  .result button,
+  .win-actions button.primary {
     margin-top: 2px;
     height: 28px;
     font-size: 12px;
+    padding-inline: 8px;
   }
   .tiles {
     grid-template-columns: repeat(3, 1fr);

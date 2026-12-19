@@ -81,7 +81,7 @@ function invoke(cwd: string, args: string[], status = 0) {
 }
 const cli = fileURLToPath(new URL('../packages/engine/switchrun/cli.ts', import.meta.url))
 
-test('命令行只分发通用任务包，拒绝旧模式与覆盖文件', (t) => {
+test('kit 命令仅分发求解器包，制图包独立生成，两者均拒绝覆盖文件', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'sr-task-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const path = join(cwd, 'offline.zip')
@@ -92,6 +92,12 @@ test('命令行只分发通用任务包，拒绝旧模式与覆盖文件', (t) =
   assert.ok(files['TASK.md'] && files['examples/solver.ts'] && files['test.ts'])
   assert.equal(files['sdk/game.ts'], undefined)
   assert.equal(JSON.parse(invoke(cwd, args, 1)).valid, false)
+  const designer = join(cwd, 'designer.zip')
+  const build = [cli, 'designer-kit', '--out', designer]
+  assert.equal(JSON.parse(invoke(cwd, build)).path, designer)
+  const author = unzipSync(readFileSync(designer))
+  assert.ok(author['sdk.ts'] && author['calibrate.ts'] && !author['test.ts'])
+  assert.equal(JSON.parse(invoke(cwd, build, 1)).valid, false)
   for (const mode of ['solver', 'creator', 'designer', 'program']) {
     assert.equal(JSON.parse(invoke(cwd, [cli, 'kit', mode], 1)).valid, false)
   }

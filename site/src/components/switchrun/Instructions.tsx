@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CopyText } from '../WorkPrompt'
 
-function Code({ children }: { children: string }) {
+export function Code({ children }: { children: string }) {
   return (
     <div className="sr-code">
       <pre>{children}</pre>
@@ -9,7 +9,7 @@ function Code({ children }: { children: string }) {
     </div>
   )
 }
-function PoolSelect({
+export function PoolSelect({
   kind,
   pool,
   select,
@@ -91,6 +91,10 @@ export function Instructions() {
           <b>3</b>组织者冻结提交并运行对抗
         </h3>
         <p>
+          首次使用保密库，请先到<a href="#designer">开发地图</a>制作关卡并完成
+          <a href="#designer/review">本地验收</a>。保密图和制图工具请与求解器开发目录分开存放。
+        </p>
+        <p>
           回到仓库根目录。默认对战公开库，勾选追加后将同场测试新程序。每次使用新的输出目录。本机只运行已审查的可信代码，可追加{' '}
           <code>--docker</code> 在预装的容器环境中运行。
         </p>
@@ -114,9 +118,9 @@ export function Instructions() {
             <code>practice/编号/</code>，新增求解器放入 <code>solvers/编号.ts</code>。
           </p>
           <p>
-            保密库位于 <code>runs/switchrun/private/</code>，分别使用 <code>maps/编号/</code> 和{' '}
-            <code>solvers/编号.ts</code>。每张图都需要 <code>map.json</code> 和可复验的{' '}
-            <code>solution.json</code>。保密内容请留在仓库跟踪范围之外。
+            保密库位于 <code>runs/switchrun/private/</code>，验收后地图存入 <code>maps/编号/</code>
+            ， 保密求解器放入 <code>solvers/编号.ts</code>。每张图都需要 <code>map.json</code>{' '}
+            和可复验的 <code>solution.json</code>。保密内容请留在仓库跟踪范围之外。
           </p>
         </details>
       </section>

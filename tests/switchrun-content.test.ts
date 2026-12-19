@@ -31,7 +31,7 @@ function fixture(t: TestContext) {
   return { folder, out }
 }
 
-test('静态发布仅包含公开地图、无引擎任务包、说明与已登记的对抗快照', (t) => {
+test('静态发布区分求解器包与制图包，只收录公开图和已登记的对抗快照', (t) => {
   const { folder, out } = fixture(t)
   mkdirSync(join(folder, 'solvers'), { recursive: true })
   writeFileSync(join(folder, 'solvers', 'other.ts'), "throw Error('do-not-publish')")
@@ -42,6 +42,7 @@ test('静态发布仅包含公开地图、无引擎任务包、说明与已登�
     'API.md',
     'RULES.md',
     'TASK.md',
+    'designer.zip',
     'maps',
     'results.json',
     'task.zip',
@@ -71,6 +72,14 @@ test('静态发布仅包含公开地图、无引擎任务包、说明与已登�
       strFromU8(content),
       /function (step|compile|simulate|judge)\(|referenceFrames|do-not-publish/,
     )
+  }
+  const designer = unzipSync(readFileSync(join(out, 'designer.zip')))
+  for (const name of ['sdk.ts', 'example.ts', 'calibrate.ts', 'SDK.md']) {
+    assert.ok(designer[name], name)
+  }
+  for (const [name, file] of Object.entries(designer)) {
+    assert.doesNotMatch(name, /\.switchrun-dev|report\.json|solutions?\.|private\/|dev-runs\//)
+    assert.doesNotMatch(strFromU8(file), /do-not-publish/)
   }
   const results = parseResults(read(out, 'results.json'))
   assert.deepEqual(

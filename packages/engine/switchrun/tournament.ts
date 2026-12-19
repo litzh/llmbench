@@ -23,7 +23,10 @@ type Program = Entry & {
 const digest = (source: string) => createHash('sha256').update(source).digest('hex')
 const frames = (proof: Replay) => proof.moves.reduce((sum, [n]) => sum + n, 0)
 
-function privateFiles(dir: string, kind: 'map' | 'solver') {
+function privateFiles(dir: string, kind: 'map' | 'solver', allowEmpty = false) {
+  const stats = lstatSync(dir, { throwIfNoEntry: false })
+  if (!stats && allowEmpty) return []
+  if (!stats?.isDirectory()) throw new Error('请检查保密库目录 ' + kind + 's/')
   const names = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => !entry.name.startsWith('.') && entry.name !== 'README.md')
     .map((entry) => {
@@ -32,11 +35,12 @@ function privateFiles(dir: string, kind: 'map' | 'solver') {
       return entry.name
     })
     .sort()
-  if (!names.length) throw new Error(kind === 'map' ? '保密地图库为空' : '保密求解器库为空')
+  if (!names.length && !allowEmpty)
+    throw new Error(kind === 'map' ? '保密地图库为空' : '保密求解器库为空')
   return names
 }
 
-function mapsFor(root: string, selection: string) {
+export function mapsFor(root: string, selection: string, allowEmpty = false) {
   const deck = developmentDeck()
   const maps: (Card & Entry)[] =
     selection === 'private' ? [] : deck.map((card) => ({ ...card, pool: 'public' }))
@@ -44,7 +48,7 @@ function mapsFor(root: string, selection: string) {
   // Even private-only batches must not reuse public layouts.
   const layouts = new Set(deck.map(({ map }) => layoutKey(map)))
   const dir = join(root, 'maps')
-  for (const [i, id] of privateFiles(dir, 'map').entries()) {
+  for (const [i, id] of privateFiles(dir, 'map', allowEmpty).entries()) {
     const map = join(dir, id, 'map.json')
     const solution = join(dir, id, 'solution.json')
     let card: Card
@@ -135,6 +139,26 @@ export async function match(args: string[]) {
   // Snapshot and validate both axes before launching any submission.
   const cards = mapsFor(root, maps)
   const programs = programsFor(root, solvers ?? (solver ? undefined : 'public'), solver, name)
+  return runMatch(cards, programs, out, docker)
+}
+
+// Candidate maps are evaluated from memory, never by temporarily adding them to the library.
+export function calibrate(
+  cards: Card[],
+  root: string,
+  selection: string,
+  out: string,
+  docker = false,
+) {
+  return runMatch(
+    cards.map((card) => ({ ...card, pool: 'private' })),
+    programsFor(root, selection),
+    out,
+    docker,
+  )
+}
+
+async function runMatch(cards: (Card & Entry)[], programs: Program[], out: string, docker = false) {
   const labels = aliases('map', cards)
   const players = aliases('solver', programs)
   for (const entries of [cards, programs]) {

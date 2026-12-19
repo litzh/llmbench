@@ -10,6 +10,14 @@ export const baselines = {
 }
 export type Baseline = keyof typeof baselines
 export const baselineIds = Object.keys(baselines) as Baseline[]
+
+// Only the three built-in baselines measure the suggested design target.
+export function challengeTarget(games: { status: string }[]) {
+  if (games.length !== baselineIds.length) throw new Error('需要三项内置基准成绩')
+  const defeated = games.filter((g) => g.status === 'unsolved' || g.status === 'timeout').length
+  return { defeated, targetMet: defeated >= 2 }
+}
+
 export type Card = { id: string; map: Level; author: Replay }
 
 export function makeCard(id: string, level: Level, solution: unknown): Card {

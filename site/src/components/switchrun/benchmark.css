@@ -33,6 +33,12 @@
 .sr-rank {
   color: var(--muted);
 }
+.sr-bench p a {
+  display: inline;
+}
+.sr-bench dialog .modalhead {
+  z-index: 4;
+}
 .sr-bench :is(h3, button, .sr-link, th) svg {
   width: 17px;
   height: 17px;
@@ -296,6 +302,7 @@
   line-height: 1.8;
 }
 .sr-code pre {
+  padding: 0;
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -641,5 +648,167 @@
   }
   .sr-runtime .sr-meter {
     display: none;
+  }
+}
+
+/* Map authors and organizers use separate instructions and files. */
+.sr-design > .sr-line > span,
+.sr-design aside a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.sr-design svg {
+  width: 16px;
+  height: 16px;
+}
+.sr-design .sr-steps {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(312px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.sr-design .sr-steps section {
+  margin-top: 0;
+}
+.sr-design .sr-author > .sr-line:first-child {
+  margin: 0;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.sr-design h4 {
+  font-size: 15px;
+  margin: 22px 0 8px;
+}
+.sr-design p {
+  margin: 8px 0 14px;
+  line-height: 1.8;
+}
+.sr-design .sr-prompt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 16px;
+}
+.sr-design .sr-prompt p {
+  margin: 0;
+}
+.sr-design .sr-prompt,
+.sr-design .sr-code {
+  font-size: 13px;
+}
+.sr-design .sr-code {
+  align-items: center;
+}
+.sr-design .sr-options input {
+  padding: 7px 10px;
+  width: 130px;
+}
+.sr-design .sr-options input[inputmode='numeric'] {
+  width: 78px;
+}
+.sr-design .sr-next {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.sr-design aside {
+  display: grid;
+  gap: 16px;
+  font-size: 13px;
+}
+.sr-design aside h3 svg,
+.sr-design aside a,
+.sr-design .sr-next button {
+  color: var(--accent);
+}
+.sr-design aside dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  margin: 14px 0;
+  gap: 9px;
+}
+.sr-design aside dl + dl {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.sr-design dt {
+  color: var(--muted);
+}
+.sr-design dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 550;
+}
+.sr-hint {
+  background: var(--soft);
+  padding: 12px 14px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.sr-check-summary {
+  margin-top: 14px;
+  max-height: 240px;
+  overflow: auto;
+}
+.sr-check-summary > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.sr-check-summary strong {
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+@media (max-width: 840px) {
+  .sr-design .sr-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sr-design aside {
+    grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .sr-design .sr-prompt {
+    display: flex;
+    gap: 9px;
+  }
+  .sr-design .sr-code pre {
+    flex-basis: 100%;
+  }
+  .sr-design .sr-options {
+    gap: 12px;
+  }
+  .sr-design dd {
+    white-space: nowrap;
+  }
+  .sr-design .sr-line > span {
+    font-size: 12px;
+  }
+  .sr-design .sr-link {
+    font-size: 13px;
+  }
+  .sr-design .switch {
+    width: 100%;
+  }
+  .sr-design .switch button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .sr-bench .tabs button {
+    font-size: clamp(12px, 3.3vw, 14px);
+  }
+}
+@media (max-width: 343px) {
+  .sr-bench .tabs {
+    gap: 14px;
+    overflow-x: auto;
   }
 }

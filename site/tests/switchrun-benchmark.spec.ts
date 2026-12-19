@@ -152,10 +152,10 @@ test('导入混合结果优先看保密图，同分并列，拒绝原始报告�
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('步骤提供单一无引擎任务包，可选择两个库并追加新提交', async ({ page }) => {
+test('求解器开发步骤只提供无引擎任务包，可选择两个库并追加新提交', async ({ page }) => {
   await page.goto(bench + '#test')
   await expect(page.locator('.sr-steps')).toContainText('npm run switchrun:serve')
-  const files = await zip(page, () => page.getByRole('link', { name: '下载任务包' }).click())
+  const files = await zip(page, () => page.getByRole('link', { name: '下载求解器包' }).click())
   expect(strFromU8(files['TASK.md'])).toContain('submission/solver.ts')
   expect(Object.keys(files).join(' ')).not.toMatch(
     /sdk|\.switchrun-dev|game\.ts|solution|maps\/|judge/,
@@ -220,10 +220,98 @@ test('新建实验进入测试步骤，手机端各页和表格不撑宽页面',
   await button(page, '新建实验').click()
   await page.getByRole('button', { name: /SwitchRun/ }).click()
   await expect(button(page, '如何测试')).toHaveAttribute('aria-pressed', 'true')
-  for (const name of ['如何测试', '评测说明', '公开地图', '公开基准', '对抗成绩']) {
+  for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '公开基准', '对抗成绩']) {
     await button(page, name).click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
     if (name === '对抗成绩') await expect(page.locator('.sr-breakdown')).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth), name).toBeLessThanOrEqual(360)
   }
+})
+
+test('制图包独立提供 SDK，验收命令隔离地图来源，导入只读取脱敏成绩', async ({ page }) => {
+  await page.goto(bench + '#designer')
+  await expect(button(page, '开发地图')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: '下载求解器包' })).toHaveCount(0)
+  const files = await zip(page, () => page.getByRole('link', { name: '下载制图包' }).click())
+  expect(strFromU8(files['TASK.md'])).toContain('node calibrate.ts submission')
+  expect(files['sdk.ts']).toBeDefined()
+  expect(files['game.ts']).toBeDefined()
+  expect(files['test.ts']).toBeUndefined()
+  await button(page, '查看验收步骤').click()
+  const commands = page.locator('.sr-author pre')
+  await expect(commands.first()).toContainText('review --input runs/switchrun/inbox/submission')
+  await expect(commands.first()).not.toContainText('--confirm')
+  await expect(commands.last()).toHaveText(
+    'npm run switchrun -- admit --from runs/switchrun/review-01 --confirm',
+  )
+  await button(page, '单图 ZIP').click()
+  await input(page, '校准求解器').selectOption('all')
+  await input(page, '地图编号').fill('map-003')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(commands).toHaveCount(0)
+  await input(page, '地图编号').fill('route-a')
+  await input(page, '批次').fill('23')
+  await expect(commands.first()).toContainText(
+    'inbox/switchrun-map.zip --id route-a --solvers all --out runs/switchrun/review-23',
+  )
+  await expect(commands.last()).toContainText(
+    'admit --from runs/switchrun/review-23 --id route-a --confirm',
+  )
+  const upload = input(page, '导入验收结果')
+  const data = {
+    ...mixed,
+    solvers: ['beam', 'explore', 'sprint', 'other'].map((id) => ({ id, pool: 'public' })),
+    maps: [
+      { pool: 'private', id: 'map-001', games: [miss, { ...miss, status: 'timeout' }, ok, ok] },
+      { pool: 'private', id: 'map-002', games: [ok, { ...miss, status: 'error' }, miss, miss] },
+    ],
+  }
+  await upload.setInputFiles(file({ ...data, author: '不要展示' }))
+  await expect(page.getByRole('alert')).toContainText('脱敏')
+  await upload.setInputFiles(file(data))
+  const summary = page.locator('.sr-check-summary')
+  await expect(summary.locator('strong')).toHaveText(['达标', '未达标'])
+  await expect(summary).toContainText('2 / 3')
+  await expect(summary).toContainText('1 / 3')
+  await button(page, '查看逐图对抗').click()
+  await expect(page.getByRole('table', { name: '逐图对抗' }).locator('tbody tr')).toHaveCount(2)
+  await button(page, '关闭').click()
+  await expect(input(page, '批次')).toHaveValue('23')
+  await expect(input(page, '地图编号')).toHaveValue('route-a')
+  await upload.setInputFiles(file(mixed))
+  await expect(page.getByRole('alert')).toContainText('验收目录')
+  await expect(summary).toHaveCount(0)
+  await upload.setInputFiles(file({ ...mixed, maps: mixed.maps.slice(1) }))
+  await expect(summary).toContainText('暂不判断难度目标')
+})
+
+test('手动制图从空白地图开始，通关可直接导出能复验的 ZIP', async ({ page }) => {
+  await page.goto(bench + '#designer/manual')
+  await expect(button(page, '手动制图')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: '新建空白地图' }).click()
+  await expect(input(page, '地图名称')).toHaveValue('自制关卡')
+  await input(page, '地图宽度').fill('16')
+  await button(page, '空白地图').click()
+  await input(page, '地图名称').fill('新图试玩')
+  await button(page, '应用并试玩').click()
+  await expect(button(page, '导出地图包')).toHaveCount(0)
+  await page.keyboard.down('ArrowRight')
+  const pack = await zip(page, () => button(page, '导出地图包').click())
+  await page.keyboard.up('ArrowRight')
+  expect(Object.keys(pack).sort()).toEqual(['map.json', 'solution.json'])
+  const map = JSON.parse(strFromU8(pack['map.json']))
+  expect(map.name).toBe('新图试玩')
+  expect(map.rows[0]).toHaveLength(16)
+  expect(map.referenceFrames).toBeUndefined()
+  const proof = JSON.parse(strFromU8(pack['solution.json']))
+  const world = compile(map)
+  expect(proof.mapId).toEqual(mapId(world))
+  expect(judge(world, proof).valid).toBe(true)
+  await expect(page.getByRole('link', { name: /查看本地验收步骤/ })).toHaveAttribute(
+    'href',
+    /#designer\/zip$/,
+  )
+  await button(page, '关卡文件').click()
+  const again = await zip(page, () => button(page, '导出地图包').click())
+  expect(strFromU8(again['solution.json'])).toEqual(strFromU8(pack['solution.json']))
 })

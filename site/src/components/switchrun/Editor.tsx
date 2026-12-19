@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
+  Bot,
   Brush,
   Check,
   ClipboardPaste,
@@ -19,9 +20,11 @@ import {
 import {
   BUDGET,
   COST,
+  HEIGHT,
   LEGACY_MAP_VERSION,
   PERIODS,
   VERSION,
+  WIDTH,
   compile,
   draftWorld,
   initial,
@@ -82,7 +85,12 @@ function region(area: Area, tile: string, source?: Level): Patch[] {
       if (source) {
         const t = source.rows[ay][ax]
         if (t !== 'S' && t !== 'G')
-          patches.push({ x, y, tile: t, config: source.motion?.find((m) => m.x === ax && m.y === ay) })
+          patches.push({
+            x,
+            y,
+            tile: t,
+            config: source.motion?.find((m) => m.x === ax && m.y === ay),
+          })
       } else patches.push({ x: ax, y: ay, tile })
     }
   return patches
@@ -121,20 +129,23 @@ function paint(level: Level, patches: Patch[], settings: Settings): Level {
   return { ...level, rows: grid.map((row) => row.join('')), motion: [...motion.values()] }
 }
 
+export function blankMap(width = WIDTH, height = HEIGHT): Level {
+  const rows = Array<string>(height).fill('.'.repeat(width))
+  rows[height - 3] = '.S' + '.'.repeat(width - 4) + 'G.'
+  rows.fill('#'.repeat(width), height - 2)
+  return { name: '自制关卡', version: VERSION, rows }
+}
+
 // Keep the bottom left fixed so adding headroom preserves ground and moving tracks.
-function resize(level: Level, width: number, height: number, blank: boolean): Level {
+function resize(level: Level, width: number, height: number): Level {
   const dy = height - level.rows.length
   const rows = Array.from({ length: height }, (_, y) =>
-    ((blank ? '' : level.rows[y - dy]) ?? '').slice(0, width).padEnd(width, '.'),
+    (level.rows[y - dy] ?? '').slice(0, width).padEnd(width, '.'),
   )
-  if (blank) {
-    rows[height - 3] = '.S' + '.'.repeat(width - 4) + 'G.'
-    rows.fill('#'.repeat(width), height - 2)
-  }
-  const motion = blank
-    ? []
-    : level.motion?.filter((m) => m.x < width && m.y + dy >= 0).map((m) => ({ ...m, y: m.y + dy }))
-  return { name: blank ? '自制关卡' : level.name, version: VERSION, rows, motion }
+  const motion = level.motion
+    ?.filter((m) => m.x < width && m.y + dy >= 0)
+    .map((m) => ({ ...m, y: m.y + dy }))
+  return { name: level.name, version: VERSION, rows, motion }
 }
 
 export default function Editor({
@@ -145,7 +156,7 @@ export default function Editor({
 }: {
   source: World
   theme: number
-  save: (world: World) => void
+  save: (world: World, solve?: boolean) => void
   cancel: () => void
 }) {
   const [history, setHistory] = useState(() => [toLevel(source)])
@@ -336,11 +347,13 @@ export default function Editor({
   function download() {
     const data = toLevel(compile(level))
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+    )
     a.download = data.name + '.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    notice('已导出地图。请在通关后另行提交解法。')
+    notice('已导出地图草稿。点击「应用并试玩」，通关后可导出包含解法的地图包。')
   }
   function local(save: boolean) {
     try {
@@ -424,6 +437,10 @@ export default function Editor({
             <X />
             取消
           </button>
+          <button className="outlined" disabled={!valid} onClick={() => save(compile(level), true)}>
+            <Bot />
+            求解器试玩
+          </button>
           <button className="primary" disabled={!valid} onClick={() => save(compile(level))}>
             <Check />
             应用并试玩
@@ -468,7 +485,12 @@ export default function Editor({
                 </button>
               </div>
               <div className="ed-tools">
-                <button aria-label="撤销" title="撤销" disabled={!index} onClick={() => jump(index - 1)}>
+                <button
+                  aria-label="撤销"
+                  title="撤销"
+                  disabled={!index}
+                  onClick={() => jump(index - 1)}
+                >
                   <Undo2 />
                 </button>
                 <button
@@ -538,7 +560,9 @@ export default function Editor({
                   aria-pressed={brush === tile && (mode === 'pen' || mode === 'fill')}
                   onClick={() => selectTool(tile)}
                 >
-                  <b style={{ color: i < 9 ? '#8be4d1' : colors[Math.floor((i - 9) / 3)] }}>{tile}</b>
+                  <b style={{ color: i < 9 ? '#8be4d1' : colors[Math.floor((i - 9) / 3)] }}>
+                    {tile}
+                  </b>
                   <span>{label}</span>
                   <small>{COST[tile] || '免费'}</small>
                 </button>
@@ -645,7 +669,7 @@ export default function Editor({
                 aria-label="应用尺寸"
                 disabled={invalidSize || (+w === width && +h === height)}
                 onClick={() => {
-                  replace(resize(level, +w, +h, false))
+                  replace(resize(level, +w, +h))
                   notice()
                 }}
               >
@@ -659,7 +683,7 @@ export default function Editor({
               <button
                 disabled={invalidSize}
                 onClick={() => {
-                  replace(resize(level, +w, +h, true))
+                  replace(blankMap(+w, +h))
                   notice()
                 }}
               >
@@ -724,7 +748,9 @@ export default function Editor({
                 )
               })}
             </div>
-            {valid && <small>地图可试玩。发题前还需验证通关解法。</small>}
+            {valid && (
+              <small>手动通关，或用「求解器试玩」验证难度。找到路线后可导出完整地图包。</small>
+            )}
           </section>
           <section>
             <h2>本地草稿</h2>

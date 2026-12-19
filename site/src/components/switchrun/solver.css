@@ -1,0 +1,325 @@
+.sr-player.wrap,
+.sr-game-header.wrap {
+  width: min(1460px, 94%);
+}
+.player-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 29%, 388px);
+  grid-template-rows: auto 1fr;
+  gap: 0 22px;
+  align-items: start;
+}
+.player-layout .stage,
+.player-details {
+  min-width: 0;
+  grid-column: 1;
+}
+.solver-panel {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0 0 28px;
+  border-radius: 17px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 19px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.solver-head,
+.solver-head h2,
+.solver-target,
+.solver-target strong,
+.solver-name,
+.solver-name small,
+.solver-info,
+.solver-data,
+.solver-actions,
+.sr-versus,
+.sr-versus label,
+.route-labels,
+.route-labels span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.solver-head,
+.solver-info,
+.solver-target {
+  justify-content: space-between;
+}
+.solver-head h2 {
+  font-size: 17px;
+}
+.solver-head h2 svg {
+  width: 22px;
+  height: 22px;
+  color: var(--mint);
+}
+.solver-panel button {
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 13px;
+  gap: 5px;
+  border-radius: 8px;
+}
+.solver-panel button svg,
+.solver-target svg {
+  width: 15px;
+  height: 15px;
+}
+.solver-info {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 7px 0 9px;
+}
+.solver-info button {
+  color: #c8d3ed;
+  font-size: 12px;
+  padding: 0 3px;
+  height: 28px;
+}
+.solver-row {
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 15px 0;
+  gap: 6px 2px;
+}
+.solver-name {
+  font-size: 14px;
+  font-weight: 580;
+  gap: 7px;
+}
+.solver-row.selected .solver-name span {
+  color: var(--mint);
+}
+.solver-name small {
+  border-radius: 5px;
+  background: #2b303e;
+  color: #bdc4d5;
+  font-size: 11px;
+  padding: 2px 6px;
+  font-weight: 500;
+  gap: 4px;
+}
+.solver-name .ok,
+.solver-actions .solver-play {
+  background: #203c3a;
+  color: var(--mint);
+}
+.solver-name .unsolved,
+.solver-name .timeout {
+  color: #ffd598;
+  background: #40322b;
+}
+.solver-name .error,
+.solver-name .invalid {
+  background: #492c39;
+  color: #ffacb6;
+}
+.solver-name .pending {
+  color: #bbceff;
+  background: #263454;
+}
+.solver-name small svg {
+  width: 13px;
+  height: 13px;
+  animation: sr-spin 1s linear infinite;
+}
+@keyframes sr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.solver-data {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.solver-data strong {
+  color: var(--text);
+  font-weight: 550;
+}
+.solver-actions {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  gap: 1px;
+}
+.solver-actions button:has(svg:only-child):not(.outlined, .solver-play) {
+  padding: 0 7px;
+}
+.solver-actions .solver-play svg {
+  height: 13px;
+  width: 13px;
+}
+.solver-actions .solver-play:hover:not(:disabled) {
+  background: #30504f;
+}
+.solver-row p {
+  grid-column: 1 / -1;
+  color: #ffacb6;
+  font-size: 12px;
+  margin: 0;
+}
+.solver-target {
+  background: #11151f;
+  border-radius: 10px;
+  padding: 12px 13px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.solver-target strong {
+  color: var(--text);
+  font-size: 13px;
+  gap: 5px;
+}
+.solver-target strong.met {
+  color: var(--mint);
+}
+.sr-versus {
+  margin-top: 15px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sr-versus label {
+  flex: 1 1 115px;
+  font-size: 13px;
+  gap: 5px;
+}
+.sr-versus select {
+  flex: 1;
+  min-width: 0;
+  background: #11151f;
+  border: 1px solid #363b4a;
+  border-radius: 7px;
+  height: 34px;
+  padding: 0 4px;
+}
+.sr-versus button {
+  flex: 1 0 100%;
+}
+.sr-versus i,
+.route-labels span::before {
+  content: '';
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: #fcfcff;
+}
+.sr-versus label:nth-child(2) i,
+.route-labels span + span::before {
+  background: #ffd065;
+}
+.solver-panel .solver-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.route-labels {
+  justify-content: center;
+  padding: 10px 6px 0;
+  gap: 5px 22px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.route-labels span + span {
+  color: #ffd065;
+}
+.route-labels b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+@media (min-width: 1100px) and (max-width: 1250px) {
+  .sr-player .transport {
+    padding: 14px;
+    gap: 9px;
+  }
+}
+@media (max-width: 1099px) {
+  .sr-player.wrap,
+  .sr-game-header.wrap {
+    max-width: 930px;
+  }
+  .player-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .solver-row {
+    grid-template-columns: minmax(130px, 1fr) 1.25fr minmax(134px, auto);
+    padding: 10px 0;
+  }
+  .solver-data,
+  .solver-actions {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .solver-actions {
+    justify-content: flex-end;
+  }
+  .sr-versus button {
+    flex: 0 0 130px;
+  }
+  .player-details {
+    display: contents;
+  }
+  .player-details .summary {
+    order: 1;
+    margin: 14px 0 0;
+    padding: 0;
+  }
+  .player-details .inspect {
+    order: 2;
+    margin-top: 14px;
+  }
+  .solver-panel {
+    order: 3;
+    margin: 0 0 30px;
+  }
+}
+@media (max-width: 610px) {
+  .solver-panel {
+    padding: 14px;
+    border-radius: 12px;
+  }
+  .solver-row {
+    grid-template-columns: 1fr auto;
+    padding: 12px 0;
+  }
+  .solver-actions {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .sr-versus button {
+    flex: 1 0 100%;
+  }
+  .solver-head h2 {
+    font-size: 16px;
+  }
+  .route-labels {
+    font-size: 11px;
+    gap: 4px 12px;
+  }
+  .route-labels span {
+    gap: 4px;
+  }
+}
+@media (max-width: 390px) {
+  .solver-panel .solver-actions button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .solver-data {
+    font-size: 11px;
+  }
+  .solver-panel .solver-actions button:has(svg:only-child):not(.outlined, .solver-play) {
+    padding-inline: 5px;
+  }
+  .solver-info {
+    font-size: 11px;
+  }
+}

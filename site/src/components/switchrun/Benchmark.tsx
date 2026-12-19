@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Blocks, ChevronRight, Download, Gamepad2, Upload } from 'lucide-react'
+import { Blocks, Bot, ChevronRight, Download, Gamepad2 } from 'lucide-react'
 import { assets, base, download, load, type Benchmark } from '../../lib/data'
-import { Method, Tabs } from '../ui'
+import { Dialog, Method, Tabs } from '../ui'
 import { parseResults, type Results } from '../../../../packages/engine/switchrun/league'
 import type { Level } from '../../../../packages/engine/switchrun/game'
 import type { Report } from '../../../../packages/engine/switchrun/judge'
+import { ImportFile } from './ImportFile'
+import { Designer, designerPages } from './Designer'
 import { Instructions } from './Instructions'
 import SubmissionView, { type Submission } from './Submission'
 import { Matrix } from './Matrix'
@@ -17,45 +19,9 @@ const tabs = {
   arena: '对抗成绩',
   baselines: '公开基准',
   test: '如何测试',
+  designer: '开发地图',
   maps: '公开地图',
   rules: '评测说明',
-}
-function ImportFile({
-  label,
-  open,
-}: {
-  label: string
-  open: (input: unknown) => void | Promise<void>
-}) {
-  const [error, setError] = useState('')
-  return (
-    <>
-      <label className="sr-link sr-file">
-        <Upload />
-        {label}
-        <input
-          type="file"
-          aria-label={label}
-          accept=".json,application/json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            setError('')
-            try {
-              if (f.size > 8 * 1024 * 1024) throw Error('请选择 8 MiB 以内的 JSON 文件。')
-              await open(JSON.parse(await f.text()))
-            } catch (err) {
-              setError(
-                err instanceof SyntaxError ? '文件不是有效的 JSON。' : (err as Error).message,
-              )
-            }
-          }}
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-    </>
-  )
 }
 async function readMap(b: Benchmark, entry: MapInfo) {
   return load<Level>(assets(b, 'maps/' + entry.id + '.json'))
@@ -123,6 +89,13 @@ function MapBrowser({
             <Gamepad2 />
             亲自挑战
           </a>
+          <a
+            className="sr-link sr-primary"
+            href={base + 'switchrun/?example=' + selected.id + '&solve=1'}
+          >
+            <Bot />
+            求解器试玩
+          </a>
         </div>
       </div>
       <div className="sr-line">
@@ -156,9 +129,11 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
   const [runId, setRunId] = useState('')
   const run = submissions.find((r) => r.id === runId) ?? submissions[0]
   const [tab, setTab] = useState('arena')
+  const designing = designerPages.includes(tab)
   const [selected, select] = useState(info.examples[0])
   const [demo, setDemo] = useState<Results>()
   const [local, setLocal] = useState<Results>()
+  const [preview, setPreview] = useState<Results>()
   const [revision, bump] = useState(0)
   const [error, setError] = useState('')
   const current = tab === 'baselines' ? demo : local
@@ -173,15 +148,16 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
   )
   useEffect(() => {
     function open() {
+      setPreview(undefined)
       const query = new URLSearchParams(location.search)
       const page = location.hash.slice(1)
       setRunId(query.get('run') ?? '')
       const example = info.examples.find((e) => e.id === query.get('example'))
       if (example) select(example)
       setTab(
-        Object.hasOwn(tabs, page)
+        Object.hasOwn(tabs, page) || designerPages.includes(page)
           ? page
-          : ['designer', 'program'].includes(page)
+          : page === 'program'
             ? 'test'
             : example
               ? 'maps'
@@ -232,24 +208,36 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
       <div className="row intro">
         <div>
           <h1>{b.title}</h1>
-          <p>{b.description}</p>
+          <p>
+            {designing
+              ? '为保密库设计原创关卡，通过试玩或程序提供通关证明，再由组织者在本地验收。'
+              : b.description}
+          </p>
         </div>
-        <div className="sr-links">
-          <a className="sr-link" href={base + 'switchrun/?editor=1'}>
-            <Blocks />
-            地图编辑器
-          </a>
-          <a
-            className="sr-link sr-primary"
-            href={assets(b, 'task.zip')}
-            download="SwitchRun-task.zip"
-          >
-            <Download />
-            下载任务包
-          </a>
-        </div>
+        {!designing && (
+          <div className="sr-links">
+            <a className="sr-link" href={base + 'switchrun/?editor=1'}>
+              <Blocks />
+              地图编辑器
+            </a>
+            <a
+              className="sr-link sr-primary"
+              href={assets(b, 'task.zip')}
+              download="SwitchRun-task.zip"
+            >
+              <Download />
+              下载求解器包
+            </a>
+          </div>
+        )}
       </div>
-      <Tabs items={tabs} value={tab} change={(page) => go(page)} />
+      <Tabs items={tabs} value={designing ? 'designer' : tab} change={(page) => go(page)} />
+      {designing && <Designer b={b} page={tab} go={(page) => go(page)} showResults={setPreview} />}
+      {designing && preview && (
+        <Dialog title="验收结果" kind="large" close={() => setPreview(undefined)}>
+          <Matrix results={preview} info={info} showMap={(id) => go('maps', id)} />
+        </Dialog>
+      )}
       {tab === 'arena' && !local && (
         <>
           {submissions.length > 1 && (

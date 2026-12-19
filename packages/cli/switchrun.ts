@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate'
 import { ensure, type Bank } from '../engine/types.ts'
 import { VERSION } from '../engine/switchrun/game.ts'
 import { kitFiles } from '../engine/switchrun/kit.ts'
+import { designerKitFiles } from '../engine/switchrun/designer-kit.ts'
 import { developmentDeck, publicPrograms } from '../engine/switchrun/development.ts'
 import { baselineIds } from '../engine/switchrun/arena.ts'
 import { parseResults, standings, type Pool } from '../engine/switchrun/league.ts'
@@ -20,6 +21,7 @@ export function compileSwitchRun(folder: string, out: string) {
   const bank: Bank = { questions: [], keys: {} }
   mkdirSync(join(out, 'maps'), { recursive: true })
   writeFileSync(join(out, 'task.zip'), archiveTask(files))
+  writeFileSync(join(out, 'designer.zip'), archiveTask(designerKitFiles(folder)))
   for (const file of ['TASK.md', 'RULES.md', 'API.md']) writeFileSync(join(out, file), files[file])
   const solvers = Object.keys(publicPrograms(folder))
   const examples = developmentDeck(folder).map(({ id, map, author }) => {

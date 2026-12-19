@@ -1,4 +1,4 @@
-import { TIME_LIMIT } from './arena.ts'
+import { baselineIds, challengeTarget, TIME_LIMIT } from './arena.ts'
 
 export const LEAGUE = 'switchrun-league-1'
 export type Pool = 'public' | 'private'
@@ -87,6 +87,15 @@ export function parseResults(input: unknown): Results {
     }
   }
   return result
+}
+
+// Additional solvers can assess variety, but never change the three-baseline target.
+export function designTargets(results: Results) {
+  const indices = baselineIds.map((id) =>
+    results.solvers.findIndex((s) => s.pool === 'public' && s.id === id),
+  )
+  if (indices.includes(-1)) return null
+  return results.maps.map(({ games }) => challengeTarget(indices.map((i) => games[i])))
 }
 
 export function standings(results: Results, pool: Pool) {
