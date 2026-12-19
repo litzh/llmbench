@@ -38,6 +38,10 @@ test('首页、可交互到达率和逐局数据下载，基线不算作参评�
   await expect(card).toContainText(new Set(entries.map((r) => r.model)).size + ' 个模型')
   await card.click()
   await expect(page.locator('.pk-focus')).toContainText('398 / 1,000 局')
+  const colors = await page
+    .locator('.pk-series')
+    .evaluateAll((lines) => lines.map((line) => getComputedStyle(line).color))
+  expect(new Set(colors).size).toBe(total)
   await page.getByRole('button', { name: /^底注 7，/ }).click()
   await expect(page.locator('.pk-focus')).toContainText('0.1%')
   await page.getByRole('button', { name: '随机策略', exact: true }).click()
@@ -82,7 +86,9 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
   const wins = results.games.filter((g: { status: string }) => g.status === 'win').length
   await expect(row.locator('[data-metric="通关率"]')).toHaveText(wins / 10 + '%')
   await page.getByRole('button', { name: '策略与评价' }).click()
-  const strategy = page.locator('.pk-run').filter({ hasText: 'DeepSeek-V4.1-Flash-1214' })
+  const strategy = page.locator('.pk-run').filter({
+    has: page.getByRole('heading', { level: 3, name: 'DeepSeek-V4.1-Flash-1214' }),
+  })
   const details = strategy.locator('.runDetails')
   for (const value of [
     'DeepSeek Harness 0.3.0-rc.3',
@@ -103,6 +109,25 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
 })
 
 for (const { run, name, development, usage } of [
+  {
+    run: 'gemini-helium-high-antigravity-cli',
+    name: 'Gemini Helium',
+    development: '1,000',
+    usage: [
+      'antigravity-cli 1.6.0',
+      'high',
+      '1,000 / 1,000 局',
+      '21 分 25 秒',
+      '622,669',
+      '14,167,978',
+      '168,896',
+      '14,959,543',
+      '76 次',
+      '14,790,647',
+      '95.8%',
+      '791,565',
+    ],
+  },
   {
     run: 'minimax-m4-high-dsh',
     name: 'MiniMax-M4',
@@ -173,7 +198,9 @@ for (const { run, name, development, usage } of [
     const wins = results.games.filter((g: { status: string }) => g.status === 'win').length
     await expect(row.locator('[data-metric="通关率"]')).toHaveText(wins / 10 + '%')
     await page.getByRole('button', { name: '策略与评价' }).click()
-    const strategy = page.locator('.pk-run').filter({ hasText: name })
+    const strategy = page.locator('.pk-run').filter({
+      has: page.getByRole('heading', { level: 3, name }),
+    })
     const details = strategy.locator('.runDetails')
     for (const text of usage) {
       await expect(details).toContainText(text)

@@ -233,6 +233,42 @@ test('MiniMax 四组回放保留正式成绩、原始小丑牌顺序与用牌目
   assert.equal(shop.money, 20)
 })
 
+test('Gemini Helium 正式成绩与回放保留玻璃牌调位、最高单手和首领失利', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'poker-helium-'))
+  t.after(() => rmSync(out, { recursive: true, force: true }))
+  const id = 'gemini-helium-high-antigravity-cli'
+  compilePoker(root, out)
+  const stats = compilePokerResults(join(root, 'runs', id), out, id)
+  assert.equal(stats.completed, 1000)
+  assert.equal(stats.wins, 221)
+  assert.equal(stats.meanAnte, 5.202)
+  assert.deepEqual(stats.reached, [1000, 957, 873, 757, 575, 424, 339, 277, 221])
+  assert.ok('labels' in stats)
+  assert.deepEqual(Object.keys(stats.labels), ['TEST12EW', 'TEST127P', 'TEST12IO', 'TEST12Q8'])
+  assert.match(stats.labels.TEST12EW, /最高单手.*通关/)
+  assert.match(stats.labels.TEST127P, /贪心最远进度/)
+  assert.match(stats.labels.TEST12Q8, /贪心领先/)
+  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
+  const [model, greedy] = read('TEST12EW').traces
+  assert.equal(model.strategy, id)
+  assert.equal(greedy.strategy, 'greedy')
+  const [justice, , move, best] = model.frames.slice(268, 272)
+  assert.equal(justice.used?.name, '正义')
+  assert.deepEqual(justice.selected, [0])
+  assert.equal(move.jokers[3], '未断选票')
+  assert.equal(best.jokers[0], '未断选票')
+  assert.deepEqual(best.selected, [0])
+  assert.equal(best.hand[0], 'KC')
+  assert.equal(best.handModifiers[0]?.enhancement, 'Glass')
+  assert.equal(best.handScore, 355 * 6 * 4 ** 5 * 2.25)
+  assert.equal(best.handScore, stats.bestHand)
+  const loss = read('TEST12IO').traces[0]
+  assert.equal(loss.frames[239].detail, '出售未断选票')
+  assert.equal(loss.game.status, 'loss')
+  const last = loss.frames.at(-1)!
+  assert.equal(last.target - last.score - last.handScore!, 6374)
+})
+
 test('精选回放只统计实际用牌，区分库存和开包，并保留本步结果', () => {
   const dir = join(root, 'runs', 'deepseek-v4.1-flash-1214-high-dsh', 'replays')
   const replays: PokerReplayData[] = ['TEST12GU', 'TEST127P', 'TEST12Q8', 'TEST128M'].map((seed) =>

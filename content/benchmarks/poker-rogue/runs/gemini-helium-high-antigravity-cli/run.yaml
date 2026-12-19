@@ -1,0 +1,13 @@
+model: gemini-helium
+date: 2026-12-19
+tool: antigravity-cli 1.6.0
+effort: high
+
+usage:
+  development_games: 1000
+  elapsed_seconds: 1285
+  input_tokens: 622669
+  cached_input_tokens: 14167978
+  output_tokens: 168896
+  total_tokens: 14959543
+  note: 开发期间共调用 76 次，输入合计 14,790,647 Token，缓存命中率 95.8%。非缓存输入与输出合计 791,565 Token。耗时与用量只计策略开发，不含正式评测。

@@ -21,7 +21,7 @@ import PokerReplay from './PokerReplay'
 import '../poker.css'
 
 const tabs = { overview: '成绩总览', replay: '对局回放', strategy: '策略与评价', rules: '测试说明' }
-const colors = ['var(--blue)', 'var(--purple)', 'var(--bad)', '#988025']
+const colors = ['var(--blue)', 'var(--purple)', 'var(--bad)', '#988025', 'var(--ink)']
 type Board = NonNullable<Benchmark['poker']>
 type Row = {
   id: string
