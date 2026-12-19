@@ -131,6 +131,19 @@ for (const [run, name] of [
   })
 }
 
+test('魔金永的 MiniMax 作品在画廊和放大预览中都能完成首帧绘制', async ({ page }) => {
+  await start(page, 'benchmarks/cast-infinity/?run=minimax-m4-high-dsh')
+  const work = page.locator('[data-run="minimax-m4-high-dsh"]')
+  const preview = work.locator('iframe')
+  await preview.scrollIntoViewIfNeeded()
+  // The readout is populated only after the first canvas draw succeeds.
+  await expect(preview.contentFrame().locator('#readout')).toContainText('重叠区')
+  await work.getByRole('button', { name: '放大作品' }).click()
+  const large = page.getByRole('dialog').frameLocator('iframe')
+  await expect(large.locator('#readout')).toContainText('重叠区')
+  await expect(large.locator('#layerMap')).toHaveAttribute('width', /^[1-9]\d*$/)
+})
+
 test('带版本号的 Kimi 作品可直接定位，评价和单条附加提示词分开查看', async ({ page }) => {
   const data: Work = JSON.parse(readFileSync(`dist/data/cast-infinity/runs/${kimiId}.json`, 'utf8'))
   const prompt = data.additional_prompts![0]

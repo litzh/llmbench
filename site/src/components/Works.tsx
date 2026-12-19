@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
@@ -36,6 +36,20 @@ type Panel = 'source' | 'preview' | 'review' | 'details' | 'prompts'
 const sandboxPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; worker-src 'none'">`
 function Preview({ work }: { work: Entry }) {
   const [trusted, allow] = useState(!work.local)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!trusted || !frame.current) return
+    // Inline scripts may measure their viewport immediately. Give the sandbox a layout first.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width > 0 && contentRect.height > 0) {
+        observer.disconnect()
+        setReady(true)
+      }
+    })
+    observer.observe(frame.current)
+    return () => observer.disconnect()
+  }, [trusted])
   if (!trusted)
     return (
       <div className="locked">
@@ -46,11 +60,12 @@ function Preview({ work }: { work: Entry }) {
     )
   return (
     <iframe
+      ref={frame}
       loading="lazy"
       sandbox="allow-scripts"
       title="交互作品"
       referrerPolicy="no-referrer"
-      srcDoc={'<!doctype html>' + sandboxPolicy + work.html}
+      srcDoc={ready ? '<!doctype html>' + sandboxPolicy + work.html : undefined}
     />
   )
 }
