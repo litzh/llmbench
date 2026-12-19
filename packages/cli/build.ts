@@ -20,6 +20,7 @@ import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
+import { loadBlackbox } from './blackbox.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -74,7 +75,7 @@ const config = z.strictObject({
   topic: slug,
   version: z.number().int().positive().default(1),
   execution: z.enum(['browser', 'external']),
-  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue', 'switchrun']),
+  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue', 'switchrun', 'blackbox']),
   output: z.enum(['html', 'text', 'json']).default('text'),
   images: z
     .array(
@@ -230,7 +231,8 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
       ? spec.execution === 'external' && spec.output === 'json'
       : spec.scoring === 'manual'
         ? spec.execution === 'external' && spec.output === 'html'
-        : spec.execution === 'browser' && spec.output === 'text',
+        : spec.execution === 'browser' &&
+          spec.output === (spec.scoring === 'blackbox' ? 'json' : 'text'),
     '执行方式与输出类型不符',
   )
   ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
@@ -239,8 +241,10 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
   const trial = spec.scoring === 'switchrun' ? compileSwitchRun(folder, out) : undefined
   const dataset = spec.dataset?.id ?? 'v' + (trial?.info.version ?? spec.version)
+  const box = spec.scoring === 'blackbox' ? await loadBlackbox(join(folder, 'puzzles')) : undefined
   const bank =
     trial?.bank ??
+    box?.bank ??
     (spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec))
   if (spec.images) {
     ensure(spec.execution === 'external', '参考图附件仅适用于外部执行的评测')
@@ -267,6 +271,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
+    ensure(spec.scoring !== 'blackbox', '黑盒例题目前仅支持浏览器本地实验')
     const submission = trial && compileSwitchRunSubmission(path, trial.info)
     const { additional_prompts, ...info } = parseRun(
       submission?.metadata ?? yaml(join(path, 'run.yaml')),
@@ -345,6 +350,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     execution: spec.execution,
     scoring: spec.scoring,
     switchrun: trial?.info,
+    puzzleHashes: box?.puzzleHashes,
     poker,
     topic,
     dataset,

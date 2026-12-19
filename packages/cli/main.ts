@@ -67,6 +67,7 @@ async function main() {
   const get = (id: string) => {
     const b = catalog.benchmarks.find((b) => b.id === id)
     ensure(b && b.execution === 'browser', '请选择可执行的推理评测')
+    ensure(b.scoring !== 'blackbox' || cmd === 'inspect','请在浏览器中运行黑盒解谜')
     return b
   }
   async function load(path: string, complete = false) {

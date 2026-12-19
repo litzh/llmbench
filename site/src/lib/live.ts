@@ -69,13 +69,25 @@ export function pokerRecord(raw: unknown, b: Benchmark, name = ''): PokerRecord 
   }
 }
 export async function importRecord(raw: unknown, list: Benchmark[], lib: Library) {
+  if ((raw as { kind?: string })?.kind === 'blackbox') {
+    const target = list.find((b) => b.scoring === 'blackbox' && b.id === (raw as Experiment).benchmark)
+    ensure(target, '未知黑盒评测')
+    const { importBox } = await import('../components/blackbox/record')
+    const record = await importBox(raw, target.puzzleHashes)
+    ensure(!(await lib.find(record.id)), '此实验已经存在')
+    ensure(await lib.update(record), '本地存储不可用')
+    return
+  }
   if ((raw as { suite?: string })?.suite === POKER_SUITE) {
     const target = list.find((b) => b.poker)
     ensure(target, '未知策略评测')
     ensure(await lib.update(pokerRecord(raw, target)), '本地存储不可用')
     return
   }
-  const b = list.find((b) => b.id === (raw as Experiment)?.benchmark && b.execution === 'browser')
+  const b = list.find(
+    (b) =>
+      b.id === (raw as Experiment)?.benchmark && b.execution === 'browser' && b.scoring !== 'blackbox',
+  )
   ensure(b, '未知评测')
   const run = await verify(raw, b, true)
   ensure(!(await lib.find(run.id)), '此实验已经存在')

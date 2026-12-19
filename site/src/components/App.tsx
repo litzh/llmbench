@@ -40,6 +40,7 @@ import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
 import Poker from './Poker'
+import BlackBox from './blackbox/BlackBox'
 import SwitchRunBench from './switchrun/Benchmark'
 
 function Home({ list }: { list: Benchmark[] }) {
@@ -147,12 +148,16 @@ function Home({ list }: { list: Benchmark[] }) {
                   </span>
                   <span>
                     <Layers />
-                    {b.switchrun
-                      ? models ? models + ' 个参评模型' : b.switchrun.solvers.length + ' 个公开求解器'
-                      : b.poker && !models
-                        ? b.poker.baselines.length + ' 种基线'
-                        : models +
-                          (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
+                    {b.scoring === 'blackbox'
+                      ? '手动试玩 · API 测试'
+                      : b.switchrun
+                        ? models
+                          ? models + ' 个参评模型'
+                          : b.switchrun.solvers.length + ' 个公开求解器'
+                        : b.poker && !models
+                          ? b.poker.baselines.length + ' 种基线'
+                          : models +
+                            (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
                   </span>
                 </div>
               </div>
@@ -363,7 +368,9 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
       </header>
       <main id="main" className="wrap">
         {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存实验。</p>}
-        {b?.switchrun ? (
+        {b?.scoring === 'blackbox' ? (
+          <BlackBox b={b} lib={lib} />
+        ) : b?.switchrun ? (
           <SwitchRunBench b={b} info={b.switchrun} />
         ) : b ? (
           <Detail b={b} start={start} lib={lib} />

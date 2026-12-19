@@ -15,7 +15,7 @@ interface Profile {
   base: string
   options: Options
 }
-function profiles(): Profile[] {
+export function profiles(): Profile[] {
   try {
     return JSON.parse(localStorage.getItem(PROFILES) ?? '[]')
   } catch {

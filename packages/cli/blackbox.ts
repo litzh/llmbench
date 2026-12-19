@@ -1,0 +1,38 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { blackboxBank, registerPuzzles, type Puzzle } from '../engine/blackbox/puzzles.ts'
+import { canonical, ensure, sha } from '../engine/types.ts'
+
+function snapshot(p: Puzzle) {
+  return {
+    bank: blackboxBank([p]),
+    parameters: p.parameters,
+    features: [...p.tests, ...p.hidden, ...p.reserve].map(p.features),
+  }
+}
+
+export async function loadBlackbox(
+  folder = resolve(import.meta.dirname, '../../content/benchmarks/blackbox/puzzles'),
+) {
+  const modules: Record<string, unknown> = {}
+  for (const file of readdirSync(folder).sort()) {
+    if (!file.startsWith('.') && file.endsWith('.ts')) {
+      modules[file] = (await import(pathToFileURL(join(folder, file)).href)).default
+    }
+  }
+  const puzzles = registerPuzzles(modules)
+  const repeat = registerPuzzles(modules)
+  const puzzleHashes: Record<string, string> = {}
+  for (const [i, p] of puzzles.entries()) {
+    const data = snapshot(p)
+    ensure(
+      canonical(data) === canonical(snapshot(repeat[i])),
+      p.file + ' · 两次生成结果不一致，请检查随机性',
+    )
+    // Include the solver itself, even when edits leave the finite set of examples unchanged.
+    const source = readFileSync(join(folder, p.file), 'utf8').replaceAll('\r\n', '\n')
+    puzzleHashes[p.id] = await sha({ source, data })
+  }
+  return { puzzles, puzzleHashes, bank: blackboxBank(puzzles) }
+}

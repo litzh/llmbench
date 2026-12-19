@@ -35,7 +35,16 @@ export interface PokerRecord extends Base {
   kind: 'poker'
   results: PokerResults
 }
-export type Local = Replay | Artifact | Live | PokerRecord
+export interface BoxRecord extends Base {
+  kind: 'blackbox'
+  puzzleHashes?: Record<string, string>
+  trials: import('../../../packages/engine/blackbox/protocol.ts').Trial[]
+  model: string
+  timeout: number
+  effort: string
+  ids: string[]
+}
+export type Local = BoxRecord | Replay | Artifact | Live | PokerRecord
 export function complete(r: Replay, now: number) {
   return Math.min(
     r.ids.length,

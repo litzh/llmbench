@@ -47,6 +47,7 @@ export interface ReviewData {
   reviewTree?: HastNode
 }
 export interface Benchmark {
+  puzzleHashes?: Record<string, string>
   id: string
   title: string
   topic: string
@@ -57,7 +58,7 @@ export interface Benchmark {
   dataset: string
   hash: string
   execution: 'browser' | 'external'
-  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun'
+  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun' | 'blackbox'
   switchrun?: SwitchRunData['info']
   poker?: {
     baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]

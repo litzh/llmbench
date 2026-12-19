@@ -15,6 +15,18 @@ npm run dev
 
 [SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[下载求解器包和本机试跑](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
+## BlackBox 黑盒解谜
+
+打开[手动试玩](http://127.0.0.1:4321/llmbench/benchmarks/blackbox/)可以直接输入数字或绘制图案。点击「调用 F」查看结果，领取试卷后提交 4 个预测。切换例题保留当前页面的试玩进度，刷新后重置。
+
+每题按固定种子准备 128 个候选输入，不含题面样例。领卷时先排除本局所有查询，再用特征相近的备用输入替换冲突项，保留其余用例的顺序。手动领卷和用完额度自动领卷都遵循同一规则。模型实验保存实际发放的 4 个输入和 64 个复测输入，导入时根据查询记录核对后重新评分。旧版固定试卷保留原来的评分口径。
+
+[模型测试](http://127.0.0.1:4321/llmbench/benchmarks/blackbox/#test)支持单题和全部题目，使用兼容 Chat Completions 的多轮工具接口。领卷或达到查询上限后，运行器拒绝所有后续工具调用。浏览器分别核对预测答案，并在独立 Worker 的 QuickJS 环境中运行模型提交的 JavaScript 函数。程序另测 64 个输入，使用 8 MiB 内存限额和 1 秒执行时限。完整实验可在「我的实验」导出、导入和重新评分。
+
+新增一题只需在 [puzzles](content/benchmarks/blackbox/puzzles/) 放一个带编号的 TypeScript 文件，然后运行 `npm run blackbox:check`。运行 `npm run blackbox:kit` 可将[出题说明和 AI 提示词](content/benchmarks/blackbox/AUTHORING.md)、[数字模板](content/benchmarks/blackbox/templates/puzzle.ts)和 [JSON 模板](content/benchmarks/blackbox/templates/json.ts)合并成一个 Markdown 附件。
+
+新实验按所选题目校验版本，扩充题库不影响旧实验。例题在浏览器本地执行，静态资源包含规则及测试数据，不适合作为保密题库。
+
 ## 用自己的模型测试
 
 1. 进入 MRBench，点击「开始测试」。也可以在逐题页测试单题或筛选出的题目。

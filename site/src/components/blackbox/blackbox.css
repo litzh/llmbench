@@ -1,0 +1,467 @@
+.bx-frame {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.bx-frame aside {
+  min-width: 0;
+}
+.bx-nav {
+  padding: 10px;
+}
+.bx-nav > .row {
+  padding: 8px 10px 14px;
+}
+.bx-list {
+  display: grid;
+  gap: 3px;
+}
+.bx-list button {
+  justify-content: flex-start;
+  border: 0;
+  gap: 12px;
+  padding: 14px 10px;
+}
+.bx-list button > span {
+  font:
+    13px ui-monospace,
+    monospace;
+  color: var(--minor);
+}
+.bx-list button[aria-pressed='true'] {
+  background: var(--tag);
+  color: var(--accent);
+  font-weight: 650;
+  opacity: 1;
+}
+.bx-list button[aria-pressed='true'] :is(small, span) {
+  color: var(--accent);
+}
+.bx-list small {
+  font-size: 12px;
+}
+.bx button.bx-about {
+  margin: 16px 10px;
+}
+.bx-history {
+  display: grid;
+  font-size: 13px;
+  gap: 6px;
+  color: var(--muted);
+}
+.bx-history select {
+  width: 100%;
+  color: var(--ink);
+}
+.bx-main {
+  overflow: hidden;
+}
+.bx-rail {
+  padding: 15px 26px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.bx-rail button.text {
+  font-size: 13px;
+}
+.bx-steps,
+.bx-steps span,
+.bx-heading,
+.bx-pair,
+.bx-tiles,
+.bx-edit,
+.bx-sealed,
+.bx-scores {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bx-steps span {
+  font-size: 13px;
+  color: var(--minor);
+}
+.bx-steps span.active {
+  font-weight: 650;
+  color: var(--accent);
+}
+.bx-steps svg {
+  width: 14px;
+  color: var(--minor);
+}
+.bx-body {
+  padding: 26px;
+}
+.bx-heading {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.bx-heading .pill {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.bx-examples {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0 24px;
+}
+.bx-pair {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bx-examples .bx-pair {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.bx-pair > svg,
+.bx-answer > svg {
+  color: var(--minor);
+}
+.bx-pair > :last-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bx code,
+.bx input:not([type='checkbox']) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+}
+.bx code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bx-input {
+  padding: 18px 20px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.bx-input small b {
+  color: var(--accent);
+  font-size: 14px;
+}
+.bx-ticks {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.bx-ticks span {
+  height: 4px;
+  flex: 1;
+  border-radius: 4px;
+  background: var(--line);
+}
+.bx-ticks .left {
+  background: var(--accent);
+}
+.bx-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 20px 0 12px;
+}
+.bx-controls .bx-edit {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+.bx-edit .square {
+  width: 42px;
+  height: 42px;
+}
+.bx-controls button {
+  min-height: 42px;
+}
+.bx-tiles {
+  gap: 8px;
+}
+.bx-grid {
+  display: inline-grid;
+  width: max-content;
+  flex: none;
+  gap: 2px;
+  vertical-align: middle;
+}
+.bx-grid > span,
+.bx-grid.editable button {
+  width: 13px;
+  height: 13px;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--ink) 17%, transparent);
+  border-radius: 2px;
+  background: var(--panel);
+}
+.bx-grid.editable button {
+  min-height: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 4px;
+}
+.bx-grid .filled,
+.bx-grid.editable .filled {
+  background: var(--ink);
+}
+.bx-grid.editable button:hover {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bx-grid.editable button.filled:hover {
+  background: var(--ink);
+}
+.bx-hint {
+  margin: 20px 0 0 272px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.bx-log {
+  margin-top: 24px;
+}
+.bx-log .row {
+  margin-bottom: 10px;
+}
+.bx-log .bx-pair {
+  border-top: 1px solid var(--line);
+  padding: 12px 8px;
+}
+.bx-log .bx-pair:first-child {
+  background: var(--soft);
+  border: 0;
+  border-radius: 8px;
+}
+.bx-log .bx-pair small {
+  font-family: monospace;
+  font-size: 12px;
+}
+.bx-sealed,
+.bx-scores {
+  flex-wrap: wrap;
+  color: var(--accent);
+  background: var(--tag);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin: 16px 0;
+}
+.bx-scores {
+  justify-content: space-between;
+}
+.bx-sheet {
+  grid-template-columns: max-content fit-content(36%) max-content minmax(0, 1fr);
+  gap: 0 18px;
+}
+.bx-sheet > button {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+.bx-case-number {
+  color: var(--minor);
+  font: 12px ui-monospace, monospace;
+}
+.bx-answer {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 12px 0;
+}
+.bx-answer + .bx-answer {
+  border-top: 1px solid var(--line);
+}
+.bx-answer > input {
+  min-width: 0;
+}
+.bx-eval {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 26px repeat(3, minmax(0, 1fr)) 18px;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.bx-eval.head {
+  font-size: 13px;
+  color: var(--muted);
+}
+.bx-eval .lucide-check {
+  color: var(--accent);
+}
+.bx-eval .miss {
+  color: var(--bad);
+}
+.bx-result h3 {
+  margin: 20px 0 6px;
+}
+.bx-next {
+  margin-top: 16px;
+}
+.bx [role='alert'],
+.bx > [role='status'] {
+  margin: 12px 0;
+  color: var(--bad);
+}
+.bx summary {
+  color: var(--accent);
+  cursor: pointer;
+  margin: 12px 0;
+}
+.bx pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  font-size: 14px;
+  margin: 0;
+}
+
+.bx-loader {
+  animation: bx-spin 1.5s linear infinite;
+}
+@keyframes bx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1030px) {
+  .bx-frame {
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .bx-hint {
+    margin-left: 226px;
+  }
+  .bx-controls {
+    flex-wrap: wrap;
+  }
+  .bx-controls .bx-edit {
+    flex: 1 0 100%;
+  }
+  .bx-controls > button {
+    flex: 1;
+  }
+  .bx-list button {
+    gap: 7px;
+  }
+}
+@media (max-width: 800px) {
+  .bx-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bx-nav {
+    padding: 6px;
+  }
+  .bx-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bx-list button {
+    padding: 10px 5px;
+    justify-content: center;
+  }
+  .bx-list small,
+  .bx-nav > .row {
+    display: none;
+  }
+  .bx button.bx-about {
+    margin: 6px 0 0;
+    display: inline-flex;
+  }
+  .bx-history {
+    margin-top: 10px;
+  }
+  .bx-hint {
+    margin-left: 0;
+  }
+  .bx-body {
+    padding: 18px;
+  }
+  .bx-rail {
+    padding: 12px 18px;
+  }
+  .bx .intro {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 550px) {
+  .bx-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bx-list button {
+    justify-content: flex-start;
+    padding-left: 12px;
+    font-size: 13px;
+  }
+  .bx-input,
+  .bx-body {
+    padding: 14px;
+  }
+  .bx-controls,
+  .bx-input .row,
+  .bx-rail,
+  .bx .actions {
+    gap: 7px;
+  }
+  .bx-controls > button {
+    padding-inline: 6px;
+  }
+  .bx-rail {
+    padding: 10px 14px;
+  }
+  .bx-steps,
+  .bx-steps span {
+    gap: 4px;
+  }
+  .bx-steps span {
+    font-size: 12px;
+  }
+  .bx-rail .lucide-file-text {
+    display: none;
+  }
+  .bx-rail button.text {
+    font-size: 12px;
+  }
+  .bx-grid > span {
+    width: 10px;
+    height: 10px;
+  }
+  .bx-sheet {
+    column-gap: 7px;
+  }
+  .bx-eval {
+    gap: 5px;
+    grid-template-columns: 22px repeat(3, minmax(0, 1fr)) 17px;
+  }
+  .bx-eval.head {
+    font-size: 12px;
+  }
+  .bx-answer > input {
+    padding-inline: 8px;
+  }
+  .bx-answer .editable button {
+    width: 25px;
+    height: 25px;
+  }
+  .bx-tiles {
+    gap: 4px;
+  }
+  .bx-eval .bx-tiles {
+    flex-direction: column;
+  }
+  .bx-pair {
+    gap: 6px;
+  }
+  .bx-examples .bx-pair {
+    padding: 10px 8px;
+  }
+  .bx code {
+    font-size: 12px;
+  }
+  .bx-examples {
+    margin: 12px 0 16px;
+  }
+  .bx .intro h1 {
+    font-size: 25px;
+  }
+}

@@ -4,12 +4,12 @@ export interface ToolCall {
   id: string
   answer: string | null
 }
+type FinalReply = {
+  status: 'ok' | 'empty_response' | 'truncated' | 'tool_call' | 'invalid_response'
+  response: string
+}
 export type Reply =
-  | {
-      status: 'ok' | 'empty_response' | 'truncated' | 'tool_call' | 'invalid_response'
-      response: string
-    }
-  | { status: 'checkpoint'; call: ToolCall; reasoning: string; content: string }
+  FinalReply | { status: 'checkpoint'; call: ToolCall; reasoning: string; content: string }
 export class RequestError extends Error {
   code: number
   delay: number
@@ -98,7 +98,7 @@ const textOf = (content: unknown) =>
           .map((p) => p.text)
           .join('')
       : ''
-const rejected: Reply = { status: 'tool_call', response: '' }
+const rejected: FinalReply = { status: 'tool_call', response: '' }
 function unexpected(msg: Record<string, unknown>) {
   return (
     !!msg.function_call ||
@@ -110,14 +110,23 @@ function unexpected(msg: Record<string, unknown>) {
     )
   )
 }
-function reply(message: Record<string, unknown>, finish: unknown, allow: boolean): Reply {
+export interface ToolProtocol<T> {
+  names: string[]
+  parse: (calls: unknown) => T | null
+}
+type ToolReply<T> = { status: 'function'; call: T; reasoning: string; content: string }
+function reply<T>(
+  message: Record<string, unknown>,
+  finish: unknown,
+  tools: ToolProtocol<T>,
+): FinalReply | ToolReply<T> {
   const text = textOf(message.content)
   if (unexpected(message) || finish === 'function_call') return rejected
   const calls = message.tool_calls
   if (finish === 'tool_calls' || (calls != null && (!Array.isArray(calls) || calls.length > 0))) {
-    const call = allow && finish === 'tool_calls' && parseTool(message.tool_calls)
+    const call = tools.names.length && finish === 'tool_calls' && tools.parse(message.tool_calls)
     if (!call) return rejected
-    return { status: 'checkpoint', call, reasoning: textOf(message.reasoning_content), content: text }
+    return { status: 'function', call, reasoning: textOf(message.reasoning_content), content: text }
   }
   if (text.length > 1000000 || (finish != null && finish !== 'stop' && finish !== 'length'))
     return { status: 'invalid_response', response: '' }
@@ -163,10 +172,25 @@ export async function readChat(
   attempt: Attempt,
   received: () => void,
 ): Promise<Reply> {
+  const reply = await readCompletion(
+    res,
+    { names: allowed ? ['checkpoint'] : [], parse: parseTool },
+    attempt,
+    received,
+  )
+  return reply.status === 'function' ? { ...reply, status: 'checkpoint' } : reply
+}
+export async function readCompletion<T>(
+  res: Response,
+  tools: ToolProtocol<T>,
+  attempt: Attempt,
+  received: () => void,
+): Promise<FinalReply | ToolReply<T>> {
+  const allowed = tools.names.length > 0
   function complete(data: Record<string, any>) {
     ensure(!data.error && data.choices?.length === 1 && data.choices[0]?.message, '无有效回答')
     measure(attempt, data.usage)
-    return reply(data.choices[0].message, data.choices[0].finish_reason, allowed)
+    return reply(data.choices[0].message, data.choices[0].finish_reason, tools)
   }
   if (!res.headers.get('content-type')?.includes('text/event-stream')) {
     received()
@@ -220,7 +244,7 @@ export async function readChat(
       if (typeof (f.name ?? '') !== 'string' || typeof (f.arguments ?? '') !== 'string') return rejected
       name += f.name ?? ''
       args += f.arguments ?? ''
-      if (!'checkpoint'.startsWith(name) || args.length > 196736) return rejected
+      if (!tools.names.some((tool) => tool.startsWith(name)) || args.length > 196736) return rejected
     }
     finish = c.finish_reason ?? finish
   }
@@ -232,7 +256,7 @@ export async function readChat(
       tool_calls: sawTool ? [{ type, id, function: { name, arguments: args } }] : null,
     },
     finish,
-    allowed,
+    tools,
   )
 }
 export type History = { id: string; event: Event; reasoning?: string; content?: string }
@@ -294,6 +318,21 @@ export async function request(
   received: () => void,
   send: typeof fetch,
 ) {
+  const res = await postChat(url, key, prepared.body, signal, send)
+  const result = await readChat(res, prepared.allow, attempt, received)
+  const clean = (s: string) => (key ? s.replaceAll(key, '[REDACTED]') : s)
+  if (result.status === 'checkpoint') {
+    if (result.call.answer != null) result.call.answer = clean(result.call.answer)
+  } else result.response = clean(result.response)
+  return result
+}
+export async function postChat(
+  url: string,
+  key: string,
+  body: unknown,
+  signal: AbortSignal,
+  send: typeof fetch,
+) {
   const res = await send(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
@@ -301,17 +340,12 @@ export async function request(
     credentials: 'omit',
     redirect: 'error',
     cache: 'no-store',
-    body: JSON.stringify(prepared.body),
+    body: JSON.stringify(body),
     signal,
   })
   if (!res.ok) {
     await res.body?.cancel().catch(() => {})
     throw new RequestError(res.status, Math.min(60, Number(res.headers.get('Retry-After')) || 0))
   }
-  const result = await readChat(res, prepared.allow, attempt, received)
-  const clean = (s: string) => (key ? s.replaceAll(key, '[REDACTED]') : s)
-  if (result.status === 'checkpoint') {
-    if (result.call.answer != null) result.call.answer = clean(result.call.answer)
-  } else result.response = clean(result.response)
-  return result
+  return res
 }

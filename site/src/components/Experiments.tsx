@@ -14,6 +14,7 @@ import { benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { complete, type Library, type Local } from '../lib/local'
 import { importRecord, pokerRecord } from '../lib/live'
 import { summarizePoker } from '../../../packages/engine/poker.ts'
+import { compatible } from '../../../packages/engine/blackbox/version.ts'
 import LiveSetup, { Progress } from './Live'
 import { Dialog, Intro } from './ui'
 
@@ -46,7 +47,7 @@ export function NewExperiment({
             <button
               key={item.id}
               onClick={() => {
-                if (item.switchrun) {
+                if (item.switchrun || item.scoring === 'blackbox') {
                   close()
                   window.location.assign(benchUrl(item.id) + '#test')
                 } else select(item)
@@ -160,6 +161,7 @@ function state(r: Local, now: number) {
       : r.experiment.state === 'paused'
         ? '已暂停'
         : '已中断'
+  if (r.kind === 'blackbox') return r.trials.length === r.ids.length ? '已完成' : '已中断'
   if (r.kind === 'html') return 'HTML 作品'
   if (r.kind === 'poker') return '策略成绩'
   if (complete(r, now) === r.ids.length) return '已完成'
@@ -180,6 +182,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   const filtered = records.filter((r) => filter === '全部' || state(r, now) === filter)
   function exportLocal(x: Local) {
     if (x.kind === 'live') return download(x.id + '.json', JSON.stringify(x.experiment, null, 2))
+    if (x.kind === 'blackbox') return download('blackbox-' + x.id + '.json', JSON.stringify(x, null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
     if (x.kind === 'poker') return download('poker-rogue.json', JSON.stringify(x.results, null, 2))
     const done = x.ids.slice(0, complete(x, now))
@@ -250,14 +253,26 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
         )}
         {filtered.map((x) => {
           const done =
+              x.kind === 'blackbox'
+                ? x.trials.length
+                : x.kind === 'live'
+                  ? x.experiment.predictions.length
+                  : x.kind === 'replay'
+                    ? complete(x, now)
+                    : 1,
+            total =
               x.kind === 'live'
-                ? x.experiment.predictions.length
-                : x.kind === 'replay'
-                  ? complete(x, now)
-                  : 1,
-            total = x.kind === 'live' ? x.experiment.ids.length : x.kind === 'replay' ? x.ids.length : 1
+                ? x.experiment.ids.length
+                : x.kind === 'replay' || x.kind === 'blackbox'
+                  ? x.ids.length
+                  : 1
           const poker = x.kind === 'poker' ? summarizePoker(x.results) : null
-          const current = list.find((a) => a.id === x.benchmark && a.hash === x.hash)
+          const current = list.find(
+            (a) => a.id === x.benchmark &&
+              (x.kind === 'blackbox'
+                ? a.scoring === 'blackbox' && compatible(x, a.puzzleHashes)
+                : a.hash === x.hash),
+          )
           const status = state(x, now)
           const score =
             x.kind === 'live'
@@ -278,9 +293,11 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   {current?.title || '历史版本'} ·{' '}
                   {x.kind === 'live'
                     ? x.experiment.config.protocol
-                    : x.kind !== 'replay'
-                      ? '本地导入'
-                      : '回放'}
+                    : x.kind === 'blackbox'
+                      ? '黑盒解谜'
+                      : x.kind !== 'replay'
+                        ? '本地导入'
+                        : '回放'}
                 </small>
               </div>
               <small>
@@ -292,7 +309,14 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 })}
               </small>
               <div>
-                {poker ? (
+                {x.kind === 'blackbox' ? (
+                  <>
+                    <b>
+                      {done} / {total} 题
+                    </b>
+                    <small className="sub">{x.model}</small>
+                  </>
+                ) : poker ? (
                   <>
                     <b>通关率 {pct(poker.wins, poker.count)}</b>
                     <small className="sub">平均底注 {poker.meanAnte?.toFixed(2) ?? '—'}</small>
@@ -343,7 +367,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     className="actionLink"
                     href={benchUrl(x.benchmark) + (x.kind === 'live' ? '?run=' : '?local=') + x.id}
                   >
-                    对比
+                    {x.kind === 'blackbox' ? '查看' : '对比'}
                   </a>
                 )}
                 <button aria-label="详情" className="square ghost" onClick={() => open(x.id)}>

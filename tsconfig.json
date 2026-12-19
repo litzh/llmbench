@@ -11,5 +11,10 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["packages/**/*.ts", "tests/**/*.ts", "tools/poker-rogue/engine/src/**/*.ts"]
+  "include": [
+    "packages/**/*.ts",
+    "content/benchmarks/blackbox/**/*.ts",
+    "tests/**/*.ts",
+    "tools/poker-rogue/engine/src/**/*.ts"
+  ]
 }
