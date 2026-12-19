@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { Catalog } from '../src/lib/data'
 
@@ -10,6 +10,12 @@ const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8
 const benchmark = catalog.benchmarks.find((b) => b.id === 'poker-rogue')!
 const entries = benchmark.runs.filter((r) => !r.example && !r.reference)
 const total = benchmark.runs.length + benchmark.poker!.baselines.length
+
+function strategyCard(page: Page, name: string) {
+  // Reviews can mention other models after they load.
+  return page.locator('.pk-run').filter({ has: page.getByRole('heading', { level: 3, name }) })
+}
+
 test('本地试跑入口展示完整仓库、操作指南和两个终端的命令', async ({ page }) => {
   await page.goto(url)
   await page.getByRole('button', { name: '本地试跑' }).click()
@@ -87,9 +93,7 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
   const wins = results.games.filter((g: { status: string }) => g.status === 'win').length
   await expect(row.locator('[data-metric="通关率"]')).toHaveText(wins / 10 + '%')
   await page.getByRole('button', { name: '策略与评价' }).click()
-  const strategy = page.locator('.pk-run').filter({
-    has: page.getByRole('heading', { level: 3, name: 'DeepSeek-V4.1-Flash-1214' }),
-  })
+  const strategy = strategyCard(page, 'DeepSeek-V4.1-Flash-1214')
   const details = strategy.locator('.runDetails')
   for (const value of [
     'DeepSeek Harness 0.3.0-rc.3',
@@ -199,9 +203,7 @@ for (const { run, name, development, usage } of [
     const wins = results.games.filter((g: { status: string }) => g.status === 'win').length
     await expect(row.locator('[data-metric="通关率"]')).toHaveText(wins / 10 + '%')
     await page.getByRole('button', { name: '策略与评价' }).click()
-    const strategy = page.locator('.pk-run').filter({
-      has: page.getByRole('heading', { level: 3, name }),
-    })
+    const strategy = strategyCard(page, name)
     const details = strategy.locator('.runDetails')
     for (const text of usage) {
       await expect(details).toContainText(text)
@@ -301,10 +303,8 @@ test('DeepSeek 精选回放切换组合、跳至最高单手、通关和失利�
   await expect(page.locator('article[data-strategy=random]')).toBeVisible()
   await expect(model).toHaveCount(0)
   await page.getByRole('button', { name: '策略与评价' }).click()
-  await page
-    .locator('.pk-run')
-    .filter({ hasText: 'DeepSeek-V4.1-Flash-1214' })
-    .getByText('与贪心策略同种子回放')
+  await strategyCard(page, 'DeepSeek-V4.1-Flash-1214')
+    .getByRole('button', { name: '与贪心策略同种子回放' })
     .click()
   await expect(model).toBeVisible()
 })
