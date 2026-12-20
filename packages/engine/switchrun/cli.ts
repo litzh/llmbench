@@ -5,11 +5,11 @@ import { archiveTask } from '../../cli/switchrun.ts'
 import { acceptanceUsage, admit, review } from './acceptance.ts'
 import { check, run } from './check.ts'
 import { designerKitFiles } from './designer-kit.ts'
-import { serve } from './service.ts'
+import { serve, serveUsage } from './service.ts'
 import { match, matchUsage } from './tournament.ts'
 
 const usage = `npm run switchrun -- <命令>
-  serve [--workspace runs/switchrun/dev] [--model 模型ID]
+  ${serveUsage}
   kit [--out runs/switchrun/task.zip]
   designer-kit [--out runs/switchrun/designer.zip]
   ${acceptanceUsage}

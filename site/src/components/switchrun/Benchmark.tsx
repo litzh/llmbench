@@ -274,8 +274,15 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
               actions={upload}
             />
           ) : (
-            <div className="sr-line">
-              <span>暂无正式提交</span>
+            <div className="sr-line sr-source">
+              <div>
+                <h3>暂无正式提交</h3>
+                <p>
+                  可先查看<a href="#baselines">内置求解器对比</a>，或试玩
+                  <a href="#maps">{info.examples.length} 张公开图</a>
+                  。正式提交将分别展示保密图和公开图成绩。
+                </p>
+              </div>
               {upload}
             </div>
           )}

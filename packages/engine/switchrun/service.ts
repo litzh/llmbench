@@ -15,19 +15,29 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { developmentDeck } from './development.ts'
-import { compile, toLevel } from './game.ts'
+import { validId } from './designer/folders.ts'
+import { compile } from './game.ts'
 import { judge, mapId } from './judge.ts'
 import { kitFiles } from './kit.ts'
 import { validMoves } from './kit/execute.ts'
 import {
+  checkUnlocked,
   contains,
   defaultRoot,
   defaultWorkspace,
+  libraryRoot,
   locations,
   overlaps,
   physicalPath,
   repo,
+  supplementRoot,
 } from './paths.ts'
+import { solverMap } from './publish.ts'
+import { privateMaps } from './tournament.ts'
+
+export const serveUsage = `serve [--workspace ${defaultWorkspace}] [--model 模型ID]
+    [--extra-maps 补测图编号|private] [--root ${supplementRoot}]
+默认只开放公开图。赛后可追加一张补测图，private 表示全部补测图。正式保密库不供开发服务使用。`
 
 const connection = '.switchrun-dev.json'
 const token = z.string().regex(/^[0-9a-f]{64}$/)
@@ -43,9 +53,10 @@ const rejected = {
 
 // Only trusted organizer input determines the kit location. Never traverse directories
 // supplied by a request, or read the contents of a participant's submission.
-function prepare(workspace: string) {
+function prepare(workspace: string, library?: string) {
   const root = physicalPath(workspace)
-  const libraries = locations(defaultRoot)
+  const libraries = [...locations(defaultRoot), ...locations(supplementRoot)]
+  if (library) libraries.push(library)
   // In-repo workspaces belong under runs/.
   const conflicts = (path: string) =>
     contains(path, repo) ||
@@ -91,9 +102,28 @@ function prepare(workspace: string) {
   return join(root, connection)
 }
 
-function handler(secret: string) {
-  // Discard every private field before handling the first connection.
-  const maps = developmentDeck().map(({ id, map }) => ({ id, map: toLevel(compile(map)) }))
+// Only the organizer selects extra maps, once at startup. Keep names and proofs
+// out of the request handler, including the worlds used to verify moves.
+function serviceMaps(extra?: { selection: string; root: string }) {
+  const deck = developmentDeck()
+  const maps = deck.map(({ id, map }) => ({ id, map: solverMap(map) }))
+  if (!extra) return maps
+  const { selection, root } = extra
+  // Never let a stale --root argument expose the official holdout to a workspace.
+  if (locations(defaultRoot).some((dir) => overlaps(dir, root)))
+    throw Error('补测库不能与正式保密库重叠，请使用独立的补测目录')
+  const only = selection === 'private' ? undefined : validId(selection.replace(/^id:/, ''))
+  checkUnlocked(root)
+  const selected = privateMaps(root, deck, { only })
+  for (const [i, { map }] of selected.entries()) {
+    const id = 'extra-' + (i + 1)
+    if (maps.some((entry) => entry.id === id)) throw Error('补测编号与公开图冲突：' + id)
+    maps.push({ id, map: { ...solverMap(map), name: id } })
+  }
+  return maps
+}
+
+function handler(secret: string, maps: ReturnType<typeof serviceMaps>) {
   const worlds = new Map(maps.map(({ id, map }) => [id, compile(map)]))
   let checks = 0
   return (payload: unknown) => {
@@ -144,14 +174,26 @@ function receive(socket: Socket, respond: ReturnType<typeof handler>) {
 export async function serve(args: string[]) {
   const { values } = parseArgs({
     args,
-    options: { workspace: { type: 'string' }, model: { type: 'string' } },
+    options: {
+      workspace: { type: 'string' },
+      model: { type: 'string' },
+      'extra-maps': { type: 'string', multiple: true },
+      root: { type: 'string' },
+    },
   })
   const model = values.model ?? 'local'
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(model)) throw Error('模型编号无效')
+  const extras = values['extra-maps']
+  if (extras && extras.length !== 1) throw Error('--extra-maps 只能指定一次')
+  if (values.root !== undefined && (!extras || !values.root)) throw Error(serveUsage)
+  const extra = extras
+    ? { selection: extras[0], root: libraryRoot(values.root ?? supplementRoot) }
+    : undefined
+  const maps = serviceMaps(extra)
   const workspace = resolve(values.workspace ?? defaultWorkspace)
-  const config = prepare(workspace)
+  const config = prepare(workspace, extra?.root)
   const secret = randomBytes(32).toString('hex')
-  const respond = handler(secret)
+  const respond = handler(secret, maps)
   const server = createServer((socket) => receive(socket, respond))
   server.maxConnections = 32
   server.listen(0, '127.0.0.1')

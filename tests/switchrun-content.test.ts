@@ -25,7 +25,7 @@ import { layoutKey } from '../packages/engine/switchrun/arena.ts'
 import { Game, MapBuilder, preview } from '../packages/engine/switchrun/sdk.ts'
 import { judge, mapId } from '../packages/engine/switchrun/judge.ts'
 import { developmentDeck } from '../packages/engine/switchrun/development.ts'
-import { parseResults, standings } from '../packages/engine/switchrun/league.ts'
+import { designTargets, parseResults, standings } from '../packages/engine/switchrun/league.ts'
 
 const src = fileURLToPath(new URL('../content/benchmarks/switchrun/', import.meta.url))
 const read = (...parts: string[]) => JSON.parse(readFileSync(join(...parts), 'utf8'))
@@ -36,6 +36,38 @@ function fixture(t: TestContext) {
   const out = join(base, 'public')
   cpSync(src, folder, { recursive: true })
   return { folder, out }
+}
+
+// 正式成绩可以为空。用独立的虚构提交检查收录流程，避免依赖某次模型实验。
+function submissionFixture(t: TestContext) {
+  const { folder, out } = fixture(t)
+  const { info } = compileSwitchRun(folder, out)
+  const dir = join(folder, 'runs', 'trial')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'run.yaml'), 'map_set: v2\n')
+  const miss = { status: 'unsolved', points: 0, elapsedMs: 300 }
+  const ok = { status: 'ok', points: 100, elapsedMs: 200 }
+  const results = {
+    protocol: 'switchrun-league-1',
+    sandbox: 'local',
+    timeoutMs: 30000,
+    solvers: [{ id: 'trial', pool: 'public' }],
+    maps: [
+      ...Object.keys(info.mapSets.v2.public).map((id, i) => ({
+        id,
+        pool: 'public',
+        games: [i < 12 ? ok : miss],
+      })),
+      ...Array.from({ length: info.mapSets.v2.privateCount }, (_, i) => ({
+        id: 'map-' + String(i + 1).padStart(3, '0'),
+        pool: 'private',
+        games: [miss],
+      })),
+    ],
+  }
+  const file = join(dir, 'results.json')
+  writeFileSync(file, JSON.stringify(results))
+  return { folder, info, dir, file, load: () => compileSwitchRunSubmission(dir, info) }
 }
 
 test('静态发布区分求解器包与制图包，只收录公开图和已登记的对抗快照', (t) => {
@@ -61,6 +93,12 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
     /referenceFrames|authorFrames|do-not-publish|"moves"/,
   )
   const deck = developmentDeck(folder)
+  assert.equal(deck.length, 15)
+  assert.equal(info.mapSets.v2.privateCount, 10)
+  assert.deepEqual(
+    info.mapSets.v2.public,
+    Object.fromEntries(info.examples.map((m) => [m.id, m.mapId])),
+  )
   for (const card of deck) {
     const map = read(out, 'maps', card.id + '.json')
     assert.deepEqual(map, JSON.parse(JSON.stringify(card.map)))
@@ -69,6 +107,10 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
     assert.ok(judge(compile(map), card.author).valid)
   }
   const files = unzipSync(readFileSync(join(out, 'task.zip')))
+  const task = strFromU8(files['TASK.md'])
+  assert.match(task, /SwitchRun v2/)
+  assert.match(task, /15 张公开图/)
+  assert.match(task, /开发期间不可见的保密图/)
   assert.deepEqual(
     Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strFromU8(v)])),
     kitFiles(),
@@ -90,10 +132,23 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
   }
   const results = parseResults(read(out, 'results.json'))
   assert.deepEqual(
+    results.maps.map((m) => m.id),
+    deck.map((m) => m.id),
+  )
+  const targets = designTargets(results)!
+  for (const id of ['hub', 'needle', 'phase-lock', 'rebound', 'twin-well']) {
+    const i = results.maps.findIndex((m) => m.id === id)
+    assert.ok(targets[i].targetMet, id)
+    assert.ok(
+      results.maps[i].games.every((g) => ['ok', 'unsolved'].includes(g.status)),
+      id,
+    )
+  }
+  assert.deepEqual(
     standings(results, 'public').map((r) => [r.solver.id, r.solved]),
     [
-      ['explore', 9],
-      ['beam', 6],
+      ['explore', 12],
+      ['beam', 7],
       ['sprint', 5],
     ],
   )
@@ -101,21 +156,12 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
 })
 
 test('正式提交从脱敏逐局数据分组计分，空解计零，不允许混入其他程序或私有材料', (t) => {
-  const { folder, out } = fixture(t)
-  const { info } = compileSwitchRun(folder, out)
-  const dir = join(folder, 'runs', 'deepseek-v4.1-flash-1214-high-dsh')
-  const file = join(dir, 'results.json')
-  const load = () => compileSwitchRunSubmission(dir, info)
+  const { dir, file, load, info } = submissionFixture(t)
   const { results, summary } = load()
-  assert.equal(summary.mapSet, 'v1')
-  assert.deepEqual(
-    info.mapSets.v1.public,
-    Object.fromEntries(info.examples.map((m) => [m.id, m.mapId])),
-  )
-  assert.deepEqual(summary.private, { solved: 0, total: 3, score: 0 })
-  assert.equal(summary.public.solved, 8)
-  assert.equal(summary.public.total, 10)
-  assert.equal(summary.public.score.toFixed(2), '86.77')
+  assert.equal(summary.mapSet, 'v2')
+  const count = info.mapSets.v2.privateCount
+  assert.deepEqual(summary.private, { solved: 0, total: count, score: 0 })
+  assert.deepEqual(summary.public, { solved: 12, total: 15, score: 80 })
   assert.deepEqual(results, read(file))
   for (const data of [
     { ...results, solvers: [{ id: 'explore', pool: 'public' }] },
@@ -123,10 +169,17 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
     { ...results, maps: results.maps.filter((m) => m.pool === 'public') },
     { ...results, maps: results.maps.filter((m) => m.pool === 'private') },
     { ...results, maps: results.maps.filter((m) => m.id !== 'sprint') },
-    { ...results, maps: results.maps.filter((m) => m.id !== 'map-003') },
+    { ...results, maps: results.maps.slice(0, -1) },
     {
       ...results,
-      maps: [...results.maps, { ...results.maps.at(-1), id: 'map-004', pool: 'private' }],
+      maps: [
+        ...results.maps,
+        {
+          ...results.maps.at(-1),
+          id: 'map-' + String(count + 1).padStart(3, '0'),
+          pool: 'private',
+        },
+      ],
     },
     { ...results, maps: [{ ...results.maps[0], id: 'unknown' }, ...results.maps.slice(1)] },
     {
@@ -151,15 +204,12 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
 })
 
 test('正式成绩绑定冻结评测集，独立于开发库变化，拒绝未知版本、链接文件和空条目', (t) => {
-  const { folder, out } = fixture(t)
-  const { info } = compileSwitchRun(folder, out)
-  const dir = join(folder, 'runs', 'deepseek-v4.1-flash-1214-high-dsh')
-  const load = () => compileSwitchRunSubmission(dir, info)
+  const { folder, dir, load, info } = submissionFixture(t)
   info.examples.pop()
-  assert.equal(load().summary.public.total, 10)
+  assert.equal(load().summary.public.total, 15)
   const run = join(dir, 'run.yaml')
   const original = readFileSync(run, 'utf8')
-  writeFileSync(run, original.replace('map_set: v1', 'map_set: unknown'))
+  writeFileSync(run, original.replace('map_set: v2', 'map_set: v1'))
   assert.throws(load, /未登记/)
   writeFileSync(run, original)
   const { results } = load()

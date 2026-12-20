@@ -48,15 +48,18 @@ function privateFiles(dir: string, kind: 'map' | 'solver', allowEmpty = false) {
   return names
 }
 
-export function mapsFor(root: string, selection: string, allowEmpty = false) {
-  const deck = developmentDeck()
-  const maps: (Card & Entry)[] =
-    selection === 'private' ? [] : deck.map((card) => ({ ...card, pool: 'public' }))
-  if (selection === 'public') return maps
+export function privateMaps(
+  root: string,
+  deck: Card[],
+  { only, allowEmpty = false }: { only?: string; allowEmpty?: boolean } = {},
+) {
   // Even private-only batches must not reuse public layouts.
   const layouts = new Set(deck.map(({ map }) => layoutKey(map)))
   const dir = join(root, 'maps')
-  for (const [i, id] of privateFiles(dir, 'map', allowEmpty).entries()) {
+  const ids = privateFiles(dir, 'map', allowEmpty)
+  // Select from the actual directory entries before reading any held-out maps or proofs.
+  if (only !== undefined && !ids.includes(only)) throw new Error('找不到指定的保密地图')
+  return (only === undefined ? ids : [only]).map((id, i) => {
     const map = join(dir, id, 'map.json')
     const solution = join(dir, id, 'solution.json')
     let card: Card
@@ -69,8 +72,17 @@ export function mapsFor(root: string, selection: string, allowEmpty = false) {
     const key = layoutKey(card.map)
     if (layouts.has(key)) throw new Error('保密地图布局重复或沿用了公开图')
     layouts.add(key)
+    return card
+  })
+}
+
+export function mapsFor(root: string, selection: string, allowEmpty = false) {
+  const deck = developmentDeck()
+  const maps: (Card & Entry)[] =
+    selection === 'private' ? [] : deck.map((card) => ({ ...card, pool: 'public' }))
+  if (selection === 'public') return maps
+  for (const card of privateMaps(root, deck, { allowEmpty }))
     maps.push({ ...card, pool: 'private' })
-  }
   return maps
 }
 

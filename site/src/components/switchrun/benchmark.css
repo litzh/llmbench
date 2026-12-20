@@ -366,8 +366,9 @@
 .sr-maps > .sr-line:last-child {
   margin-bottom: 0;
 }
-.sr-maps label {
+.sr-line > label:has(> select) {
   max-width: 100%;
+  white-space: nowrap;
 }
 .sr-maps .sr-line > span {
   font-size: 13px;

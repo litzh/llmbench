@@ -3,6 +3,8 @@ import { judge, mapId } from '../../packages/engine/switchrun/judge.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
+import type { Catalog } from '../src/lib/data'
+import type { Submission } from '../src/components/switchrun/Submission'
 
 const folder = '../content/benchmarks/switchrun/examples/dusk-corridor/'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -19,7 +21,16 @@ const zip = async (page: Page, trigger: () => Promise<void>) => {
   return unzipSync(readFileSync(await (await download).path()))
 }
 const bench = 'benchmarks/switchrun/'
-const submissionId = 'deepseek-v4.1-flash-1214-high-dsh'
+const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
+const benchmark = catalog.benchmarks.find((b) => b.id === 'switchrun')!
+const submissions = benchmark.runs
+  .filter((r): r is Submission => r.protocol === 'external' && !!r.switchrun)
+  .sort((a, b) => b.date.localeCompare(a.date))
+
+async function expectArena(page: Page) {
+  if (submissions.length) await expect(page.locator('.sr-breakdown')).toBeVisible()
+  else await expect(page.getByRole('heading', { name: '暂无正式提交' })).toBeVisible()
+}
 
 const ok = { status: 'ok', points: 100, elapsedMs: 222 }
 const miss = { status: 'unsolved', points: 0, elapsedMs: 333 }
@@ -39,68 +50,94 @@ const mixed = {
   ],
 }
 
-test('正式提交默认显示保密与公开成绩，能筛选、查看用量及下载脱敏记录', async ({ page }) => {
+test('正式成绩与发布清单一致，空榜可查看公开图和内置基准', async ({ page }) => {
   await page.goto(bench)
-  const submission = page.locator('[data-run="' + submissionId + '"]')
-  await expect(submission).toContainText('DeepSeek-V4.1-Flash-1214')
-  await expect(submission).toContainText('评测集 v1')
-  await expect(submission).toContainText('最高 120 分')
-  await expect(page.getByRole('link', { name: '直接试玩' })).toHaveAttribute(
-    'href',
-    /\/switchrun\/$/,
-  )
-  await expect(submission).toContainText('DeepSeek Harness 0.3.0-rc.4 · high')
-  const stats = submission.locator('.sr-stats > div')
-  await expect(stats.nth(0)).toContainText('0 / 3')
-  await expect(stats.nth(0)).toContainText('平均速度分 0.00')
-  await expect(stats.nth(1)).toContainText('8 / 10')
-  await expect(stats.nth(1)).toContainText('平均速度分 86.77')
-  await expect(stats.nth(2)).toContainText('54 分 5 秒')
-  await expect(stats.nth(3)).toContainText('57,833,938')
-  await expect(stats.nth(3)).toContainText('99.7%')
-  await expect(submission.locator('.runDetails')).toContainText('57,411,968')
-  await expect(submission.locator('.reviewBody')).toContainText('5,000 个候选状态')
-  const rows = page.getByRole('table', { name: '逐图成绩' }).locator('tbody tr')
-  await expect(rows).toHaveCount(13)
-  await button(page, '保密图').click()
-  await expect(rows).toHaveCount(3)
-  await expect(rows.first()).toContainText('map-001')
-  await expect(rows.first()).toContainText('7.876 秒')
-  await expect(rows.getByRole('link')).toHaveCount(0)
-  await button(page, '公开图').click()
-  await expect(rows).toHaveCount(10)
-  await expect(rows.filter({ hasText: '通关' })).toHaveCount(8)
-  await expect(rows.filter({ hasText: '暮色回廊' })).toContainText('未解')
-  const download = page.waitForEvent('download')
-  await button(page, '导出成绩').click()
-  expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(
-    JSON.parse(
-      readFileSync(
-        '../content/benchmarks/switchrun/runs/' + submissionId + '/results.json',
-        'utf8',
-      ),
-    ),
-  )
-  await page.getByRole('link', { name: '候鸟渡口' }).click()
-  await expect(input(page, '选择地图')).toHaveValue('transfer')
-  await page.goBack()
-  await expect(submission).toBeVisible()
-  await button(page, '求解器对比').click()
-  await expect(submission).toHaveCount(0)
-  await expect(page.locator('.sr-rank')).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: /SwitchRun v2/ })).toBeVisible()
+  await expectArena(page)
+  const picker = input(page, '选择正式提交')
+  await expect(picker).toHaveCount(submissions.length > 1 ? 1 : 0)
+  if (!submissions.length) {
+    await expect(page.locator('.sr-submission')).toHaveCount(0)
+    await page.getByRole('link', { name: '15 张公开图' }).click()
+    await expect(input(page, '选择地图').locator('option')).toHaveCount(15)
+    await button(page, '正式提交').click()
+    await page.getByRole('link', { name: '内置求解器对比' }).click()
+    await expect(page.locator('.sr-rank')).toHaveCount(3)
+    return
+  }
+  for (const run of submissions.slice(0, 2)) {
+    if (submissions.length > 1) await picker.selectOption(run.id)
+    const submission = page.locator('[data-run="' + run.id + '"]')
+    await expect(submission).toContainText(run.name)
+    await expect(submission).toContainText('评测集 ' + run.switchrun.mapSet)
+    await expect(submission).toContainText('最高 120 分')
+    const stats = submission.locator('.sr-stats > div')
+    if (run.usage?.total_tokens)
+      await expect(stats.nth(3)).toContainText(run.usage.total_tokens.toLocaleString('en-US'))
+    const rows = page.getByRole('table', { name: '逐图成绩' }).locator('tbody tr')
+    const groups = [run.switchrun.private, run.switchrun.public]
+    await expect(rows).toHaveCount(groups[0].total + groups[1].total)
+    for (const [i, group] of groups.entries()) {
+      await expect(stats.nth(i)).toContainText(group.solved + ' / ' + group.total)
+      await expect(stats.nth(i)).toContainText('平均速度分 ' + group.score.toFixed(2))
+      await button(page, i === 0 ? '保密图' : '公开图').click()
+      await expect(rows).toHaveCount(group.total)
+      await expect(rows.filter({ hasText: '通关' })).toHaveCount(group.solved)
+      if (i === 0) {
+        await expect(rows.first()).toContainText('map-001')
+        await expect(rows.getByRole('link')).toHaveCount(0)
+      }
+    }
+    const detail = JSON.parse(readFileSync('dist/data/switchrun/runs/' + run.id + '.json', 'utf8'))
+    if (detail.review) await expect(submission.locator('.reviewBody')).toBeVisible()
+    const download = page.waitForEvent('download')
+    await button(page, '导出成绩').click()
+    expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(detail.results)
+    await page.getByRole('link', { name: '候鸟渡口' }).click()
+    await expect(input(page, '选择地图')).toHaveValue('transfer')
+    await page.goBack()
+    await expect(submission).toBeVisible()
+  }
 })
 
-test('首页和模型页都可以直接进入 DeepSeek 正式提交', async ({ page }) => {
+test('首页和模型页只链接已收录的正式提交', async ({ page }) => {
   for (const [url, selector] of [
     ['./', '.feed a'],
     ['models/', 'a.modelrow'],
   ]) {
     await page.goto(url)
-    const link = page.locator(selector + '[href$="/switchrun/?run=' + submissionId + '"]')
-    await expect(link).toContainText('保密 0/3')
-    await expect(link).toContainText('公开 8/10')
+    await page.locator('astro-island:not([ssr])').waitFor()
+    const links = page.locator(selector + '[href*="/switchrun/?run="]')
+    if (!submissions.length) {
+      await expect(links).toHaveCount(0)
+      continue
+    }
+    const run = submissions[0]
+    const link = page.locator(selector + '[href$="/switchrun/?run=' + run.id + '"]')
+    const { private: hidden, public: visible } = run.switchrun
+    await expect(link).toContainText('保密 ' + hidden.solved + '/' + hidden.total)
+    await expect(link).toContainText('公开 ' + visible.solved + '/' + visible.total)
     await link.click()
-    await expect(page.locator('[data-run="' + submissionId + '"]')).toContainText('正式提交')
+    await expect(page.locator('[data-run="' + run.id + '"]')).toContainText('正式提交')
+  }
+})
+
+test('v2 五张新增公开图均能加载和试玩，试玩页不附作者解', async ({ page }) => {
+  await page.goto(bench + '#maps')
+  for (const [id, name] of [
+    ['hub', '三色回廊'],
+    ['needle', '针眼峡谷'],
+    ['phase-lock', '错拍天梯'],
+    ['rebound', '星弦回旋'],
+    ['twin-well', '双子沉井'],
+  ]) {
+    await input(page, '选择地图').selectOption(id)
+    await expect(page.locator('.sr-maps canvas')).toBeVisible()
+    await page.getByRole('link', { name: '亲自挑战' }).click()
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+    await expect(button(page, '解法回放')).toBeDisabled()
+    await page.getByRole('link', { name: '返回 SwitchRun 评测' }).click()
+    await expect(input(page, '选择地图')).toHaveValue(id)
   }
 })
 
@@ -110,13 +147,13 @@ test('公开示例按通关数排位，部分通过过滤不改变全组成绩�
   const table = page.getByRole('table', { name: '逐图对抗' })
   await expect(list).toHaveCount(3)
   await expect(list.nth(0)).toContainText('多路探索')
-  await expect(list.nth(0)).toContainText('9 / 10 通关')
-  await expect(list.nth(1)).toContainText('6 / 10 通关')
-  await expect(list.nth(2)).toContainText('5 / 10 通关')
-  await expect(table.locator('tbody tr')).toHaveCount(10)
+  await expect(list.nth(0)).toContainText('12 / 15 通关')
+  await expect(list.nth(1)).toContainText('7 / 15 通关')
+  await expect(list.nth(2)).toContainText('5 / 15 通关')
+  await expect(table.locator('tbody tr')).toHaveCount(15)
   await input(page, '只看部分通过').check()
-  await expect(table.locator('tbody tr')).toHaveCount(4)
-  await expect(list.nth(0)).toContainText('9 / 10 通关')
+  await expect(table.locator('tbody tr')).toHaveCount(8)
+  await expect(list.nth(0)).toContainText('12 / 15 通关')
   await button(page, '计算耗时').click()
   await expect(table).toContainText('ms')
   await page.getByRole('link', { name: '折返钟塔' }).click()
@@ -135,7 +172,7 @@ test('公开示例按通关数排位，部分通过过滤不改变全组成绩�
 
 test('导入混合结果优先看保密图，同分并列，拒绝原始报告并保留上次有效结果', async ({ page }) => {
   await page.goto(bench + '#arena')
-  await expect(page.locator('.sr-breakdown')).toBeVisible()
+  await expectArena(page)
   const loader = input(page, '导入对抗成绩')
   await loader.setInputFiles(file(mixed))
   const group = page.getByRole('group', { name: '成绩分组' })
@@ -154,7 +191,7 @@ test('导入混合结果优先看保密图，同分并列，拒绝原始报告�
   await button(page, '导出成绩').click()
   expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(mixed)
   await button(page, '返回正式提交').click()
-  await expect(page.locator('.sr-subject')).toContainText('DeepSeek')
+  await expectArena(page)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -162,7 +199,10 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
   await page.goto(bench + '#test')
   await expect(page.locator('.sr-steps')).toContainText('npm run switchrun:serve')
   const files = await zip(page, () => page.getByRole('link', { name: '下载求解器包' }).click())
-  expect(strFromU8(files['TASK.md'])).toContain('submission/solver.ts')
+  for (const text of ['submission/solver.ts', 'SwitchRun v2', '15 张公开图', '保密图', '泛化']) {
+    expect(strFromU8(files['TASK.md'])).toContain(text)
+    await expect(page.locator('.sr-prompt')).toContainText(text)
+  }
   expect(Object.keys(files).join(' ')).not.toMatch(
     /sdk|\.switchrun-dev|game\.ts|solution|maps\/|judge/,
   )
@@ -175,7 +215,7 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
     '--maps private --solvers all --solver runs/switchrun/dev/submission/solver.ts --name challenger',
   )
   await button(page, '正式复测').click()
-  await expect(page.locator('.sr-steps')).toContainText('评测集 v1')
+  await expect(page.locator('.sr-steps')).toContainText('评测集 v2 · 公开图 15 张 · 保密图 10 张')
   await expect(input(page, '求解器库')).toHaveCount(0)
   await input(page, '输出批次').fill('07')
   await input(page, '参评编号').fill('beam')
@@ -262,7 +302,7 @@ test('新建实验进入测试步骤，手机端各页和表格不撑宽页面',
   for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '求解器对比', '正式提交']) {
     await button(page, name).click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
-    if (name === '正式提交') await expect(page.locator('.sr-breakdown')).toBeVisible()
+    if (name === '正式提交') await expectArena(page)
     expect(await page.evaluate(() => document.body.scrollWidth), name).toBeLessThanOrEqual(360)
   }
 })

@@ -34,7 +34,7 @@ export function PoolSelect({
 }
 
 const prompt =
-  '请阅读 TASK.md、RULES.md 和 API.md，在当前任务目录中独立完成通用求解器。只使用提供的测试客户端试跑公开图。请提交 submission/solver.ts 并说明搜索策略和实测结果。'
+  '请阅读 TASK.md、RULES.md 和 API.md，在当前任务目录独立实现 SwitchRun v2 通用求解器，只提交 submission/solver.ts。每图限时 30 秒。15 张公开图用于调试，冻结提交后还会在未公开的保密图上独立复测。重点提高未见地图的通关数，同等通关数再优化速度分。禁止按图特判或预存路线。仅通过提供的测试客户端试跑，公开图全通后也请检查陌生布局和机关组合。交付前用最终版本跑完全部公开图，报告通用策略、实测结果、失败原因、泛化风险和可核实的资源用量。'
 const modes = { public: '公开基准', custom: '自定义对抗', official: '正式复测' }
 
 export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun']> }) {
@@ -144,7 +144,8 @@ export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun'
         </h3>
         <p>
           首次使用保密库，请先到<a href="#designer">开发地图</a>制作关卡并完成
-          <a href="#designer/review">本地验收</a>。保密图和制图工具请与求解器开发目录分开存放。
+          <a href="#designer/review">本地验收</a>。请将保密图和制图工具与求解器开发目录分开存放。
+          已向参评者开放过的补测图应排除在正式盲测之外。
         </p>
         <p>
           回到仓库根目录，每次填写新的输出批次。本机只运行已审查的可信代码。使用 Docker 时请先准备{' '}
@@ -244,9 +245,14 @@ export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun'
             <code>practice/编号/</code>，新增求解器放入 <code>solvers/编号.ts</code>。
           </p>
           <p>
-            保密库位于 <code>runs/switchrun/private/</code>，验收后地图存入 <code>maps/编号/</code>
-            ， 保密求解器放入 <code>solvers/编号.ts</code>。每张图都需要 <code>map.json</code>{' '}
+            正式保密库位于 <code>runs/switchrun/private/</code>，验收后地图存入{' '}
+            <code>maps/编号/</code>
+            ，保密求解器放入 <code>solvers/编号.ts</code>。每张图都需要 <code>map.json</code>{' '}
             和可复验的 <code>solution.json</code>。保密内容请留在仓库跟踪范围之外。
+          </p>
+          <p>
+            旧版 3 张图放在 <code>runs/switchrun/supplement/maps/</code>。赛后启动开发服务时使用{' '}
+            <code>--extra-maps private</code> 仅追加补测库中的图，补测结果单列。
           </p>
         </details>
       </section>

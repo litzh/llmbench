@@ -1,6 +1,6 @@
 id: switchrun
-title: SwitchRun · 通用求解器
-description: 用 TypeScript 编写一个通用求解器。根据地图和规则自行模拟，挑战从未见过的跳跃关卡。
+title: SwitchRun v2 · 通用求解器
+description: 编写一个 TypeScript 求解器，在 15 张公开图上调试，用未见过的保密图检验泛化能力。每图限时 30 秒。
 topic: agent
 execution: external
 scoring: switchrun

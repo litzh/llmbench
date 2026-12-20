@@ -18,10 +18,12 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test, type TestContext } from 'node:test'
 import { promisify } from 'node:util'
+import { solve } from '../packages/engine/switchrun/benchmarks/sprint.ts'
 import { developmentDeck } from '../packages/engine/switchrun/development.ts'
-import { compile, initial, step, verify } from '../packages/engine/switchrun/game.ts'
+import { compile, initial, step, toLevel, verify } from '../packages/engine/switchrun/game.ts'
 import { kitFiles } from '../packages/engine/switchrun/kit.ts'
 import { sprint } from '../packages/engine/switchrun/solutions.ts'
+import { mapsFor } from '../packages/engine/switchrun/tournament.ts'
 
 const cli = join(import.meta.dirname, '../packages/engine/switchrun/cli.ts')
 const privateFields =
@@ -132,6 +134,7 @@ test('服务拒绝向混杂目录、链接目录或已改动的任务包写入',
   assert.equal(existsSync(join(outdated, '.switchrun-dev.json')), false)
   const parent = join(root, 'runs', 'switchrun')
   await assert.rejects(start(parent), /独立工作目录/)
+  await assert.rejects(start(join(parent, 'supplement', 'work')), /独立工作目录/)
   assert.equal(existsSync(parent), false)
   const privateDir = join(parent, 'private')
   mkdirSync(privateDir, { recursive: true })
@@ -158,9 +161,12 @@ async function loopback(t: TestContext) {
 }
 
 type Endpoint = { port: number; token: string }
-async function start(t: TestContext, cwd: string, workspace?: string) {
+async function start(t: TestContext, cwd: string, workspace?: string, ...options: string[]) {
   const args = workspace ? ['--workspace', workspace, '--model', 'test-model'] : []
-  const child = spawn(process.execPath, [cli, 'serve', ...args], { cwd, timeout: 30_000 })
+  const child = spawn(process.execPath, [cli, 'serve', ...args, ...options], {
+    cwd,
+    timeout: 30_000,
+  })
   const exited = once(child, 'exit')
   const stop = async () => {
     child.kill()
@@ -193,6 +199,142 @@ async function request({ port, token }: Endpoint, body: object | string) {
   assert.doesNotMatch(raw, privateFields)
   return JSON.parse(raw)
 }
+
+function hiddenMap(root: string, id: string, width: number) {
+  const folder = join(root, 'maps', id)
+  mkdirSync(folder, { recursive: true })
+  const map = {
+    name: 'hidden-' + id,
+    referenceFrames: 1,
+    rows: [
+      ...Array<string>(8).fill('.'.repeat(width)),
+      '.S' + '.'.repeat(width - 4) + 'G.',
+      '#'.repeat(width),
+    ],
+  }
+  const moves = solve(map, { timeMs: 30000 })
+  writeFileSync(join(folder, 'map.json'), JSON.stringify(map))
+  writeFileSync(join(folder, 'solution.json'), JSON.stringify([[100, 0], ...moves]))
+  return { map: toLevel(compile(map)), moves }
+}
+
+test('补测拒绝无效选择、入库中的地图和工作区重叠，启动失败保留原连接', async (t) => {
+  const cwd = directory(t)
+  const work = join(cwd, 'work')
+  const library = join(cwd, 'library')
+  hiddenMap(library, 'sample', 20)
+  unpack(work)
+  const config = join(work, '.switchrun-dev.json')
+  writeFileSync(config, 'unchanged')
+  const run = (...args: string[]) =>
+    invoke(cwd, cli, 'serve', '--workspace', work, '--root', library, ...args)
+  await assert.rejects(run(), /--extra-maps/)
+  await assert.rejects(run('--extra-maps', 'unknown'), /找不到指定/)
+  await assert.rejects(run('--extra-maps', '../sample'), /地图编号/)
+  await assert.rejects(run('--extra-maps='), /地图编号/)
+  await assert.rejects(run('--extra-maps', 'sample', '--extra-maps', 'private'), /只能指定一次/)
+  await assert.rejects(
+    invoke(
+      cwd,
+      cli,
+      'serve',
+      '--workspace',
+      join(library, 'work'),
+      '--root',
+      library,
+      '--extra-maps',
+      'sample',
+    ),
+    /独立工作目录/,
+  )
+  assert.ok(!existsSync(join(library, 'work')))
+  mkdirSync(join(library, '.admit'))
+  await assert.rejects(run('--extra-maps', 'private'), /入库/)
+  assert.equal(readFileSync(config, 'utf8'), 'unchanged')
+})
+
+test('补测库缺失时不回退到正式库，拒绝通过 --root 误开放正式库', async (t) => {
+  const cwd = directory(t)
+  const official = join(cwd, 'runs/switchrun/private')
+  hiddenMap(official, 'held-out', 24)
+  const work = join(cwd, 'work')
+  const run = (...args: string[]) =>
+    invoke(cwd, cli, 'serve', '--workspace', work, '--extra-maps', 'private', ...args)
+  await assert.rejects(run(), /库目录/)
+  await assert.rejects(run('--root', official), /正式保密库/)
+  assert.ok(!existsSync(work))
+})
+
+test('指定单图及整库补测只开放补测图，正式对抗只读正式保密图', async (t) => {
+  if (!(await loopback(t))) return
+  const cwd = directory(t)
+  const library = join(cwd, 'runs/switchrun/supplement')
+  const official = join(cwd, 'runs/switchrun/private')
+  hiddenMap(official, 'held-out', 24)
+  const work = join(cwd, 'work')
+  const held = hiddenMap(library, 'held', 20)
+  const chosen = hiddenMap(library, 'selected', 22)
+  const proof = join(library, 'maps/held/solution.json')
+  const saved = readFileSync(proof)
+  writeFileSync(proof, 'invalid')
+  const deck = developmentDeck().map(({ id, map }) => ({ id, map }))
+  assert.deepEqual(
+    mapsFor(official, 'private').map((m) => m.id),
+    ['held-out'],
+  )
+  assert.equal(mapsFor(official, 'all').length, deck.length + 1)
+  await assert.rejects(
+    invoke(cwd, cli, 'serve', '--workspace', work, '--extra-maps', 'held-out'),
+    /找不到指定/,
+  )
+  const extra = (id: string, { map }: typeof chosen) => ({ id, map: { ...map, name: id } })
+  const single = await start(t, cwd, work, '--extra-maps', 'selected')
+  const expected = [...deck, extra('extra-1', chosen)]
+  assert.deepEqual((await request(single, { op: 'maps' })).maps, expected)
+  assert.deepEqual(
+    JSON.parse((await invoke(work, 'test.ts', '--status')).stdout).ids,
+    expected.map((m) => m.id),
+  )
+  for (const id of ['held', 'selected', 'map-001', 'extra-2']) {
+    assert.equal((await request(single, { op: 'verify', id, moves: [] })).type, 'error')
+  }
+  assert.equal((await request(single, { op: 'maps', extra: 'private' })).type, 'error')
+  writeFileSync(
+    join(work, 'submission/solver.ts'),
+    'export const solve = () => ' + JSON.stringify(chosen.moves),
+  )
+  const trial = JSON.parse(
+    (await invoke(work, 'test.ts', 'submission/solver.ts', '--map', 'extra-1')).stdout,
+  )
+  assert.equal(trial.passed, 1)
+  assert.equal(trial.total, 1)
+  const dir = join(work, trial.out)
+  assert.deepEqual(read(join(dir, 'maps/extra-1.json')), expected.at(-1)!.map)
+  const trace = read(join(dir, 'traces/extra-1.json'))
+  assert.deepEqual(trace.moves, chosen.moves)
+  assert.deepEqual(trace.history, verify(compile(chosen.map), chosen.moves))
+  assert.doesNotMatch(
+    JSON.stringify({ trial, trace }),
+    /hidden-|selected|held|referenceFrames|author/,
+  )
+  await assert.rejects(
+    invoke(cwd, cli, 'serve', '--workspace', work, '--extra-maps', 'private'),
+    /证明无效/,
+  )
+  assert.equal(read(join(work, '.switchrun-dev.json')).token, single.token)
+  writeFileSync(proof, saved)
+  const all = await start(t, cwd, join(cwd, 'all'), '--extra-maps', 'private')
+  assert.deepEqual((await request(all, { op: 'maps' })).maps, [
+    ...deck,
+    extra('extra-1', held),
+    extra('extra-2', chosen),
+  ])
+  assert.deepEqual((await request(single, { op: 'maps' })).maps, expected)
+  await single.stop()
+  const normal = await start(t, cwd, work)
+  assert.deepEqual((await request(normal, { op: 'maps' })).maps, deck)
+  assert.equal((await request(normal, { op: 'verify', id: 'extra-1', moves: [] })).type, 'error')
+})
 
 test('仅可读取公开题面与复验本人按键，无模拟接口、文件路径、程序或配额', async (t) => {
   if (!(await loopback(t))) return

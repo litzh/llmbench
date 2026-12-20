@@ -105,15 +105,17 @@ answer: "3"
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
 
-### SwitchRun 通用求解器
+### SwitchRun v2 通用求解器
 
-每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。公开地图可以反复试跑。提交冻结后，组织者用保密图单独排名。
+每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[任务说明](packages/engine/switchrun/kit/TASK.md)、[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。15 张公开图可以反复试跑。提交冻结后，组织者用未向参评者开放的保密图单独排名。
 
 `npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。在「正式提交」点击「导入对抗成绩」，选择输出目录里的 `results.json` 即可查看。私有报告 `report.json` 留在组织者本机。
 
+v2 正式复测使用 15 张公开图和 10 张保密图。开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](packages/engine/switchrun/README.md#赛后补测)。
+
 制图者可以使用[独立制图包](packages/engine/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](packages/engine/switchrun/README.md#开发和验收保密地图)。
 
-正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。参照 [DeepSeek 首次提交](content/benchmarks/switchrun/runs/deepseek-v4.1-flash-1214-high-dsh/) 在 `run.yaml` 声明 [评测集版本](content/benchmarks/switchrun/map-sets.json)。在「正式提交」查看两组成绩，在「求解器对比」查看公开基准。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
+正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v2`。在「正式提交」查看两组成绩，在「求解器对比」查看公开基准。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
 
 ### Poker Rogue 自动玩家挑战
 
