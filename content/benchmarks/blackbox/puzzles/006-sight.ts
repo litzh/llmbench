@@ -3,7 +3,8 @@ import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbo
 export default definePuzzle<number[]>({
   title: '隐形的直线',
   kind: 'list',
-  level: 4,
+  level: 3,
+  group: 'featured',
   limit: 12,
   description: '输入 1～12 个整数，每个数在 1～9 之间。输出等长的非负整数数组。',
   schema: list(12),

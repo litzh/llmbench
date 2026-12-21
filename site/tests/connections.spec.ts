@@ -143,6 +143,7 @@ test('已有预设按需读取，不继承测试协议，窄屏可用', async ({
 
 test('黑盒连接检测使用独立的两轮工具请求，保留高级参数，未调用时不误报成功', async ({ page }) => {
   await setup(page, 'blackbox')
+  const remaining = await page.locator('.bx-input b').innerText()
   const bodies: any[] = []
   await page.route('https://gateway.example/v1/chat/completions', async (route) => {
     const req = route.request()
@@ -188,7 +189,7 @@ test('黑盒连接检测使用独立的两轮工具请求，保留高级参数�
   expect(bodies).toHaveLength(3)
   await button(page, '关闭').click()
   await expect(page.locator('.bx-log')).toHaveCount(0)
-  await expect(page.locator('.bx-input')).toContainText('12 / 12')
+  await expect(page.locator('.bx-input b')).toHaveText(remaining)
   expect(await stored(page)).toEqual([])
 })
 

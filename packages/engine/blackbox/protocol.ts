@@ -42,8 +42,15 @@ export function testsFor(p: Puzzle, state: Session) {
 export function hiddenFor(p: Puzzle, state: Session) {
   return state.paper ? state.paper.hidden.map(p.evaluate) : p.hidden
 }
+export function needsQuery(p: Puzzle, state: Session) {
+  return p.group === 'tool' && state.log.length === 0
+}
 export function advance(p: Puzzle, session: Session, action: Action): Session {
   ensure(!session.sealed && session.log.length < p.limit, '试卷已领取，工具已关闭')
+  ensure(
+    action.name === 'query' || !needsQuery(p, session),
+    '工具测试题请先查询至少一次再领卷',
+  )
   const log = action.name === 'query' ? [...session.log, p.evaluate(action.input)] : session.log
   if (action.name === 'get_tests' || log.length === p.limit)
     return { log, sealed: true, paper: issue(p, log) }
@@ -55,7 +62,7 @@ export function prompt(p: Puzzle, timeout: number) {
 ${hint} 所有合法输入都遵循同一规律。
 
 ${question(p)}
-
+${p.group === 'tool' ? '这是工具测试题。即使已知规律，也请先调用至少一次 query，再调用 get_tests 领取试卷。\n' : ''}
 每次 query 传入 {"input": 单个合法输入}，最多 ${p.limit} 次。样例免费，重复查询也计次，每轮只能调用一个工具。总时限 ${timeout} 秒。
 试卷和程序复测会排除题面样例和已查询过的输入。
 准备作答时调用 get_tests({})。若用完额度，最后一次 query 也会自动返回试卷。试卷出现后所有工具永久关闭，你可以继续思考，随后提交一次最终答案。
@@ -72,7 +79,7 @@ const getTests = {
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
 }
-function definitions(p: Puzzle) {
+function definitions(p: Puzzle, state: Session) {
   return [
     {
       type: 'function',
@@ -87,7 +94,7 @@ function definitions(p: Puzzle) {
         },
       },
     },
-    getTests,
+    ...(needsQuery(p, state) ? [] : [getTests]),
   ]
 }
 function parse(calls: unknown) {
@@ -238,7 +245,7 @@ export async function runPuzzle(
       const res = await postChat(
         url,
         key,
-        { ...body, tools: definitions(p), tool_choice: state.sealed ? 'none' : 'auto' },
+        { ...body, tools: definitions(p, state), tool_choice: state.sealed ? 'none' : 'auto' },
         cancel,
         send,
       )

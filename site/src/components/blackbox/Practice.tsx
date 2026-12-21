@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Check, Dices, LockKeyhole, Play, Send, X } from 'lucide-react'
 import {
   advance,
-  correct,
-  count,
   fresh,
-  testsFor,
+  needsQuery,
   type Session,
-  type Trial,
 } from '../../../../packages/engine/blackbox/protocol.ts'
+import {
+  gradeAnswers,
+  type SavedQuestion,
+  type SavedTrial,
+} from '../../../../packages/engine/blackbox/record.ts'
 import type { Puzzle, Value } from '../../../../packages/engine/blackbox/puzzles.ts'
 import { Dialog } from '../ui'
 import { Display, Editor, Pair, parseText, editorValue, type Draft } from './Board'
@@ -37,19 +39,28 @@ export function Log({ state }: { state: Session }) {
 function CaseNumber({ index }: { index: number }) {
   return <span className="bx-case-number">#{String(index + 1).padStart(2, '0')}</span>
 }
-export function Result({ p, answers, state }: { p: Puzzle; answers: unknown[]; state: Trial | Play }) {
-  const trial = 'attempts' in state ? state : undefined
-  const tests = testsFor(p, state)
-  const passed = count(tests, answers)
+function Result({
+  rule,
+  answers,
+  paper,
+  grading,
+  trial,
+}: {
+  rule: string
+  answers: unknown[]
+  paper: NonNullable<Session['paper']>
+  grading: NonNullable<SavedTrial['grading']>
+  trial?: SavedTrial
+}) {
   return (
     <section className="bx-result">
       <div className="bx-scores" role="status">
         <strong>
-          答案正确 {passed} / {tests.length}
+          答案正确 {grading.passed} / {paper.tests.length}
         </strong>
         {trial?.code && (
           <strong>
-            程序复测 {trial.code.passed} / {p.hidden.length}
+            程序复测 {trial.code.passed} / {paper.hidden.length}
           </strong>
         )}
         {!trial && <small>手动试玩 · 仅核对答案</small>}
@@ -61,15 +72,14 @@ export function Result({ p, answers, state }: { p: Puzzle; answers: unknown[]; s
         <span>提交答案</span>
         <span>正确答案</span>
       </div>
-      {tests.map((t, i) => {
-        const ok = correct(answers[i], t.output)
+      {grading.items.map((t, i) => {
         return (
           <div className="bx-eval" key={i}>
             <CaseNumber index={i} />
-            <Display value={t.input} />
+            <Display value={paper.tests[i]} />
             <Display value={answers[i]} />
             <Display value={t.output} />
-            {ok ? <Check aria-label="正确" /> : <X className="miss" aria-label="错误" />}
+            {t.correct ? <Check aria-label="正确" /> : <X className="miss" aria-label="错误" />}
           </div>
         )
       })}
@@ -84,11 +94,11 @@ export function Result({ p, answers, state }: { p: Puzzle; answers: unknown[]; s
         </>
       )}
       <h3>实际规律</h3>
-      <p>{p.rule}</p>
+      <p>{rule}</p>
     </section>
   )
 }
-export function TrialView({ p, trial }: { p: Puzzle; trial: Trial }) {
+export function TrialView({ p, trial }: { p: Pick<SavedQuestion, 'rule'>; trial: SavedTrial }) {
   const tokens = trial.attempts.reduce((sum, v) => sum + (v.input ?? 0) + (v.output ?? 0), 0)
   return (
     <>
@@ -103,7 +113,21 @@ export function TrialView({ p, trial }: { p: Puzzle; trial: Trial }) {
           <pre>{trial.raw}</pre>
         </details>
       )}
-      {trial.submission && <Result p={p} answers={trial.submission.answers} state={trial} />}
+      {trial.error && trial.paper && (
+        <details>
+          <summary>已发放的试卷</summary>
+          <pre>{JSON.stringify(trial.paper.tests, null, 2)}</pre>
+        </details>
+      )}
+      {trial.submission && trial.grading && trial.paper && (
+        <Result
+          rule={p.rule}
+          answers={trial.submission.answers}
+          paper={trial.paper}
+          grading={trial.grading}
+          trial={trial}
+        />
+      )}
       <Log state={trial} />
     </>
   )
@@ -135,6 +159,7 @@ export function Practice({
   const [error, fail] = useState('')
   useEffect(() => fail(''), [play])
   const remain = p.limit - play.log.length
+  const mustQuery = needsQuery(p, play)
   function query() {
     try {
       const input = typeof play.input === 'string' ? parseText(play.input, p.kind) : play.input
@@ -166,9 +191,14 @@ export function Practice({
   }
   return (
     <>
-      {play.answers ? (
+      {play.answers && play.paper ? (
         <>
-          <Result p={p} answers={play.answers} state={play} />
+          <Result
+            rule={p.rule}
+            answers={play.answers}
+            paper={play.paper}
+            grading={gradeAnswers(p, play, play.answers)}
+          />
           <button className="primary bx-next" onClick={next}>
             下一题 <ArrowRight />
           </button>
@@ -252,19 +282,21 @@ export function Practice({
               <Play />
               调用 F
             </button>
-            <button type="button" onClick={() => warning(true)}>
+            <button type="button" disabled={mustQuery} onClick={() => warning(true)}>
               领取试卷
               <ArrowRight />
             </button>
           </form>
           <small>
-            {remain === 1
-              ? '最后一次查询将自动领取试卷。'
-              : (p.kind === 'grid' || p.kind === 'tiles'
-                  ? '点击格子可切换颜色。'
-                  : p.kind === 'json'
-                    ? '用 JSON 输入，字符串需要双引号。'
-                    : '') + '可随时领卷，领卷后不能再调用 F。'}
+            {mustQuery
+              ? '这是工具测试题，请先调用一次 F，再领取试卷。'
+              : remain === 1
+                ? '最后一次查询将自动领取试卷。'
+                : (p.kind === 'grid' || p.kind === 'tiles'
+                    ? '点击格子可切换颜色。'
+                    : p.kind === 'json'
+                      ? '用 JSON 输入，字符串需要双引号。'
+                      : '') + '可随时领卷，领卷后不能再调用 F。'}
           </small>
         </section>
       )}

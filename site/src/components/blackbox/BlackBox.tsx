@@ -12,10 +12,16 @@ import {
 } from 'lucide-react'
 import { base, download, type Benchmark } from '../../lib/data'
 import type { BoxRecord, Library } from '../../lib/local'
-import { hint } from '../../../../packages/engine/blackbox/puzzles.ts'
+import { hint, puzzleScopes } from '../../../../packages/engine/blackbox/puzzles.ts'
+import {
+  gradeAnswers,
+  snapshot,
+  type SavedTrial,
+} from '../../../../packages/engine/blackbox/record.ts'
 import {
   compatible,
-  fixedPaperHash,
+  puzzleSetVersion,
+  readable,
   selectionVersion,
 } from '../../../../packages/engine/blackbox/version.ts'
 import { puzzles } from './registry'
@@ -34,8 +40,15 @@ import { checkCode } from './judge'
 import ModelTest, { useModelTestLink, type TestConfig } from '../ModelTest'
 import './blackbox.css'
 
+const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
+  id,
+  label: title,
+  ids: group.map((q) => q.id),
+  requests: group.reduce((n, q) => n + q.limit + 1, 0),
+}))
+
 export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
-  const [selected, select] = useState(puzzles[0])
+  const [selected, select] = useState(puzzles[0].id)
   const [games, gamesSet] = useState<Record<string, Play>>({})
   const [record, view] = useState<BoxRecord>()
   const target = useRef<string | null>(null)
@@ -48,15 +61,14 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const start = useRef(0)
   const running = !!live
   const history = lib.records.filter(
-    (r): r is BoxRecord =>
-      r.kind === 'blackbox' && r.benchmark === b.id && compatible(r, b.puzzleHashes),
+    (r): r is BoxRecord => r.kind === 'blackbox' && r.benchmark === b.id && readable(r),
   )
   function readRecord(r?: BoxRecord) {
     target.current = null
     window.history.replaceState(null, '', location.pathname + (r ? '?local=' + r.id : ''))
     view(r)
     notify('')
-    if (r) select(puzzles.find((q) => q.id === r.trials[0]?.id) ?? puzzles[0])
+    select(r?.ids[0] ?? puzzles[0].id)
   }
   useModelTestLink(true, () => {
     if (!handle.current) open('setup')
@@ -74,20 +86,26 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   useEffect(() => {
     if (!running) return
     const guard = (e: BeforeUnloadEvent) => e.preventDefault()
-    const tick = setInterval(() => time(Math.floor((performance.now() - start.current) / 1000)), 500)
+    const tick = setInterval(
+      () => time(Math.floor((performance.now() - start.current) / 1000)),
+      500,
+    )
     window.addEventListener('beforeunload', guard)
     return () => {
       clearInterval(tick)
       window.removeEventListener('beforeunload', guard)
     }
   }, [running])
-  const p = selected,
-    play = games[p.id] ?? newPlay(p)
+  const historical = record && !compatible(record, b.puzzleHashes)
+  const list = record?.questions ?? puzzles
+  const p = list.find((q) => q.id === selected) ?? list[0]
+  const play = 'evaluate' in p ? (games[p.id] ?? newPlay(p)) : undefined
   const setPlay = (v: Play) => gamesSet((prev) => ({ ...prev, [p.id]: v }))
   const trial = record?.trials.find((t) => t.id === p.id)
   const state = live ?? trial ?? play
-  const step = trial || (!record && play.answers) ? 2 : state.sealed ? 1 : 0
-  const list = record ? record.ids.map((id) => puzzles.find((q) => q.id === id)!) : puzzles
+  const step = trial || play?.answers ? 2 : state?.sealed ? 1 : 0
+  const scored = list.filter((q) => q.group !== 'tool')
+  const scoredTrials = record?.trials.filter((t) => scored.some((q) => q.id === t.id)) ?? []
   async function run({ url, key, options, scope, name }: TestConfig) {
     const selection = puzzles.filter((q) => scope.ids.includes(q.id))
     if (handle.current) return
@@ -117,18 +135,21 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       model: options.model,
       timeout: options.timeout,
       effort: options.effort,
-      name: name || options.model + ' · ' + (selection.length === 1 ? selection[0].title : '全部例题'),
+      name:
+        name || options.model + ' · ' + (selection.length === 1 ? selection[0].title : scope.label),
+      questions: selection.map((q) => snapshot(q, options.timeout)),
       trials: [],
     }
     view(r)
     try {
       for (const q of selection) {
         signal.throwIfAborted()
-        select(q)
+        select(q.id)
         start.current = performance.now()
         time(0)
-        const result = await runPuzzle(q, options, url, key, signal, watch)
+        const result: SavedTrial = await runPuzzle(q, options, url, key, signal, watch)
         if (result.submission) {
+          result.grading = gradeAnswers(q, result, result.submission.answers)
           check(true)
           result.code = await checkCode(hiddenFor(q, result), result.submission.solution, signal)
           check(false)
@@ -149,7 +170,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           : '实验意外中断，请检查浏览器和接口设置。',
       )
     } finally {
-      select(selection[Math.max(0, r.trials.length - 1)])
+      select(selection[Math.max(0, r.trials.length - 1)].id)
       if (!r.trials.length) view(undefined)
       window.history.replaceState(
         null,
@@ -168,7 +189,18 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         <ChevronRight />
         {b.topic}
       </div>
-      <Intro title={b.title} desc="选择一道例题，自由查询未知函数。找到规律后，预测 4 个新输入的结果。">
+      <Intro
+        title={b.title}
+        desc={
+          record
+            ? record.name +
+              ' · 题库 ' +
+              record.puzzleSetVersion +
+              ' · 记录格式 v' +
+              record.schemaVersion
+            : '题库 ' + puzzleSetVersion + ' · 自由查询未知函数，预测 4 个新输入的结果。'
+        }
+      >
         <div className="actions">
           {running ? (
             <button className="danger" onClick={() => handle.current?.abort()}>
@@ -178,44 +210,43 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           ) : (
             <>
               {record && <button onClick={() => readRecord()}>手动试玩</button>}
-              <button className="primary" onClick={() => open('setup')}>
-                <Bot />
-                模型测试
-              </button>
+              {!historical && (
+                <button className="primary" onClick={() => open('setup')}>
+                  <Bot />
+                  模型测试
+                </button>
+              )}
             </>
           )}
         </div>
       </Intro>
       {!running && !record && <LocalGuide project="blackbox" compact />}
       {notice && <p role="status">{notice}</p>}
-      {record?.hash === fixedPaperHash && (
-        <p className="bx-sealed">旧版固定试卷 · 保留当时的用例，可能与探索输入重复。</p>
+      {historical && (
+        <p className="bx-sealed">
+          历史版本 · 只读。题面与成绩来自保存的记录，未重新判分或执行提交代码。
+        </p>
       )}
       {record && !running && record.ids.length > 1 && (
         <div className="bx-scores">
           <strong>
-            完成 {record.trials.length} / {record.ids.length} 题
+            完成 {scoredTrials.length} / {scored.length} 题
           </strong>
           <span>
             答案全对{' '}
             {
-              record.trials.filter((t) => {
-                const q = puzzles.find((x) => x.id === t.id)!
-                return t.submission && count(testsFor(q, t), t.submission.answers) === q.tests.length
-              }).length
+              scoredTrials.filter((t) => t.grading && t.grading.passed === t.grading.items.length)
+                .length
             }{' '}
             题
           </span>
           <span>
             程序全部通过{' '}
-            {
-              record.trials.filter(
-                (t) => t.code?.passed === puzzles.find((x) => x.id === t.id)?.hidden.length,
-              ).length
-            }{' '}
+            {scoredTrials.filter((t) => t.code && t.code.passed === t.paper?.hidden.length).length}{' '}
             题
           </span>
-          <span>异常 {record.trials.filter((t) => t.error || t.code?.error).length} 题</span>
+          <span>异常 {scoredTrials.filter((t) => t.error || t.code?.error).length} 题</span>
+          {scored.length < list.length && <small>工具测试单独计分</small>}
         </div>
       )}
       <div className="bx-frame">
@@ -228,21 +259,25 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
             <div className="bx-list">
               {list.map((q) => {
                 const tried = record?.trials.find((t) => t.id === q.id)
-                const attempt = record ? tried : games[q.id]
-                const solved = record ? tried?.submission?.answers : games[q.id]?.answers
+                const attempt = !record && 'evaluate' in q ? games[q.id] : undefined
+                const passed =
+                  tried?.grading?.passed ??
+                  (attempt?.answers && 'evaluate' in q
+                    ? count(testsFor(q, attempt), attempt.answers)
+                    : undefined)
                 return (
                   <button
                     key={q.id}
                     disabled={running || (!!record && !tried)}
                     aria-pressed={q.id === p.id}
-                    onClick={() => select(q)}
+                    onClick={() => select(q.id)}
                   >
                     <span>{q.id}</span>
                     {q.title}
                     <small className="push">
-                      {solved && attempt ? (
+                      {passed !== undefined ? (
                         <>
-                          {count(testsFor(q, attempt), solved)}/{q.tests.length}
+                          {passed}/{tried?.grading?.items.length ?? attempt?.answers?.length}
                           <CircleCheck />
                         </>
                       ) : tried?.error ? (
@@ -253,6 +288,8 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                         ) : (
                           '未测试'
                         )
+                      ) : q.group === 'tool' ? (
+                        '工具测试'
                       ) : (
                         q.limit + ' 次'
                       )}
@@ -262,10 +299,12 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               })}
             </div>
           </div>
-          <button className="text bx-about" onClick={() => open('method')}>
-            <FileText />
-            评测说明
-          </button>
+          {!historical && (
+            <button className="text bx-about" onClick={() => open('method')}>
+              <FileText />
+              评测说明
+            </button>
+          )}
           {!running && history.length > 0 && (
             <label className="bx-history">
               本机实验
@@ -277,7 +316,9 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                 <option value="">手动试玩</option>
                 {history.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name} · {new Date(r.created).toLocaleString()}
+                    {r.name} · {r.puzzleSetVersion}
+                    {!compatible(r, b.puzzleHashes) && '（只读）'} ·{' '}
+                    {new Date(r.created).toLocaleString()}
                   </option>
                 ))}
               </select>
@@ -323,6 +364,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               <h2>
                 {p.id}　{p.title}
               </h2>
+              <span className="pill">{p.group === 'tool' ? '工具测试' : '难度 ' + p.level}</span>
               <span className="pill teal">{record ? record.model : '手动试玩'}</span>
             </div>
             <p>{p.description}</p>
@@ -335,8 +377,8 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               <>
                 <div className="bx-sealed" role="status">
                   <LoaderCircle className="bx-loader" />
-                  {checking ? '程序复测中' : live.sealed ? '已领卷 · 正在作答' : '正在探索'} · 已查询{' '}
-                  {live.log.length}/{p.limit} 次 · 请求 {live.requests} · {elapsed} 秒
+                  {checking ? '程序复测中' : live.sealed ? '已领卷 · 正在作答' : '正在探索'} ·
+                  已查询 {live.log.length}/{p.limit} 次 · 请求 {live.requests} · {elapsed} 秒
                 </div>
                 {live.paper && (
                   <details>
@@ -349,13 +391,15 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
             ) : trial ? (
               <TrialView p={p} trial={trial} />
             ) : (
-              !record && (
+              !record &&
+              play &&
+              'evaluate' in p && (
                 <Practice
                   key={p.id}
                   p={p}
                   play={play}
                   set={setPlay}
-                  next={() => select(puzzles[(puzzles.indexOf(p) + 1) % puzzles.length])}
+                  next={() => select(puzzles[(puzzles.indexOf(p) + 1) % puzzles.length].id)}
                 />
               )
             )}
@@ -363,41 +407,24 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         </div>
       </div>
       {!record && <div className="bx-hint">{hint}</div>}
-      {modal === 'setup' && (
-        <ModelTest
-          b={b}
-          initialScope={p.id}
-          close={() => open('')}
-          run={run}
-          scopes={[
-            ...puzzles.map((q) => ({
-              id: q.id,
-              label: q.id + ' · ' + q.title,
-              ids: [q.id],
-              requests: q.limit + 1,
-            })),
-            {
-              id: 'all',
-              label: '全部例题 · ' + puzzles.length + ' 题',
-              ids: puzzles.map((q) => q.id),
-              requests: puzzles.reduce((n, q) => n + q.limit + 1, 0),
-            },
-          ]}
-        />
+      {modal === 'setup' && !historical && (
+        <ModelTest b={b} initialScope={p.id} close={() => open('')} run={run} scopes={scopes} />
       )}
       {modal === 'prompt' && (
         <Dialog kind="wide" title="题面与提示词" close={() => open('')}>
-          <pre>{prompt(p, record?.timeout ?? 600)}</pre>
+          <pre>{'prompt' in p ? p.prompt : prompt(p, 600)}</pre>
         </Dialog>
       )}
       {modal === 'method' && (
         <Dialog title="评测说明" close={() => open('')}>
           {b.method
             .split('\n\n')
-            .map((s, i) => (s.startsWith('## ') ? <h3 key={i}>{s.slice(3)}</h3> : <p key={i}>{s}</p>))}
+            .map((s, i) =>
+              s.startsWith('## ') ? <h3 key={i}>{s.slice(3)}</h3> : <p key={i}>{s}</p>,
+            )}
         </Dialog>
       )}
-      {modal === 'restart' && (
+      {modal === 'restart' && 'evaluate' in p && (
         <Dialog title="重开这一题" close={() => open('')}>
           <p>将清空本题的手动查询和作答记录，重新开始一局。</p>
           <div className="bottomActions row">

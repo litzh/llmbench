@@ -168,6 +168,7 @@ test(
       const get = (path: string) => fetch(base + path)
       let body = Buffer.from(await (await get('/example')).arrayBuffer())
       if (p === blackbox) {
+        assert.equal((await upload(base + '/query', '{"id":"01","input":808}')).status, 200)
         const paper = await upload(base + '/paper', '{"id":"01"}')
         assert.equal(paper.status, 200)
         body = Buffer.from(

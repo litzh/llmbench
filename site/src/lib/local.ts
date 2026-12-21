@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ScoredRun } from './data'
 import type { Experiment } from '../../../packages/engine/types.ts'
 import type { PokerResults } from '../../../packages/engine/poker.ts'
+import type { BoxRecord } from '../../../packages/engine/blackbox/record.ts'
+export type { BoxRecord }
 
 interface Base {
   id: string
@@ -34,15 +36,6 @@ export interface Live extends Base {
 export interface PokerRecord extends Base {
   kind: 'poker'
   results: PokerResults
-}
-export interface BoxRecord extends Base {
-  kind: 'blackbox'
-  puzzleHashes?: Record<string, string>
-  trials: import('../../../packages/engine/blackbox/protocol.ts').Trial[]
-  model: string
-  timeout: number
-  effort: string
-  ids: string[]
 }
 export type Local = BoxRecord | Replay | Artifact | Live | PokerRecord
 export function complete(r: Replay, now: number) {

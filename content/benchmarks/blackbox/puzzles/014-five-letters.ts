@@ -29,6 +29,7 @@ export default definePuzzle<string[]>({
   title: '五个字母',
   kind: 'json',
   level: 5,
+  group: 'featured',
   limit: 15,
   description:
     '输入一个长度为 1～12 的字符串数组。每个字符串由 A、B、C、D、E 中两个不同的字母组成。输出一个非负整数。',

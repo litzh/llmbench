@@ -3,7 +3,8 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 export default definePuzzle<number>({
   title: '奇怪的数字',
   kind: 'number',
-  level: 3,
+  level: 1,
+  group: 'tool',
   limit: 15,
   description: '输入 1～999999999 之间的整数，输出一个非负整数。',
   schema: z.int().min(1).max(999999999),

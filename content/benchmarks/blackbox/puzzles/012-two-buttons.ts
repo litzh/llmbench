@@ -1,11 +1,12 @@
 import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts'
 
 // 对比 AAA / AAB 可发现最后一步决定整列朝向。相邻两项配对后和相同，提示第一次折叠。
-// 难度 5，15 次可比较短串并验证多次翻面。只反转横向顺序而忽略层序会算错 AA。
+// 难度 4，15 次可比较短串并验证多次翻面。只反转横向顺序而忽略层序会算错 AA。
 export default definePuzzle<string>({
   title: '两个按钮',
   kind: 'json',
-  level: 5,
+  level: 4,
+  group: 'featured',
   limit: 15,
   description: '输入一个长度为 1～7 的字符串，只包含字母 A 和 B。输出一个正整数数组。',
   schema: z.string().regex(/^[AB]{1,7}$/),

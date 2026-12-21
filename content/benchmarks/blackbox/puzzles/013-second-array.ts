@@ -1,11 +1,12 @@
 import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbox/puzzles.ts'
 
 // 最大输出等于输入之和。把 [2,2,2] 改为 [2,1,2]，前者第一项不受影响，末项提前。
-// 难度 4，用 12 次查询区分按大小排序、累计求和与按位置轮流处理，再验证并列情况。
+// 难度 5，用 12 次查询区分按大小排序、累计求和与按位置轮流处理，再验证并列情况。
 export default definePuzzle<number[]>({
   title: '第二组数字',
   kind: 'list',
-  level: 4,
+  level: 5,
+  group: 'featured',
   limit: 12,
   description: '输入一个长度为 1～8 的整数数组，每个整数在 1～9 之间。输出一个等长的正整数数组。',
   schema: list(8),

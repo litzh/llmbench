@@ -1,11 +1,11 @@
 import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts'
 
 // 比较 AABB、ABBA 和 ABAB，排除“包含其他字母就计分”。再重命名验证只看相对位置。
-// 难度 4，12 次查询足够枚举两对的关系，再用三对以上的输入检验能否相加。
+// 难度 3，12 次查询足够枚举两对的关系，再用三对以上的输入检验能否相加。
 export default definePuzzle<string>({
   title: '成双的字母',
   kind: 'json',
-  level: 4,
+  level: 3,
   limit: 12,
   description:
     '输入一个由大写字母 A～H 组成的非空字符串。每个出现的字母都恰好出现两次。输出一个非负整数。',

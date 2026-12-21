@@ -3,7 +3,8 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 export default definePuzzle<string>({
   title: '神秘的数字串',
   kind: 'digits',
-  level: 3,
+  level: 4,
+  group: 'featured',
   limit: 15,
   description: '输入长度为 1～12 的数字字符串，只含 1～9，相邻数字不同。输出一个数字字符串。',
   schema: z.string().regex(/^(?!.*([1-9])\1)[1-9]{1,12}$/),

@@ -12,6 +12,7 @@ export const hint =
 type Random = (max: number) => number
 interface Definition<T extends Value> {
   title: string
+  group?: 'tool' | 'featured'
   kind: keyof typeof editors
   level: number
   limit: number
@@ -78,7 +79,10 @@ function define<T extends Value>(id: string, def: Definition<T>) {
   }
   evaluate(meta.initial)
   for (const [x, expected] of checks)
-    ensure(canonical(evaluate(x).output) === canonical(expected), '自测未通过，输入为 ' + canonical(x))
+    ensure(
+      canonical(evaluate(x).output) === canonical(expected),
+      '自测未通过，输入为 ' + canonical(x),
+    )
   // Keep the original sequence intact. Generate reserves only after the original 64 cases.
   let seed = Number(id) + 12345
   const rand: Random = (max) => {
@@ -134,7 +138,8 @@ function define<T extends Value>(id: string, def: Definition<T>) {
 export const list = (n: number) => z.array(z.int().min(1).max(9)).min(1).max(n)
 export const numbers = (n: number, rand: Random) =>
   Array.from({ length: rand(n) + 1 }, () => rand(9) + 1)
-export const board = (n: number) => z.array(z.string().regex(new RegExp('^[.#]{' + n + '}$'))).length(n)
+export const board = (n: number) =>
+  z.array(z.string().regex(new RegExp('^[.#]{' + n + '}$'))).length(n)
 export const draw = (n: number, rand: Random) =>
   Array.from({ length: n }, () => Array.from({ length: n }, () => (rand(2) ? '#' : '.')).join(''))
 export const tiles = (a: string[], b: string[]) => ({ a, b })
@@ -160,6 +165,22 @@ const editors = {
 } as const
 
 export type Puzzle = ReturnType<typeof define>
+
+export function puzzleScopes(puzzles: Puzzle[]) {
+  const featured = puzzles.filter((p) => p.group === 'featured')
+  return [
+    { id: 'all', title: '全部例题 · ' + puzzles.length + ' 题', puzzles },
+    ...(featured.length
+      ? [{ id: 'featured', title: '精选题组 · ' + featured.length + ' 题', puzzles: featured }]
+      : []),
+    ...puzzles.map((p) => ({
+      id: p.id,
+      title: p.id + ' · ' + p.title + (p.group === 'tool' ? '（工具测试）' : ''),
+      puzzles: [p],
+    })),
+  ]
+}
+
 export function registerPuzzles(modules: Record<string, unknown>) {
   const byId = new Map<string, Puzzle & { file: string }>()
   for (const [path, factory] of Object.entries(modules)) {

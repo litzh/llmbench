@@ -11,7 +11,7 @@ import {
 export default definePuzzle<Tiles>({
   title: '图案发生器',
   kind: 'tiles',
-  level: 3,
+  level: 2,
   limit: 10,
   description:
     '输入对象含 a、b 两幅 2×2 图案，输出一幅 4×4 图案。每幅图案用字符串数组表示各行，# 是黑格，. 是白格。',

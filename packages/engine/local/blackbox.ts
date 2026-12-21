@@ -8,15 +8,17 @@ import {
   decode,
   fresh,
   hiddenFor,
+  needsQuery,
   testsFor,
   type Session,
 } from '../blackbox/protocol.ts'
-import { hint, question, type Puzzle } from '../blackbox/puzzles.ts'
+import { hint, puzzleScopes, question, type Puzzle } from '../blackbox/puzzles.ts'
 import { selectionVersion } from '../blackbox/version.ts'
 import { gradeProgram } from './blackbox-judge.ts'
 import { Problem, type Context, type Project } from './types.ts'
 
 const { puzzles, puzzleHashes } = await loadBlackbox()
+const scopes = puzzleScopes(puzzles)
 const protocol = 'blackbox-agent-1'
 
 interface State {
@@ -27,10 +29,9 @@ interface State {
 }
 
 function selected(ctx: Context) {
-  const list =
-    ctx.option && ctx.option !== 'all' ? puzzles.filter((p) => p.id === ctx.option) : puzzles
-  if (!list.length) throw new Problem('未知黑盒题号')
-  return list
+  const scope = scopes.find((s) => s.id === (ctx.option || 'all'))
+  if (!scope) throw new Problem('未知黑盒题号')
+  return scope.puzzles
 }
 
 function open(ctx: Context) {
@@ -92,17 +93,15 @@ export const blackbox: Project = {
   id: 'blackbox',
   title: 'BlackBox 黑盒解谜',
   filename: 'answers.json',
-  options: [
-    { id: 'all', title: '全部 ' + puzzles.length + ' 题' },
-    ...puzzles.map(({ id, title }) => ({ id, title: id + ' · ' + title })),
-  ],
+  options: scopes.map(({ id, title }) => ({ id, title })),
   task(ctx) {
     const { list } = open(ctx)
     const first = list[0]
+    const tool = list.find((p) => p.group === 'tool')
     return `# BlackBox 黑盒解谜 · 自主答题
 
 本会话包含 ${list.map((p) => p.id).join('、')}。协议 ${protocol}，与网页在线模型实验分开记录。每题独立探索一个确定性函数 F。${hint}
-
+${tool ? tool.id + ' 是工具测试题，至少调用一次 /query 后才能领卷。批量测试时该题单独计分。\n' : ''}
 1. 读取 /questions 获取所选题目的说明、免费样例、输入格式、查询记录和剩余额度。
 2. 每次向 /query 提交一个题号和一个合法输入。下方查询仅作示例，实际执行会扣除一次额度，重复查询同样计次。
 3. 准备作答时向 /paper 提交题号，永久关闭该题查询并领取 4 个新输入。额度用完会自动领卷。可重新读取 /questions 查看已领取的试卷。试卷和程序复测排除样例及已查询输入。
@@ -170,6 +169,8 @@ curl -sS --data-binary @answers.json "$BASE/test"
     if (Object.keys(args).length !== (query ? 2 : 1) || Object.hasOwn(args, 'input') !== query)
       throw new Problem(query ? '需要 id、input 两个字段' : '仅需 id 字段')
     if (state.trials[p.id].sealed) throw new Problem('本题已领卷，请查看 /questions', 409)
+    if (!query && needsQuery(p, state.trials[p.id]))
+      throw new Problem('工具测试题请先调用一次 /query 再领卷')
     let trial: Session
     try {
       trial = advance(
@@ -209,6 +210,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
     state.locked = fingerprint
     save()
     const rows = []
+    const scored = list.filter((p) => list.length === 1 || p.group !== 'tool')
     let predictions = 0,
       programs = 0
     ctx.progress(0, list.length)
@@ -219,11 +221,13 @@ curl -sS --data-binary @answers.json "$BASE/test"
       const hidden = hiddenFor(p, trial)
       const solved = count(tests, answers[i].answers)
       const code = await gradeProgram(ctx, answers[i].solution, hidden)
-      if (solved === tests.length) predictions++
-      if (code.passed === hidden.length) programs++
+      if (scored.includes(p)) {
+        if (solved === tests.length) predictions++
+        if (code.passed === hidden.length) programs++
+      }
       rows.push({
         题号: p.id,
-        题目: p.title,
+        题目: p.group === 'tool' ? p.title + '（工具测试）' : p.title,
         查询: trial.log.length,
         预测: solved + '/' + tests.length,
         复测: code.passed + '/' + hidden.length,
@@ -235,7 +239,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
       list.map((p) => p.id),
       puzzleHashes,
     )
-    const details = { protocol, ...version, predictions, programs }
+    const details = { protocol, ...version, predictions, programs, scored: scored.length }
     const trials = list.map((p) => ({
       ...visible(p, state.trials[p.id]),
       log: state.trials[p.id].log,
@@ -252,12 +256,13 @@ curl -sS --data-binary @answers.json "$BASE/test"
         '预测全对 ' +
         predictions +
         '/' +
-        list.length +
+        scored.length +
         ' 题 · 程序全过 ' +
         programs +
         '/' +
-        list.length +
-        ' 题',
+        scored.length +
+        ' 题' +
+        (scored.length < list.length ? ' · 工具测试单独计分' : ''),
       eligible: true,
       details,
       rows,

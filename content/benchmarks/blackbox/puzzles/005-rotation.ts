@@ -5,7 +5,8 @@ const blank = ['.....', '.....', '.....', '.....', '.....']
 export default definePuzzle<string[]>({
   title: '黑色方块',
   kind: 'grid',
-  level: 4,
+  level: 3,
+  group: 'featured',
   limit: 15,
   description: '输入一幅 5×5 图案，用 5 个字符串表示各行，# 是黑格，. 是白格。输出一个非负整数。',
   schema: board(5),

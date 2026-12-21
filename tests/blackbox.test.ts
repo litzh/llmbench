@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bankHash, canonical, optionsSchema } from '../packages/engine/types.ts'
+import { canonical, optionsSchema } from '../packages/engine/types.ts'
 import {
   advance,
   count,
@@ -8,6 +8,7 @@ import {
   decode,
   fresh,
   hiddenFor,
+  prompt,
   runPuzzle,
   testsFor,
 } from '../packages/engine/blackbox/protocol.ts'
@@ -18,13 +19,13 @@ import {
   definePuzzle,
   z,
   hint,
-  blackboxBank,
+  puzzleScopes,
   registerPuzzles,
 } from '../packages/engine/blackbox/puzzles.ts'
 import {
-  fixedPaperHash,
-  issuedPaperHash,
   compatible,
+  readable,
+  puzzleSetVersion,
   selectionVersion,
 } from '../packages/engine/blackbox/version.ts'
 
@@ -32,7 +33,14 @@ const { puzzles: allPuzzles, puzzleHashes } = await loadBlackbox()
 console.log(
   '已加载 ' + allPuzzles.length + ' 道黑盒题，题号为 ' + allPuzzles.map((p) => p.id).join('、'),
 )
-const puzzles = ['01', '02', '03', '04', '05', '06'].map((id) => allPuzzles.find((p) => p.id === id)!)
+const puzzles = [
+  '数字机器',
+  '神秘的数字串',
+  '黑色方块',
+  '奇怪的数字',
+  '图案发生器',
+  '隐形的直线',
+].map((title) => allPuzzles.find((p) => p.title === title)!)
 
 test('模板可直接复制，文件名按数值排序，注册时拒绝错误命名和重复题号', () => {
   const files = {
@@ -91,16 +99,17 @@ test('错误题目会在注册时指明文件和原因', () => {
   assert.throws(() => register({ checks: [[7, 8]] }), /自测未通过/)
 })
 
-test('两版旧记录与新版题组都只核对本次选题，保留顺序，拒绝冒用旧版本', async () => {
-  const ids = puzzles.map((p) => p.id)
+test('格式版本决定能否回看，题库版本和选中题目的指纹决定是否可以复测', async () => {
   const extra = { ...puzzleHashes, '999999': 'new' }
-  for (const hash of [fixedPaperHash, issuedPaperHash]) {
-    assert.ok(compatible({ ids, hash }, extra))
-    assert.ok(!compatible({ ids: ['999999'], hash }, extra))
-    assert.ok(!compatible({ ids, hash }, { ...extra, '02': 'changed' }))
-  }
   const selected = ['03', '01']
   const record = await selectionVersion(selected, puzzleHashes)
+  assert.equal(record.schemaVersion, 1)
+  assert.equal(record.puzzleSetVersion, puzzleSetVersion)
+  assert.ok(readable(record))
+  const historical = { ...record, puzzleSetVersion: 'other' }
+  assert.ok(readable(historical))
+  assert.ok(!compatible(historical, extra))
+  assert.ok(!readable({ ...record, schemaVersion: 999 }))
   assert.deepEqual(record.ids, selected)
   assert.deepEqual(Object.keys(record.puzzleHashes), selected)
   const updated = { ...extra, '04': 'changed' }
@@ -109,8 +118,7 @@ test('两版旧记录与新版题组都只核对本次选题，保留顺序，�
   assert.notEqual((await selectionVersion(['01', '03'], updated)).hash, record.hash)
   assert.ok(!compatible(record, { ...extra, '03': 'changed' }))
   assert.ok(!compatible({ ...record, ids: ['01', '01'] }, extra))
-  assert.ok(!compatible({ ...record, hash: issuedPaperHash }, extra))
-  assert.ok(!compatible({ ids, hash: 'unknown' }, extra))
+  assert.ok(!compatible({ ...record, schemaVersion: 999 }, extra))
 })
 
 test('六个黑盒的例题、边界、复测样本', () => {
@@ -186,15 +194,82 @@ test('六个黑盒的例题、边界、复测样本', () => {
   assert.equal(puzzles[1].evaluate('191').output, '15951')
   assert.equal(puzzles[2].evaluate(['.#...', '....#', '.....', '#....', '...#.']).output, 0)
 })
-test('旧题库的原始试卷与复测集仍能复现', async () => {
-  const bank = blackboxBank(puzzles)
-  assert.equal(await bankHash('blackbox', 'v2', bank), issuedPaperHash)
-  for (const key of Object.values(bank.keys)) Reflect.deleteProperty(key, 'reserve')
-  assert.equal(await bankHash('blackbox', 'v1', bank), fixedPaperHash)
+test('首题验证工具往返，精选题组按难度 3、4、5 分配 2、5、3 题', () => {
+  const [tool] = allPuzzles
+  assert.equal(tool.title, '奇怪的数字')
+  assert.equal(tool.group, 'tool')
+  assert.match(prompt(tool, 600), /先调用至少一次 query/)
+  assert.throws(() => advance(tool, fresh(), { name: 'get_tests' }), /先查询/)
+  const scope = puzzleScopes(allPuzzles)
+  assert.deepEqual(scope.find((s) => s.id === 'all')!.puzzles, allPuzzles)
+  const core = scope.find((s) => s.id === 'featured')!.puzzles
+  assert.deepEqual(
+    core.map((p) => p.level),
+    [3, 3, 4, 4, 4, 4, 4, 5, 5, 5],
+  )
+  assert.ok(!core.includes(tool))
+})
+test('新题的区分用例与输入边界', () => {
+  const cases: [string, unknown[], unknown[], unknown[]][] = [
+    [
+      '第三组数字',
+      [
+        [3, 1, 3],
+        [3, 3, 1],
+      ],
+      [
+        [1, 2, 2],
+        [1, 1, 1],
+      ],
+      [[0], Array(11).fill(1)],
+    ],
+    ['黑白序列', ['1101010', '1011100', '0'.repeat(20)], [4, 5, 0], [101, '2', '1'.repeat(21)]],
+    [
+      '方格纸',
+      ['RULDRULD', 'RULDLDRU', 'RRUULLDDRUU', 'UD'.repeat(15)],
+      [1, 2, 2, 0],
+      ['X', 'U'.repeat(31)],
+    ],
+    [
+      '散落的棋子',
+      [
+        ['.##..', '#....', '#....', '.....', '.....'],
+        ['##...', '#....', '..#..', '.....', '.....'],
+      ],
+      [2, 3],
+      [Array(4).fill('.....'), Array(5).fill('.....#')],
+    ],
+    [
+      '左右之间',
+      ['RLLRL', 'LRRLL'],
+      [
+        [3, 6, 11, 10, 3],
+        [1, 6, 11, 10, 5],
+      ],
+      ['RLX', 'L'.repeat(13)],
+    ],
+    [
+      '彩色纸带',
+      ['ABCBA', 'ABACB', 'ABACADA', 'D'.repeat(12)],
+      [3, 4, 4, 1],
+      ['ABCDE', 'A'.repeat(13)],
+    ],
+  ]
+  for (const [title, inputs, outputs, invalid] of cases) {
+    const p = allPuzzles.find((p) => p.title === title)!
+    assert.deepEqual(
+      inputs.map((x) => p.evaluate(x).output),
+      outputs,
+      title,
+    )
+    for (const x of ['', [], ...invalid]) assert.throws(() => p.evaluate(x))
+  }
 })
 test('所有题自动发卷都避开查询、样例和被查询的备用项，顺序不影响结果', () => {
   for (const p of allPuzzles) {
-    const initial = advance(p, fresh(), { name: 'get_tests' })
+    const start =
+      p.group === 'tool' ? advance(p, fresh(), { name: 'query', input: p.initial }) : fresh()
+    const initial = advance(p, start, { name: 'get_tests' })
     assert.deepEqual(testsFor(p, initial), p.tests)
     assert.deepEqual(hiddenFor(p, initial), p.hidden)
     const inputs = [...p.tests, ...p.reserve.slice(0, 3), ...p.hidden]
@@ -271,7 +346,9 @@ const final = {
   solution: 'function solve(x){return x}',
 }
 const answer = () =>
-  Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(final) } }] })
+  Response.json({
+    choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(final) } }],
+  })
 function simulate(mock: (body: any, i: number) => Response) {
   let i = 0
   return runPuzzle(

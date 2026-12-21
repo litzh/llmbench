@@ -14,7 +14,7 @@ import { benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { complete, type Library, type Local } from '../lib/local'
 import { importRecord, pokerRecord } from '../lib/live'
 import { summarizePoker } from '../../../packages/engine/poker.ts'
-import { compatible } from '../../../packages/engine/blackbox/version.ts'
+import { compatible, readable } from '../../../packages/engine/blackbox/version.ts'
 import LiveSetup, { Progress } from './Live'
 import { Dialog, Intro } from './ui'
 
@@ -179,10 +179,13 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   if (active?.kind === 'live' && bench)
     return <LiveSetup resume={active} lib={lib} b={bench} close={() => resume('')} />
   const r = records.find((x) => x.id === detail)
+  const readOnly =
+    r?.kind === 'blackbox' && !compatible(r, list.find((b) => b.id === r.benchmark)?.puzzleHashes)
   const filtered = records.filter((r) => filter === '全部' || state(r, now) === filter)
   function exportLocal(x: Local) {
     if (x.kind === 'live') return download(x.id + '.json', JSON.stringify(x.experiment, null, 2))
-    if (x.kind === 'blackbox') return download('blackbox-' + x.id + '.json', JSON.stringify(x, null, 2))
+    if (x.kind === 'blackbox')
+      return download('blackbox-' + x.id + '.json', JSON.stringify(x, null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
     if (x.kind === 'poker') return download('poker-rogue.json', JSON.stringify(x.results, null, 2))
     const done = x.ids.slice(0, complete(x, now))
@@ -224,9 +227,18 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
               if (!file) return
               try {
                 if (file.size > 32 * 1024 * 1024) throw new Error('文件过大')
-                await importRecord(JSON.parse(await file.text()), list, lib)
+                const raw = JSON.parse(await file.text())
+                if (raw?.kind === 'blackbox' && !readable(raw)) {
+                  notify('导入失败，黑盒记录缺少版本号或记录格式不受支持。')
+                  return
+                }
+                const result = await importRecord(raw, list, lib)
                 choose('全部')
-                notify('已校验题库并重新评分。')
+                notify(
+                  result === 'historical'
+                    ? '已导入历史记录，仅供只读查看，未重新判分。'
+                    : '已校验题库并重新评分。',
+                )
               } catch {
                 notify('导入失败，请检查实验是否已存在、题库版本及完成状态。')
               }
@@ -268,11 +280,19 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   : 1
           const poker = x.kind === 'poker' ? summarizePoker(x.results) : null
           const current = list.find(
-            (a) => a.id === x.benchmark &&
+            (a) =>
+              a.id === x.benchmark &&
               (x.kind === 'blackbox'
                 ? a.scoring === 'blackbox' && compatible(x, a.puzzleHashes)
                 : a.hash === x.hash),
           )
+          const archived = x.kind === 'blackbox' && !current && readable(x)
+          const source =
+            x.kind === 'blackbox'
+              ? archived
+                ? '历史版本 · 只读'
+                : (current?.title ?? '不支持的版本')
+              : (current?.title ?? '历史版本')
           const status = state(x, now)
           const score =
             x.kind === 'live'
@@ -290,11 +310,11 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   {x.name}
                 </button>
                 <small className="sub">
-                  {current?.title || '历史版本'} ·{' '}
+                  {source} ·{' '}
                   {x.kind === 'live'
                     ? x.experiment.config.protocol
                     : x.kind === 'blackbox'
-                      ? '黑盒解谜'
+                      ? '黑盒解谜' + (readable(x) ? ' · 题库 ' + x.puzzleSetVersion : '')
                       : x.kind !== 'replay'
                         ? '本地导入'
                         : '回放'}
@@ -362,12 +382,12 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     继续
                   </button>
                 )}
-                {done > 0 && current && (
+                {done > 0 && (current || archived) && (
                   <a
                     className="actionLink"
                     href={benchUrl(x.benchmark) + (x.kind === 'live' ? '?run=' : '?local=') + x.id}
                   >
-                    {x.kind === 'blackbox' ? '查看' : '对比'}
+                    {archived ? '只读查看' : x.kind === 'blackbox' ? '查看' : '对比'}
                   </a>
                 )}
                 <button aria-label="详情" className="square ghost" onClick={() => open(x.id)}>
@@ -389,22 +409,29 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
           <p>
             {state(r, now)} · {r.benchmark}
           </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const name = String(new FormData(e.currentTarget).get('title')).trim()
-              if (name) {
-                update({ ...r, name })
-                open('')
-              }
-            }}
-          >
-            <label>
-              实验名称
-              <input name="title" maxLength={60} required defaultValue={r.name} />
-            </label>
-            <button>保存名称</button>
-          </form>
+          {r.kind === 'blackbox' && readable(r) && (
+            <p>
+              题库 {r.puzzleSetVersion} · 记录格式 v{r.schemaVersion}
+            </p>
+          )}
+          {!readOnly && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const name = String(new FormData(e.currentTarget).get('title')).trim()
+                if (name) {
+                  update({ ...r, name })
+                  open('')
+                }
+              }}
+            >
+              <label>
+                实验名称
+                <input name="title" maxLength={60} required defaultValue={r.name} />
+              </label>
+              <button>保存名称</button>
+            </form>
+          )}
           {r.kind === 'live' && <Progress record={r} />}
           {r.kind === 'replay' && (
             <div className="history">
@@ -413,8 +440,8 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 .reverse()
                 .map((id) => (
                   <p key={id}>
-                    {id} · {r.values[id].correct ? '正确' : '未答对'} · {r.values[id].seconds.toFixed(1)}{' '}
-                    秒
+                    {id} · {r.values[id].correct ? '正确' : '未答对'} ·{' '}
+                    {r.values[id].seconds.toFixed(1)} 秒
                   </p>
                 ))}
             </div>

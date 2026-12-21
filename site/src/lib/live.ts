@@ -10,6 +10,7 @@ import { score, verify, usage } from '../../../packages/engine/score.ts'
 import { assets, load, type Benchmark, type Run } from './data'
 import type { Live, Library, PokerRecord } from './local'
 import { parsePoker, POKER_SUITE } from '../../../packages/engine/poker.ts'
+import { compatible } from '../../../packages/engine/blackbox/version.ts'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
     load<Bank['questions']>(assets(b, 'questions.json')),
@@ -76,7 +77,7 @@ export async function importRecord(raw: unknown, list: Benchmark[], lib: Library
     const record = await importBox(raw, target.puzzleHashes)
     ensure(!(await lib.find(record.id)), '此实验已经存在')
     ensure(await lib.update(record), '本地存储不可用')
-    return
+    return compatible(record, target.puzzleHashes) ? 'current' : 'historical'
   }
   if ((raw as { suite?: string })?.suite === POKER_SUITE) {
     const target = list.find((b) => b.poker)

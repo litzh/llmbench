@@ -13,7 +13,7 @@ const first = puzzles[0]
 const query = new URLSearchParams()
 const encode = (data: unknown) => Buffer.from(JSON.stringify(data))
 const strategy =
-  'function solve(xs) {return Array.from({length:Math.max(...xs)},(_,i)=>xs.filter(x=>x>i).length)}'
+  'function solve(x) {return [...String(x)].reduce((n,c)=>n+(c==="8"?2:Number("069".includes(c))),0)}'
 
 function fixture(t: TestContext, option = first.id) {
   const dir = mkdtempSync(join(tmpdir(), 'blackbox-'))
@@ -55,6 +55,7 @@ test('BlackBox 任务只发所选题面，重复查询扣额，自动领卷后�
   assert.doesNotMatch(JSON.stringify(visible), /"hidden"|"reserve"|"rule"/)
   await assert.rejects(call('/query', { id: puzzles[1].id, input }), /不在本会话/)
   await assert.rejects(call('/query', { id, input: false }), /输入无效/)
+  await assert.rejects(call('/paper', { id }), /先调用/)
   for (let i = 1; i <= first.limit; ++i) {
     const reply = (await call('/query', { id, input })) as Record<string, unknown>
     assert.equal(reply.remaining, first.limit - i)
@@ -79,6 +80,7 @@ test('BlackBox 答案与程序分开评分，已交卷不可更换，公开报�
   })
   const grade = () => blackbox.test({ ...ctx }, data, query)
   await assert.rejects(grade(), /先领取/)
+  await call('/query', { id, input: first.initial })
   const paper = (await call('/paper', { id })) as { tests: unknown[] }
   assert.deepEqual(
     paper.tests,
@@ -117,6 +119,7 @@ test('BlackBox 全部题按题独立领卷，基础设施中断只可重试相�
       ]),
     ),
   )
+  await call('/query', { id: first.id, input: first.initial })
   await call('/paper', { id: first.id })
   await assert.rejects(blackbox.test(ctx, data, query), /先领取/)
   for (const p of puzzles.slice(1)) await call('/paper', { id: p.id })
@@ -126,11 +129,23 @@ test('BlackBox 全部题按题独立领卷，基础设施中断只可重试相�
   )
   await assert.rejects(blackbox.test(ctx, encode({}), query), /已锁定/)
   const result = await blackbox.test(ctx, data, query)
+  assert.match(result.summary, /工具测试单独计分/)
   assert.equal(result.rows?.length, puzzles.length)
   assert.deepEqual(
     result.rows?.map((row) => row.题号),
     puzzles.map((p) => p.id),
   )
+})
+
+test('BlackBox 精选题组单独发卷，允许直接领卷', async (t) => {
+  const { call } = fixture(t, 'featured')
+  const questions = (await call('/questions')) as Array<{ id: string }>
+  assert.deepEqual(
+    questions.map((q) => q.id),
+    puzzles.filter((p) => p.group === 'featured').map((p) => p.id),
+  )
+  await call('/paper', { id: questions[0].id })
+  await assert.rejects(call('/paper', { id: first.id }), /不在本会话/)
 })
 
 test('BlackBox Docker 不可用时明确失败，不切换到本机执行', async (t) => {

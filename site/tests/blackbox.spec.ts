@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { selectionVersion } from '../../packages/engine/blackbox/version.ts'
 const url = 'benchmarks/blackbox/'
 async function open(page: Page) {
   await page.goto(url)
@@ -19,7 +20,10 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
   await expect(page.locator('.bx-list button > span')).toHaveText(
     questions.map((q: { id: string }) => q.id),
   )
-  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(total + 1)
+  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(total + 2)
+  await expect(page.getByLabel('测试范围').locator('option[value="featured"]')).toHaveText(
+    '精选题组 · 10 题',
+  )
   await expect(page.getByLabel('测试范围').locator('option[value="all"]')).toHaveText(
     '全部例题 · ' + total + ' 题',
   )
@@ -29,6 +33,11 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
 })
 test('手动试玩保留进度、关卷后拒绝追加查询、逐题判分', async ({ page }) => {
   await open(page)
+  await expect(page.locator('.bx-heading')).toContainText('奇怪的数字')
+  await expect(button(page, '领取试卷')).toBeDisabled()
+  await button(page, '调用 F').click()
+  await expect(button(page, '领取试卷')).toBeEnabled()
+  await page.locator('.bx-list').getByText('数字机器').click()
   await page.getByLabel('查询输入').fill('10,3')
   await button(page, '调用 F').click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -50,7 +59,7 @@ test('手动试玩保留进度、关卷后拒绝追加查询、逐题判分', as
   await expect(page.getByText('答案正确 4 / 4')).toBeVisible()
   await expect(page.getByText(/把输入画成柱状图/)).toBeVisible()
   await button(page, '下一题').click()
-  await expect(page.locator('.bx-heading')).toContainText('神秘的数字串')
+  await expect(page.locator('.bx-heading')).toContainText('图案发生器')
 })
 test('窄屏所有题目和作答界面可用，耗尽额度自动领卷', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
@@ -62,7 +71,7 @@ test('窄屏所有题目和作答界面可用，耗尽额度自动领卷', async
     await button(page, '调用 F').click()
     await expect(page.locator('.bx-log')).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
-    if (i === 4) {
+    if ((await page.locator('.bx-heading').innerText()).includes('图案发生器')) {
       for (let n = 1; n < 10; n++) await button(page, '调用 F').click()
     } else if (await button(page, '领取试卷').count()) {
       await button(page, '领取试卷').click()
@@ -81,6 +90,7 @@ test('按构建产物核验各题的默认试卷和手动评分', async ({ page 
   for (const [i, q] of questions.entries()) {
     if (q.type === 'tiles') continue
     await page.locator('.bx-list button').nth(i).click()
+    if (await button(page, '领取试卷').isDisabled()) await button(page, '调用 F').click()
     await button(page, '领取试卷').click()
     await button(page, '确认领卷').click()
     for (const [j, { output }] of keys[q.id].tests.entries()) {
@@ -121,7 +131,12 @@ test('试卷图案保持正方形，数字输入排除已查询用例并按替�
     await button(page, '调用 F').click()
   }
   await receive()
-  await expect(page.locator('.bx-answer code')).toHaveText(['10086', '987654321', '446664', '123578'])
+  await expect(page.locator('.bx-answer code')).toHaveText([
+    '10086',
+    '987654321',
+    '446664',
+    '123578',
+  ])
   for (const [i, value] of ['5', '4', '3', '2'].entries())
     await page.getByLabel('第 ' + (i + 1) + ' 个答案').fill(value)
   await button(page, '提交答案').click()
@@ -172,6 +187,7 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
     })
   })
   await open(page)
+  await page.locator('.bx-list').getByText('数字机器').click()
   await button(page, '模型测试').click()
   await page.getByLabel('服务地址').fill('http://127.0.0.1:4337/v1')
   await page.getByLabel('API Key').fill('fake-test-secret')
@@ -211,17 +227,26 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
   expect(exported).not.toContain('fake-test-secret')
   const record = JSON.parse(exported)
   expect(record.name).toBe('本次黑盒实验')
-  expect(Object.keys(record.puzzleHashes)).toEqual(['01'])
+  expect(record.schemaVersion).toBe(1)
+  expect(record.puzzleSetVersion).toBeTruthy()
+  expect(record.questions[0].title).toBe('数字机器')
+  expect(record.questions[0].prompt).toBe(bodies[0].messages[0].content)
+  expect(record.trials[0].grading.passed).toEqual(4)
+  expect(record.trials[0].grading.items[0]).toEqual({ output: [3, 3, 1, 1], correct: true })
+  expect(Object.keys(record.puzzleHashes)).toEqual(['02'])
   expect(record.trials[0].paper.tests).toEqual(sent.tests)
   expect(record.trials[0].paper.hidden).toHaveLength(64)
   expect(record.trials[0].paper.hidden).not.toContainEqual([1])
   record.id = 'b3d8c5bc-7229-4151-a102-6007bffc422d'
   record.name = '导入复测'
   record.trials[0].code.passed = 1
+  record.trials[0].grading.passed = 0
+  record.trials[0].grading.items[0].correct = false
+  record.questions[0].title = '伪造题面'
   await page.goto('lab/')
   await page.locator('astro-island:not([ssr])').waitFor()
   const changed = structuredClone(record)
-  changed.puzzleHashes['01'] = '0'.repeat(64)
+  changed.puzzleHashes['02'] = '0'.repeat(64)
   await page.getByLabel('导入实验').setInputFiles({
     name: 'wrong-version.json',
     mimeType: 'application/json',
@@ -248,62 +273,175 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
   await expect(page.getByText('答案正确 4 / 4')).toBeVisible()
   await expect(page.locator('.bx-eval').nth(1)).toContainText('[2, 4, 2]')
 
-  // 复用同一轮查询，验证 v2 去重试卷和 v1 固定试卷在新题库下仍分别按当时的输入计分。
-  delete record.puzzleHashes
-  for (const fixed of [false, true]) {
-    record.name = fixed ? '旧版固定卷' : '旧版去重卷'
-    record.id = crypto.randomUUID()
-    record.hash = fixed
-      ? '0720e1f494ba33ddfc57cbf8c7eb5ff01487ab1e3bf1206ddf530f0728e83aff'
-      : '67b72e84ffe31a812b9efafe91c3593f194d97c42db4733d6ac443dc87c94678'
-    if (fixed) delete record.trials[0].paper
-    await page.goto('lab/')
-    await page.locator('astro-island:not([ssr])').waitFor()
-    await page.getByLabel('导入实验').setInputFiles({
-      name: 'historical.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(record)),
-    })
-    await page.locator('.record').filter({ hasText: record.name }).getByText('查看').click()
-    await expect(page.getByText(fixed ? '答案正确 3 / 4' : '答案正确 4 / 4')).toBeVisible()
-    await expect(page.locator('.bx-eval').nth(1)).toContainText(fixed ? '[3, 3, 1]' : '[2, 4, 2]')
-    await expect(page.getByText(/旧版固定试卷/)).toHaveCount(fixed ? 1 : 0)
-    await expect(page.locator('.bx-list button')).toHaveCount(1)
+  await expect(page.locator('.bx-heading')).toContainText('数字机器')
+})
+test('历史记录按原题面只读展示，不运行提交程序，不接收未标版本的文件', async ({ page }) => {
+  const manifest = await selectionVersion(['99'], { '99': 'a'.repeat(64) })
+  const record = {
+    ...manifest,
+    puzzleSetVersion: '2026.01.01',
+    kind: 'blackbox',
+    benchmark: 'blackbox',
+    name: '归档的题目',
+    model: 'test-model',
+    id: crypto.randomUUID(),
+    created: Date.now(),
+    effort: 'high',
+    timeout: 600,
+    questions: [
+      {
+        id: '99',
+        title: '已移除的题目',
+        limit: 10,
+        level: 3,
+        description: '当时的题面',
+        rule: '当时的规律',
+        prompt: '当时的提示词',
+        examples: [{ input: 3, output: 4 }],
+      },
+    ],
+    trials: [
+      {
+        id: '99',
+        seconds: 7,
+        sealed: true,
+        log: [{ input: 41, output: 42 }],
+        attempts: Array(3).fill({ input: 11, output: 12 }),
+        paper: { tests: [4, 5, 6, 7], hidden: Array.from({ length: 64 }, (_, i) => 100 + i) },
+        submission: {
+          answers: [5, 6, 7, 7],
+          rule: '输入加一',
+          solution: 'function solve() { throw Error("never run") }',
+        },
+        grading: {
+          passed: 3,
+          items: [5, 6, 7, 8].map((output) => ({ output, correct: output !== 8 })),
+        },
+        code: { passed: 37 },
+      },
+    ],
   }
+  const upload = async (data: unknown) =>
+    page.getByLabel('导入实验').setInputFiles({
+      name: 'archive.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
+  await page.goto('lab/')
+  await page.locator('astro-island:not([ssr])').waitFor()
+  const unversioned = {
+    ...record,
+    id: crypto.randomUUID(),
+    name: '未标版本的记录',
+    schemaVersion: undefined,
+    puzzleSetVersion: undefined,
+    questions: undefined,
+  }
+  await upload(unversioned)
+  await expect(page.getByText(/导入失败，黑盒记录缺少版本号/)).toBeVisible()
+  await expect(page.locator('.record')).toHaveCount(0)
+  // Simulate data left in the browser by a previous deployment.
+  await page.evaluate(
+    (item) =>
+      new Promise<void>((resolve, reject) => {
+        const db = indexedDB.open('llmbench-v1')
+        db.onerror = () => reject(db.error)
+        db.onsuccess = () => {
+          const tx = db.result.transaction('records', 'readwrite')
+          tx.objectStore('records').put(item)
+          tx.onerror = () => reject(tx.error)
+          tx.oncomplete = () => {
+            db.result.close()
+            resolve()
+          }
+        }
+      }),
+    unversioned,
+  )
+  await page.reload()
+  const unsupported = page.locator('.record').filter({ hasText: unversioned.name })
+  await expect(unsupported).toContainText('不支持的版本')
+  await expect(unsupported.getByRole('link')).toHaveCount(0)
+  await unsupported.getByRole('button', { name: '详情' }).click()
+  await expect(button(page, '导出')).toBeVisible()
+  await expect(button(page, '删除')).toBeVisible()
+  await button(page, '关闭').click()
+  const workers: string[] = []
+  page.on('worker', (w) => workers.push(w.url()))
+  await upload(record)
+  await expect(page.getByText(/已导入历史记录/)).toBeVisible()
+  const row = page.locator('.record').filter({ hasText: '归档的题目' })
+  await expect(row).toContainText('2026.01.01')
+  await row.getByText('只读查看').click()
+  await expect(page.locator('.bx-heading')).toContainText('已移除的题目')
+  await expect(page.getByLabel('本机实验').locator('option')).toHaveCount(2)
+  await expect(page.getByText(/历史版本 · 只读/)).toBeVisible()
+  await expect(page.getByText('答案正确 3 / 4')).toBeVisible()
+  await expect(page.getByText('程序复测 37 / 64')).toBeVisible()
+  await expect(page.locator('.bx-log')).toContainText('42')
+  await expect(page.getByText('当时的规律')).toBeVisible()
+  await expect(page.locator('.bx-eval .miss')).toHaveCount(1)
+  await expect(button(page, '模型测试')).toHaveCount(0)
+  await expect(button(page, '调用 F')).toHaveCount(0)
+  await page.getByText('查看提交代码').click()
+  await expect(page.getByText(/never run/)).toBeVisible()
+  await button(page, '题面与提示词').click()
+  await expect(page.getByRole('dialog')).toContainText('当时的提示词')
+  await button(page, '关闭').click()
+  await page.reload()
+  await expect(page.getByText('程序复测 37 / 64')).toBeVisible()
+  expect(workers).toHaveLength(0)
+  await button(page, '手动试玩').click()
+  await expect(button(page, '调用 F')).toBeVisible()
 })
 test('批量测试逐题隔离，复测异常保留直接答案，停止后不再发题', async ({ page }) => {
   await open(page)
   let requests = 0
   await page.route('**/chat/completions', async (route) => {
     const n = requests++
-    if (n === 2) {
+    const tools = route
+      .request()
+      .postDataJSON()
+      .tools.map((t: { function: { name: string } }) => t.function.name)
+    expect(tools).toEqual(n === 0 ? ['query'] : ['query', 'get_tests'])
+    if (n === 3) {
       await new Promise((r) => setTimeout(r, 800))
       return route.abort()
     }
     const message =
-      n === 0
+      n < 2
         ? {
             tool_calls: [
-              { type: 'function', id: '1', function: { name: 'get_tests', arguments: '{}' } },
+              {
+                type: 'function',
+                id: String(n),
+                function:
+                  n === 0
+                    ? { name: 'query', arguments: '{"input":808}' }
+                    : { name: 'get_tests', arguments: '{}' },
+              },
             ],
           }
         : {
             content: JSON.stringify({
-              answers: [[3, 2, 2], 0, 0, 0],
+              answers: [5, 0, 0, 0],
               rule: '测试',
               solution: 'function solve(){while(true){}}',
             }),
           }
-    await route.fulfill({ json: { choices: [{ message, finish_reason: n ? 'stop' : 'tool_calls' }] } })
+    await route.fulfill({
+      json: { choices: [{ message, finish_reason: n < 2 ? 'tool_calls' : 'stop' }] },
+    })
   })
   await button(page, '模型测试').click()
   await page.getByLabel('测试范围').selectOption('all')
   await page.getByLabel('服务地址').fill('http://127.0.0.1:4337/v1')
   await page.getByLabel('模型 ID').fill('abort-test')
   await button(page, '开始测试').click()
-  await expect(page.locator('.bx-heading')).toContainText('神秘的数字串')
+  await expect(page.locator('.bx-heading')).toContainText('数字机器')
   await button(page, '停止测试').click()
   await expect(page.getByText('答案正确 1 / 4')).toBeVisible()
   await expect(page.getByText('程序执行超时')).toBeVisible()
-  expect(requests).toBe(3)
+  await expect(page.getByText('工具测试单独计分')).toBeVisible()
+  expect(requests).toBe(4)
 })
