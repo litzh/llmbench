@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { LIMIT, RUN, RIGHT, UNIT } from '../packages/engine/switchrun/game.ts'
 import { arena, arenas } from '../packages/engine/switchrun/duel/maps.ts'
+import { init } from '../packages/engine/switchrun/duel/agents.ts'
 import {
   bots,
   RESPAWN,
@@ -13,6 +14,23 @@ import {
 } from '../packages/engine/switchrun/duel/battle.ts'
 
 const fast = RIGHT | RUN
+
+test('Tactician 在预测对手之前检查剩余预算，来不及搜索时直接返回合法按键', (t) => {
+  const bot = init('Tactician', arenas[0], 1)
+  const state = start(arenas[0])
+  // Simulate a pause after the initial timestamp without timing the test machine.
+  let now = 0
+  t.mock.method(performance, 'now', () => {
+    const current = now
+    now += 30
+    return current
+  })
+  Object.defineProperty(state.players[0], 'status', {
+    get: () => assert.fail('预算耗尽后仍在模拟对手'),
+  })
+  assert.deepEqual(bot.act(state, { timeMs: 30 }), Array(6).fill(fast))
+})
+
 const field = arena('test', '同步', 0, '', [
   ...Array<string>(8).fill('.'.repeat(16)),
   '.S.1.12r....T.G.',

@@ -45,10 +45,13 @@ function solo(world: World, player: State, plan: Plan) {
 
 // Predict both a racing line and a line that seeks switches. No reading the
 // opponent's actual commands, including when the runner invokes us second.
-function forecast(world: World, player: State, attack: boolean) {
-  let best = sprint,
-    high = -Infinity
+function forecast(world: World, player: State, stop: number) {
+  let line = sprint,
+    counter = sprint,
+    high = -Infinity,
+    highAttack = -Infinity
   for (const plan of choices(player, false)) {
+    if (performance.now() >= stop) break
     let s = player,
       flips = 0,
       t = 0
@@ -57,16 +60,21 @@ function forecast(world: World, player: State, attack: boolean) {
       s = step(world, s, key(plan, t))
       if (s.mask !== old.mask) flips++
     }
-    const score =
-      (s.status === 'playing' || s.status === 'won' ? progress(world, s, t) : -300 + t) +
-      (attack ? flips * 32 : 0) -
-      plan.hold * 0.01
+    // Both predictions use the same trajectory. A shared winner also lets us
+    // skip the second contest simulation for every candidate response.
+    const value = s.status === 'playing' || s.status === 'won' ? progress(world, s, t) : -300 + t
+    const score = value - plan.hold * 0.01
+    const attack = value + flips * 32 - plan.hold * 0.01
     if (score > high) {
       high = score
-      best = plan
+      line = plan
+    }
+    if (attack > highAttack) {
+      highAttack = attack
+      counter = plan
     }
   }
-  return best
+  return { line, counter }
 }
 
 export function init(bot: Bot, arena: Arena, side: Side): Agent {
@@ -96,24 +104,30 @@ export function init(bot: Bot, arena: Arena, side: Side): Agent {
   }
   return {
     act(state, budget) {
-      const stop = performance.now() + budget.timeMs * 0.85
+      // Bound forecasting too, especially on a cold VM. Leave time for the
+      // last rollout, VM overhead and returning the six keys to the referee.
+      const begin = performance.now()
+      const stop = begin + budget.timeMs * 0.65
       const self = state.players[side],
         rival = state.players[other]
       const alone = bot === 'Racer' || !!state.revive[other]
-      const line = alone ? sprint : forecast(arena.lanes[other], rival, false)
-      const counter =
-        bot === 'Tactician' && !alone ? forecast(arena.lanes[other], rival, true) : line
+      const prediction = alone
+        ? null
+        : forecast(arena.lanes[other], rival, begin + budget.timeMs * 0.25)
+      const line = prediction?.line ?? sprint
+      const counter = bot === 'Tactician' && prediction ? prediction.counter : line
       let high = -Infinity,
         best = sprint
       for (const plan of choices(self, true)) {
+        if (performance.now() >= stop) break
         const normal = alone ? solo(world, self, plan) : contest(state, plan, line)
+        if (counter !== line && performance.now() >= stop) break
         const worst = counter === line ? normal : Math.min(normal, contest(state, plan, counter))
         const score = 0.25 * normal + 0.75 * worst - plan.hold * 0.01 - plan.wait * 0.02
         if (score > high) {
           best = plan
           high = score
         }
-        if (performance.now() > stop) break
       }
       return Array.from({ length: TURN }, (_, t) => key(best, t))
     },
