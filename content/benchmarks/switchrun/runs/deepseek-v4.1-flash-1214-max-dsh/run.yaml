@@ -1,0 +1,13 @@
+model: DeepSeek-V4.1-Flash-1214
+date: 2026-12-21
+map_set: v2
+tool: DeepSeek Harness 0.3.0-rc.4
+effort: max
+
+usage:
+  elapsed_seconds: 4143
+  input_tokens: 137344
+  cached_input_tokens: 54525824
+  output_tokens: 280469
+  total_tokens: 54943637
+  note: 开发耗时和 Token 用量由提交者提供。逐图计算耗时由本机裁判在复测时单独记录。
