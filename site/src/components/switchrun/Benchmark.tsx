@@ -9,6 +9,7 @@ import { ImportFile } from './ImportFile'
 import { Designer, designerPages } from './Designer'
 import { Instructions } from './Instructions'
 import SubmissionView, { type Submission } from './Submission'
+import ReplayViewer from './ReplayViewer'
 import { Matrix } from './Matrix'
 import Trace, { verifyTrace } from './Trace'
 import './benchmark.css'
@@ -129,6 +130,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
     .sort((a, b) => b.date.localeCompare(a.date))
   const [runId, setRunId] = useState('')
   const run = submissions.find((r) => r.id === runId) ?? submissions[0]
+  const [watch, setWatch] = useState<{ id: string; compare: string; auto: boolean }>()
   const [tab, setTab] = useState('arena')
   const designing = designerPages.includes(tab)
   const [selected, select] = useState(info.examples[0])
@@ -153,6 +155,8 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
       const query = new URLSearchParams(location.search)
       const page = location.hash.slice(1)
       setRunId(query.get('run') ?? '')
+      const replay = query.get('replay')
+      setWatch(replay ? { id: replay, compare: query.get('compare') ?? '', auto: false } : undefined)
       const example = info.examples.find((e) => e.id === query.get('example'))
       if (example) select(example)
       setTab(
@@ -191,6 +195,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
   }, [b, info, tab, demo])
   function go(page: string, id = selected.id, target = runId) {
     setPreview(undefined)
+    setWatch(undefined)
     const query = new URLSearchParams()
     if (target) query.set('run', target)
     if (page === 'maps') query.set('example', id)
@@ -198,6 +203,21 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
     history.pushState(null, '', location.pathname + (query.size ? '?' + query : '') + '#' + page)
     select(info.examples.find((e) => e.id === id) ?? info.examples[0])
     setTab(page)
+  }
+  function replay(id: string, compare = '') {
+    const query = new URLSearchParams({ run: run.id, replay: id })
+    if (compare) query.set('compare', compare)
+    const url = location.pathname + '?' + query + '#arena'
+    if (watch) history.replaceState(history.state, '', url)
+    else history.pushState({ fromScores: true }, '', url)
+    setWatch({ id, compare, auto: true })
+  }
+  function closeReplay() {
+    if (history.state?.fromScores) history.back()
+    else {
+      history.replaceState(null, '', location.pathname + '?run=' + run.id + '#arena')
+      setWatch(undefined)
+    }
   }
   return (
     <div className="sr-bench">
@@ -271,6 +291,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
               b={b}
               run={run}
               showMap={(id) => go('maps', id)}
+              replay={replay}
               actions={upload}
             />
           ) : (
@@ -285,6 +306,16 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
               </div>
               {upload}
             </div>
+          )}
+          {run && watch && (
+            <ReplayViewer
+              b={b}
+              run={run}
+              submissions={submissions}
+              watch={watch}
+              change={replay}
+              close={closeReplay}
+            />
           )}
         </>
       )}

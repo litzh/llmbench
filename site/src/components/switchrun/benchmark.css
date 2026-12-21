@@ -654,6 +654,100 @@
   background: var(--accent);
   opacity: 0.7;
 }
+.sr-breakdown .sr-watch {
+  margin-left: auto;
+  width: 92px;
+  color: var(--accent);
+  background: var(--tag);
+  border-color: transparent;
+  font-size: 13px;
+  padding: 3px 6px;
+  gap: 5px;
+}
+.sr-breakdown .sr-watch svg {
+  width: 13px;
+  height: 13px;
+}
+.sr-no-replay {
+  color: var(--minor);
+}
+.sr-replay {
+  width: min(1030px, 96vw);
+}
+.sr-replay .modalhead {
+  padding-block: 10px;
+}
+.sr-replay .modalbody {
+  padding: 16px 22px;
+}
+.sr-replay-select,
+.sr-replay-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sr-replay-select label {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sr-replay-select select {
+  flex: 1;
+  width: 0;
+  color: var(--ink);
+  padding-block: 7px;
+}
+.sr-replay-legend {
+  margin: 12px 0;
+}
+.sr-replay-legend > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.sr-replay-legend > :only-child {
+  grid-column: 1 / -1;
+}
+.sr-replay-legend strong {
+  color: var(--ink);
+}
+.sr-replay-legend strong::before {
+  content: '';
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 7px;
+  width: 11px;
+  height: 11px;
+  background: #fffef1;
+  border: 2px solid #45605e;
+  border-radius: 4px;
+}
+.sr-replay-legend > div + div strong::before {
+  background: #ffd24f;
+  border-color: #bd7122;
+}
+.sr-replay .sr-board canvas {
+  max-height: clamp(230px, 92dvh - 390px, 440px);
+}
+.sr-replay:has(.sr-replay-legend > div + div) .sr-board canvas {
+  max-height: clamp(220px, 92dvh - 448px, 440px);
+}
+.sr-replay .sr-line {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.sr-replay .sr-trace {
+  padding: 0;
+  border: 0;
+}
+.sr-replay .sr-trace-state + .sr-trace-state {
+  margin-top: 5px;
+}
+.sr-replay .sr-trace-state + .sr-trace-state strong {
+  color: var(--orange);
+}
 @media (max-width: 930px) {
   .sr-detail {
     grid-template-columns: minmax(0, 1fr);
@@ -666,6 +760,38 @@
   }
 }
 @media (max-width: 720px) {
+  .sr-bench .sr-breakdown button.sr-watch {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+  .sr-watch span {
+    display: none;
+  }
+  .sr-replay .modalbody {
+    padding: 12px;
+  }
+  .sr-replay-select,
+  .sr-replay-legend {
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 12px;
+    gap: 6px;
+  }
+  .sr-replay-legend > div {
+    gap: 2px 8px;
+  }
+  .sr-replay .sr-trace .sr-links + span {
+    display: none;
+  }
+  .sr-replay .sr-trace-state {
+    padding: 8px;
+  }
+  .sr-replay .sr-line .sr-links {
+    gap: 5px;
+  }
+  .sr-replay .sr-trace .sr-links :is(button, select) {
+    padding: 6px;
+  }
   .sr-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 16px 0;

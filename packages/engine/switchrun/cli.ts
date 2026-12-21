@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { archiveTask } from '../../cli/switchrun.ts'
+import { archiveSolver, archiveUsage } from '../../cli/switchrun-archive.ts'
 import { acceptanceUsage, admit, review } from './acceptance.ts'
 import { check, run } from './check.ts'
 import { designerKitFiles } from './designer-kit.ts'
@@ -14,6 +15,7 @@ const usage = `npm run switchrun -- <命令>
   designer-kit [--out runs/switchrun/designer.zip]
   ${acceptanceUsage}
   ${matchUsage}
+  ${archiveUsage}
   validate map.json [--preview map.svg]
   verify map.json solution.json [--trace frames.json] [--preview path.svg]`
 const [cmd, ...args] = process.argv.slice(2)
@@ -31,6 +33,7 @@ try {
     console.log(JSON.stringify({ valid: true, path }))
   } else if (cmd === 'serve') await serve(args)
   else if (cmd === 'match') console.log(JSON.stringify(await match(args)))
+  else if (cmd === 'archive') console.log(JSON.stringify(archiveSolver(args)))
   else if (cmd === 'review') console.log(JSON.stringify(await review(args)))
   else if (cmd === 'admit') console.log(JSON.stringify(await admit(args)))
   else throw new Error(usage)

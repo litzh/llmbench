@@ -131,7 +131,9 @@ npm run switchrun -- validate map.json --preview layout.svg
 npm run switchrun -- verify map.json solution.json --trace frames.json --preview path.svg
 ```
 
-公开库随 Git 分发。保密资料放在被忽略的 `runs/` 或外部目录，用 `--root` 指定含 `maps/` 与 `solvers/` 的保密库。参与评测的程序不得接触组织者工作目录。整理地图时可用公开基准观察区分度，正式比较前固定留出图，避免按参赛结果事后筛题。
+本机工作库放在被忽略的 `runs/` 或外部目录，可用 `--root` 指定。仓库的 [SwitchRun 归档](../../../archive/switchrun/) 保存历次正式提交的冻结源码，以及按评测集版本存放的保密图和作者证明。整理地图时可用公开基准观察区分度，正式比较前固定留出图，避免按参赛结果事后筛题。
+
+**保密范围是单次独立测试。** 仓库读者可以看到归档。开发时仅向参测模型开放独立任务目录和本机开发服务，隔离仓库、其他工作区及外网访问。开发服务拒绝从正式库或归档目录载入补测图。网站和任务包不分发归档。新检出仓库可在正式对抗命令中指定 `--root archive/switchrun/private/v2` 直接读取 v2 快照，保留默认本机库供日常维护。
 
 ## 运行对抗
 
@@ -154,6 +156,7 @@ npm run switchrun:match -- --maps all --solvers all --out runs/switchrun/combine
 `--maps` 和 `--solvers` 均接受 `public`、`private`、`all`。每次指定新目录，缺少所选库、证明无效或程序源码重复会阻止开赛。正式结果按通关数优先、平均速度分次之，参见[评测口径](../../../content/benchmarks/switchrun/README.md)。
 
 - `results.json` 仅含协议、运行模式、时限、公开标识、匿名编号、对局状态、耗时和得分。进入「正式提交」点击「导入对抗成绩」查看。网页会复核结构并重算分组排名，无法认证来源。保密编号只在本批次有效。
+- 单独指定 `--solver` 且省略 `--solvers` 时，若有公开图通关，裁判会额外生成 `replays.json`。它按公开图编号保存该求解器的规则版本、地图标识和压缩按键序列。多程序对抗和保密图验收不生成此文件。
 - `report.json` 含真实编号、地图、作者证明、提交摘要和通过复验的按键，保留在组织者本机。开发试跑的同名报告格式不同。
 - 验收与对抗输出均不得与 `maps/`、`solvers/`、`.admit/` 重叠。保密库和输出目录也应放在求解器工作区外。若运行环境启动或清理失败，整批中止。已完成的对局留在本机 `partial.jsonl` 中供排错，请勿发布。排除故障后用新目录重新运行。
 
@@ -169,7 +172,16 @@ npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/sol
 
 - `run.yaml` 必填已登记的 `model`、日期 `date`（YYYY-MM-DD）和评测集 `map_set: v2`。可选 `tool`、`effort` 和 `usage`，用 `usage.elapsed_seconds` 记录开发耗时。逐图求解耗时由裁判单独记录。
 - `results.json` 使用该次对抗输出的脱敏文件，只含一个具名参评程序。保密图只展示匿名编号、判定、耗时和得分。
-- 可选的 `review.md` 用于撰写可公开的解法分析。请把程序、原始报告、作者解法和内部核验笔记保存在组织者目录。
+- 要展示解法，将同一批次的 `replays.json` 放在 `results.json` 旁。文件可只保留部分通关公开图。构建时逐条校验评测集、当前地图、规则版本、通关状态和速度分，再将复验后的按键按图发布。地图更新或下线后，需要移除对应的过期回放。没有回放的提交仍能正常展示成绩。
+- 可选的 `review.md` 用于撰写可公开的解法分析。完整报告和内部核验笔记只留在本机。
+
+每次收录成绩后，用同一轮的 `report.json` 和冻结程序归档。默认使用 `--name` 指定的参评编号作为提交目录名。两者不同时，追加 `--id <提交编号>`。
+
+```sh
+npm run switchrun -- archive --from runs/switchrun/round-01 --solver runs/switchrun/dev/submission/solver.ts
+```
+
+命令核对报告中的源码摘要和已收录的脱敏成绩，再将 `solver.ts` 与 `solver.sha256` 写到 `archive/switchrun/<提交编号>/`，拒绝覆盖。把该目录和成绩一起纳入 Git。`npm test` 检查每份正式提交的归档是否齐全、源码摘要是否一致，并复验 v2 归档的地图和作者证明。
 
 [评测集清单](../../../content/benchmarks/switchrun/map-sets.json) 按版本保存公开图编号及其 `mapId` 和保密图数量。构建时会核对公开图编号集合和保密图数量。只有当前目录中编号与 `mapId` 都相同的公开图才提供试玩链接。保密图身份、顺序和公开图实际内容仍须通过本地报告核实，匿名编号不能证明跨批使用了同一张图。
 
@@ -179,6 +191,6 @@ npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/sol
 node --input-type=module -e "import { developmentDeck } from './packages/engine/switchrun/development.ts'; console.log(JSON.stringify(Object.fromEntries(developmentDeck().map(m => [m.id, m.author.mapId])), null, 2))"
 ```
 
-运行 `npm run build` 后，网页按逐局结果重新统计两组成绩。多份提交可分别查看。
+运行 `npm run build` 后，网页按逐局结果重新统计两组成绩。在「正式提交」点击「解法回放」或逐图成绩的播放按钮。选择「同屏对比」可对比同一公开图的其他正式提交，也可在浏览器中试跑内置求解器。两条路线分别模拟，机关按白色路线显示。导出成绩只下载脱敏的 `results.json`。
 
 「求解器对比」使用单独的 `content/benchmarks/switchrun/results.json`。更新时重跑第一条对抗命令，复制该批次的脱敏文件。这里只接受已登记的公开图和公开求解器。构建时不会执行提交。旧单图记录保留在 `content/benchmarks/switchrun/archive/`。

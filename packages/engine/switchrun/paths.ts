@@ -2,6 +2,7 @@ import { lstatSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export const defaultRoot = 'runs/switchrun/private'
+export const archiveRoot = 'archive/switchrun'
 export const supplementRoot = 'runs/switchrun/supplement'
 export const defaultWorkspace = 'runs/switchrun/dev'
 export const repo = realpathSync(resolve(import.meta.dirname, '../../..'))

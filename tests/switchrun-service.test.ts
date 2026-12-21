@@ -262,6 +262,16 @@ test('补测库缺失时不回退到正式库，拒绝通过 --root 误开放正
     invoke(cwd, cli, 'serve', '--workspace', work, '--extra-maps', 'private', ...args)
   await assert.rejects(run(), /库目录/)
   await assert.rejects(run('--root', official), /正式保密库/)
+  const archive = join(cwd, 'archive/switchrun/private/v2')
+  hiddenMap(archive, 'archived', 24)
+  await assert.rejects(run('--root', archive), /正式保密库/)
+  const alias = join(cwd, 'linked')
+  symlinkSync(archive, alias, 'dir')
+  await assert.rejects(run('--root', alias), /符号链接|正式保密库/)
+  await assert.rejects(
+    run('--root', join(import.meta.dirname, '../archive/switchrun/private/v2')),
+    /正式保密库/,
+  )
   assert.ok(!existsSync(work))
 })
 

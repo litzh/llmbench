@@ -31,14 +31,48 @@ export function verifyTrace(map: Level, data: unknown) {
   return report
 }
 
-export default function Trace({ map, report }: { map: Level; report?: Report }) {
+function atFrame(report: Report, frame: number) {
+  // Keep the winner at the exit, but advance the scene clock until both finish.
+  return (
+    report.history[frame] ?? { ...report.history[report.frames], frame, input: 0, vx: 0, vy: 0 }
+  )
+}
+
+function ControlsState({ state, name }: { state: State; name: string }) {
+  return (
+    <div className="sr-trace-state">
+      <Position name={state.status === 'won' ? name + ' · 已通关' : name} s={state} />
+      <div className="sr-trace-keys" aria-label={name === '角色' ? '当前按键' : name + '当前按键'}>
+        {['←', '→', '跳跃', '加速'].map((label, i) => (
+          <kbd key={label} className={state.input & (1 << i) ? 'active' : ''}>
+            {label}
+          </kbd>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function Trace({
+  map,
+  report,
+  second,
+  autoPlay = false,
+}: {
+  map: Level
+  report?: Report
+  second?: Report
+  autoPlay?: boolean
+}) {
   const world = useMemo(() => compile(map), [map])
   const [frame, setFrame] = useState(0)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState(autoPlay)
   const [rate, setRate] = useState(1)
   const [follow, setFollow] = useState(false)
-  const max = report?.frames ?? 0
-  const state = report?.history[frame] ?? initial(world)
+  const [paths, setPaths] = useState(true)
+  const max = Math.max(report?.frames ?? 0, second?.frames ?? 0)
+  const state = report ? atFrame(report, frame) : initial(world)
+  const other = second && atFrame(second, frame)
   const switches = useMemo(
     () => (report ? eventsOf(report.history).filter((e) => e.kind === 'switch') : []),
     [report],
@@ -91,17 +125,43 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
           }
         }}
       >
-        <Board world={world} state={state} theme={0} follow={follow} path={report?.history} />
+        <Board
+          world={world}
+          state={state}
+          theme={0}
+          follow={follow}
+          path={paths ? report?.history : undefined}
+          second={other && { state: other, path: paths ? second?.history : undefined }}
+        />
       </div>
       {report && (
         <div className="sr-trace">
           <div className="sr-line">
-            <strong>
-              {report.valid ? '通关' : max ? report.error : '未找到解法'} · {max} 帧
-            </strong>
-            <span>
-              跳跃 {report.jumps} 次　·　开关 {report.switchActivations} 次
-            </span>
+            {second ? (
+              <strong>
+                {report.frames === second.frames
+                  ? '同时通关'
+                  : (report.frames < second.frames ? '白色' : '金色') +
+                    '快 ' +
+                    Math.abs(report.frames - second.frames) +
+                    ' 帧'}
+                　·　机关以白色角色为准
+              </strong>
+            ) : (
+              <strong>
+                {report.valid ? '通关' : max ? report.error : '未找到解法'} · {max} 帧
+              </strong>
+            )}
+            {!second && (
+              <span>
+                跳跃 {report.jumps} 次　·　开关 {report.switchActivations} 次
+              </span>
+            )}
+            {max > 0 && (
+              <span>
+                第 {frame} / {max} 帧　·　{(frame / FPS).toFixed(2)} 秒
+              </span>
+            )}
           </div>
           {max > 0 && (
             <>
@@ -161,19 +221,19 @@ export default function Trace({ map, report }: { map: Level; report?: Report }) 
                     />
                     跟随
                   </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={paths}
+                      onChange={(e) => setPaths(e.target.checked)}
+                    />
+                    路线
+                  </label>
                 </div>
                 <span>选中画布后，用空格播放或暂停，← → 逐帧查看</span>
               </div>
-              <div className="sr-trace-state">
-                <Position name={'第 ' + frame + ' 帧'} s={state} />
-                <div className="sr-trace-keys" aria-label="当前按键">
-                  {['←', '→', '跳跃', '加速'].map((label, i) => (
-                    <kbd key={label} className={state.input & (1 << i) ? 'active' : ''}>
-                      {label}
-                    </kbd>
-                  ))}
-                </div>
-              </div>
+              <ControlsState state={state} name={other ? '白色' : '角色'} />
+              {other && <ControlsState state={other} name="金色" />}
               {!!switches.length && (
                 <div className="sr-trace-events" role="group" aria-label="机关切换">
                   {switches.map(({ color, frame: f }) => (

@@ -100,6 +100,59 @@ test('正式成绩与发布清单一致，空榜可查看公开图和内置基�
   }
 })
 
+test('正式回放只用于通关公开图，支持逐帧、同屏、直接链接与返回筛选结果', async ({ page }) => {
+  const run = submissions.find((r) => r.switchrun.replays?.some((m) => m.id === 'practice-1'))
+  test.skip(!run, '尚未收录落日山谷回放')
+  const routes = run!.switchrun.replays!
+  const frames = routes.find((m) => m.id === 'practice-1')!.frames
+  await page.goto(bench + '?run=' + run!.id + '#arena')
+  await expect(page.locator('.sr-watch')).toHaveCount(routes.length)
+  await button(page, '保密图').click()
+  await expect(page.locator('.sr-watch')).toHaveCount(0)
+  await button(page, '公开图').click()
+  await expect(page.locator('tr').filter({ hasNotText: '通关' }).locator('.sr-watch')).toHaveCount(0)
+  await button(page, '播放落日山谷解法').click()
+  const dialog = page.getByRole('dialog', { name: '公开图解法回放' })
+  const progress = input(page, '回放进度')
+  await expect(progress).toHaveAttribute('max', String(frames))
+  await button(page, '暂停').click()
+  await input(page, '播放速度').selectOption('2')
+  await progress.press('Home')
+  await button(page, '下一帧').click()
+  await expect(progress).toHaveValue('1')
+  await input(page, '同屏对比').selectOption('builtin:sprint')
+  await expect(dialog.locator('.sr-trace-state')).toHaveCount(2)
+  await expect(dialog).toContainText('内置 · 定向冲刺')
+  await progress.press('End')
+  await expect(button(page, '重播')).toBeVisible()
+  const url = page.url()
+  await button(page, '关闭').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, '公开图')).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(url)
+  await expect(dialog.locator('.sr-trace-state')).toHaveCount(2)
+  await expect(progress).toHaveValue('0')
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('回放加载失败或地图标识不符时拒绝播放，仍可查看原始成绩', async ({ page }) => {
+  const run = submissions.find((r) => r.switchrun.replays?.length)
+  test.skip(!run, '暂无正式回放')
+  const { id } = run!.switchrun.replays![0]
+  await page.route('**/replays/' + id + '.json', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ json: { ...(await response.json()), mapId: '0000000000000000' } })
+  })
+  await page.goto(bench + '?run=' + run!.id + '&replay=' + id + '#arena')
+  await expect(page.getByRole('alert')).toContainText('无法播放')
+  await expect(page.locator('.sr-trace')).toHaveCount(0)
+  await button(page, '关闭').click()
+  await expect(page.locator('.sr-breakdown')).toBeVisible()
+})
+
 test('首页和模型页只链接已收录的正式提交', async ({ page }) => {
   for (const [url, selector] of [
     ['./', '.feed a'],

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronRight, Download, LockKeyhole, Map as MapIcon, Timer, Coins } from 'lucide-react'
+import { ChevronRight, Download, LockKeyhole, Map as MapIcon, Timer, Coins, Play } from 'lucide-react'
 import {
   download,
   fmt,
@@ -26,11 +26,15 @@ function Breakdowns({
   info,
   mapSet,
   showMap,
+  replays,
+  replay,
 }: {
   results: Results
   info: NonNullable<Benchmark['switchrun']>
   mapSet: string
   showMap: (id: string) => void
+  replays: Submission['switchrun']['replays']
+  replay: (id: string) => void
 }) {
   const [filter, setFilter] = useState<Pool | 'all'>('all')
   const rows = ['private', 'public'].flatMap((pool) => results.maps.filter((m) => m.pool === pool))
@@ -61,6 +65,7 @@ function Breakdowns({
               <th>结果</th>
               <th>速度分</th>
               <th>计算耗时</th>
+              {!!replays?.length && <th>解法</th>}
             </tr>
           </thead>
           <tbody>
@@ -70,6 +75,7 @@ function Breakdowns({
                 info.examples.find(
                   (m) => m.id === id && m.mapId === info.mapSets[mapSet].public[id],
                 )
+              const route = map && g.status === 'ok' && replays?.find((r) => r.id === id)
               return (
                 <tr key={id}>
                   <th scope="row">
@@ -111,6 +117,22 @@ function Breakdowns({
                       {(g.elapsedMs / 1000).toFixed(3)} 秒
                     </div>
                   </td>
+                  {!!replays?.length && (
+                    <td>
+                      {route && map ? (
+                        <button
+                          className="sr-watch"
+                          aria-label={'播放' + map.name + '解法'}
+                          onClick={() => replay(id)}
+                        >
+                          <Play fill="currentColor" />
+                          <span>{route.frames} 帧</span>
+                        </button>
+                      ) : (
+                        <span className="sr-no-replay">—</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               )
             })}
@@ -129,11 +151,13 @@ export default function SubmissionView({
   b,
   run,
   showMap,
+  replay,
   actions,
 }: {
   b: Benchmark
   run: Submission
   showMap: (id: string) => void
+  replay: (id: string) => void
   actions: ReactNode
 }) {
   const [detail, setDetail] = useState<Detail>()
@@ -173,6 +197,12 @@ export default function SubmissionView({
           </div>
         </div>
         <div className="sr-links">
+          {!!stats.replays?.length && (
+            <button className="primary" onClick={() => replay(stats.replays![0].id)}>
+              <Play fill="currentColor" />
+              解法回放 · {stats.replays.length}
+            </button>
+          )}
           <button
             disabled={!detail}
             onClick={() =>
@@ -239,6 +269,8 @@ export default function SubmissionView({
             info={b.switchrun!}
             mapSet={stats.mapSet}
             showMap={showMap}
+            replays={stats.replays}
+            replay={replay}
           />
           <aside>
             <section className="panel">

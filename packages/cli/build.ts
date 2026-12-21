@@ -289,7 +289,9 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     const dest = join(out, 'runs', key + '.json')
     if (submission) {
       ensure(!info.example && !info.reference, 'SwitchRun 内置基准与正式提交分开收录')
-      const { results, summary } = submission
+      const { results, summary, replays } = submission
+      for (const { id, proof } of replays)
+        write(join(out, 'runs', key, 'replays', id + '.json'), proof)
       write(dest, { results, review, reviewTree })
       runs.push({ ...meta, suite: 'all', protocol: 'external', switchrun: summary })
     } else if (poker) {

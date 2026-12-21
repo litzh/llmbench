@@ -14,14 +14,22 @@ import { readSolver } from './kit/client.ts'
 import { readInput, save } from './check.ts'
 import { developmentDeck, publicPrograms } from './development.ts'
 import type { Replay } from './judge.ts'
-import { aliases, LEAGUE, parseResults, standings, type Entry, type Game } from './league.ts'
+import {
+  aliases,
+  LEAGUE,
+  parseResults,
+  standings,
+  type Entry,
+  type Game,
+  type Results,
+} from './league.ts'
 import { checkUnlocked, defaultRoot, libraryRoot, outputPath } from './paths.ts'
 import { runSolver, type SolverResult } from './runner.ts'
 
 export const matchUsage = `match [--maps public|private|all] [--solvers public|private|all]
     [--root runs/switchrun/private] [--solver submission/solver.ts [--name 公开编号]] [--docker] --out 新目录
 默认使用公开地图和公开求解器。--solver 单独测试一份提交，显式指定 --solvers 时追加到所选库。
-本机仅运行审查过的程序。--docker 需预先拉取 node:24-slim。只可对外发布 results.json。`
+本机仅运行审查过的程序。--docker 需预先拉取 node:24-slim。可发布脱敏 results.json 和公开图 replays.json。`
 
 type Program = Entry & {
   source: string
@@ -154,7 +162,7 @@ export async function match(args: string[]) {
   if (maps !== 'public') checkUnlocked(root)
   const cards = mapsFor(root, maps)
   const programs = programsFor(root, solvers ?? (solver ? undefined : 'public'), solver, name)
-  const result = await runMatch(cards, programs, destination, docker)
+  const result = await runMatch(cards, programs, destination, docker, !!solver && !solvers)
   return { ...result, out }
 }
 
@@ -174,7 +182,41 @@ export function calibrate(
   )
 }
 
-async function runMatch(cards: (Card & Entry)[], programs: Program[], out: string, docker = false) {
+// Keep only the entrant's successful public moves. Never copy the card, author or game log.
+export function publicReplays(rounds: (Entry & { games: SolverResult[] })[]) {
+  const replays: Record<string, Replay> = {}
+  for (const { id, pool, games } of rounds) {
+    if (pool !== 'public' || games.length !== 1) continue
+    const [game] = games
+    if (game.status !== 'ok' || !game.proof) continue
+    const { version, mapId, moves } = game.proof
+    replays[id] = { version, mapId, moves }
+  }
+  return replays
+}
+
+// Both the judge and the organizer archive use this projection of the private log.
+export function redactResults({ protocol, sandbox, timeoutMs, solvers, maps }: Results) {
+  const labels = aliases('map', maps)
+  return parseResults({
+    protocol,
+    sandbox,
+    timeoutMs,
+    solvers: aliases('solver', solvers),
+    maps: maps.map(({ games }, i) => ({
+      ...labels[i],
+      games: games.map(({ status, elapsedMs, points }) => ({ status, elapsedMs, points })),
+    })),
+  })
+}
+
+async function runMatch(
+  cards: (Card & Entry)[],
+  programs: Program[],
+  out: string,
+  docker = false,
+  singleSubmission = false,
+) {
   const labels = aliases('map', cards)
   const players = aliases('solver', programs)
   for (const entries of [cards, programs]) {
@@ -183,7 +225,7 @@ async function runMatch(cards: (Card & Entry)[], programs: Program[], out: strin
   mkdirSync(dirname(out), { recursive: true })
   mkdirSync(out, { mode: 0o700 })
   const sandbox = docker ? 'docker' : 'local'
-  const meta = { protocol: LEAGUE, sandbox, timeoutMs: TIME_LIMIT }
+  const meta = { protocol: LEAGUE, sandbox, timeoutMs: TIME_LIMIT } as const
   const solvers = programs.map(({ id, pool, digest }) => ({ id, pool, digest }))
   // A failed launch or cleanup aborts the batch. Keep completed games locally
   // for diagnosis without ever publishing an incomplete results.json.
@@ -217,20 +259,13 @@ async function runMatch(cards: (Card & Entry)[], programs: Program[], out: strin
     rounds.push({ ...card, games })
   }
 
-  // Project into a separate whitelist instead of deleting fields from the private log.
-  const results = parseResults({
-    ...meta,
-    solvers: players,
-    maps: rounds.map(({ games }, i) => ({
-      ...labels[i],
-      games: games.map(({ status, elapsedMs, points }) => ({
-        status,
-        elapsedMs,
-        points,
-      })),
-    })),
-  })
-  save(join(out, 'report.json'), { ...meta, solvers, maps: rounds }, 0o600)
+  const report = { ...meta, solvers, maps: rounds }
+  const results = redactResults(report)
+  save(join(out, 'report.json'), report, 0o600)
+  if (singleSubmission) {
+    const replays = publicReplays(rounds)
+    if (Object.keys(replays).length) save(join(out, 'replays.json'), JSON.stringify(replays))
+  }
   save(join(out, 'results.json'), results)
   unlinkSync(partial)
   const summary = Object.fromEntries(

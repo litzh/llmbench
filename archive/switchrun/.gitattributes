@@ -1,0 +1,3 @@
+# Preserve the exact bytes evaluated by the judge, including line endings.
+*/solver.ts -text
+private/**/*.json -text

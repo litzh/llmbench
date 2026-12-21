@@ -139,6 +139,7 @@ test('混合矩阵冻结后再开赛，向求解器隐藏保密图原名，脱�
   for (const file of [mapPath, solution, privateSolver, extra]) writeFileSync(file, 'invalid')
   const summary = await run
   assert.equal(existsSync(join(out, 'partial.jsonl')), false)
+  assert.equal(existsSync(join(out, 'replays.json')), false)
   const text = readFileSync(join(out, 'results.json'), 'utf8')
   const published = parseResults(JSON.parse(text))
   const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'))
@@ -171,6 +172,28 @@ test('混合矩阵冻结后再开赛，向求解器隐藏保密图原名，脱�
   await assert.rejects(match([...args, '--solver', extra]), /EEXIST/)
 })
 
+test('单独复测仅导出通过的公开图按键，保密图通关证明只留在原始报告中', async (t) => {
+  const { out, args, extra, solution } = fixture(t)
+  const [card] = developmentDeck()
+  const privateMoves = JSON.parse(readFileSync(solution, 'utf8'))
+  writeFileSync(
+    extra,
+    `export function solve(map) {
+      if (map.name === 'map-001') return ${JSON.stringify(privateMoves)}
+      if (map.name === ${JSON.stringify(card.map.name)}) return ${JSON.stringify(card.author.moves)}
+      return []
+    }`,
+  )
+  await match([...args, '--maps', 'all', '--solver', extra])
+  const text = readFileSync(join(out, 'results.json'), 'utf8')
+  const results = parseResults(JSON.parse(text))
+  assert.equal(standings(results, 'private')[0].solved, 1)
+  assert.equal(standings(results, 'public')[0].solved, 1)
+  assert.doesNotMatch(text, /moves|proof|mapId/)
+  const replays = JSON.parse(readFileSync(join(out, 'replays.json'), 'utf8'))
+  assert.deepEqual(replays, { [card.id]: card.author })
+})
+
 test('对抗中断时仅留下本机对局记录，不生成可发布的残缺成绩', async (t) => {
   const { args, extra, out, progress } = fixture(t)
   progress.mock.mockImplementation(() => {
@@ -188,6 +211,7 @@ test('对抗中断时仅留下本机对局记录，不生成可发布的残缺�
   assert.equal(lines[1].map, 'practice-1')
   assert.equal(lines[1].status, 'unsolved')
   assert.equal(existsSync(join(out, 'results.json')), false)
+  assert.equal(existsSync(join(out, 'replays.json')), false)
   assert.equal(existsSync(join(out, 'report.json')), false)
 })
 

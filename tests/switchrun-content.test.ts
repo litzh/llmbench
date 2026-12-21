@@ -203,6 +203,53 @@ test('正式提交从脱敏逐局数据分组计分，空解计零，不允许�
   }
 })
 
+test('公开回放必须绑定当前地图、规则版本、通关判定和速度分', (t) => {
+  const { dir, file, load, info } = submissionFixture(t)
+  const { id, author } = developmentDeck()[0]
+  const path = join(dir, 'replays.json')
+  const put = (data: unknown) => writeFileSync(path, JSON.stringify(data))
+  assert.deepEqual(load().replays, [])
+  put({ [id]: author })
+  const { replays, summary, results } = load()
+  const frames = author.moves.reduce((sum, [n]) => sum + n, 0)
+  assert.deepEqual(replays, [{ id, frames, proof: author }])
+  assert.deepEqual(summary.replays, [{ id, frames }])
+  assert.doesNotMatch(JSON.stringify({ results, summary }), /"moves"|"proof"|"author"/)
+  for (const invalid of [
+    { 'map-001': author },
+    { 'unknown-map': author },
+    { [id]: author.moves },
+    { [id]: { ...author, moves: [] } },
+    { [id]: { ...author, moves: [...author.moves, [1, 0]] } },
+    { [id]: { ...author, version: '0.1' } },
+    { [id]: { ...author, mapId: '0000000000000000' } },
+    { [id]: { ...author, history: [] } },
+    { [id]: { ...author, solver: 'private' } },
+  ]) {
+    put(invalid)
+    assert.throws(load)
+  }
+  put({ [id]: author })
+  const game = results.maps.find((m) => m.id === id)!.games[0]
+  game.points = 99
+  writeFileSync(file, JSON.stringify(results))
+  assert.throws(load, /速度分/)
+  game.status = 'unsolved'
+  game.points = 0
+  writeFileSync(file, JSON.stringify(results))
+  assert.throws(load, /已通关公开图/)
+  game.status = 'ok'
+  game.points = 100
+  writeFileSync(file, JSON.stringify(results))
+  info.mapSets.v2.public[id] = '0000000000000000'
+  assert.throws(load, /回放地图/)
+  if (process.platform !== 'win32') {
+    rmSync(path)
+    symlinkSync(file, path)
+    assert.throws(load, /普通文件/)
+  }
+})
+
 test('正式成绩绑定冻结评测集，独立于开发库变化，拒绝未知版本、链接文件和空条目', (t) => {
   const { folder, dir, load, info } = submissionFixture(t)
   info.examples.pop()

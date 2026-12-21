@@ -1,0 +1,16 @@
+model: k3-1-pro
+date: 2026-12-21
+map_set: v2
+tool: pi 1.10.0
+effort: high
+
+usage:
+  elapsed_seconds: 7798.879
+  model_calls: 208
+  input_tokens: 168812
+  cached_input_tokens: 19193565
+  cache_write_tokens: 0
+  output_tokens: 99063
+  reasoning_tokens: 46077
+  total_tokens: 19461440
+  note: 开发耗时和 Token 用量由提交者提供。模型请求累计耗时 61 分 17.228 秒，总耗时还包括试跑、工具执行和等待。输出包含 46,077 个推理 Token 和 52,986 个可见输出 Token。

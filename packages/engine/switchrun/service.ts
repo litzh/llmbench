@@ -21,6 +21,7 @@ import { judge, mapId } from './judge.ts'
 import { kitFiles } from './kit.ts'
 import { validMoves } from './kit/execute.ts'
 import {
+  archiveRoot,
   checkUnlocked,
   contains,
   defaultRoot,
@@ -55,7 +56,7 @@ const rejected = {
 // supplied by a request, or read the contents of a participant's submission.
 function prepare(workspace: string, library?: string) {
   const root = physicalPath(workspace)
-  const libraries = [...locations(defaultRoot), ...locations(supplementRoot)]
+  const libraries = [defaultRoot, supplementRoot, archiveRoot].flatMap(locations)
   if (library) libraries.push(library)
   // In-repo workspaces belong under runs/.
   const conflicts = (path: string) =>
@@ -110,7 +111,7 @@ function serviceMaps(extra?: { selection: string; root: string }) {
   if (!extra) return maps
   const { selection, root } = extra
   // Never let a stale --root argument expose the official holdout to a workspace.
-  if (locations(defaultRoot).some((dir) => overlaps(dir, root)))
+  if ([defaultRoot, archiveRoot].flatMap(locations).some((dir) => overlaps(dir, root)))
     throw Error('补测库不能与正式保密库重叠，请使用独立的补测目录')
   const only = selection === 'private' ? undefined : validId(selection.replace(/^id:/, ''))
   checkUnlocked(root)

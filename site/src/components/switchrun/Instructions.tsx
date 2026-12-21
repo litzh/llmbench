@@ -188,6 +188,7 @@ export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun'
               : '当前公开图与已登记评测集不一致，请先登记新版本。'}
             <br />
             收录时在 run.yaml 填写对应的 map_set，并核对本地报告中的地图与程序摘要。
+            如有公开图通关，可同时收录本次生成的 replays.json，供成绩页回放和同屏对比。
           </p>
         )}
         <div className="sr-links sr-options">
@@ -278,6 +279,8 @@ export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun'
             脱敏成绩。对抗结果在<a href="#arena">成绩页</a>导入，验收结果在
             <a href="#designer/review">验收入库</a>中导入。
           </dd>
+          <dt>replays.json</dt>
+          <dd>单份提交的公开图通关按键。收录后，在「正式提交」点击「解法回放」。</dd>
           <dt>report.json · review.json</dt>
           <dd>原始报告和验收快照，仅留在本机。</dd>
         </dl>

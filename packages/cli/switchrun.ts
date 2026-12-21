@@ -8,8 +8,10 @@ import { VERSION } from '../engine/switchrun/game.ts'
 import { kitFiles } from '../engine/switchrun/kit.ts'
 import { designerKitFiles } from '../engine/switchrun/designer-kit.ts'
 import { developmentDeck, publicPrograms } from '../engine/switchrun/development.ts'
-import { baselineIds } from '../engine/switchrun/arena.ts'
-import { parseResults, standings, type Pool } from '../engine/switchrun/league.ts'
+import { baselineIds, pace } from '../engine/switchrun/arena.ts'
+import { parseResults, standings, type Pool, type Results } from '../engine/switchrun/league.ts'
+import { certify } from '../engine/switchrun/publish.ts'
+import type { Replay } from '../engine/switchrun/judge.ts'
 
 export function archiveTask(files = kitFiles()) {
   // fflate writes local calendar fields to DOS timestamps. Pin local midnight in every TZ.
@@ -78,6 +80,26 @@ export function compileSwitchRun(folder: string, out: string) {
 
 export type SwitchRunData = ReturnType<typeof compileSwitchRun>
 
+function compileReplays(folder: string, results: Results, expected: Record<string, string>) {
+  const file = join(folder, 'replays.json')
+  if (!lstatSync(file, { throwIfNoEntry: false })) return []
+  const entries = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(file, 'utf8')))
+  const deck = developmentDeck(join(folder, '../..'))
+  const duration = (proof: Replay) => proof.moves.reduce((sum, [frames]) => sum + frames, 0)
+  return Object.entries(entries).map(([id, input]) => {
+    const game = results.maps.find((m) => m.pool === 'public' && m.id === id)?.games[0]
+    ensure(game?.status === 'ok', '只能收录已通关公开图的回放')
+    const card = deck.find((c) => c.id === id)
+    ensure(card && card.author.mapId === expected[id], '回放地图已更新或下线 ' + id)
+    // Require a versioned proof, not a bare move list. Re-simulate and publish only canonical moves.
+    ensure(input && typeof input === 'object' && !Array.isArray(input), '回放需绑定地图和版本')
+    const { proof } = certify(card.map, input)
+    const frames = duration(proof)
+    ensure(pace(duration(card.author), frames) === game.points, '回放与速度分不符 ' + id)
+    return { id, frames, proof }
+  })
+}
+
 // A submission contains just one frozen solver. Never run it or read a private
 // report when building the site. The public baseline snapshot is independent.
 export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['info']) {
@@ -86,9 +108,9 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
       readdirSync(folder, { withFileTypes: true }).every(
         (file) =>
           file.isFile() &&
-          ['run.yaml', 'results.json', 'review.md', '.DS_Store'].includes(file.name),
+          ['run.yaml', 'results.json', 'replays.json', 'review.md', '.DS_Store'].includes(file.name),
       ),
-    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json 和公开 review.md 普通文件',
+    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json、公开 replays.json 和 review.md 普通文件',
   )
   const { map_set: mapSet, ...metadata } = z
     .object({ map_set: slug })
@@ -119,10 +141,17 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
     ensure(row, '正式提交需同时包含保密图和公开图成绩')
     return { solved: row.solved, total: row.total, score: row.score }
   }
+  const replays = compileReplays(folder, results, expected.public)
   return {
     metadata,
     results,
-    summary: { mapSet, private: summarize('private'), public: summarize('public') },
+    replays,
+    summary: {
+      mapSet,
+      private: summarize('private'),
+      public: summarize('public'),
+      ...(replays.length && { replays: replays.map(({ id, frames }) => ({ id, frames })) }),
+    },
   }
 }
 
