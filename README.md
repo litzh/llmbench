@@ -13,7 +13,22 @@ npm run dev
 
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
-[SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[下载求解器包和本机试跑](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+[SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+
+## 用一条链接给 AI 发题
+
+安装 Node.js 24、仓库依赖并启动 Docker 后，首次准备镜像。以下命令在仓库根目录执行。以后只需运行最后一行。
+
+```sh
+docker pull node:24-slim
+npm run bench:serve
+```
+
+打开本机生成的 `runs/bench/console.html`，或访问[本地控制台](http://127.0.0.1:6101/)并选择 `runs/bench/admin.key`。为每个参测 AI 选择项目、创建会话，点击「复制发题提示词」。只给 AI 独立空目录和对应的任务链接。保管好控制台入口、密钥、仓库和其他会话数据。
+
+支持 SwitchRun 单人求解、SwitchRun 地图设计、Arena 双人对战、Poker Rogue、BlackBox 和 MRBench。控制台提供测试进度、结果、历史版本、冻结归档和 Arena 回放。BlackBox、MRBench 的自主答题使用独立协议，网页仍提供原有的「模型测试」在线 API。魔金永按原流程复制题面并提供参考图，通过浏览器导入作品人工评价。
+
+详见[项目差异、隔离范围、正式复测和 API](packages/engine/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
 
 ## BlackBox 黑盒解谜
 

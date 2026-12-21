@@ -1,3 +1,4 @@
+import LocalGuide from './LocalGuide'
 import { Intro, Badge } from './ui'
 import { useState, useEffect, useMemo } from 'react'
 import {
@@ -297,12 +298,13 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           </button>
         )}
       </Intro>
+      {b.id === 'mrbench' && <LocalGuide project="mrbench" compact />}
       {error ? (
         <p role="alert">题目加载失败，请刷新页面重试。</p>
       ) : !items.length ? (
         <p>正在加载题目…</p>
       ) : b.poker ? (
-        <Poker b={b} items={items} lib={lib} poker={b.poker} />
+        <Poker b={b} lib={lib} poker={b.poker} />
       ) : external ? (
         <Works b={b} items={items} lib={lib} />
       ) : (

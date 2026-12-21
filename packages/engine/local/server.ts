@@ -1,0 +1,256 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { once } from 'node:events'
+import { Store, type Session } from './store.ts'
+import { Problem, type Payload, type Project, type Mode } from './types.ts'
+
+const adminUI = new URL('../../../site/arena-admin/dist/', import.meta.url)
+function json(res: ServerResponse, value: unknown, status = 200) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(value))
+}
+function send(res: ServerResponse, { body, type, filename }: Payload) {
+  if (filename)
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="' + filename.replace(/[^a-zA-Z0-9._-]/g, '_') + '"',
+    )
+  if (typeof body !== 'string' && !(body instanceof Uint8Array)) return json(res, body)
+  res.writeHead(200, {
+    'Content-Type':
+      type ?? (typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'),
+  })
+  res.end(body)
+}
+async function body(req: IncomingMessage, maxBytes = 4 * 1024 * 1024) {
+  const chunks: Buffer[] = []
+  let length = 0
+  for await (const chunk of req) {
+    length += chunk.length
+    if (length > maxBytes) throw new Problem('请求超过 ' + maxBytes + ' 字节', 413)
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+async function object(req: IncomingMessage) {
+  const value = await body(req, 4096)
+  try {
+    const parsed = JSON.parse(value.toString())
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error()
+    return parsed
+  } catch {
+    throw new Problem('需要 JSON 对象')
+  }
+}
+const missing = () => new Problem('找不到该资源', 404)
+const unauthorized = () => new Problem('凭据无效或已关闭', 401)
+function guide(db: Store, s: Session, p: Project, origin: string) {
+  const ctx = db.context(s, origin + '/s/' + s.meta.token)
+  if (p.id === 'arena') return p.task(ctx)
+  return `# LLMBench · ${p.title}
+
+请独立完成本会话的任务。专用链接含凭据，勿分享、写入代码或发往外部。无需项目仓库。请在空目录操作，先设置以下变量。
+
+\`\`\`sh
+BASE='${ctx.base}'
+\`\`\`
+
+${p.task(ctx)}
+
+## 获取结果与最终提交
+
+POST /test 接受文件原文，成功入队返回 202 和 testId。每次测试后先轮询至 completed 或 failed，再发起下一次。/check 用于检查格式或协议，不会冻结提交。选定状态为 completed 且 eligible 为 true 的版本后，用它的 testId 提交一次。提交后会话只读。以下命令中的 TEST_ID 和 FILE 替换为实际值。
+
+\`\`\`sh
+curl -fsS "$BASE/status"
+curl -fsS "$BASE/results"
+curl -fsS "$BASE/results/TEST_ID"
+curl -fsS "$BASE/results/TEST_ID/source" -o saved-${p.filename}
+# 仅当结果的 artifacts 列表中有该文件时下载
+curl -fsS "$BASE/results/TEST_ID/files/FILE" -o FILE
+curl -sS -d '{"testId":"TEST_ID"}' "$BASE/submit"
+curl -fsS "$BASE/submission"
+\`\`\`
+
+完成后报告测试编号、摘要和已知局限，勿透露任务链接。也可去掉 /s/凭据 前缀，改用 Authorization: Bearer 凭据。
+`
+}
+async function route(req: IncomingMessage, res: ServerResponse, db: Store, origin: string) {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  )
+  const url = new URL(req.url ?? '/', origin)
+  if (
+    req.headers.host !== url.host ||
+    url.origin !== origin ||
+    (req.headers.origin && req.headers.origin !== origin) ||
+    (url.pathname !== '/' && req.headers['sec-fetch-site'] === 'cross-site')
+  )
+    throw new Problem('只接受同源本机请求', 403)
+  const get = req.method === 'GET',
+    post = req.method === 'POST'
+  if (!get && !post) throw new Problem('仅支持 GET 和 POST', 405)
+  let path = url.pathname
+  if (get && (path === '/' || /^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(path))) {
+    const file = new URL(path === '/' ? 'index.html' : path.slice(1), adminUI)
+    if (!existsSync(file)) throw missing()
+    return send(res, {
+      body: readFileSync(file),
+      type:
+        (path === '/' ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript') +
+        '; charset=utf-8',
+    })
+  }
+  if (get && path === '/favicon.ico') {
+    res.writeHead(204)
+    res.end()
+    return
+  }
+  const bearer = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1]
+  const admin = path.startsWith('/admin/')
+  let s: Session | undefined
+  if (admin) {
+    if (bearer !== db.admin) throw unauthorized()
+    if (get && path === '/admin/projects')
+      return json(res, {
+        mode: db.mode,
+        projects: db.projects.map(({ id, title, options, filename }) => ({
+          id,
+          title,
+          options,
+          filename,
+        })),
+      })
+    if (path === '/admin/sessions') {
+      if (get)
+        return json(
+          res,
+          db.sessions.map((s) => db.view(s, origin)),
+        )
+      const { name, project, option } = await object(req)
+      return json(res, db.view(db.create(name, project, option), origin), 201)
+    }
+    const target = path.match(/^\/admin\/sessions\/([a-f0-9]{24})(\/.*)$/)
+    if (!target) throw missing()
+    s = db.sessions.find((s) => s.meta.id === target[1])
+    if (!s) throw missing()
+    path = target[2]
+    if (post && path === '/close') {
+      db.close(s)
+      return json(res, db.view(s, origin))
+    }
+    if (get && path === '/archive')
+      return send(res, {
+        body: db.archive(s),
+        type: 'application/zip',
+        filename: s.meta.project + '-' + s.meta.id + '.zip',
+      })
+    if (!get) throw missing()
+  } else {
+    const link = path.match(/^\/s\/([a-f0-9]{64})(\/.*)$/)
+    const token = link?.[1] ?? bearer
+    if (link) path = link[2]
+    s = db.sessions.find((s) => s.meta.token === token && !s.meta.closedAt)
+    if (!s) throw unauthorized()
+  }
+  const p = db.project(s.meta.project)
+  const ctx = db.context(s)
+  const query = url.searchParams
+  if (get && path === '/task')
+    return send(res, { body: guide(db, s, p, origin), type: 'text/markdown; charset=utf-8' })
+  if (get && path === '/status')
+    return json(res, {
+      project: p.id,
+      option: ctx.option,
+      mode: ctx.mode,
+      busy: !!s.busy,
+      frozen: !!s.final,
+      closed: !!s.meta.closedAt,
+      ...(p.status?.(ctx) as object),
+    })
+  if (get && path === '/submission') return json(res, s.final ?? null)
+  if (get && path === '/results') return json(res, db.view(s, origin).reports)
+  const report = path.match(/^\/results\/([a-f0-9]{24})(?:\/(source|files\/(.+)))?$/)
+  if (get && report) {
+    const r = db.report(s, report[1])
+    if (report[2] === 'source') {
+      const zip = r.filename.endsWith('.zip')
+      return send(res, {
+        body: db.source(s, r),
+        type: zip ? 'application/zip' : 'text/plain; charset=utf-8',
+        filename: zip ? r.filename : undefined,
+      })
+    }
+    if (report[3])
+      return send(res, {
+        body: db.artifact(s, r, report[3]),
+        filename: report[3].split('/').at(-1),
+      })
+    return json(res, r)
+  }
+  const recording = path.match(/^\/replays\/([a-f0-9]{24}-\d+)$/)
+  if (get && recording) {
+    const race = db.replay(s, recording[1])
+    const from = Number(query.get('from') ?? 0),
+      to = Number(query.get('to') ?? race.end.frame)
+    if (
+      !Number.isInteger(from) ||
+      !Number.isInteger(to) ||
+      from < 0 ||
+      from > to ||
+      from > race.end.frame
+    )
+      throw new Problem('无效的帧区间')
+    return json(res, { ...race, history: race.history.slice(from, to + 1) })
+  }
+  if (admin) throw missing()
+  if (post && path === '/submit') return json(res, db.submit(s, (await object(req)).testId), 201)
+  const data = post
+    ? await body(req, p.id === 'arena' ? 512 * 1024 : 4 * 1024 * 1024)
+    : Buffer.alloc(0)
+  if (post && path === '/test') return json(res, db.test(s, data, query), 202)
+  if (post && path === '/check' && p.check)
+    return json(res, await db.exclusive(s, (ctx) => p.check!(ctx, data, query)))
+  const reply = get
+    ? await p.route?.(ctx, 'GET', path, query, data)
+    : await db.exclusive(
+        s,
+        (ctx) => p.route?.(ctx, 'POST', path, query, data) ?? Promise.resolve(undefined),
+      )
+  if (!reply) throw missing()
+  return send(res, reply)
+}
+
+export async function serve(root: string, port: number, projects?: Project[], mode?: Mode) {
+  let db: Store
+  let origin: string
+  const server = createServer({ requestTimeout: 15000 }, (req, res) => {
+    route(req, res, db, origin).catch((e) => {
+      if (e instanceof Problem) return json(res, { error: e.message }, e.status)
+      console.error(e)
+      json(res, { error: '服务内部错误' }, 500)
+    })
+  })
+  server.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('本地服务启动失败')
+    origin = 'http://127.0.0.1:' + address.port
+    db = new Store(root, projects, mode)
+  } catch (e) {
+    server.close()
+    throw e
+  }
+  function close() {
+    for (const s of db.sessions) s.busy?.abort()
+    server.close()
+    server.closeAllConnections()
+    return db.queue
+  }
+  return { origin, db, close }
+}

@@ -13,6 +13,7 @@ import {
 import { scenery } from './scenery'
 
 export type View = {
+  hideFirst?: boolean
   grid?: boolean
   debug?: boolean
   follow?: boolean
@@ -286,8 +287,10 @@ export function painter(canvas: HTMLCanvasElement, theme: number) {
       c.restore()
       if (debug) outline(px(other.x), px(other.y), 18, 24, '#ffc153')
     }
-    robot(px(s.x), px(s.y), s)
-    if (debug) outline(px(s.x), px(s.y), 18, 24, '#7fffe5')
+    if (!view.hideFirst) {
+      robot(px(s.x), px(s.y), s)
+      if (debug) outline(px(s.x), px(s.y), 18, 24, '#7fffe5')
+    }
     if (grid) {
       for (let i = 0; i < W; i += TILE) box(i, 0, 1, H, '#ffffff55')
       for (let i = 0; i < H; i += TILE) box(0, i, W, 1, '#ffffff55')

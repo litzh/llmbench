@@ -1,5 +1,6 @@
+import LocalGuide from './LocalGuide'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Download, ExternalLink, PlayCircle, Shuffle, Target, Terminal } from 'lucide-react'
+import { ArrowRight, Download, PlayCircle, Shuffle, Target, Terminal } from 'lucide-react'
 import { summarizePoker, type PokerSummary } from '../../../packages/engine/poker.ts'
 import {
   assets,
@@ -9,12 +10,11 @@ import {
   runData,
   type Benchmark,
   type ExternalRun,
-  type Item,
   type Work,
 } from '../lib/data'
 import type { Library, PokerRecord } from '../lib/local'
 import { Tabs, Method } from './ui'
-import WorkPrompt, { AdditionalPrompts, CopyText } from './WorkPrompt'
+import { AdditionalPrompts } from './WorkPrompt'
 import { WorkDetails } from './RunDetails'
 import Review, { Markdown } from './Review'
 import PokerReplay from './PokerReplay'
@@ -316,62 +316,12 @@ function Strategies({
   )
 }
 
-const repository = 'https://github.com/litzh/llmbench'
-const terminals = [
-  ['终端一 · 启动服务', 'npm ci\nnpm run poker:serve'],
-  ['终端二 · 试跑一局', 'cd runs/poker-local\nnode test.mjs ./examples --games 1'],
-]
-
-function LocalGuide() {
-  return (
-    <section className="panel pk-local" aria-label="本地试跑">
-      <div className="row pk-heading">
-        <h3>本地试跑</h3>
-        <a
-          className="actionLink"
-          href={repository + '/blob/master/tools/poker-rogue/README.md'}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub 评测指南 <ExternalLink size={15} />
-        </a>
-      </div>
-      <p>
-        从{' '}
-        <a href={repository} target="_blank" rel="noopener noreferrer">
-          GitHub 仓库
-        </a>{' '}
-        下载并解压完整项目，内含引擎和示例策略。安装 Node.js 24 或更高版本，在项目根目录打开两个终端。
-      </p>
-      <div className="pk-terminals">
-        {terminals.map(([title, commands]) => (
-          <div key={title}>
-            <div className="row">
-              <b>{title}</b>
-              <CopyText text={commands} label="复制命令" />
-            </div>
-            <pre>
-              <code>{commands}</code>
-            </pre>
-          </div>
-        ))}
-      </div>
-      <small>
-        等终端一显示端口后，再运行终端二的命令。报告保存在
-        runs/poker-local/dev-runs/。试跑结束后，在终端一按 Ctrl+C 停止服务。
-      </small>
-    </section>
-  )
-}
-
 export default function Poker({
   b,
-  items,
   lib,
   poker,
 }: {
   b: Benchmark
-  items: Item[]
   lib: Library
   poker: Board
 }) {
@@ -467,22 +417,7 @@ export default function Poker({
       {tab === 'strategy' && <Strategies b={b} rows={rows} openReplay={openReplay} />}
       {tab === 'rules' && (
         <>
-          <LocalGuide />
-          <div className="toolbar row">
-            <small>
-              第 2 版含 6 篇规则详解和 335
-              条离线图鉴。模型任务包不含引擎，连接评测方本机服务后，每个模型可试跑 1,000 局。
-            </small>
-            <a
-              className="actionLink"
-              href={assets(b, 'poker-rogue-task.zip')}
-              download="poker-rogue-task.zip"
-            >
-              <Download size={15} />
-              下载模型任务包（ZIP）
-            </a>
-          </div>
-          <WorkPrompt b={b} items={items} q={items[0]} choose={() => {}} />
+          <LocalGuide project="poker-rogue" />
           <a className="pk-protocol" href={assets(b, 'protocol.md')} download="poker-rogue-protocol.md">
             <Download />
             下载接口与成绩格式说明（评测方专用）

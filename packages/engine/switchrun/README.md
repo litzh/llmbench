@@ -14,13 +14,17 @@
 
 ## 向模型发题
 
+以下是手动发题步骤。使用[统一控制台](../local/README.md)时可跳过这部分。
+
 组织者从仓库根目录启动本机服务，保持此终端开启。重新评测请使用新会话和空工作区，避免带入旧版的试跑轨迹或补测题面。如果已用过默认目录，可运行 `npm run switchrun:serve -- --workspace runs/switchrun/dev-201`，只向模型开放该目录。
 
 ```sh
 npm run switchrun:serve
 ```
 
-默认生成 `runs/switchrun/dev/`。请将 [TASK.md](kit/TASK.md) 作为任务，或复制网页「如何测试」中的提示词。组织者需要自行设置 Agent 的目录访问权限。不要提供仓库、网页实现、裁判源码、对手程序或保密库。程序的输入只有当前地图与时限，参测者通过[规则](kit/RULES.md)自行实现模拟。
+默认生成 `runs/switchrun/dev/`。请将 [TASK.md](kit/TASK.md) 作为任务，或复制下方提示词。组织者需要自行设置 Agent 的目录访问权限。不要提供仓库、网页实现、裁判源码、对手程序或保密库。程序的输入只有当前地图与时限，参测者通过[规则](kit/RULES.md)自行实现模拟。
+
+> 请阅读 TASK.md、RULES.md 和 API.md，在当前任务目录独立实现 SwitchRun v2 通用求解器，只提交 submission/solver.ts。每图限时 30 秒。15 张公开图用于调试，冻结提交后还会在未公开的保密图上独立复测。重点提高未见地图的通关数，同等通关数再优化速度分。禁止按图特判或预存路线。仅通过提供的测试客户端试跑，公开图全通后也请检查陌生布局和机关组合。交付前用最终版本跑完全部公开图，报告通用策略、实测结果、失败原因、泛化风险和可核实的资源用量。
 
 服务只监听 127.0.0.1，会在任务目录写入 `.switchrun-dev.json`，每次启动都轮换凭据，正常退出时清理本次凭据。服务默认只列出公开图，接收整段操作并返回该次复验记录。模型在任务目录运行以下命令。
 
@@ -34,7 +38,7 @@ node test.ts examples/solver.ts --map practice-1
 
 本机排错时，给 `check.ts` 或 `test.ts` 加上 `--debug`。每图最多向标准错误输出最后 2 KiB 日志，不写入报告。日志与返回值合计最多 64 KiB。运行环境启动上限为 15 秒，V8 老生代上限为 768 MiB。发送地图后开始计算 30 秒求解时间，包含加载提交、求解和返回结果。
 
-网站的求解器包与 `npm run switchrun:kit -- --out runs/switchrun/task.zip` 内容相同，不带凭据。可直接解压做离线检查。需要联机试跑时，在同一台机器用 `--workspace` 指向解压目录启动服务，勿分发连接文件。仓库内的工作区放在 `runs/` 下，或在仓库外使用独立目录。服务逐字节核对工具包文件。遇到版本不一致时，请另选空目录启动服务，再迁移自己的 `submission/solver.ts`，保留旧工作区用于追溯。
+运行 `npm run switchrun:kit -- --out runs/switchrun/task.zip` 可生成不带凭据的求解器包。可直接解压做离线检查。需要联机试跑时，在同一台机器用 `--workspace` 指向解压目录启动服务，勿分发连接文件。仓库内的工作区放在 `runs/` 下，或在仓库外使用独立目录。服务逐字节核对工具包文件。遇到版本不一致时，请另选空目录启动服务，再迁移自己的 `submission/solver.ts`，保留旧工作区用于追溯。
 
 ## 赛后补测
 
@@ -66,7 +70,7 @@ node test.ts submission/solver.ts
 
 ### 准备候选地图
 
-**AI 制图**　从「开发地图」下载制图包，也可以在仓库根目录运行 `npm run switchrun:designer-kit` 生成 `runs/switchrun/designer.zip`。将包解压到独立目录，只向制图者开放。包内有官方模拟器、三个内置求解器、[制图任务](designer/TASK.md)、[SDK 文档](designer/SDK.md)和游戏规则。勿与求解器包或组织者目录混用。制图者使用 Node.js 24 在解压目录中运行以下命令。
+**离线 AI 制图**　在仓库根目录运行 `npm run switchrun:designer-kit` 生成 `runs/switchrun/designer.zip`。将包解压到独立目录，只向制图者开放。包内有官方模拟器、三个内置求解器、[制图任务](designer/TASK.md)、[SDK 文档](designer/SDK.md)和游戏规则。勿与求解器包或组织者目录混用。制图者使用 Node.js 24 在解压目录中运行以下命令。
 
 ```sh
 node example.ts
@@ -74,6 +78,10 @@ node calibrate.ts example
 # 按 SDK.md 在 submission/<id>/ 生成 map.json 和 solution.json 后运行
 node calibrate.ts submission
 ```
+
+可将以下提示词交给制图者。
+
+> 阅读 TASK.md、RULES.md 和 SDK.md，在当前目录独立设计 3 张核心难点不同的原创地图。用 TypeScript 模拟并优化通关路线，每图争取让至少两个内置求解器未能通关。运行 node calibrate.ts submission 校准，提交 submission/ 下每张图的 map.json 和 solution.json，另附难点、作者通关帧数与校准成绩。
 
 每批建议交付 3 张核心难点不同的原创图，每张争取让 3 个内置求解器中至少 2 个未解或超时。程序异常和无效操作不计入此目标。检查是否能绕过关键机关，并尽可能缩短作者路线。将 `submission/` 交给组织者，每张图的编号目录只放两个 JSON 文件，各不超过 128 KiB，编号规则见下文。
 
@@ -162,7 +170,7 @@ npm run switchrun:match -- --maps all --solvers all --out runs/switchrun/combine
 
 ## 收录正式提交
 
-正式复测前核对本地冻结快照中的地图、作者证明和顺序，确保 12 张保密图未向参评者开放。v2-1 的 `--maps all` 合计 27 张，补测图不参与。同一份程序在两组地图上各测一次。在「如何测试」选择「正式复测」，或单独指定 `--solver`，省略 `--solvers`。
+正式复测前核对本地冻结快照中的地图、作者证明和顺序，确保 12 张保密图未向参评者开放。v2-1 的 `--maps all` 合计 27 张，补测图不参与。同一份程序在两组地图上各测一次。使用控制台时，在「如何测试 → 组织者工具」选择「正式复测」，填写冻结会话编号。手动发题时单独指定 `--solver`，省略 `--solvers`。
 
 ```sh
 npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/solver.ts --name challenger --out runs/switchrun/round-01

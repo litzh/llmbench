@@ -16,23 +16,23 @@ function strategyCard(page: Page, name: string) {
   return page.locator('.pk-run').filter({ has: page.getByRole('heading', { level: 3, name }) })
 }
 
-test('本地试跑入口展示完整仓库、操作指南和两个终端的命令', async ({ page }) => {
+test('本地试跑只展示控制台命令，手动指南指向 GitHub', async ({ page }) => {
   await page.goto(url)
   await page.getByRole('button', { name: '本地试跑' }).click()
   await expect(page).toHaveURL(/#rules$/)
-  const local = page.getByRole('region', { name: '本地试跑' })
+  const local = page.locator('.local-guide')
   const repo = 'https://github.com/litzh/llmbench'
-  await expect(local.getByRole('link', { name: 'GitHub 仓库' })).toHaveAttribute('href', repo)
-  await expect(local.getByRole('link', { name: 'GitHub 评测指南' })).toHaveAttribute(
+  await expect(local.getByRole('link', { name: '仓库根目录' })).toHaveAttribute('href', repo)
+  await expect(local.getByRole('link', { name: 'GitHub 手动测试指南' })).toHaveAttribute(
     'href',
     repo + '/blob/master/tools/poker-rogue/README.md',
   )
-  await expect(local.locator('code')).toHaveText([
-    'npm ci\nnpm run poker:serve',
-    'cd runs/poker-local\nnode test.mjs ./examples --games 1',
-  ])
+  await expect(local.locator('pre')).toHaveText(
+    'npm ci --ignore-scripts\ndocker pull node:24-slim\nnpm run bench:serve',
+  )
+  await expect(page.locator('.pk-page')).not.toContainText('npm run poker:serve')
   await page.setViewportSize({ width: 375, height: 812 })
-  await expect(local.getByRole('button', { name: '复制命令' })).toHaveCount(2)
+  await expect(local.getByRole('button', { name: '复制启动命令' })).toHaveCount(1)
   expect(await local.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
@@ -60,16 +60,16 @@ test('首页、可交互到达率和逐局数据下载，基线不算作参评�
   await page.getByRole('button', { name: '策略与评价' }).click()
   await expect(page.locator('.pk-health')).toHaveCount(total)
   await page.getByRole('button', { name: '测试说明' }).click()
-  await expect(page.getByText(/6 篇规则详解和 335 条离线图鉴/)).toBeVisible()
-  await expect(page.getByText('复制提示词')).toBeVisible()
-  const kit = page.waitForEvent('download')
-  await page.getByRole('link', { name: /下载模型任务包/ }).click()
-  const download = await kit
-  expect(download.suggestedFilename()).toBe('poker-rogue-task.zip')
-  expect(readFileSync(await download.path())).toEqual(
-    readFileSync('dist/data/poker-rogue/poker-rogue-task.zip'),
+  await expect(page.locator('.local-guide')).toContainText('335 条图鉴')
+  await expect(page.getByText('复制提示词')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /下载模型任务包/ })).toHaveCount(0)
+  const kit = await page.request.get('data/poker-rogue/poker-rogue-task.zip')
+  expect(kit.ok()).toBe(true)
+  expect(await kit.body()).toEqual(readFileSync('dist/data/poker-rogue/poker-rogue-task.zip'))
+  await expect(page.getByRole('link', { name: /下载接口/ })).toHaveAttribute(
+    'href',
+    /protocol\.md$/,
   )
-  await expect(page.getByRole('link', { name: /下载接口/ })).toHaveAttribute('href', /protocol\.md$/)
   await page.getByRole('navigation').getByText('模型').click()
   await expect(page.locator('a.modelrow[href*="poker-rogue"]')).toHaveCount(entries.length)
 })
@@ -84,7 +84,10 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
   await expect(row).toContainText('参评')
   await expect(row.locator('[data-metric="开发局数"]')).toHaveText('474')
   await expect(
-    page.locator('.pk-results tr').filter({ hasText: '贪心策略' }).locator('[data-metric="开发局数"]'),
+    page
+      .locator('.pk-results tr')
+      .filter({ hasText: '贪心策略' })
+      .locator('[data-metric="开发局数"]'),
   ).toHaveText('—')
   const link = row.getByRole('link')
   const response = await page.request.get((await link.getAttribute('href'))!)
@@ -238,7 +241,9 @@ test('Gemini 十位数得分在窄屏不挤占相邻指标，最高分回放保�
     const overflow = await row
       .locator('[data-metric]')
       .evaluateAll((cells) =>
-        cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent),
+        cells
+          .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => cell.textContent),
       )
     expect(overflow).toEqual([])
   }

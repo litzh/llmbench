@@ -1,0 +1,159 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { zipSync, strToU8 } from 'fflate'
+import { grade } from '../score.ts'
+import { sha, type Bank, type Dataset, type Question } from '../types.ts'
+import { Problem, type Project, type Context } from './types.ts'
+
+const protocol = 'mrbench-agent-1'
+const rules = `依次读取本组所有题目及图片，观察不同视角下的积木、颜色和空间关系。根据每题的 prompt 作答，选项或 YES/NO 按题面指定格式给出，重建题用题面要求的多行文本。每个题号对应一个字符串，换行在 JSON 中写成 \\n。只能使用发给你的题目和图片，禁止查阅题库、代码、答案及其他模型的记录。
+
+这是独立的 Agent 作答实验，复用 MRBench 的答案解析和几何评分。整个题组一次性交卷，不提供预判分，不与 Strict 或 Checkpoint 在线调用混排。`
+export function mrbench(dataset: Dataset, bank: Bank, image: (q: Question) => Uint8Array): Project {
+  const suites = dataset.suites.toSorted(
+    (a, b) => Number(b.id === 'sample') - Number(a.id === 'sample'),
+  )
+  const options = [
+    ...suites.map((s) => ({ id: s.id, title: s.title + ' · ' + s.ids.length + ' 题' })),
+    ...bank.questions.map((q, i) => ({
+      id: q.id,
+      title:
+        '单题 ' + String(i + 1).padStart(2, '0') + ' · ' + q.ability + ' · ' + q.id.slice(0, 6),
+    })),
+  ]
+  function select(ctx: Context) {
+    const option = ctx.option || suites[0].id
+    const ids = suites.find((s) => s.id === option)?.ids ?? [option]
+    return ids.map((id) => {
+      const q = bank.questions.find((q) => q.id === id)
+      if (!q || !q.image || !q.imageHash || !bank.keys[id])
+        throw new Problem('题库已变化，请新建会话', 409)
+      return { id: q.id, type: q.type, prompt: q.prompt, image: 'images/' + q.id + '.png' }
+    })
+  }
+  async function png(id: string) {
+    const q = bank.questions.find((q) => q.id === id)!
+    const bytes = image(q)
+    if ((await sha(bytes)) !== q.imageHash) throw new Problem('题图版本校验失败', 409)
+    return bytes
+  }
+  function parse(ctx: Context, data: Buffer) {
+    let values
+    try {
+      values = JSON.parse(data.toString())
+    } catch {
+      throw new Problem('请提供有效 JSON')
+    }
+    const qs = select(ctx)
+    if (
+      !values ||
+      typeof values !== 'object' ||
+      Array.isArray(values) ||
+      Object.keys(values).length !== qs.length
+    )
+      throw new Problem('须包含本组全部题号，每题一个答案')
+    return qs.map((q) => {
+      const value = values[q.id]
+      if (typeof value !== 'string' || !value.trim() || value.length > 32768)
+        throw new Problem(q.id + ' 需要 1～32768 字符的答案')
+      return { id: q.id, value, type: q.type }
+    })
+  }
+  const lock = (ctx: Context) => join(ctx.dir, 'mrbench.lock')
+  return {
+    id: 'mrbench',
+    title: 'MRBench 心理旋转',
+    filename: 'answers.json',
+    options,
+    task: (ctx) =>
+      rules +
+      '\n\n' +
+      `本组 ${select(ctx).length} 题。下载 ZIP 即可取得 questions.json、题图和空白 answers.json。也可 GET /questions 后，以 $BASE/ 加各题 image 取得图片。只需向服务交 answers.json。
+
+\`\`\`sh
+curl -fsS "$BASE/kit" -o questions.zip
+unzip -n questions.zip
+# 逐题看图，按提示填写 answers.json，仅检查题号、文本和格式，不返回对错
+curl -sS --data-binary @answers.json "$BASE/check"
+# /test 是不可修改的整组交卷，确认完成后执行一次
+curl -sS --data-binary @answers.json "$BASE/test"
+\`\`\``,
+    status(ctx) {
+      return { protocol, count: select(ctx).length, locked: existsSync(lock(ctx)) }
+    },
+    async route(ctx, method, path) {
+      if (method !== 'GET') return
+      const list = select(ctx)
+      const empty = Object.fromEntries(list.map((q) => [q.id, '']))
+      if (path === '/rules') return { body: rules }
+      if (path === '/questions') return { body: list }
+      if (path === '/example') return { body: empty }
+      const q = list.find((q) => '/' + q.image === path)
+      if (q) return { body: await png(q.id), type: 'image/png' }
+      if (path === '/kit') {
+        const files: Record<string, Uint8Array> = {
+          'questions.json': strToU8(JSON.stringify(list, null, 2)),
+          'answers.json': strToU8(JSON.stringify(empty, null, 2)),
+          'RULES.md': strToU8(rules),
+        }
+        for (const item of list) files[item.image] = await png(item.id)
+        return {
+          body: zipSync(files, { level: 0 }),
+          type: 'application/zip',
+          filename: 'questions.zip',
+        }
+      }
+    },
+    async check(ctx, data) {
+      const answers = parse(ctx, data)
+      const malformed = answers
+        .filter((a) => !grade(bank.keys[a.id], a.value).valid)
+        .map((a) => a.id)
+      return {
+        valid: !malformed.length,
+        count: answers.length,
+        invalidFormat: malformed,
+        formatOnly: true,
+      }
+    },
+    async test(ctx, data) {
+      const answers = parse(ctx, data)
+      if (existsSync(lock(ctx))) throw new Problem('本题组已交卷，不能更换答案', 409)
+      writeFileSync(lock(ctx), await sha(data), { flag: 'wx', mode: 0o600 })
+      const results = answers.map(({ id, type, value }) => ({
+        id,
+        type,
+        ...grade(bank.keys[id], value),
+      }))
+      const correct = results.filter((r) => r.correct).length
+      const total = results.length
+      ctx.progress(total, total)
+      return {
+        eligible: true,
+        summary:
+          '答对 ' + correct + ' / ' + total + ' 题 · ' + ((100 * correct) / total).toFixed(1) + '%',
+        details: { protocol, bank: dataset.hash, correct, total, results },
+        rows: results.map((r) => ({
+          题号: r.id,
+          题型:
+            ({ choice: '选择', binary: '判断', reconstruct: '重建' } as Record<string, string>)[
+              r.type
+            ] ?? r.type,
+          判定: r.correct ? '正确' : r.valid ? '错误' : '格式无效',
+          ...(results.some((answer) => answer.type === 'reconstruct')
+            ? { IoU: r.iou?.toFixed(3) ?? '—' }
+            : {}),
+        })),
+      }
+    },
+  }
+}
+export function loadMR(root: string) {
+  const read = (file: string) => JSON.parse(readFileSync(join(root, file), 'utf8'))
+  const dataset = read('catalog.json').benchmarks.find((d: Dataset) => d.id === 'mrbench')
+  return mrbench(
+    dataset,
+    { questions: read('mrbench/questions.json'), keys: read('mrbench/scoring.json') },
+    (q) => readFileSync(join(root, 'mrbench', q.image!)),
+  )
+}

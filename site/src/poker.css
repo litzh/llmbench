@@ -1,50 +1,5 @@
-.pk-page .prompt,
-.pk-local,
 .pk-strategies {
   margin-top: 22px;
-}
-.pk-local {
-  padding: 22px 24px;
-  font-size: 14px;
-}
-.pk-local p {
-  margin: 10px 0 16px;
-}
-.pk-local a {
-  color: var(--accent);
-}
-.pk-local p a {
-  display: inline;
-}
-.pk-local a:hover {
-  text-decoration: underline;
-}
-.pk-local small {
-  display: block;
-  margin-top: 14px;
-  overflow-wrap: anywhere;
-}
-.pk-terminals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-.pk-terminals > div {
-  background: var(--soft);
-  padding: 12px 16px 16px;
-  border-radius: 10px;
-}
-.pk-terminals .row {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.pk-terminals pre {
-  margin: 10px 0 0;
-  padding: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 1.7;
 }
 .pk-page .pk-protocol {
   margin-top: 14px;
@@ -351,10 +306,6 @@
   }
 }
 @media (max-width: 710px) {
-  .pk-terminals {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pk-local,
   .pk-reach,
   .pk-results,
   .pk-strategies > section {

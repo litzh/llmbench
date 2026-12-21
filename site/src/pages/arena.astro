@@ -1,0 +1,19 @@
+---
+import Arena from '../components/arena/Arena'
+import '../components/arena/arena.css'
+import records from '../../../content/switchrun-arena/replays.json'
+import type { Match } from '../../../packages/engine/switchrun/duel/battle'
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101219" />
+    <link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, '/')+'mark.svg'} />
+    <title>SwitchRun Arena · 双人对战回放</title>
+  </head>
+  <body>
+    <Arena client:load matches={records as Match[]} />
+  </body>
+</html>

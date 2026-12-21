@@ -1,0 +1,175 @@
+.local-guide {
+  --lg-accent: var(--accent, #71eed4);
+  --lg-muted: var(--muted, #b6bed1);
+  --lg-line: var(--line, #343948);
+  --lg-soft: var(--soft, #12141b);
+  margin: 0 0 18px;
+  color: inherit;
+  border: 1px solid var(--lg-line);
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 14px;
+  min-width: 0;
+}
+details.local-guide > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  padding: 16px 20px;
+  list-style: none;
+  color: inherit;
+  line-height: 1.5;
+}
+.local-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.local-guide svg {
+  width: 17px;
+  height: 17px;
+  color: var(--lg-accent);
+  flex-shrink: 0;
+}
+.local-guide summary > svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.local-guide[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.local-guide summary > span,
+.lg-action > span {
+  color: var(--lg-muted);
+  font-size: 13px;
+}
+.local-guide .lg-body {
+  padding: 0 20px 18px;
+}
+.local-guide .lg-body > p {
+  line-height: 1.8;
+  margin: 0 0 12px;
+  color: var(--lg-muted);
+  font-size: 14px;
+}
+.local-guide ol {
+  padding: 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  counter-reset: stage;
+  margin: 14px 0 16px;
+}
+.local-guide li {
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.local-guide li b {
+  display: block;
+  margin-bottom: 4px;
+}
+.local-guide li b:before {
+  counter-increment: stage;
+  content: '0' counter(stage);
+  font:
+    600 13px ui-monospace,
+    monospace;
+  margin-right: 8px;
+  color: var(--lg-accent);
+}
+.local-guide li span {
+  color: var(--lg-muted);
+}
+.local-guide a {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--lg-accent);
+  margin: 0 2px;
+}
+.local-guide a:hover {
+  text-decoration: underline;
+}
+.local-guide .lg-cmd,
+.local-guide .lg-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.local-guide .lg-cmd {
+  padding: 12px 16px;
+  background: var(--lg-soft);
+  border-radius: 9px;
+}
+.local-guide .lg-cmd pre {
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-size: 13px;
+  margin: 0;
+  color: inherit;
+}
+.local-guide .lg-cmd button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 32px;
+  background: var(--panel);
+  padding: 5px 10px;
+  border: 1px solid var(--lg-line);
+  border-radius: 7px;
+}
+.local-guide .lg-action {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.local-guide .lg-action a {
+  font-weight: 650;
+  margin: 0;
+}
+.local-guide .lg-action .lg-docs {
+  font-size: 13px;
+  font-weight: 500;
+  margin-left: auto;
+}
+.local-guide code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+@media (max-width: 780px) {
+  .local-guide ol {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .local-guide li b {
+    margin-bottom: 0;
+  }
+  .local-guide .lg-body {
+    padding: 0 14px 14px;
+  }
+  details.local-guide > summary {
+    padding: 14px;
+  }
+  .local-guide .lg-action {
+    gap: 6px;
+  }
+  .local-guide .lg-action .lg-docs {
+    margin: 6px 0 0;
+  }
+  .local-guide summary > span {
+    font-size: 12px;
+  }
+}
+
+.sr-design .sr-steps > .local-guide {
+  grid-column: 1/-1;
+  margin: 0;
+}

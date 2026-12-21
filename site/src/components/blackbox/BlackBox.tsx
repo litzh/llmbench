@@ -1,3 +1,4 @@
+import LocalGuide from '../LocalGuide'
 import { useEffect, useRef, useState } from 'react'
 import {
   Bot,
@@ -185,6 +186,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           )}
         </div>
       </Intro>
+      {!running && !record && <LocalGuide project="blackbox" compact />}
       {notice && <p role="status">{notice}</p>}
       {record?.hash === fixedPaperHash && (
         <p className="bx-sealed">旧版固定试卷 · 保留当时的用例，可能与探索输入重复。</p>

@@ -1,3 +1,4 @@
+import LocalGuide from '../LocalGuide'
 import { useRef, useState } from 'react'
 import { ArrowRight, Blocks, ClipboardCheck, Download, LockKeyhole, Ruler } from 'lucide-react'
 import { BUDGET, COST, LIMIT } from '../../../../packages/engine/switchrun/game'
@@ -7,7 +8,6 @@ import {
   type Results,
 } from '../../../../packages/engine/switchrun/league'
 import { assets, base, type Benchmark } from '../../lib/data'
-import { CopyText } from '../WorkPrompt'
 import { ImportFile } from './ImportFile'
 import { Code, PoolSelect } from './Instructions'
 
@@ -17,8 +17,6 @@ const modes = {
   'designer/review': '验收入库',
 }
 export const designerPages = [...Object.keys(modes), 'designer/zip']
-const prompt =
-  '阅读 TASK.md、RULES.md 和 SDK.md，在当前目录独立设计 3 张核心难点不同的原创地图。用 TypeScript 模拟并优化通关路线，每图争取让至少两个内置求解器未能通关。运行 node calibrate.ts submission 校准，提交 submission/ 下每张图的 map.json 和 solution.json，另附难点、作者通关帧数与校准成绩。'
 type Navigation = (page: string) => void
 type OpenResults = (results: Results) => void
 
@@ -75,24 +73,15 @@ function Requirements({ b }: { b: Benchmark }) {
   )
 }
 
-function Author({ b, manual, next }: { b: Benchmark; manual: boolean; next: () => void }) {
+function Author({ manual, next }: { manual: boolean; next: () => void }) {
   return (
     <section className="panel sr-author">
       <div className="sr-line">
-        <h3>{manual ? '从空白地图开始' : '让 AI 设计保密地图'}</h3>
-        {manual ? (
+        <h3>{manual ? '从空白地图开始' : '核对 AI 提交的候选地图'}</h3>
+        {manual && (
           <a className="sr-link sr-primary" href={base + 'switchrun/?editor=1&blank=1'}>
             <Blocks />
             新建空白地图
-          </a>
-        ) : (
-          <a
-            className="sr-link sr-primary"
-            href={assets(b, 'designer.zip')}
-            download="SwitchRun-designer.zip"
-          >
-            <Download />
-            下载制图包
           </a>
         )}
       </div>
@@ -119,27 +108,19 @@ function Author({ b, manual, next }: { b: Benchmark; manual: boolean; next: () =
         </>
       ) : (
         <>
-          <h4>1　准备独立目录</h4>
+          <h4>查看校准结果</h4>
           <p>
-            制图包内含官方模拟器、TypeScript
-            SDK、制图示例和三个内置求解器。把解压目录单独交给制图者。使用 Node.js 24 即可离线运行。
+            在控制台查看作者解法能否通关，比较三个内置求解器的成绩。检查能否绕过关键机关，优先保留能考察不同能力的关卡。
           </p>
-          <div className="sr-prompt">
-            <p>{prompt}</p>
-            <CopyText text={prompt} label="复制提示词" />
-          </div>
-          <h4>2　跑通示例</h4>
+          <h4>导出冻结版本</h4>
           <p>
-            在包根目录运行。示例会生成一张跨越尖刺的地图和通关证明，校准时每个求解器限时 30 秒。
+            在已冻结的会话中点击「导出归档」。解压后将 <code>files/submission/</code> 交给组织者。
+            每张图的编号目录应包含地图 <code>map.json</code> 和作者通关证明{' '}
+            <code>solution.json</code>。
           </p>
-          <Code>{'node example.ts\nnode calibrate.ts example'}</Code>
-          <h4>3　校准并交付</h4>
-          <p>
-            按 <code>SDK.md</code> 制图。每个 <code>submission/编号/</code> 只放{' '}
-            <code>map.json</code> 和 <code>solution.json</code>。复验通过后把整个{' '}
-            <code>submission/</code> 交给组织者。
+          <p className="sr-hint">
+            候选地图不会自动入库。组织者还需复验解法，并检查是否与保密库中的地图重复。
           </p>
-          <Code>{'node calibrate.ts submission'}</Code>
         </>
       )}
       <div className="sr-line sr-next">
@@ -324,7 +305,8 @@ function Review({
         </Code>
       )}
       <p>
-        入库后，去<a href="#test">如何测试</a>选择「正式复测」，在全部公开图和保密图上测试提交。
+        入库后，去<a href="#test">如何测试</a>
+        展开「组织者工具」，选择「正式复测」，在全部公开图和保密图上测试提交。
       </p>
     </section>
   )
@@ -403,6 +385,7 @@ export function Designer({
         </span>
       </div>
       <div className="sr-steps">
+        {active === 'designer' && <LocalGuide project="switchrun-designer" />}
         {active === 'designer/review' ? (
           <>
             <Review zip={page === 'designer/zip'} go={go} showResults={showResults} />
@@ -411,7 +394,6 @@ export function Designer({
         ) : (
           <>
             <Author
-              b={b}
               manual={manual}
               next={() => navigate(manual ? 'designer/zip' : 'designer/review')}
             />

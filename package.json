@@ -22,6 +22,7 @@
     "switchrun": "node packages/engine/switchrun/cli.ts",
     "switchrun:serve": "node packages/engine/switchrun/cli.ts serve",
     "switchrun:match": "node packages/engine/switchrun/cli.ts match",
+    "switchrun:arena": "node packages/engine/switchrun/duel/league.ts",
     "switchrun:kit": "node packages/engine/switchrun/cli.ts kit",
     "switchrun:designer-kit": "node packages/engine/switchrun/cli.ts designer-kit",
     "poker:kit": "node tools/poker-rogue/pack.mjs",
@@ -29,7 +30,9 @@
     "poker:serve": "node tools/poker-rogue/serve.mjs",
     "poker:check": "node tools/poker-rogue/kit/check.mjs",
     "poker": "node tools/poker-rogue/evaluate.mjs",
-    "data": "node packages/cli/main.ts generate"
+    "data": "node packages/cli/main.ts generate",
+    "bench:serve": "npm run data && npm run arena:admin -w site && node packages/engine/local/main.ts",
+    "arena:serve": "npm run arena:admin -w site && node packages/engine/switchrun/duel/service/main.ts"
   },
   "devDependencies": {
     "@types/node": "^24",

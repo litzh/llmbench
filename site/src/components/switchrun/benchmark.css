@@ -7,7 +7,6 @@
 .sr-line,
 .sr-links,
 .sr-rank-name,
-.sr-prompt,
 .sr-code {
   display: flex;
   align-items: center;
@@ -127,8 +126,7 @@
   justify-content: flex-start;
   gap: 10px;
 }
-.sr-rank-name b,
-.sr-steps h3 b {
+.sr-rank-name b {
   display: grid;
   place-items: center;
   font: 600 13px/1 monospace;
@@ -138,8 +136,7 @@
   height: 28px;
   border-radius: 8px;
 }
-.sr-rank:first-child b,
-.sr-steps h3 b {
+.sr-rank:first-child b {
   background: var(--tag);
   color: var(--accent);
 }
@@ -290,14 +287,12 @@
   padding: 1px 4px;
   border-radius: 4px;
 }
-.sr-prompt,
 .sr-code {
   background: var(--soft);
   border-radius: 10px;
   padding: 14px;
   align-items: flex-start;
 }
-.sr-prompt p,
 .sr-code pre {
   margin: 0;
   flex: 1 1 310px;
@@ -310,9 +305,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.sr-prompt {
-  background: var(--tag);
 }
 .sr-options {
   gap: 16px;
@@ -329,22 +321,15 @@
   width: fit-content;
   max-width: 100%;
 }
-.sr-file-guide dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 12px 20px;
-  margin: 18px 0 0;
-  font-size: 14px;
+.sr-organizer {
+  padding: var(--space);
 }
-.sr-file-guide dt {
+.sr-organizer summary {
+  font-weight: 600;
+}
+.sr-organizer .sr-options input.sr-session {
+  width: min(265px, 100%);
   font-family: monospace;
-}
-.sr-file-guide dd {
-  margin: 0;
-  color: var(--muted);
-}
-.sr-file-guide a {
-  color: var(--accent);
 }
 .sr-score-rule {
   margin: 12px 0;
@@ -430,13 +415,6 @@
 @media (max-width: 650px) {
   .sr-bench .intro > div:first-child {
     flex: auto;
-  }
-  .sr-file-guide dl {
-    grid-template-columns: 1fr;
-    gap: 5px;
-  }
-  .sr-file-guide dd {
-    margin-bottom: 8px;
   }
   .sr-standings {
     grid-template-columns: 1fr;
@@ -903,20 +881,8 @@
   margin: 8px 0 14px;
   line-height: 1.8;
 }
-.sr-design .sr-prompt {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 16px;
-}
-.sr-design .sr-prompt p {
-  margin: 0;
-}
-.sr-design .sr-prompt,
 .sr-design .sr-code {
   font-size: 13px;
-}
-.sr-design .sr-code {
   align-items: center;
 }
 .sr-design .sr-next {
@@ -986,10 +952,6 @@
   }
 }
 @media (max-width: 540px) {
-  .sr-design .sr-prompt {
-    display: flex;
-    gap: 9px;
-  }
   .sr-design .sr-code pre {
     flex-basis: 100%;
   }

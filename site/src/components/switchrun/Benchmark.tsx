@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Blocks, Bot, ChevronRight, Download, Gamepad2 } from 'lucide-react'
+import { Blocks, Bot, ChevronRight, Download, Gamepad2, Swords } from 'lucide-react'
 import { assets, base, download, load, type Benchmark } from '../../lib/data'
 import { Dialog, Method, Tabs } from '../ui'
 import { parseResults, type Results } from '../../../../packages/engine/switchrun/league'
@@ -243,13 +243,13 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
               <Gamepad2 />
               直接试玩
             </a>
+            <a className="sr-link" href={base + 'arena/'}>
+              <Swords />
+              Arena 对战
+            </a>
             <a className="sr-link" href={base + 'switchrun/?editor=1'}>
               <Blocks />
               地图编辑器
-            </a>
-            <a className="sr-link" href={assets(b, 'task.zip')} download="SwitchRun-task.zip">
-              <Download />
-              下载求解器包
             </a>
           </div>
         )}

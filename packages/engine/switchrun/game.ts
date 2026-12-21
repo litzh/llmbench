@@ -343,8 +343,16 @@ function checkInput(input: number) {
 
 // Pure transition. Saving/restoring a branch only requires keeping the old state.
 export function step(world: World, old: State, input: number): State {
+  const contact = movePlayer(world, old, input)
+  return settlePlayer(world, contact, contact.toggles)
+}
+
+type Contact = { state: State; toggles: number; goal: boolean }
+
+// Movement always sees the previous mask, even when several players hit switches.
+export function movePlayer(world: World, old: State, input: number): Contact {
   checkInput(input)
-  if (old.status !== 'playing') return old
+  if (old.status !== 'playing') return { state: old, goal: false, toggles: 0 }
   const { rows, movers } = world
   const state: State = { ...old, frame: old.frame + 1, input, grounded: false }
   const dir = input & RIGHT ? 1 : input & LEFT ? -1 : 0
@@ -431,10 +439,10 @@ export function step(world: World, old: State, input: number): State {
       if (above && state.vy >= 0) landOnMover(top, 68)
       else state.status = 'enemy'
     }
-    if (state.status !== 'playing') return state
+    if (state.status !== 'playing') return { state, goal: false, toggles: 0 }
   }
   if (state.y >= world.height * UNIT) state.status = 'pit'
-  if (state.status !== 'playing') return state
+  if (state.status !== 'playing') return { state, goal: false, toggles: 0 }
 
   let goal = false,
     toggles = 0
@@ -447,8 +455,18 @@ export function step(world: World, old: State, input: number): State {
       if ('123'.includes(tile) && !touches(old, x, y)) toggles |= 1 << (Number(tile) - 1)
     }
   }
-  state.mask ^= toggles
+  return { state, goal, toggles }
+}
+
+// Resolve support, crushing and the finish against the combined switch entries.
+export function settlePlayer(world: World, contact: Contact, toggles: number): State {
+  const { state: moved, goal } = contact
+  if (moved.status !== 'playing' && moved.status !== 'spikes') return moved
+  const state = toggles ? { ...moved, mask: moved.mask ^ toggles } : moved
   if (toggles) {
+    const { rows, movers } = world
+    const x0 = cell(state.x),
+      x1 = cell(state.x + PLAYER_WIDTH - 1)
     if (state.grounded) {
       // A switch can remove the player's support on this very frame.
       const below = rows[cell(state.y) + 1]
@@ -468,8 +486,8 @@ export function step(world: World, old: State, input: number): State {
     }
   }
   if (state.status === 'playing') {
-    if (goal) state.status = 'won'
-    else if (state.frame >= LIMIT) state.status = 'timeout'
+    if (goal) return { ...state, status: 'won' }
+    if (state.frame >= LIMIT) return { ...state, status: 'timeout' }
   }
   return state
 }

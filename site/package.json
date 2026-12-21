@@ -8,7 +8,8 @@
     "build": "npm run data && astro build",
     "check": "npm run data && astro check",
     "preview": "astro preview --host 127.0.0.1",
-    "test": "playwright test"
+    "test": "playwright test",
+    "arena:admin": "vite build arena-admin"
   },
   "dependencies": {
     "astro": "7.5.2",
@@ -27,6 +28,8 @@
     "@types/react-dom": "^19.2.0",
     "@types/node": "^24",
     "typescript": "~5.9.3",
-    "@playwright/test": "^1.61.1"
+    "@playwright/test": "^1.61.1",
+    "vite": "8.4.4",
+    "diff": "9.0.0"
   }
 }

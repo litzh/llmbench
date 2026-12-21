@@ -136,7 +136,9 @@ test('正式回放只用于通关公开图，支持逐帧、同屏、直接链�
   await button(page, '保密图').click()
   await expect(page.locator('.sr-watch')).toHaveCount(0)
   await button(page, '公开图').click()
-  await expect(page.locator('tr').filter({ hasNotText: '通关' }).locator('.sr-watch')).toHaveCount(0)
+  await expect(page.locator('tr').filter({ hasNotText: '通关' }).locator('.sr-watch')).toHaveCount(
+    0,
+  )
   await button(page, '播放落日山谷解法').click()
   const dialog = page.getByRole('dialog', { name: '公开图解法回放' })
   const progress = input(page, '回放进度')
@@ -313,22 +315,28 @@ test('导入混合结果优先看保密图，同分并列，拒绝原始报告�
 
 test('求解器开发提供无引擎任务包，区分公开基准、自定义对抗和正式复测命令', async ({ page }) => {
   await page.goto(bench + '#test')
-  await expect(page.locator('.sr-steps')).toContainText('npm run switchrun:serve')
-  const files = await zip(page, () => page.getByRole('link', { name: '下载求解器包' }).click())
+  await expect(page.locator('.sr-steps')).not.toContainText('npm run switchrun:serve')
+  await expect(page.getByRole('link', { name: '下载求解器包' })).toHaveCount(0)
+  const files = unzipSync(await (await page.request.get('data/switchrun/task.zip')).body())
   for (const text of ['submission/solver.ts', 'SwitchRun v2', '15 张公开图', '保密图', '泛化']) {
     expect(strFromU8(files['TASK.md'])).toContain(text)
-    await expect(page.locator('.sr-prompt')).toContainText(text)
   }
   expect(Object.keys(files).join(' ')).not.toMatch(
     /sdk|\.switchrun-dev|game\.ts|solution|maps\/|judge/,
   )
   expect(strFromU8(files['examples/solver.ts'])).toContain('return []')
+  await expect(button(page, '自定义对抗')).not.toBeVisible()
+  await page.getByText('组织者工具 · 对抗与正式复测').click()
+  await expect(page.locator('.sr-code')).toContainText('--maps public --solvers public')
   await button(page, '自定义对抗').click()
   await input(page, '地图库').selectOption('private')
   await input(page, '求解器库').selectOption('all')
   await input(page, '追加本次提交').check()
+  await expect(page.locator('.sr-code')).toHaveCount(0)
+  const session = input(page, '冻结会话编号')
+  await session.fill('abcdef0123456789abcdef01')
   await expect(page.locator('.sr-code').last()).toContainText(
-    '--maps private --solvers all --solver runs/switchrun/dev/submission/solver.ts --name challenger',
+    '--maps private --solvers all --solver runs/bench/sessions/abcdef0123456789abcdef01/final/solver.ts --name challenger',
   )
   await button(page, '正式复测').click()
   await expect(page.locator('.sr-steps')).toContainText('评测集 v2 · 公开图 15 张 · 保密图 10 张')
@@ -340,19 +348,19 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
   await input(page, '参评编号').fill('bad name')
   await expect(page.locator('pre').filter({ hasText: 'switchrun:match' })).toHaveCount(0)
   await input(page, '参评编号').fill('deepseek-v4.1-flash-high')
-  await input(page, '使用 Docker').check()
+  await expect(input(page, '使用 Docker')).toBeChecked()
   await expect(page.locator('.sr-code pre').last()).toHaveText(
-    'npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/solver.ts --name deepseek-v4.1-flash-high --docker --out runs/switchrun/round-07',
+    'npm run switchrun:match -- --maps all --solver runs/bench/sessions/abcdef0123456789abcdef01/final/solver.ts --name deepseek-v4.1-flash-high --docker --out runs/switchrun/round-07',
   )
-  await input(page, '工作区编号').fill('../')
-  await expect(page.locator('pre').filter({ hasText: 'switchrun:' })).toHaveCount(0)
-  await input(page, '工作区编号').fill('02')
-  await expect(page.locator('.sr-code pre').first()).toContainText(
-    'switchrun:serve -- --workspace runs/switchrun/dev-02',
+  await session.fill('../')
+  await expect(page.getByRole('alert')).toContainText('24 位会话编号')
+  await expect(page.locator('.sr-code')).toHaveCount(0)
+  await session.fill('1234567890abcdef12345678')
+  await input(page, '使用 Docker').uncheck()
+  await expect(page.locator('.sr-code pre')).toContainText(
+    '--solver runs/bench/sessions/1234567890abcdef12345678/final/solver.ts',
   )
-  await expect(page.locator('.sr-code pre').last()).toContainText(
-    '--solver runs/switchrun/dev-02/submission/solver.ts',
-  )
+  await expect(page.locator('.sr-code pre')).not.toContainText('--docker')
   await input(page, '输出批次').fill('../')
   await expect(page.getByRole('alert')).toContainText('数字批次')
   await expect(page.locator('pre').filter({ hasText: 'switchrun:match' })).toHaveCount(0)
@@ -464,7 +472,9 @@ test('制图包独立提供 SDK，验收命令隔离地图来源，导入只读�
   await page.goto(bench + '#designer')
   await expect(button(page, '开发地图')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('link', { name: '下载求解器包' })).toHaveCount(0)
-  const files = await zip(page, () => page.getByRole('link', { name: '下载制图包' }).click())
+  await expect(page.getByRole('link', { name: '下载制图包' })).toHaveCount(0)
+  await expect(page.locator('.sr-author')).toContainText('files/submission/')
+  const files = unzipSync(await (await page.request.get('data/switchrun/designer.zip')).body())
   expect(strFromU8(files['TASK.md'])).toContain('node calibrate.ts submission')
   expect(files['sdk.ts']).toBeDefined()
   expect(files['game.ts']).toBeDefined()

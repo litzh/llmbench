@@ -1,6 +1,6 @@
 # Poker Rogue 评测操作指南
 
-本仓库包含 [Poker Rogue 引擎 0.1.0](engine/)、开发服务、示例策略和正式评测工具。下载后可在本地跑真实对局，无需模型密钥。网页提供的任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
+本仓库包含 [Poker Rogue 引擎 0.1.0](engine/)、开发服务、示例策略和正式评测工具。下载后可在本地跑真实对局，无需模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/engine/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
 
 ## 先用示例策略跑一局
 
@@ -63,7 +63,7 @@ npm run poker:serve -- --model "$MODEL" --workspace "$WORK"
 
 ### 任务包的内容
 
-运行 `npm run poker:kit` 生成 `runs/poker-rogue-task.zip` 并显示 SHA-256。网站「Poker Rogue → 测试说明」也提供相同的 ZIP 和提示词。通用包不含任何凭据。使用上面的 `--workspace` 时无需手动解压。若已独立分发 ZIP，也可省略 `--workspace` 启动服务，将终端所示的配置文件单独安全地放到任务根目录下，或让客户端通过 `POKER_DEV_CONFIG` 指向该文件。重启后记得更新该副本。
+运行 `npm run poker:kit` 生成 `runs/poker-rogue-task.zip` 并显示 SHA-256。手动发题时使用[原始提示词](../../content/benchmarks/poker-rogue/prompt.md)。通用包不含任何凭据。使用上面的 `--workspace` 时无需手动解压。若已独立分发 ZIP，也可省略 `--workspace` 启动服务，将终端所示的配置文件单独安全地放到任务根目录下，或让客户端通过 `POKER_DEV_CONFIG` 指向该文件。重启后记得更新该副本。
 
 | 任务包文件 | 用途 |
 | --- | --- |

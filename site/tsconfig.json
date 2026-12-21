@@ -1,6 +1,12 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "tests/**/*.ts", "playwright.config.ts"],
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*",
+    "arena-admin/*.tsx",
+    "tests/**/*.ts",
+    "playwright.config.ts"
+  ],
   "exclude": ["dist"],
   "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "react" }
 }
