@@ -95,6 +95,7 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
   const deck = developmentDeck(folder)
   assert.equal(deck.length, 15)
   assert.equal(info.mapSets.v2.privateCount, 10)
+  assert.deepEqual(info.mapSets['v2-1'], { public: info.mapSets.v2.public, privateCount: 12 })
   assert.deepEqual(
     info.mapSets.v2.public,
     Object.fromEntries(info.examples.map((m) => [m.id, m.mapId])),
@@ -131,8 +132,9 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
     assert.doesNotMatch(strFromU8(file), /do-not-publish/)
   }
   const results = parseResults(read(out, 'results.json'))
+  assert.equal(info.baselineMapSet, 'v2-1')
   assert.deepEqual(
-    results.maps.map((m) => m.id),
+    results.maps.filter((m) => m.pool === 'public').map((m) => m.id),
     deck.map((m) => m.id),
   )
   const targets = designTargets(results)!
@@ -152,7 +154,9 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
       ['sprint', 5],
     ],
   )
-  assert.deepEqual(standings(results, 'private'), [])
+  const hidden = standings(results, 'private')
+  assert.equal(hidden.length, 3)
+  assert.ok(hidden.every((r) => r.total === info.mapSets['v2-1'].privateCount))
 })
 
 test('正式提交从脱敏逐局数据分组计分，空解计零，不允许混入其他程序或私有材料', (t) => {
@@ -258,6 +262,8 @@ test('正式成绩绑定冻结评测集，独立于开发库变化，拒绝未�
   const original = readFileSync(run, 'utf8')
   writeFileSync(run, original.replace('map_set: v2', 'map_set: v1'))
   assert.throws(load, /未登记/)
+  writeFileSync(run, 'map_set: v2-1\n')
+  assert.throws(load, /保密地图数量应为 12/)
   writeFileSync(run, original)
   const { results } = load()
   for (const key of ['maps', 'solvers']) {
@@ -331,20 +337,44 @@ test('编辑诊断去重，拒绝控制字符、非法快照和非有限轨迹',
   assert.throws(() => preview(map, [{ ...valid, x: Infinity }]), /坐标/)
 })
 
-test('公开基准拒绝夹带私密数据、未登记的编号和保密组静态快照', (t) => {
+test('内置基准只接受三个内置求解器和指定评测集的完整脱敏成绩', (t) => {
   const { folder, out } = fixture(t)
   const path = join(folder, 'results.json')
-  const original = read(path)
+  const config = join(folder, 'baselines.yaml')
+  const original = parseResults(read(path))
+  const publish = () => compileSwitchRun(folder, out)
+  const last = original.maps.at(-1)!
   for (const data of [
     { ...original, report: {} },
     { ...original, solvers: [{ id: 'new-entry', pool: 'public' }, ...original.solvers.slice(1)] },
-    { ...original, maps: [{ ...original.maps[0], pool: 'private', id: 'map-001' }] },
+    { ...original, solvers: [{ id: 'solver-001', pool: 'private' }, ...original.solvers.slice(1)] },
+    { ...original, maps: original.maps.slice(1) },
+    { ...original, maps: original.maps.slice(0, -1) },
+    { ...original, maps: [...original.maps.slice(0, -1), { ...last, id: 'hidden' }] },
+    { ...original, maps: [...original.maps.slice(0, -1), { ...last, map: {} }] },
+    {
+      ...original,
+      maps: [
+        ...original.maps.slice(0, -1),
+        { ...last, games: last.games.map((g) => ({ ...g, proof: [] })) },
+      ],
+    },
   ]) {
     writeFileSync(path, JSON.stringify(data))
-    assert.throws(() => compileSwitchRun(folder, out), /公开|脱敏/)
+    assert.throws(publish, /地图|脱敏|内置求解器/)
   }
+  writeFileSync(path, JSON.stringify(original))
+  writeFileSync(config, 'map_set: v2\n')
+  assert.throws(publish, /保密地图数量应为 10/)
+  writeFileSync(config, 'map_set: unknown\n')
+  assert.throws(publish, /未登记/)
+  rmSync(config)
+  assert.throws(publish, /公开地图/)
+  const maps = original.maps.filter((m) => m.pool === 'public')
+  writeFileSync(path, JSON.stringify({ ...original, maps }))
+  assert.equal(publish().info.baselineMapSet, undefined)
   rmSync(path)
-  assert.equal(compileSwitchRun(folder, out).info.published, false)
+  assert.equal(publish().info.published, false)
 })
 
 test('保留历史单图提交，独立用原地图复验', () => {

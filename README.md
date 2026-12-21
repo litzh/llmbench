@@ -111,13 +111,15 @@ answer: "3"
 
 `npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。在「正式提交」点击「导入对抗成绩」，选择输出目录里的 `results.json` 即可查看。私有报告 `report.json` 留在组织者本机。
 
-v2 正式复测使用 15 张公开图和 10 张保密图。开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](packages/engine/switchrun/README.md#赛后补测)。
+当前评测集 v2-1 使用 15 张公开图和 12 张保密图。「求解器对比」展示三个[内置求解器](packages/engine/switchrun/README.md#更新内置基准)在这两组地图上的成绩，与模型提交分开排名。[v2 的 25 图成绩与回放](content/benchmarks/switchrun/archive/v2/)保留供对照。
+
+开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](packages/engine/switchrun/README.md#赛后补测)。
 
 制图者可以使用[独立制图包](packages/engine/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](packages/engine/switchrun/README.md#开发和验收保密地图)。
 
-正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v2`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
+正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v2-1`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
 
-每次收录 SwitchRun 正式成绩时，按[归档步骤](packages/engine/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还包含 v2 保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
+每次收录 SwitchRun 正式成绩时，按[归档步骤](packages/engine/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还按评测集版本保存保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
 
 ### Poker Rogue 自动玩家挑战
 

@@ -1,6 +1,6 @@
 # SwitchRun v2 通用求解器
 
-评测集 v2 沿用游戏规则 0.2.1 和对抗协议 `switchrun-league-1`。使用 Node.js 24，在仓库根目录运行 `npm ci --ignore-scripts`。单次对抗会固定所选程序与地图，逐一配对，分别统计公开图与保密图的成绩。
+评测集 v2-1 沿用游戏规则 0.2.1 和对抗协议 `switchrun-league-1`。使用 Node.js 24，在仓库根目录运行 `npm ci --ignore-scripts`。单次对抗会固定所选程序与地图，逐一配对，分别统计公开图与保密图的成绩。
 
 公开库共 15 张图，分层见[评测说明](../../../content/benchmarks/switchrun/README.md)。新增的 5 张图各有可复验的作者解。以下列出复验时要观察的行为，其他合法路线同样有效。
 
@@ -38,7 +38,7 @@ node test.ts examples/solver.ts --map practice-1
 
 ## 赛后补测
 
-v2 组织者本地使用两个独立目录。正式评测从 `runs/switchrun/private/maps/` 读取 10 张保密图。原有 3 张地图存入 `runs/switchrun/supplement/maps/`，仅用于补测。两库均不随 Git、网站或任务包分发。默认开发服务只提供 15 张公开图。
+组织者本地使用两个独立目录。v2-1 正式评测从 `runs/switchrun/private/maps/` 读取 12 张保密图。原有 3 张地图存入 `runs/switchrun/supplement/maps/`，仅用于补测。这两个工作目录均由 Git 忽略，正式库另有按版本保存的仓库归档。默认开发服务只提供 15 张公开图。
 
 先冻结正式提交和成绩。若要观察模型能否利用补测图改进通用策略，可在同一工作区重启服务。假设补测库中有 `maps/tower-01/`，在仓库根目录运行以下命令。
 
@@ -133,7 +133,7 @@ npm run switchrun -- verify map.json solution.json --trace frames.json --preview
 
 本机工作库放在被忽略的 `runs/` 或外部目录，可用 `--root` 指定。仓库的 [SwitchRun 归档](../../../archive/switchrun/) 保存历次正式提交的冻结源码，以及按评测集版本存放的保密图和作者证明。整理地图时可用公开基准观察区分度，正式比较前固定留出图，避免按参赛结果事后筛题。
 
-**保密范围是单次独立测试。** 仓库读者可以看到归档。开发时仅向参测模型开放独立任务目录和本机开发服务，隔离仓库、其他工作区及外网访问。开发服务拒绝从正式库或归档目录载入补测图。网站和任务包不分发归档。新检出仓库可在正式对抗命令中指定 `--root archive/switchrun/private/v2` 直接读取 v2 快照，保留默认本机库供日常维护。
+**保密范围是单次独立测试。** 仓库读者可以看到归档。开发时仅向参测模型开放独立任务目录和本机开发服务，隔离仓库、其他工作区及外网访问。开发服务拒绝从正式库或归档目录载入补测图。网站和任务包不分发归档。新检出仓库可在正式对抗命令中指定 `--root archive/switchrun/private/v2-1` 直接读取 v2-1 快照，保留默认本机库供日常维护。
 
 ## 运行对抗
 
@@ -162,7 +162,7 @@ npm run switchrun:match -- --maps all --solvers all --out runs/switchrun/combine
 
 ## 收录正式提交
 
-正式复测前核对本地冻结快照中的地图、作者证明和顺序，确保 10 张保密图未向参评者开放。v2 默认的 `--maps all` 合计 25 张，补测图不参与。同一份程序在两组地图上各测一次。在「如何测试」选择「正式复测」，或单独指定 `--solver`，省略 `--solvers`。
+正式复测前核对本地冻结快照中的地图、作者证明和顺序，确保 12 张保密图未向参评者开放。v2-1 的 `--maps all` 合计 27 张，补测图不参与。同一份程序在两组地图上各测一次。在「如何测试」选择「正式复测」，或单独指定 `--solver`，省略 `--solvers`。
 
 ```sh
 npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/solver.ts --name challenger --out runs/switchrun/round-01
@@ -170,7 +170,7 @@ npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/sol
 
 先核对组织者报告里的源码摘要、地图及每局判定，再建立 `content/benchmarks/switchrun/runs/<提交编号>/`。
 
-- `run.yaml` 必填已登记的 `model`、日期 `date`（YYYY-MM-DD）和评测集 `map_set: v2`。可选 `tool`、`effort` 和 `usage`，用 `usage.elapsed_seconds` 记录开发耗时。逐图求解耗时由裁判单独记录。
+- `run.yaml` 必填已登记的 `model`、日期 `date`（YYYY-MM-DD）和评测集 `map_set: v2-1`。可选 `tool`、`effort` 和 `usage`，用 `usage.elapsed_seconds` 记录开发耗时。逐图求解耗时由裁判单独记录。
 - `results.json` 使用该次对抗输出的脱敏文件，只含一个具名参评程序。保密图只展示匿名编号、判定、耗时和得分。
 - 要展示解法，将同一批次的 `replays.json` 放在 `results.json` 旁。文件可只保留部分通关公开图。构建时逐条校验评测集、当前地图、规则版本、通关状态和速度分，再将复验后的按键按图发布。地图更新或下线后，需要移除对应的过期回放。没有回放的提交仍能正常展示成绩。
 - 可选的 `review.md` 用于撰写可公开的解法分析。完整报告和内部核验笔记只留在本机。
@@ -181,11 +181,11 @@ npm run switchrun:match -- --maps all --solver runs/switchrun/dev/submission/sol
 npm run switchrun -- archive --from runs/switchrun/round-01 --solver runs/switchrun/dev/submission/solver.ts
 ```
 
-命令核对报告中的源码摘要和已收录的脱敏成绩，再将 `solver.ts` 与 `solver.sha256` 写到 `archive/switchrun/<提交编号>/`，拒绝覆盖。把该目录和成绩一起纳入 Git。`npm test` 检查每份正式提交的归档是否齐全、源码摘要是否一致，并复验 v2 归档的地图和作者证明。
+命令核对报告中的源码摘要和已收录的脱敏成绩，再将 `solver.ts` 与 `solver.sha256` 写到 `archive/switchrun/<提交编号>/`，拒绝覆盖。把该目录和成绩一起纳入 Git。`npm test` 检查每份正式提交的归档是否齐全、源码摘要是否一致，并复验每个版本归档的地图和作者证明。更换评测集复测同一份冻结程序时，核对报告与原归档的源码摘要，保留原归档。
 
 [评测集清单](../../../content/benchmarks/switchrun/map-sets.json) 按版本保存公开图编号及其 `mapId` 和保密图数量。构建时会核对公开图编号集合和保密图数量。只有当前目录中编号与 `mapId` 都相同的公开图才提供试玩链接。保密图身份、顺序和公开图实际内容仍须通过本地报告核实，匿名编号不能证明跨批使用了同一张图。
 
-变更评测地图后，追加一个新版本并保留原版本。可用下列命令从当前公开库生成 `public` 字段，另行填写 `privateCount`，切勿加入保密图编号或布局。
+变更评测地图后，追加一个新版本并保留原版本。在 `archive/switchrun/private/<版本>/` 保存完整的 `maps/` 和对应的 `SHA256SUMS`。将被替换的正式成绩和公开回放保存在 `content/benchmarks/switchrun/archive/<版本>/`。可用下列命令从当前公开库生成 `public` 字段，另行填写 `privateCount`，切勿加入保密图编号或布局。
 
 ```sh
 node --input-type=module -e "import { developmentDeck } from './packages/engine/switchrun/development.ts'; console.log(JSON.stringify(Object.fromEntries(developmentDeck().map(m => [m.id, m.author.mapId])), null, 2))"
@@ -193,4 +193,12 @@ node --input-type=module -e "import { developmentDeck } from './packages/engine/
 
 运行 `npm run build` 后，网页按逐局结果重新统计两组成绩。在「正式提交」点击「解法回放」或逐图成绩的播放按钮。选择「同屏对比」可对比同一公开图的其他正式提交，也可在浏览器中试跑内置求解器。两条路线分别模拟，机关按白色路线显示。导出成绩只下载脱敏的 `results.json`。
 
-「求解器对比」使用单独的 `content/benchmarks/switchrun/results.json`。更新时重跑第一条对抗命令，复制该批次的脱敏文件。这里只接受已登记的公开图和公开求解器。构建时不会执行提交。旧单图记录保留在 `content/benchmarks/switchrun/archive/`。
+## 更新内置基准
+
+「求解器对比」单独展示定向冲刺、距离束搜和多路探索的成绩。这三个程序可调用官方模拟器，用于校准地图难度。更新前确认公开求解器库只含这三个程序，使用与正式提交相同的评测集。
+
+```sh
+npm run switchrun:match -- --root archive/switchrun/private/v2-1 --maps all --solvers public --out runs/switchrun/baselines-01
+```
+
+核对本机报告中的程序、地图及顺序。将该批次的脱敏 `results.json` 复制到 `content/benchmarks/switchrun/`，在同目录的 `baselines.yaml` 填写 `map_set: v2-1`。构建会检查三个内置求解器的编号、公开图清单、保密图数量和匿名编号，不执行程序。缺少 `baselines.yaml` 时，仅允许已登记的公开地图和公开求解器。

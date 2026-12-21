@@ -1,5 +1,7 @@
+import { baselines, type Baseline } from '../../packages/engine/switchrun/arena.ts'
 import { compile } from '../../packages/engine/switchrun/game.ts'
 import { judge, mapId } from '../../packages/engine/switchrun/judge.ts'
+import { parseResults, standings } from '../../packages/engine/switchrun/league.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
@@ -218,8 +220,9 @@ test('v2 五张新增公开图均能加载和试玩，试玩页不附作者解',
   }
 })
 
-test('公开示例按通关数排位，部分通过过滤不改变全组成绩，点击地图可试玩', async ({ page }) => {
+test('内置基准公开组按通关数排位，部分通过过滤不改变全组成绩，点击地图可试玩', async ({ page }) => {
   await page.goto(bench + '#baselines')
+  await page.getByRole('group', { name: '成绩分组' }).getByText('公开地图').click()
   const list = page.locator('.sr-rank')
   const table = page.getByRole('table', { name: '逐图对抗' })
   await expect(list).toHaveCount(3)
@@ -245,6 +248,42 @@ test('公开示例按通关数排位，部分通过过滤不改变全组成绩�
   await expect(button(page, '解法回放')).toBeDisabled()
   await page.getByRole('link', { name: '返回 SwitchRun 评测' }).click()
   await expect(input(page, '选择地图')).toHaveValue('practice-1')
+})
+
+test('内置基准默认展示匿名保密成绩，切换公开组后才提供地图链接', async ({ page }) => {
+  const results = parseResults(
+    JSON.parse(readFileSync('../content/benchmarks/switchrun/results.json', 'utf8')),
+  )
+  await page.goto(bench + '#baselines')
+  await expect(page.getByRole('heading', { name: '内置基准 · 评测集 v2-1' })).toBeVisible()
+  await expect(page.locator('.sr-source')).toContainText('可调用官方模拟器')
+  const group = page.getByRole('group', { name: '成绩分组' })
+  await expect(group.getByText('保密地图')).toHaveAttribute('aria-pressed', 'true')
+  const rows = page.getByRole('table', { name: '逐图对抗' }).locator('tbody tr')
+  const cards = page.locator('.sr-rank')
+  await expect(cards).toHaveCount(3)
+  for (const pool of ['private', 'public'] as const) {
+    if (pool === 'public') await group.getByText('公开地图').click()
+    const ranking = standings(results, pool)
+    await expect(rows).toHaveCount(ranking[0].total)
+    for (const [i, row] of ranking.entries()) {
+      await expect(cards.nth(i)).toContainText(baselines[row.solver.id as Baseline])
+      await expect(cards.nth(i)).toContainText(row.solved + ' / ' + row.total + ' 通关')
+      await expect(cards.nth(i)).toContainText('均分 ' + row.score.toFixed(2))
+    }
+    if (pool === 'private') {
+      await expect(rows.first()).toContainText('map-001')
+      await expect(rows.last()).toContainText('map-012')
+      await expect(rows.getByRole('link')).toHaveCount(0)
+      await button(page, '计算耗时').click()
+      await expect(rows.first()).toContainText(ranking[0].games[0].elapsedMs + ' ms')
+    } else {
+      await expect(rows.getByRole('link')).toHaveCount(15)
+    }
+  }
+  const download = page.waitForEvent('download')
+  await button(page, '导出成绩').click()
+  expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(results)
 })
 
 test('导入混合结果优先看保密图，同分并列，拒绝原始报告并保留上次有效结果', async ({ page }) => {
@@ -293,6 +332,7 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
   )
   await button(page, '正式复测').click()
   await expect(page.locator('.sr-steps')).toContainText('评测集 v2 · 公开图 15 张 · 保密图 10 张')
+  await expect(page.locator('.sr-steps')).toContainText('评测集 v2-1 · 公开图 15 张 · 保密图 12 张')
   await expect(input(page, '求解器库')).toHaveCount(0)
   await input(page, '输出批次').fill('07')
   await input(page, '参评编号').fill('beam')

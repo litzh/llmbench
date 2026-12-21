@@ -48,21 +48,31 @@ test('每份 SwitchRun 正式成绩都有独立的冻结源码和匹配的 SHA-2
   }
 })
 
-test('v2 归档的所有保密图都能复验作者解法，且未复用公开图', () => {
-  const { v2 } = JSON.parse(readFileSync(join(content, 'map-sets.json'), 'utf8'))
-  const root = join(archive, 'private/v2')
-  const deck = mapsFor(root, 'all')
-  const hidden = deck.filter((m) => m.pool === 'private')
-  assert.equal(hidden.length, v2.privateCount)
-  const sums = hidden.flatMap((card) => {
-    const files = readdirSync(join(root, 'maps', card.id)).filter((name) => name !== '.DS_Store')
-    assert.deepEqual(files.sort(), ['map.json', 'solution.json'])
-    return files.map((file) => {
-      const path = ['maps', card.id, file].join('/')
-      return sha(readFileSync(join(root, path))) + '  ' + path
+test('每版保密图均可复验作者解法，未复用公开图，且与归档摘要一致', () => {
+  const sets = JSON.parse(readFileSync(join(content, 'map-sets.json'), 'utf8'))
+  for (const version of Object.keys(sets)) {
+    const root = join(archive, 'private', version)
+    const hidden = mapsFor(root, 'private')
+    assert.equal(hidden.length, sets[version].privateCount, version)
+    const sums = hidden.flatMap((card) => {
+      const files = readdirSync(join(root, 'maps', card.id)).filter((name) => name !== '.DS_Store')
+      assert.deepEqual(files.sort(), ['map.json', 'solution.json'])
+      return files.map((file) => {
+        const path = ['maps', card.id, file].join('/')
+        return sha(readFileSync(join(root, path))) + '  ' + path
+      })
     })
-  })
-  assert.deepEqual(readFileSync(join(root, 'SHA256SUMS'), 'utf8').trimEnd().split(/\r?\n/), sums)
+    assert.deepEqual(readFileSync(join(root, 'SHA256SUMS'), 'utf8').trimEnd().split(/\r?\n/), sums)
+  }
+})
+
+test('v2-1 保留 v2 保密图及作者证明的内容和顺序', () => {
+  const sums = (version: string) =>
+    readFileSync(join(archive, 'private', version, 'SHA256SUMS'), 'utf8')
+      .trimEnd()
+      .split(/\r?\n/)
+  const original = sums('v2')
+  assert.deepEqual(sums('v2-1').slice(0, original.length), original)
 })
 
 test('归档核对源码与已收录成绩，只写入源码和摘要，拒绝覆盖', (t) => {

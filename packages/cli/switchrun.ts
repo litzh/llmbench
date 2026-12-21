@@ -33,6 +33,22 @@ const mapSetsSchema = z.record(
   }),
 )
 
+function checkMapSet(results: Results, sets: z.infer<typeof mapSetsSchema>, version: string) {
+  ensure(Object.hasOwn(sets, version), '未登记的 SwitchRun 评测集 ' + version)
+  const expected = sets[version]
+  const ids = new Set(results.maps.filter((m) => m.pool === 'public').map((m) => m.id))
+  const required = Object.keys(expected.public)
+  ensure(
+    ids.size === required.length && required.every((id) => ids.has(id)),
+    '公开地图必须与评测集 ' + version + ' 完全一致',
+  )
+  ensure(
+    results.maps.length - ids.size === expected.privateCount,
+    '保密地图数量应为 ' + expected.privateCount + '（评测集 ' + version + '）',
+  )
+  return expected
+}
+
 export function compileSwitchRun(folder: string, out: string) {
   const manifest = join(folder, 'map-sets.json')
   ensure(lstatSync(manifest).isFile(), '评测集清单需为普通文件')
@@ -65,17 +81,42 @@ export function compileSwitchRun(folder: string, out: string) {
   // Publishing a snapshot must never execute submitted programs or copy the private report.
   const snapshot = join(folder, 'results.json')
   const stat = lstatSync(snapshot, { throwIfNoEntry: false })
+  let baselineMapSet: string | undefined
   if (stat) {
-    ensure(stat.isFile(), '公开基准 results.json 需为普通文件')
+    ensure(stat.isFile(), '基准成绩 results.json 需为普通文件')
     const report = parseResults(JSON.parse(readFileSync(snapshot, 'utf8')))
-    ensure(
-      report.maps.every((m) => m.pool === 'public' && examples.some((e) => e.id === m.id)) &&
-        report.solvers.every((s) => s.pool === 'public' && solvers.includes(s.id)),
-      '网站演示只接受已登记的公开地图和公开求解器',
-    )
+    const config = join(folder, 'baselines.yaml')
+    const metadata = lstatSync(config, { throwIfNoEntry: false })
+    if (metadata) {
+      ensure(metadata.isFile(), '内置基准 baselines.yaml 需为普通文件')
+      baselineMapSet = z
+        .strictObject({ map_set: slug })
+        .parse(parse(readFileSync(config, 'utf8'))).map_set
+      const expected = checkMapSet(report, mapSets, baselineMapSet)
+      ensure(
+        Object.entries(expected.public).every(([id, mapId]) =>
+          examples.some((m) => m.id === id && m.mapId === mapId),
+        ),
+        '内置基准的公开地图已更新或下线',
+      )
+      ensure(
+        report.solvers.length === baselineIds.length &&
+          baselineIds.every((id) => report.solvers.some((s) => s.pool === 'public' && s.id === id)),
+        '内置基准只能包含三个内置求解器',
+      )
+    } else {
+      ensure(
+        report.maps.every((m) => m.pool === 'public' && examples.some((e) => e.id === m.id)) &&
+          report.solvers.every((s) => s.pool === 'public' && solvers.includes(s.id)),
+        '未指定评测集时只接受已登记的公开地图和公开求解器',
+      )
+    }
     writeFileSync(join(out, 'results.json'), JSON.stringify(report, null, 2) + '\n')
   }
-  return { bank, info: { version: VERSION, examples, solvers, published: !!stat, mapSets } }
+  return {
+    bank,
+    info: { version: VERSION, examples, solvers, published: !!stat, mapSets, baselineMapSet },
+  }
 }
 
 export type SwitchRunData = ReturnType<typeof compileSwitchRun>
@@ -116,8 +157,6 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
     .object({ map_set: slug })
     .passthrough()
     .parse(parse(readFileSync(join(folder, 'run.yaml'), 'utf8')))
-  ensure(Object.hasOwn(info.mapSets, mapSet), '未登记的 SwitchRun 评测集 ' + mapSet)
-  const expected = info.mapSets[mapSet]
   const results = parseResults(JSON.parse(readFileSync(join(folder, 'results.json'), 'utf8')))
   const [solver] = results.solvers
   ensure(
@@ -126,16 +165,7 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
       !baselineIds.some((id) => id === solver.id),
     '正式提交只能包含一个具名参评求解器',
   )
-  const ids = new Set(results.maps.filter((m) => m.pool === 'public').map((m) => m.id))
-  const required = Object.keys(expected.public)
-  ensure(
-    ids.size === required.length && required.every((id) => ids.has(id)),
-    '正式提交的公开地图必须与评测集 ' + mapSet + ' 完全一致',
-  )
-  ensure(
-    results.maps.length - ids.size === expected.privateCount,
-    '正式提交的保密地图数量应为 ' + expected.privateCount + '（评测集 ' + mapSet + '）',
-  )
+  const expected = checkMapSet(results, info.mapSets, mapSet)
   function summarize(pool: Pool) {
     const [row] = standings(results, pool)
     ensure(row, '正式提交需同时包含保密图和公开图成绩')

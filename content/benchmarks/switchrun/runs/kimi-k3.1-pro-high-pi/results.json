@@ -15,7 +15,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 1756,
+          "elapsedMs": 1719,
           "points": 108.05970149253731
         }
       ]
@@ -26,7 +26,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 19933,
+          "elapsedMs": 19774,
           "points": 66.10978520286396
         }
       ]
@@ -37,7 +37,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 1544,
+          "elapsedMs": 1552,
           "points": 114.53287197231833
         }
       ]
@@ -48,7 +48,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 9181,
+          "elapsedMs": 9168,
           "points": 120
         }
       ]
@@ -59,7 +59,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 4090,
+          "elapsedMs": 4176,
           "points": 95.57640750670241
         }
       ]
@@ -70,7 +70,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 9580,
+          "elapsedMs": 9557,
           "points": 97.89915966386555
         }
       ]
@@ -81,7 +81,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 28857,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -92,7 +92,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 1569,
+          "elapsedMs": 1563,
           "points": 94.15384615384616
         }
       ]
@@ -103,7 +103,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 16290,
+          "elapsedMs": 16193,
           "points": 88.73239436619718
         }
       ]
@@ -114,7 +114,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 8740,
+          "elapsedMs": 8743,
           "points": 90.4059040590406
         }
       ]
@@ -125,7 +125,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 5408,
+          "elapsedMs": 5434,
           "points": 90.4494382022472
         }
       ]
@@ -136,7 +136,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29133,
+          "elapsedMs": 29135,
           "points": 0
         }
       ]
@@ -158,7 +158,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29133,
+          "elapsedMs": 29134,
           "points": 0
         }
       ]
@@ -191,7 +191,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29136,
+          "elapsedMs": 29138,
           "points": 0
         }
       ]
@@ -202,7 +202,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29135,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -213,7 +213,7 @@
       "games": [
         {
           "status": "ok",
-          "elapsedMs": 6143,
+          "elapsedMs": 6117,
           "points": 86.06060606060606
         }
       ]
@@ -224,7 +224,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29139,
+          "elapsedMs": 29138,
           "points": 0
         }
       ]
@@ -235,7 +235,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29134,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -246,7 +246,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29134,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -257,7 +257,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29134,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -268,7 +268,7 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29135,
+          "elapsedMs": 29133,
           "points": 0
         }
       ]
@@ -279,7 +279,29 @@
       "games": [
         {
           "status": "unsolved",
-          "elapsedMs": 29134,
+          "elapsedMs": 29135,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-011",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29136,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-012",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 25686,
           "points": 0
         }
       ]

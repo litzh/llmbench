@@ -268,10 +268,12 @@ test('补测库缺失时不回退到正式库，拒绝通过 --root 误开放正
   const alias = join(cwd, 'linked')
   symlinkSync(archive, alias, 'dir')
   await assert.rejects(run('--root', alias), /符号链接|正式保密库/)
-  await assert.rejects(
-    run('--root', join(import.meta.dirname, '../archive/switchrun/private/v2')),
-    /正式保密库/,
-  )
+  for (const version of ['v2', 'v2-1']) {
+    await assert.rejects(
+      run('--root', join(import.meta.dirname, '../archive/switchrun/private', version)),
+      /正式保密库/,
+    )
+  }
   assert.ok(!existsSync(work))
 })
 

@@ -1,6 +1,6 @@
 model: gemini-4-neon
 date: 2026-12-21
-map_set: v2
+map_set: v2-1
 tool: antigravity-cli 1.6.0
 effort: high
 

@@ -1,0 +1,288 @@
+{
+  "protocol": "switchrun-league-1",
+  "sandbox": "local",
+  "timeoutMs": 30000,
+  "solvers": [
+    {
+      "id": "kimi-k3.1-pro-high-pi",
+      "pool": "public"
+    }
+  ],
+  "maps": [
+    {
+      "id": "practice-1",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 1756,
+          "points": 108.05970149253731
+        }
+      ]
+    },
+    {
+      "id": "practice-2",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 19933,
+          "points": 66.10978520286396
+        }
+      ]
+    },
+    {
+      "id": "practice-3",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 1544,
+          "points": 114.53287197231833
+        }
+      ]
+    },
+    {
+      "id": "practice-4",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 9181,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 4090,
+          "points": 95.57640750670241
+        }
+      ]
+    },
+    {
+      "id": "needle",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 9580,
+          "points": 97.89915966386555
+        }
+      ]
+    },
+    {
+      "id": "phase-lock",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 28857,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "rebound",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 1569,
+          "points": 94.15384615384616
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 16290,
+          "points": 88.73239436619718
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 8740,
+          "points": 90.4059040590406
+        }
+      ]
+    },
+    {
+      "id": "sprint",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 5408,
+          "points": 90.4494382022472
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29133,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "twin-well",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29133,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "dusk-corridor",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29133,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "switchback-clocktower",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29134,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-001",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29139,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-002",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29136,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-003",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29135,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-004",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 6143,
+          "points": 86.06060606060606
+        }
+      ]
+    },
+    {
+      "id": "map-005",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29139,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-006",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29134,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-007",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29134,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-008",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29134,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-009",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29135,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-010",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29134,
+          "points": 0
+        }
+      ]
+    }
+  ]
+}

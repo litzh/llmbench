@@ -323,10 +323,16 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
         <>
           <div className="sr-line sr-source">
             <div>
-              <h3>{tab === 'baselines' ? '公开基准示例' : '本地对抗结果'}</h3>
+              <h3>
+                {tab !== 'baselines'
+                  ? '本地对抗结果'
+                  : info.baselineMapSet
+                    ? '内置基准 · 评测集 ' + info.baselineMapSet
+                    : '公开基准示例'}
+              </h3>
               <p>
                 {tab === 'baselines'
-                  ? '内置求解器作为对照，可使用引擎。参赛提交需自行模拟。'
+                  ? '内置求解器可调用官方模拟器，用于对照地图难度。模型提交需自行模拟，单独排名。'
                   : '仅在当前页面读取，分组独立计分。'}
               </p>
             </div>
@@ -351,7 +357,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
           ) : error ? (
             <p role="alert">{error}</p>
           ) : (
-            <div className="empty">{info.published ? '正在读取成绩…' : '暂无公开基准成绩'}</div>
+            <div className="empty">{info.published ? '正在读取成绩…' : '暂无基准成绩'}</div>
           )}
         </>
       )}

@@ -168,7 +168,7 @@ export function Instructions({ info }: { info: NonNullable<Benchmark['switchrun'
             ? '仅复测本次提交，覆盖全部公开图与保密图。请确认本地地图库与选定评测集一致。'
             : custom
               ? '选择要配对的地图库和求解器库，也可追加本次提交同场测试。'
-              : '用公开求解器测试全部公开地图，可用于更新求解器对比页。'}
+              : '用公开求解器试跑公开地图。复测内置基准时，在「自定义对抗」中选择全部地图和公开求解器，确保公开库只有三个内置求解器。'}
         </p>
         {official && (
           <p className="sr-hint">
