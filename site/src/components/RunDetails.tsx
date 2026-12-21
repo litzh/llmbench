@@ -2,7 +2,7 @@ import { Clock3, Coins, MessagesSquare, ReceiptText } from 'lucide-react'
 import { fmt, type ExternalRun, type Run } from '../lib/data'
 import { POKER_COUNT } from '../../../packages/engine/poker.ts'
 
-export function duration(seconds: number) {
+function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
   const rest = +(seconds % 60).toFixed(3)
@@ -14,6 +14,13 @@ export function duration(seconds: number) {
     .filter(Boolean)
     .join(' ')
 }
+
+export function elapsedDuration(run: Run) {
+  const seconds = run.usage?.elapsed_seconds
+  if (seconds == null) return '—'
+  return duration(run.protocol === 'external' && run.switchrun ? Math.round(seconds) : seconds)
+}
+
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -28,7 +35,7 @@ export function WorkMetrics({ run }: { run: ExternalRun }) {
       {u?.elapsed_seconds != null && (
         <span>
           <Clock3 />
-          {duration(u.elapsed_seconds)}
+          {elapsedDuration(run)}
         </span>
       )}
       {u?.total_tokens != null && (
@@ -71,7 +78,7 @@ export function UsageRows({ run }: { run: Run }) {
   const showBreakdown = run.protocol === 'external' || !run.usage?.unmetered_requests
   return (
     <>
-      {u.elapsed_seconds != null && <Field label="总耗时" value={duration(u.elapsed_seconds)} />}
+      {u.elapsed_seconds != null && <Field label="总耗时" value={elapsedDuration(run)} />}
       {external?.first_pass_seconds != null && (
         <>
           <Field label="首次通关耗时" value={duration(external.first_pass_seconds)} />

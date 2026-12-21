@@ -100,6 +100,30 @@ test('正式成绩与发布清单一致，空榜可查看公开图和内置基�
   }
 })
 
+test('开发耗时和总耗时四舍五入到秒，逐图计算耗时保留毫秒', async ({ page }) => {
+  const run = submissions.find(
+    (r) => r.usage?.elapsed_seconds != null && !Number.isInteger(r.usage.elapsed_seconds),
+  )
+  test.skip(!run, '尚未收录含小数秒的提交')
+  await page.goto(bench + '?run=' + run!.id + '#arena')
+  const total = Math.round(run!.usage!.elapsed_seconds!)
+  const expected =
+    [
+      [Math.floor(total / 3600), '小时'],
+      [Math.floor(total / 60) % 60, '分'],
+      [total % 60, '秒'],
+    ]
+      .filter(([n]) => n)
+      .map((unit) => unit.join(' '))
+      .join(' ') || '0 秒'
+  const elapsed = page.locator('.sr-elapsed strong')
+  await expect(elapsed).toHaveText(expected)
+  await expect(page.locator('.runDetails dt:text-is("总耗时") + dd')).toHaveText(expected)
+  await expect(page.locator('.sr-runtime').first()).toContainText(/\d+\.\d{3} 秒/)
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await elapsed.evaluate((el) => el.getClientRects().length)).toBe(1)
+})
+
 test('正式回放只用于通关公开图，支持逐帧、同屏、直接链接与返回筛选结果', async ({ page }) => {
   const run = submissions.find((r) => r.switchrun.replays?.some((m) => m.id === 'practice-1'))
   test.skip(!run, '尚未收录落日山谷回放')

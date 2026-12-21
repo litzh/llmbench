@@ -13,7 +13,7 @@ import {
 import { parseResults, type Pool, type Results } from '../../../../packages/engine/switchrun/league'
 import { Badge } from '../ui'
 import Review from '../Review'
-import { duration, WorkDetails } from '../RunDetails'
+import { elapsedDuration, WorkDetails } from '../RunDetails'
 import { ScoreRule } from './Matrix'
 
 export type Submission = ExternalRun & { switchrun: NonNullable<ExternalRun['switchrun']> }
@@ -233,10 +233,8 @@ export default function SubmissionView({
             <Timer />
             开发耗时
           </span>
-          <div>
-            <strong>
-              {usage?.elapsed_seconds == null ? '—' : duration(usage.elapsed_seconds)}
-            </strong>
+          <div className="sr-elapsed">
+            <strong>{elapsedDuration(run)}</strong>
           </div>
           <small>
             {detail

@@ -575,6 +575,15 @@
 .sr-stats small {
   font-size: 13px;
 }
+.sr-elapsed {
+  container-type: inline-size;
+}
+@container (max-width: 180px) {
+  .sr-stats .sr-elapsed strong {
+    font-size: clamp(14px, 12.5cqi, 22px);
+    word-spacing: -0.06em;
+  }
+}
 .sr-detail {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
