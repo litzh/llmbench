@@ -1,0 +1,15 @@
+model: Kimi-K3.2-Flash
+date: 2026-12-22
+map_set: v2-1
+tool: Kimi Code CLI 2.10.1
+effort: high
+
+usage:
+  elapsed_seconds: 5421.957
+  model_calls: 165
+  input_tokens: 387362
+  cached_input_tokens: 37813696
+  cache_write_tokens: 0
+  output_tokens: 312262
+  total_tokens: 38513320
+  note: 开发耗时按会话记录统计，从首条任务消息到最后一次回复完成，包含等待试跑和回合间隔。8 个已完成回合的执行时间合计 1 小时 22 分 27.777 秒。正式复测时的求解耗时另计。

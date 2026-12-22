@@ -9,12 +9,11 @@ export function bucket(columns: Column[], id: string) {
   return (a ? 0 : 2) + (c ? 0 : 1)
 }
 export function bucketNames(columns: Column[]) {
-  const labels = columns.map(({ run }) => run.name.split(' ')[0])
-  const unique = new Set(labels).size === 2
+  const unique = new Set(columns.map(({ run }) => run.name)).size === columns.length
   return [
     '共同答对',
     ...columns.map(
-      ({ run }, i) => '仅 ' + (unique ? labels[i] : run.name + ' (' + (i + 1) + ')') + ' 答对',
+      ({ run }, i) => '仅 ' + (unique ? run.name : run.name + ' (' + (i + 1) + ')') + ' 答对',
     ),
     '共同未答对',
   ]

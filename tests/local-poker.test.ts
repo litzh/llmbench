@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { pokerKit } from '../packages/cli/poker.ts'
 import { poker } from '../packages/engine/local/poker.ts'
 import { Store } from '../packages/engine/local/store.ts'
 import type { Job } from '../packages/engine/local/types.ts'
@@ -33,6 +34,23 @@ function fixture(t: TestContext) {
     assert.deepEqual(poker.status!(ctx), { quota: { limit: 1000, used, remaining: 1000 - used } })
   return { ctx, get, example, run, check, expectQuota, progress, control }
 }
+
+test('Poker 独立任务包、会话任务和下载包共用评分目标及开发额度说明', async (t) => {
+  const { ctx, get, expectQuota } = fixture(t)
+  const standalone = strFromU8(unzipSync(pokerKit())['prompt.md'])
+  const session = poker.task(ctx)
+  const download = strFromU8(unzipSync((await get('/kit')) as Uint8Array)['prompt.md'])
+  const intro = standalone.split('### 开始前')[0].trim()
+  assert.match(intro, /提示词 v2\.1/)
+  assert.match(intro, /正式评测成绩.*通关率.*平均最高底注/)
+  assert.match(intro, /用完全部 1,000 局不会扣分，剩余额度也不加分/)
+  assert.match(intro, /自主安排试跑批次.*继续迭代.*无需为凑满局数重复试跑/)
+  assert.ok(download.startsWith(intro))
+  assert.ok(session.startsWith(download))
+  assert.match(standalone, /node test\.mjs/)
+  assert.match(download, /\$BASE\/test\?games=3/)
+  expectQuota(0)
+})
 
 test('Poker HTTP 只发放玩家材料、335 条图鉴和可检查的策略 ZIP', async (t) => {
   const { ctx, get, example, expectQuota } = fixture(t)

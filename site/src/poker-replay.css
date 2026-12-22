@@ -7,6 +7,7 @@
 .pr-replay .toolbar select {
   min-width: 0;
   max-width: 100%;
+  padding-inline: 7px;
   color: var(--ink);
   font-weight: 500;
 }
@@ -74,6 +75,9 @@
 }
 .pr-replay .switch {
   flex-shrink: 0;
+}
+.pr-replay .switch button {
+  padding-inline: 9px;
 }
 .pr-board header {
   gap: 10px;
@@ -529,9 +533,18 @@
   .pr-replay .toolbar .switch {
     width: 100%;
   }
-  .pr-replay .toolbar select,
-  .pr-replay .toolbar button {
+  .pr-replay .toolbar select {
     flex: 1;
+  }
+  .pr-replay .toolbar .switch {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+  .pr-replay .switch button:nth-child(2) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
   }
   .pr-replay .toolbar button {
     padding-inline: 5px;
@@ -554,5 +567,16 @@
   .pr-buttons {
     grid-column: 1/-1;
     justify-content: space-between;
+  }
+}
+@media (max-width: 405px) {
+  .pr-replay .toolbar label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .pr-replay .toolbar select {
+    flex: none;
+    font-size: 12px;
   }
 }

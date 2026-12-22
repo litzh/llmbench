@@ -9,7 +9,7 @@ import {
 import { score, verify, usage } from '../../../packages/engine/score.ts'
 import { assets, load, type Benchmark, type Run } from './data'
 import type { Live, Library, PokerRecord } from './local'
-import { parsePoker, POKER_SUITE } from '../../../packages/engine/poker.ts'
+import { parsePoker, POKER_ENGINE, POKER_SUITE } from '../../../packages/engine/poker.ts'
 import { compatible } from '../../../packages/engine/blackbox/version.ts'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
@@ -35,13 +35,13 @@ export function liveRecord(run: Experiment, bank: Bank, name: string): Live {
     scored: score(bank, run),
   }
 }
-export function asRun(x: Live): Run {
+export function asRun(x: Live, name: string): Run {
   const r = x.experiment,
     results = Object.values(x.scored.results)
   return {
     id: x.id,
     model: r.config.model,
-    name: x.name,
+    name,
     date: new Date(r.created).toISOString().slice(0, 10),
     example: false,
     suite: r.suite,
@@ -55,6 +55,16 @@ export function asRun(x: Live): Run {
     local: x.scored,
     ids: r.predictions.map((p) => p.id),
   }
+}
+// A prompt revision changes the question hash, but imported Poker scores are
+// validated against the versioned engine and ordered public seed set.
+export function matchesPoker(record: PokerRecord, b: Benchmark) {
+  return (
+    !!b.poker &&
+    record.benchmark === b.id &&
+    record.results.suite === POKER_SUITE &&
+    record.results.engine === POKER_ENGINE
+  )
 }
 export function pokerRecord(raw: unknown, b: Benchmark, name = ''): PokerRecord {
   ensure(b.poker, '请选择策略评测')

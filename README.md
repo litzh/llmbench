@@ -42,7 +42,7 @@ npm run bench:serve
 
 新增一题只需在 [puzzles](content/benchmarks/blackbox/puzzles/) 放一个带编号的 TypeScript 文件，然后运行 `npm run blackbox:check`。运行 `npm run blackbox:kit` 可将[出题说明和 AI 提示词](content/benchmarks/blackbox/AUTHORING.md)、[数字模板](content/benchmarks/blackbox/templates/puzzle.ts)和 [JSON 模板](content/benchmarks/blackbox/templates/json.ts)合并成一个 Markdown 附件。
 
-黑盒浏览器记录从格式 v1 开始，保存题库版本、题目指纹、题面、提示词和逐项判分。导入当前题库的记录会核对查询和试卷，再重新评分。题库版本或所选题目的指纹发生变化时，可在「我的实验」只读查看原始记录，成绩来自记录本身，浏览器不会重新判分或执行提交的代码。没有版本号的记录不支持导入和回看，已存于本机的文件仍可导出或删除。
+黑盒浏览器记录从格式 v1 开始，保存题库版本、题目指纹、题面、提示词和逐项判分。导入当前题库的记录会核对查询和试卷，再重新评分。题库版本或所选题目的指纹发生变化时，可在「我的实验」只读查看原始记录，成绩来自记录本身，浏览器不会重新判分或执行提交的代码。本地数据库升级时会删除未保存题面的旧黑盒实验。保留了题面但没有版本号的记录仍可导出或删除，不支持导入和回看。
 
 例题在浏览器本地执行，静态资源包含规则及测试数据，不适合作为保密题库。
 
@@ -91,7 +91,7 @@ npm run bench -- compare runs/sample.json runs/another.json
 
 ID 使用小写字母、数字和中划线。只有实验目录名（实验 ID）还允许用点分隔字母或数字，例如 `kimi-k3.1-pro-high-kimi-code`。网站和 CLI 的 `publish-run --id` 都会保留版本号中的点。
 
-主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
+主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。模型名称用连字符分隔，例如 `Kimi-K3.2-Flash`。思考档位单独记录在实验的 `effort` 中，网站显示为 `Kimi-K3.2-Flash (high)`，未记录时省略括号。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
 
 ### 单条提示词和多题评测
 

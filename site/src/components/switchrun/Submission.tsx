@@ -5,7 +5,6 @@ import {
   fmt,
   pct,
   runData,
-  workSettings,
   type Benchmark,
   type ExternalRun,
   type ReviewData,
@@ -191,8 +190,11 @@ export default function SubmissionView({
               <span className="pill teal">正式提交 · 评测集 {stats.mapSet}</span>
             </h2>
             <p>
-              {workSettings(run)}
-              <time dateTime={run.date}>　·　{run.date}</time>
+              {run.tool}
+              <time dateTime={run.date}>
+                {run.tool && '　·　'}
+                {run.date}
+              </time>
             </p>
           </div>
         </div>

@@ -30,13 +30,13 @@ import {
   protocolName,
   runResult,
   publishedResults,
-  workSettings,
   type Benchmark,
   type Catalog,
   type Item,
 } from '../lib/data'
 import { complete, useLocal, type Library } from '../lib/local'
 import { Lab, NewExperiment, type Start } from './Experiments'
+import { ModelLabels, createModelLabels, useModelLabels } from '../lib/model'
 import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
@@ -226,7 +226,7 @@ function Models({ list }: { list: Benchmark[] }) {
             <Badge name={r.name} />
             <div>
               <b>{r.name}</b>
-              {workSettings(r) && <small className="sub">{workSettings(r)}</small>}
+              {r.tool && <small className="sub">{r.tool}</small>}
               <small className="sub">
                 {b.title} · {r.date}
               </small>
@@ -254,6 +254,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
       .catch(() => setError(true))
   }, [b])
   const external = b.execution === 'external'
+  const { localLabels } = useModelLabels()
   const current = useMemo(
     () => ({
       ...b,
@@ -263,13 +264,13 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           r.hash === b.hash &&
           r.benchmark === b.id &&
           r.experiment.predictions.length
-            ? [asRun(r)]
+            ? [asRun(r, localLabels(r).title)]
             : [],
         ),
         ...b.runs,
       ],
     }),
-    [b, lib.records],
+    [b, lib.records, localLabels],
   )
   return (
     <>
@@ -314,6 +315,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   )
 }
 export default function App({ catalog, page }: { catalog: Catalog; page: string }) {
+  const labels = useMemo(() => createModelLabels(catalog), [catalog])
   const list = catalog.benchmarks,
     b = list.find((b) => page === 'benchmarks/' + b.id)
   const [dark, setDark] = useState(false),
@@ -333,7 +335,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
     (r) => r.kind === 'replay' && r.started && complete(r, lib.now) < r.ids.length,
   )
   return (
-    <>
+    <ModelLabels value={labels}>
       <header id="top">
         <div className="top wrap">
           <a className="brand" href={base}>
@@ -415,6 +417,6 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           close={() => setConfig(null)}
         />
       )}
-    </>
+    </ModelLabels>
   )
 }

@@ -391,7 +391,7 @@ function Player({ data, view, sides }: { data: PokerReplayData; view: View; side
         消耗牌栏用箭头标出库存变化，选择使用记录可跳到对应步骤。
         {view === 'both' && '两种策略按步数同步，跳转轮次以较长的对局为准。先结束的策略停在终局。'}
         {sides[0].id !== 'greedy' &&
-          ' 本组由冻结程序按同种子复跑，双方逐局统计与正式记录一致。随机决策可能与原局不同。'}
+          ' 引擎按记录的动作还原对局，双方逐局统计与正式成绩一致。重新运行含随机决策的策略时，出牌可能不同。'}
       </small>
     </>
   )
@@ -428,7 +428,7 @@ export default function PokerReplay({
   const [view, setView] = useState<View>('both')
   const views = {
     both: '并排对比',
-    left: isModel ? group.name.split('-')[0] : group.name,
+    left: group.name,
     right: other.name,
   }
   const [data, setData] = useState<{ path: string; replay: PokerReplayData }>()

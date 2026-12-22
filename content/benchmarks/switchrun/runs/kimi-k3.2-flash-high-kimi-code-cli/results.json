@@ -1,0 +1,310 @@
+{
+  "protocol": "switchrun-league-1",
+  "sandbox": "local",
+  "timeoutMs": 30000,
+  "solvers": [
+    {
+      "id": "kimi-k3.2-flash-high-kimi-code-cli",
+      "pool": "public"
+    }
+  ],
+  "maps": [
+    {
+      "id": "practice-1",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29036,
+          "points": 120
+        }
+      ]
+    },
+    {
+      "id": "practice-2",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 118.37606837606837
+        }
+      ]
+    },
+    {
+      "id": "practice-3",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 116.96113074204948
+        }
+      ]
+    },
+    {
+      "id": "practice-4",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 92.56756756756756
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 86.47665251667678
+        }
+      ]
+    },
+    {
+      "id": "needle",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 96.28099173553719
+        }
+      ]
+    },
+    {
+      "id": "phase-lock",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 73.74517374517374
+        }
+      ]
+    },
+    {
+      "id": "rebound",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 98.39228295819936
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 98.4375
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 93.75
+        }
+      ]
+    },
+    {
+      "id": "sprint",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 99.07692307692308
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 79.84496124031008
+        }
+      ]
+    },
+    {
+      "id": "twin-well",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 104.58100558659218
+        }
+      ]
+    },
+    {
+      "id": "dusk-corridor",
+      "pool": "public",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29037,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "switchback-clocktower",
+      "pool": "public",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 67.8409090909091
+        }
+      ]
+    },
+    {
+      "id": "map-001",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 103.87096774193549
+        }
+      ]
+    },
+    {
+      "id": "map-002",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 98.8929889298893
+        }
+      ]
+    },
+    {
+      "id": "map-003",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29036,
+          "points": 91.47398843930635
+        }
+      ]
+    },
+    {
+      "id": "map-004",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 96.81818181818181
+        }
+      ]
+    },
+    {
+      "id": "map-005",
+      "pool": "private",
+      "games": [
+        {
+          "status": "unsolved",
+          "elapsedMs": 29036,
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "map-006",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 78.96551724137932
+        }
+      ]
+    },
+    {
+      "id": "map-007",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 96.1038961038961
+        }
+      ]
+    },
+    {
+      "id": "map-008",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 75.12998266897748
+        }
+      ]
+    },
+    {
+      "id": "map-009",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29038,
+          "points": 62.425683709869205
+        }
+      ]
+    },
+    {
+      "id": "map-010",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 75.77120822622108
+        }
+      ]
+    },
+    {
+      "id": "map-011",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29039,
+          "points": 79.48094079480941
+        }
+      ]
+    },
+    {
+      "id": "map-012",
+      "pool": "private",
+      "games": [
+        {
+          "status": "ok",
+          "elapsedMs": 29037,
+          "points": 100
+        }
+      ]
+    }
+  ]
+}

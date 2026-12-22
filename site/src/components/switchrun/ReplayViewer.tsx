@@ -36,10 +36,6 @@ function Legend({ name, report }: { name: string; report: Report }) {
   )
 }
 
-function label(run: Submission) {
-  return [run.name, run.effort].filter(Boolean).join(' · ')
-}
-
 function Player({
   b,
   run,
@@ -87,7 +83,7 @@ function Player({
     })
     return () => controller.abort()
   }, [b, entry, run, rival, baseline])
-  const other = rival ? label(rival) : baseline ? '内置 · ' + baselines[baseline] : ''
+  const other = rival ? rival.name : baseline ? '内置 · ' + baselines[baseline] : ''
   return (
     <>
       {error && <p role="alert">{error}</p>}
@@ -101,7 +97,7 @@ function Player({
       {data && (
         <>
           <div className="sr-replay-legend">
-            <Legend name={label(run)} report={data.main} />
+            <Legend name={run.name} report={data.main} />
             {data.second && <Legend name={other} report={data.second} />}
           </div>
           <Trace map={data.map} report={data.main} second={data.second} autoPlay={auto} />
@@ -158,7 +154,7 @@ export default function ReplayViewer({
                   <optgroup label="其他正式提交">
                     {others.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {[label(r), r.tool, r.date].filter(Boolean).join(' · ')}
+                        {[r.name, r.tool, r.date].filter(Boolean).join(' · ')}
                       </option>
                     ))}
                   </optgroup>

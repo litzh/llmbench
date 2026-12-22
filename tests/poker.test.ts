@@ -164,6 +164,49 @@ test('Kimi 正式成绩、同种子回放及标准包选择的牌面一致', (t)
   }
 })
 
+test('Kimi K3.2 Flash 的回放保留正式局的出牌顺序和翠绿之叶的连续出售', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'poker-kimi-flash-'))
+  t.after(() => rmSync(out, { recursive: true, force: true }))
+  const id = 'kimi-k3.2-flash-high-kimi-code-cli'
+  compilePoker(root, out)
+  const stats = compilePokerResults(join(root, 'runs', id), out, id)
+  assert.equal(stats.completed, 1000)
+  assert.equal(stats.wins, 29)
+  assert.equal(stats.meanAnte, 4.344)
+  assert.deepEqual(stats.reached, [1000, 945, 843, 679, 442, 246, 128, 61, 29])
+  assert.ok('labels' in stats)
+  assert.match(stats.labels.TEST1299, /最高单手.*通关/)
+  assert.match(stats.labels.TEST127P, /贪心领先.*贪心最远进度/)
+  assert.match(stats.labels.TEST126U, /底注 8 首领失利/)
+  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
+  const peak = read('TEST1299').traces[0].frames[221]
+  assert.equal(peak.hand[peak.selected[0]], 'KS')
+  assert.equal(peak.handScore, Math.floor(341 * (38 * 3 ** 3 * 1.5 ** 4 * 2.9 + 11)))
+  assert.equal(peak.handScore, stats.bestHand)
+  const leaf = read('TEST126U').traces[0]
+  const sales = leaf.frames.slice(242, 248)
+  assert.equal(sales[0].detail, '出售蓝色小丑')
+  assert.equal(sales[0].handModifiers.filter((c) => c?.debuffed).length, 8)
+  assert.ok(sales[1].handModifiers.every((c) => !c?.debuffed))
+  assert.ok(sales.every((f) => f.action === 'SELL_JOKER'))
+  assert.deepEqual(leaf.frames[248].jokers, [])
+  const last = leaf.frames.at(-1)!
+  assert.equal(last.score + last.handScore!, 11758)
+  const pair = read('TEST12BG').traces[0].frames.at(-1)!
+  assert.deepEqual(
+    pair.selected.map((i) => pair.hand[i]),
+    ['10C', '8C', '8D', '4S', '4C'],
+  )
+  assert.equal(pair.handScore, 314 * 17)
+  assert.equal(pair.target - pair.score - pair.handScore!, 797)
+  const [flash, greedy] = read('TEST127P').traces
+  assert.equal(flash.strategy, id)
+  assert.equal(greedy.strategy, 'greedy')
+  assert.deepEqual(flash.frames[100].jokers.slice(0, 2), ['特技演员', '杂技演员'])
+  assert.equal(flash.frames[100].handScore, 545 * 6)
+  assert.equal(greedy.game.peakAnte, 7)
+})
+
 test('Gemini 正式成绩与四组回放一致，暗牌不影响可见的用牌记录', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'poker-gemini-'))
   t.after(() => rmSync(out, { recursive: true, force: true }))

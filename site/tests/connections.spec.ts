@@ -120,12 +120,23 @@ test('已有预设按需读取，不继承测试协议，窄屏可用', async ({
               streamUsage: false,
             },
           },
+          {
+            name: 'legacy.example · gemini-4-neon · high',
+            base: 'https://legacy.example/v1',
+            options: { model: 'gemini-4-neon', effort: 'high' },
+          },
         ]),
       ),
     storage,
   )
   for (const id of ['mrbench', 'blackbox'] as const) {
     await setup(page, id)
+    await page
+      .getByLabel('本地预设')
+      .selectOption({ label: 'legacy.example · Gemini-4-Neon (high)' })
+    await expect(page.getByLabel('模型 ID')).toHaveValue('gemini-4-neon')
+    await expect(page.getByLabel('预设名称')).toHaveValue('legacy.example · Gemini-4-Neon (high)')
+    expect((await stored(page))[1].name).toBe('legacy.example · gemini-4-neon · high')
     await page.getByLabel('本地预设').selectOption('原预设')
     await expect(page.getByLabel('模型 ID')).toHaveValue('existing')
     await expect(page.getByLabel('每题限时')).toHaveValue('600')

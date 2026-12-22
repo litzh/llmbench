@@ -11,8 +11,9 @@ import {
   FlaskConical as Flask,
 } from 'lucide-react'
 import { benchUrl, download, pct, type Benchmark } from '../lib/data'
+import { useModelLabels } from '../lib/model'
 import { complete, type Library, type Local } from '../lib/local'
-import { importRecord, pokerRecord } from '../lib/live'
+import { importRecord, matchesPoker, pokerRecord } from '../lib/live'
 import { summarizePoker } from '../../../packages/engine/poker.ts'
 import { compatible, readable } from '../../../packages/engine/blackbox/version.ts'
 import LiveSetup, { Progress } from './Live'
@@ -168,6 +169,7 @@ function state(r: Local, now: number) {
   return r.started ? '回放中' : '已暂停'
 }
 export function Lab({ lib, list, start }: Props & { start: Start }) {
+  const { localLabels } = useModelLabels()
   const { records, update, now } = lib
   const [notice, notify] = useState(''),
     [resuming, resume] = useState('')
@@ -179,6 +181,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   if (active?.kind === 'live' && bench)
     return <LiveSetup resume={active} lib={lib} b={bench} close={() => resume('')} />
   const r = records.find((x) => x.id === detail)
+  const detailLabels = r && localLabels(r)
   const readOnly =
     r?.kind === 'blackbox' && !compatible(r, list.find((b) => b.id === r.benchmark)?.puzzleHashes)
   const filtered = records.filter((r) => filter === '全部' || state(r, now) === filter)
@@ -284,7 +287,9 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
               a.id === x.benchmark &&
               (x.kind === 'blackbox'
                 ? a.scoring === 'blackbox' && compatible(x, a.puzzleHashes)
-                : a.hash === x.hash),
+                : x.kind === 'poker'
+                  ? matchesPoker(x, a)
+                  : a.hash === x.hash),
           )
           const archived = x.kind === 'blackbox' && !current && readable(x)
           const source =
@@ -294,6 +299,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 : (current?.title ?? '不支持的版本')
               : (current?.title ?? '历史版本')
           const status = state(x, now)
+          const { title, model } = localLabels(x)
           const score =
             x.kind === 'live'
               ? Object.values(x.scored.results).filter((v) => v.correct).length
@@ -307,12 +313,12 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
               </div>
               <div>
                 <button className="text name" onClick={() => open(x.id)}>
-                  {x.name}
+                  {title}
                 </button>
                 <small className="sub">
                   {source} ·{' '}
                   {x.kind === 'live'
-                    ? x.experiment.config.protocol
+                    ? [x.experiment.config.protocol, model].filter(Boolean).join(' · ')
                     : x.kind === 'blackbox'
                       ? '黑盒解谜' + (readable(x) ? ' · 题库 ' + x.puzzleSetVersion : '')
                       : x.kind !== 'replay'
@@ -334,7 +340,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     <b>
                       {done} / {total} 题
                     </b>
-                    <small className="sub">{x.model}</small>
+                    {model && <small className="sub">{model}</small>}
                   </>
                 ) : poker ? (
                   <>
@@ -398,9 +404,9 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
           )
         })}
       </div>
-      {r && (
+      {r && detailLabels && (
         <Dialog
-          title={r.name}
+          title={detailLabels.title}
           close={() => {
             open('')
             setDeleting(false)
@@ -411,7 +417,8 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
           </p>
           {r.kind === 'blackbox' && readable(r) && (
             <p>
-              题库 {r.puzzleSetVersion} · 记录格式 v{r.schemaVersion}
+              {detailLabels.model && detailLabels.model + ' · '}题库 {r.puzzleSetVersion} · 记录格式
+              v{r.schemaVersion}
             </p>
           )}
           {!readOnly && (
@@ -427,7 +434,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
             >
               <label>
                 实验名称
-                <input name="title" maxLength={60} required defaultValue={r.name} />
+                <input name="title" maxLength={60} required defaultValue={detailLabels.title} />
               </label>
               <button>保存名称</button>
             </form>

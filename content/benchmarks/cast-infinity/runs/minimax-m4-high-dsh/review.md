@@ -18,6 +18,6 @@
 
 ## 生成条件
 
-MiniMax-M4 使用 DeepSeek Harness 0.3.0-rc.3，思考档位为 high，共一轮。
+MiniMax-M4 (high) 使用 DeepSeek Harness 0.3.0-rc.3，共一轮。
 
 中途有弹出一次选项交互，选择了「按方案开发」，没有额外提示。

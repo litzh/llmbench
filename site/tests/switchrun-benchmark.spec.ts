@@ -67,10 +67,15 @@ test('正式成绩与发布清单一致，空榜可查看公开图和内置基�
     await expect(page.locator('.sr-rank')).toHaveCount(3)
     return
   }
-  for (const run of submissions.slice(0, 2)) {
+  for (const run of submissions) {
     if (submissions.length > 1) await picker.selectOption(run.id)
     const submission = page.locator('[data-run="' + run.id + '"]')
-    await expect(submission).toContainText(run.name)
+    const name = run.effort ? run.name + ' (' + run.effort + ')' : run.name
+    await expect(submission.locator('.sr-model h2')).toContainText(name)
+    if (submissions.length > 1)
+      await expect(picker.locator('option:checked')).toHaveText(
+        [name, run.tool, run.date].filter(Boolean).join(' · '),
+      )
     await expect(submission).toContainText('评测集 ' + run.switchrun.mapSet)
     await expect(submission).toContainText('最高 120 分')
     const stats = submission.locator('.sr-stats > div')
@@ -143,6 +148,9 @@ test('正式回放只用于通关公开图，支持逐帧、同屏、直接链�
   const dialog = page.getByRole('dialog', { name: '公开图解法回放' })
   const progress = input(page, '回放进度')
   await expect(progress).toHaveAttribute('max', String(frames))
+  await expect(dialog.locator('.sr-replay-legend strong')).toHaveText(
+    run!.effort ? run!.name + ' (' + run!.effort + ')' : run!.name,
+  )
   await button(page, '暂停').click()
   await input(page, '播放速度').selectOption('2')
   await progress.press('Home')
@@ -195,6 +203,7 @@ test('首页和模型页只链接已收录的正式提交', async ({ page }) => 
     }
     const run = submissions[0]
     const link = page.locator(selector + '[href$="/switchrun/?run=' + run.id + '"]')
+    await expect(link).toContainText(run.effort ? run.name + ' (' + run.effort + ')' : run.name)
     const { private: hidden, public: visible } = run.switchrun
     await expect(link).toContainText('保密 ' + hidden.solved + '/' + hidden.total)
     await expect(link).toContainText('公开 ' + visible.solved + '/' + visible.total)

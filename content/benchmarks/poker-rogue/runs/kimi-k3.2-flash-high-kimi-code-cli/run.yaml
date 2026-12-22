@@ -1,0 +1,15 @@
+model: Kimi-K3.2-Flash
+date: 2026-12-22
+tool: Kimi Code CLI 2.10.1
+effort: high
+
+usage:
+  development_games: 950
+  elapsed_seconds: 2797
+  model_calls: 98
+  input_tokens: 410862
+  cached_input_tokens: 23728199
+  cache_write_tokens: 0
+  output_tokens: 245199
+  total_tokens: 24384260
+  note: 按会话统计，输入合计 24,139,061 Token，缓存命中率 98.3%。开发耗时从发出任务到完成最终汇报，不含后续等待和正式复测。

@@ -11,6 +11,7 @@ import {
   Square,
 } from 'lucide-react'
 import { base, download, type Benchmark } from '../../lib/data'
+import { useModelLabels } from '../../lib/model'
 import type { BoxRecord, Library } from '../../lib/local'
 import { hint, puzzleScopes } from '../../../../packages/engine/blackbox/puzzles.ts'
 import {
@@ -48,6 +49,7 @@ const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
 }))
 
 export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
+  const { localLabels, modelLabel } = useModelLabels()
   const [selected, select] = useState(puzzles[0].id)
   const [games, gamesSet] = useState<Record<string, Play>>({})
   const [record, view] = useState<BoxRecord>()
@@ -193,7 +195,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         title={b.title}
         desc={
           record
-            ? record.name +
+            ? localLabels(record).title +
               ' · 题库 ' +
               record.puzzleSetVersion +
               ' · 记录格式 v' +
@@ -316,7 +318,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                 <option value="">手动试玩</option>
                 {history.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name} · {r.puzzleSetVersion}
+                    {localLabels(r).title} · {r.puzzleSetVersion}
                     {!compatible(r, b.puzzleHashes) && '（只读）'} ·{' '}
                     {new Date(r.created).toLocaleString()}
                   </option>
@@ -365,7 +367,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                 {p.id}　{p.title}
               </h2>
               <span className="pill">{p.group === 'tool' ? '工具测试' : '难度 ' + p.level}</span>
-              <span className="pill teal">{record ? record.model : '手动试玩'}</span>
+              <span className="pill teal">{record ? modelLabel(record) : '手动试玩'}</span>
             </div>
             <p>{p.description}</p>
             <div className="bx-examples">

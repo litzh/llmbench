@@ -283,7 +283,7 @@ test('历史记录按原题面只读展示，不运行提交程序，不接收�
     kind: 'blackbox',
     benchmark: 'blackbox',
     name: '归档的题目',
-    model: 'test-model',
+    model: 'k3-2-flash',
     id: crypto.randomUUID(),
     created: Date.now(),
     effort: 'high',
@@ -327,38 +327,60 @@ test('历史记录按原题面只读展示，不运行提交程序，不接收�
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(data)),
     })
-  await page.goto('lab/')
-  await page.locator('astro-island:not([ssr])').waitFor()
   const unversioned = {
     ...record,
     id: crypto.randomUUID(),
     name: '未标版本的记录',
     schemaVersion: undefined,
     puzzleSetVersion: undefined,
-    questions: undefined,
   }
-  await upload(unversioned)
-  await expect(page.getByText(/导入失败，黑盒记录缺少版本号/)).toBeVisible()
-  await expect(page.locator('.record')).toHaveCount(0)
-  // Simulate data left in the browser by a previous deployment.
+  // Seed the previous database before the app opens it. Dexie version 1 uses IDB version 10.
+  await page.goto('data/catalog.json')
   await page.evaluate(
     (item) =>
       new Promise<void>((resolve, reject) => {
-        const db = indexedDB.open('llmbench-v1')
+        const db = indexedDB.open('llmbench-v1', 10)
         db.onerror = () => reject(db.error)
+        db.onupgradeneeded = () => {
+          const records = db.result.createObjectStore('records', { keyPath: 'id' })
+          records.createIndex('created', 'created')
+          records.put(item)
+          records.put({ ...item, id: 'missing', questions: undefined })
+          records.put({ ...item, id: 'empty', questions: [] })
+          records.put({
+            id: 'work',
+            kind: 'html',
+            name: '本地作品',
+            created: 1,
+            benchmark: 'cast-infinity',
+          })
+        }
         db.onsuccess = () => {
-          const tx = db.result.transaction('records', 'readwrite')
-          tx.objectStore('records').put(item)
-          tx.onerror = () => reject(tx.error)
-          tx.oncomplete = () => {
-            db.result.close()
-            resolve()
-          }
+          db.result.close()
+          resolve()
         }
       }),
     unversioned,
   )
-  await page.reload()
+  await page.goto('lab/')
+  await expect(page.locator('.record')).toHaveCount(2)
+  const keys = await page.evaluate(
+    () =>
+      new Promise<IDBValidKey[]>((resolve, reject) => {
+        const db = indexedDB.open('llmbench-v1')
+        db.onerror = () => reject(db.error)
+        db.onsuccess = () => {
+          const all = db.result.transaction('records').objectStore('records').getAllKeys()
+          all.onsuccess = () => resolve(all.result)
+          all.onerror = () => reject(all.error)
+          db.result.close()
+        }
+      }),
+  )
+  expect(keys).toEqual([unversioned.id, 'work'])
+  await upload({ ...unversioned, id: crypto.randomUUID() })
+  await expect(page.getByText(/导入失败，黑盒记录缺少版本号/)).toBeVisible()
+  await expect(page.locator('.record')).toHaveCount(2)
   const unsupported = page.locator('.record').filter({ hasText: unversioned.name })
   await expect(unsupported).toContainText('不支持的版本')
   await expect(unsupported.getByRole('link')).toHaveCount(0)
@@ -372,8 +394,11 @@ test('历史记录按原题面只读展示，不运行提交程序，不接收�
   await expect(page.getByText(/已导入历史记录/)).toBeVisible()
   const row = page.locator('.record').filter({ hasText: '归档的题目' })
   await expect(row).toContainText('2026.01.01')
+  await expect(row.locator('.name')).toHaveText('归档的题目')
+  await expect(row).toContainText('Kimi-K3.2-Flash (high)')
   await row.getByText('只读查看').click()
   await expect(page.locator('.bx-heading')).toContainText('已移除的题目')
+  await expect(page.locator('.bx-heading .teal')).toHaveText('Kimi-K3.2-Flash (high)')
   await expect(page.getByLabel('本机实验').locator('option')).toHaveCount(2)
   await expect(page.getByText(/历史版本 · 只读/)).toBeVisible()
   await expect(page.getByText('答案正确 3 / 4')).toBeVisible()
@@ -436,7 +461,8 @@ test('批量测试逐题隔离，复测异常保留直接答案，停止后不�
   await button(page, '模型测试').click()
   await page.getByLabel('测试范围').selectOption('all')
   await page.getByLabel('服务地址').fill('http://127.0.0.1:4337/v1')
-  await page.getByLabel('模型 ID').fill('abort-test')
+  await page.getByLabel('模型 ID').fill('gemini-helium')
+  await page.getByLabel('思考档位').fill('high')
   await button(page, '开始测试').click()
   await expect(page.locator('.bx-heading')).toContainText('数字机器')
   await button(page, '停止测试').click()
@@ -444,4 +470,7 @@ test('批量测试逐题隔离，复测异常保留直接答案，停止后不�
   await expect(page.getByText('程序执行超时')).toBeVisible()
   await expect(page.getByText('工具测试单独计分')).toBeVisible()
   expect(requests).toBe(4)
+  await expect(page.getByLabel('本机实验').locator('option:checked')).toContainText(
+    'Gemini-Helium (high) · 全部例题',
+  )
 })

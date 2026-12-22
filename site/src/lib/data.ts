@@ -71,6 +71,7 @@ export interface Benchmark {
 export interface Catalog {
   version: 2
   scorer: string
+  modelNames: Record<string, string>
   benchmarks: Benchmark[]
 }
 export interface Item {
@@ -117,7 +118,6 @@ export interface Work extends ReviewData {
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 export const benchUrl = (id: string) => base + 'benchmarks/' + id + '/'
 export const assets = (b: Benchmark, path: string) => base + 'data/' + b.id + '/' + path
-export const workSettings = (r: Run) => [r.tool, r.effort].filter(Boolean).join(' · ')
 export const publishedResults = (list: Benchmark[]) =>
   list.flatMap((b) => b.runs.filter((r) => !r.example && !r.reference).map((r) => ({ b, r })))
 export async function load<T>(url: string): Promise<T> {

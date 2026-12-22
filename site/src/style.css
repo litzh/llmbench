@@ -2410,6 +2410,8 @@ dialog:focus {
   max-width: 100%;
 }
 .record .name {
+  white-space: normal;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {

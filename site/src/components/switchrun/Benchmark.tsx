@@ -278,7 +278,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
                 >
                   {submissions.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {[r.name, r.effort, r.tool, r.date].filter(Boolean).join(' · ')}
+                      {[r.name, r.tool, r.date].filter(Boolean).join(' · ')}
                     </option>
                   ))}
                 </select>

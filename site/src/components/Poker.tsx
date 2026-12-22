@@ -13,6 +13,7 @@ import {
   type Work,
 } from '../lib/data'
 import type { Library, PokerRecord } from '../lib/local'
+import { matchesPoker } from '../lib/live'
 import { Tabs, Method } from './ui'
 import { AdditionalPrompts } from './WorkPrompt'
 import { WorkDetails } from './RunDetails'
@@ -21,7 +22,14 @@ import PokerReplay from './PokerReplay'
 import '../poker.css'
 
 const tabs = { overview: '成绩总览', replay: '对局回放', strategy: '策略与评价', rules: '测试说明' }
-const colors = ['var(--blue)', 'var(--purple)', 'var(--bad)', '#988025', 'var(--ink)']
+const colors = [
+  'var(--blue)',
+  'var(--purple)',
+  'var(--bad)',
+  '#988025',
+  'var(--ink)',
+  'light-dark(#ad297c, #ff91ce)',
+]
 type Board = NonNullable<Benchmark['poker']>
 type Row = {
   id: string
@@ -368,7 +376,7 @@ export default function Poker({
         })
       }
     for (const local of lib.records)
-      if (local.kind === 'poker' && local.benchmark === b.id && local.hash === b.hash) {
+      if (local.kind === 'poker' && matchesPoker(local, b)) {
         all.push({
           id: local.id,
           name: local.name,

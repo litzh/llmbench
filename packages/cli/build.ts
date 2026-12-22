@@ -378,7 +378,8 @@ export async function build() {
     benchmarks.sort(
       (a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'),
     )
-    const catalog = { version: 2, scorer: ENGINE, benchmarks }
+    const modelNames = Object.fromEntries([...models.values()].map(({ id, name }) => [id, name]))
+    const catalog = { version: 2, scorer: ENGINE, modelNames, benchmarks }
     write(join(next, 'catalog.json'), catalog)
     if (existsSync(dataDir)) {
       ensure(existsSync(join(dataDir, 'catalog.json')), '拒绝覆盖非生成目录')

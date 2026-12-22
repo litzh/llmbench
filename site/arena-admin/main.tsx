@@ -579,7 +579,11 @@ function Console({
         const prompt =
           '请在独立空目录中用 curl 读取下面的专属任务链接，按其中的规则完成' +
           (s.title ?? 'SwitchRun Arena') +
-          '。自行获取材料、检查、测试，选定符合条件的版本后提交，最后报告测试编号和结果。请勿泄露链接或将凭据写入提交文件。\n' +
+          '。' +
+          (s.project === 'poker-rogue'
+            ? '请以正式成绩为先，按需分批试跑并迭代策略。用完 1,000 局开发额度不会扣分，剩余额度也不加分。'
+            : '') +
+          '自行获取材料、检查、测试，选定符合条件的版本后提交，最后报告测试编号和结果。请勿泄露链接或将凭据写入提交文件。\n' +
           s.taskUrl
         await navigator.clipboard.writeText(kind === 'copy' ? s.taskUrl : prompt)
         notify(kind === 'copy' ? '已复制专属任务链接' : '已复制含任务链接的发题提示词')

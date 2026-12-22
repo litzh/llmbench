@@ -77,7 +77,7 @@ test('首页、可交互到达率和逐局数据下载，基线不算作参评�
 test('从模型页查看正式成绩、开发用量与策略评价', async ({ page }) => {
   await page.goto('models/')
   const entry = page.locator('a.modelrow[href$="/poker-rogue/?run=' + id + '"]')
-  await expect(entry).toContainText('DeepSeek-V4.1-Flash-1214')
+  await expect(entry).toContainText('DeepSeek-V4.1-Flash-1214 (high)')
   await expect(entry).toContainText('通关率')
   await entry.click()
   const row = page.locator('.pk-results .pk-active')
@@ -96,7 +96,7 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
   const wins = results.games.filter((g: { status: string }) => g.status === 'win').length
   await expect(row.locator('[data-metric="通关率"]')).toHaveText(wins / 10 + '%')
   await page.getByRole('button', { name: '策略与评价' }).click()
-  const strategy = strategyCard(page, 'DeepSeek-V4.1-Flash-1214')
+  const strategy = strategyCard(page, 'DeepSeek-V4.1-Flash-1214 (high)')
   const details = strategy.locator('.runDetails')
   for (const value of [
     'DeepSeek Harness 0.3.0-rc.3',
@@ -118,8 +118,27 @@ test('从模型页查看正式成绩、开发用量与策略评价', async ({ pa
 
 for (const { run, name, development, usage } of [
   {
+    run: 'kimi-k3.2-flash-high-kimi-code-cli',
+    name: 'Kimi-K3.2-Flash (high)',
+    development: '950',
+    usage: [
+      'Kimi Code CLI 2.10.1',
+      'high',
+      '950 / 1,000 局',
+      '46 分 37 秒',
+      '模型调用次数98',
+      '410,862',
+      '23,728,199',
+      '缓存写入 Token0',
+      '245,199',
+      '24,384,260',
+      '24,139,061',
+      '98.3%',
+    ],
+  },
+  {
     run: 'gemini-helium-high-antigravity-cli',
-    name: 'Gemini Helium',
+    name: 'Gemini-Helium (high)',
     development: '1,000',
     usage: [
       'antigravity-cli 1.6.0',
@@ -138,7 +157,7 @@ for (const { run, name, development, usage } of [
   },
   {
     run: 'minimax-m4-high-dsh',
-    name: 'MiniMax-M4',
+    name: 'MiniMax-M4 (high)',
     development: '996',
     usage: [
       'DeepSeek Harness 0.3.0-rc.4',
@@ -155,7 +174,7 @@ for (const { run, name, development, usage } of [
   },
   {
     run: kimi,
-    name: 'Kimi-K3.1-Pro',
+    name: 'Kimi-K3.1-Pro (high)',
     development: '1,000',
     usage: [
       'Kimi Code 1.7.1',
@@ -172,7 +191,7 @@ for (const { run, name, development, usage } of [
   },
   {
     run: gemini,
-    name: 'Gemini 4 Neon',
+    name: 'Gemini-4-Neon (high)',
     development: '983',
     usage: [
       'antigravity-cli 1.5.32',
@@ -213,10 +232,16 @@ for (const { run, name, development, usage } of [
     }
     await expect(details).not.toContainText('人工干预次数')
     await expect(strategy.locator('.reviewBody')).toHaveCount(2)
+    await expect(strategy.locator('.reviewBody').filter({ hasText: name })).toBeVisible()
     await strategy.getByText('与贪心策略同种子回放').click()
     const model = page.locator('article[data-strategy="' + run + '"]')
     const seeds = page.getByLabel('对局种子')
     await expect(page.getByLabel('对比组合')).toHaveValue(run)
+    await expect(page.getByLabel('对比组合').locator('option:checked')).toHaveText(
+      name + ' vs 贪心',
+    )
+    await expect(model.locator('h3')).toHaveText(name)
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
     await expect(seeds.locator('option')).toHaveCount(4)
     await expect(page.locator('article[data-strategy=greedy]')).toBeVisible()
     await model.getByTitle('跳至最高单手').click()
@@ -267,7 +292,7 @@ test('DeepSeek 精选回放切换组合、跳至最高单手、通关和失利�
   const pairs = page.getByLabel('对比组合')
   await expect(pairs).toHaveValue(id)
   await expect(seeds).toHaveValue('TEST12GU')
-  await expect(model).toContainText('DeepSeek-V4.1-Flash-1214')
+  await expect(model).toContainText('DeepSeek-V4.1-Flash-1214 (high)')
   await expect(greedy).toBeVisible()
   await model.getByText('最高单手 9,098,800').click()
   await expect(page.getByLabel('回放进度')).toHaveValue('186')
@@ -292,7 +317,9 @@ test('DeepSeek 精选回放切换组合、跳至最高单手、通关和失利�
   await expect(model.locator('.pr-effects span').filter({ hasText: '?' })).toHaveCount(6)
   await expect(model.locator('.pr-joker')).toHaveCount(0)
   await expect(greedy).toContainText('底注 7 · 21 轮')
-  await page.getByRole('button', { name: 'DeepSeek', exact: true }).click()
+  const single = page.getByRole('button', { name: 'DeepSeek-V4.1-Flash-1214 (high)', exact: true })
+  expect(await single.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await single.click()
   await expect(greedy).toHaveCount(0)
   await seeds.selectOption('TEST12Q8')
   await model.getByText('最高单手 740,880').click()
@@ -308,7 +335,7 @@ test('DeepSeek 精选回放切换组合、跳至最高单手、通关和失利�
   await expect(page.locator('article[data-strategy=random]')).toBeVisible()
   await expect(model).toHaveCount(0)
   await page.getByRole('button', { name: '策略与评价' }).click()
-  await strategyCard(page, 'DeepSeek-V4.1-Flash-1214')
+  await strategyCard(page, 'DeepSeek-V4.1-Flash-1214 (high)')
     .getByRole('button', { name: '与贪心策略同种子回放' })
     .click()
   await expect(model).toBeVisible()
@@ -488,10 +515,32 @@ test('本地策略文件校验、重新评分、持久化和删除', async ({ pa
   await d.getByText('导入并对比').click()
   await expect(page.locator('.pk-active')).toContainText('本地复测')
   await expect(page.locator('.pk-active')).toContainText('3.14')
+  // The previous prompt had a different question hash for the same public seed set.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const db = indexedDB.open('llmbench-v1')
+        db.onerror = () => reject(db.error)
+        db.onsuccess = () => {
+          const tx = db.result.transaction('records', 'readwrite')
+          const table = tx.objectStore('records')
+          const request = table.getAll()
+          request.onsuccess = () => {
+            const [record] = request.result
+            record.hash = 'f178c471b4c95691581584d807adbe33d255138c6777924c272a4724e0d61add'
+            table.put(record)
+          }
+          tx.oncomplete = () => resolve()
+          tx.onabort = () => reject(tx.error)
+          db.result.close()
+        }
+      }),
+  )
   await page.reload()
   await expect(page.locator('.pk-results tbody tr')).toHaveCount(total + 1)
   await page.getByRole('navigation').getByText('我的实验').click()
   await expect(page.locator('.record')).toContainText('平均底注 3.14')
+  await expect(page.locator('.record').getByRole('link', { name: '对比' })).toBeVisible()
   await page.locator('.record').getByText('本地复测').click()
   await d.getByText('删除').click()
   await d.getByText('确认删除').click()

@@ -3,12 +3,14 @@ import { Pause, Square, Download, ArrowRight } from 'lucide-react'
 import { createRun } from '../../../packages/engine/runner.ts'
 import { usage } from '../../../packages/engine/score.ts'
 import { benchUrl, download, pct, protocolName, sec, type Benchmark } from '../lib/data'
+import { useModelLabels } from '../lib/model'
 import type { Library, Live } from '../lib/local'
 import { execute } from '../lib/live'
 import { Dialog } from './ui'
 import ModelTest, { type TestConfig } from './ModelTest'
 
 export function Progress({ record, running = false }: { record: Live; running?: boolean }) {
+  const { title, model } = useModelLabels().localLabels(record)
   const r = record.experiment,
     u = usage(r),
     done = r.predictions.length,
@@ -24,11 +26,12 @@ export function Progress({ record, running = false }: { record: Live; running?: 
   return (
     <div className="liveStats">
       <div className="row">
-        <h3>{record.name}</h3>
+        <h3>{title}</h3>
         <span className="pill teal">{protocolName[r.config.protocol]}</span>
       </div>
       <small>
-        {r.config.model} · {r.config.effort || '默认档位'} · {r.config.timeout}s / 题
+        {model && model + ' · '}
+        {r.config.timeout}s / 题
       </small>
       <div className="row section">
         <b>

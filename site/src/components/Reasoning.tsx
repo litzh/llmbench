@@ -12,6 +12,7 @@ import {
   type Run,
   type ScoredRun,
 } from '../lib/data'
+import { useModelLabels } from '../lib/model'
 import { complete, type Library } from '../lib/local'
 import { bucket, bucketNames, type Column } from '../lib/compare'
 import { Badge, Dialog, Method, Tabs } from './ui'
@@ -38,6 +39,7 @@ const runTitle = (r: Run) =>
   ' · ' +
   r.id.slice(0, 6)
 function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number }) {
+  const { modelLabel } = useModelLabels()
   const { run, data } = col
   const usage = run.protocol === 'external' ? undefined : run.usage
   const [open, set] = useState(false)
@@ -98,9 +100,7 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
             {run.config && (
               <>
                 <dt>模型</dt>
-                <dd>{run.config.model}</dd>
-                <dt>思考档位</dt>
-                <dd>{run.config.effort || '服务商默认'}</dd>
+                <dd>{modelLabel(run.config)}</dd>
               </>
             )}
             <dt>答对</dt>
@@ -238,6 +238,7 @@ function Summary({
 }
 
 export default function Reasoning({ b, items, lib, start }: Props) {
+  const { modelLabel } = useModelLabels()
   const query = new URLSearchParams(location.search)
   const browseBank = query.has('bank')
   const local = lib.records.find(
@@ -359,7 +360,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
           )}
           {source?.local && (
             <div className="banner">
-              本地实验 · {source.config?.model} ·{' '}
+              本地实验 · {source.config && modelLabel(source.config)} ·{' '}
               {other ? ids.length + ' 道共同题目' : ids.length + ' 道已完成题目'}
             </div>
           )}

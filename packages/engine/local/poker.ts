@@ -26,9 +26,13 @@ const zip = (files: Record<string, Uint8Array>) =>
   zipSync(files, { mtime: new Date(2000, 0, 1), level: 6 })
 const demo = zip({ 'agent.json': kit['examples/agent.json'], 'main.mjs': kit['examples/main.mjs'] })
 
-const instructions = `# Poker Rogue · 自动玩家挑战
+// Both delivery methods share the objective and quota guidance, but use different clients.
+const standalone = strFromU8(kit['prompt.md'])
+const start = standalone.indexOf('\n### 开始前')
+if (start < 0) throw Error('Poker 任务包缺少「开始前」章节')
+const instructions = `${standalone.slice(0, start).trimEnd()}
 
-独立开发一个常驻策略程序，尽量多地打败第 8 底注的首领。通关率相同再比较正常完成局的平均最高底注。每局新进程，通过标准输入输出逐行收发 JSON。先读 RULES.md 和 GUIDE.md。每局限 10,000 步、60 秒，首步含启动 5 秒，后续每步含预览 1 秒。每步最多 4 批预览，每批最多 1,000 手。
+先读 RULES.md 和 GUIDE.md。每局启动一个独立的常驻策略进程，通过标准输入输出逐行收发 JSON。每局限 10,000 步、60 秒，首步含启动 5 秒，后续每步含预览 1 秒。每步最多 4 批预览，每批最多 1,000 手。
 
 策略禁止联网、访问其他对局或裁判、模拟或回滚游戏。提交 ZIP 根目录须有 agent.json 和可离线运行的完整源码及依赖。附上测试、README.md 和 strategy.md，说明运行环境、策略与局限。仅打包自己的提交目录，排除隐藏文件、凭据和开发报告。最多 256 个条目，压缩后 4 MiB，解压后 12 MiB。
 

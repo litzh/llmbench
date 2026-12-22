@@ -16,4 +16,4 @@
 
 ## 生成条件
 
-Gemini 4 Neon 使用 antigravity-cli 1.5.32，思考档位为 high。共一轮，没有追加解题提示。系统和 Chrome 升级后，自动化工具一度卡住。记录的 13 分 22 秒和 Token 用量均已剔除这段开销。
+Gemini-4-Neon (high) 使用 antigravity-cli 1.5.32。共一轮，没有追加解题提示。系统和 Chrome 升级后，自动化工具一度卡住。记录的 13 分 22 秒和 Token 用量均已剔除这段开销。

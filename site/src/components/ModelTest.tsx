@@ -22,6 +22,7 @@ import {
 } from '../lib/connections'
 import { probe } from '../lib/probe'
 import type { Benchmark } from '../lib/data'
+import { useModelLabels } from '../lib/model'
 import type { Live } from '../lib/local'
 import { Dialog } from './ui'
 import './model-test.css'
@@ -58,6 +59,7 @@ interface Props {
 }
 
 export default function ModelTest({ b, scopes, initialScope, resume, close, run }: Props) {
+  const { modelLabel, localLabels } = useModelLabels()
   const old = resume?.experiment
   const blackbox = b.scoring === 'blackbox'
   const [saved, setSaved] = useState(profiles)
@@ -68,7 +70,7 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
   const [key, secret] = useState('')
   const [remember, rememberKey] = useState(false)
   const [o, set] = useState<Options>(old?.config ?? defaults)
-  const [name, title] = useState(resume?.name ?? '')
+  const [name, title] = useState(resume ? localLabels(resume).title : '')
   const [scopeId, choose] = useState(initialScope)
   const [testing, test] = useState(false)
   const [starting, start] = useState(false)
@@ -91,10 +93,18 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
     set((prev) => ({ ...prev, ...update }))
     resetNotice()
   }
+  function presetTitle({ name, base, options }: Profile) {
+    const host = URL.parse(base)?.host
+    const thinking = options.thinking === 'default' ? '' : options.thinking
+    const previous = [host, options.model, options.effort, thinking].filter(Boolean).join(' · ')
+    return host && name === previous
+      ? [host, modelLabel(options), thinking].filter(Boolean).join(' · ')
+      : name
+  }
   function load(p?: Profile) {
     resetNotice()
     select(p?.name ?? '')
-    setLabel(p?.name ?? '')
+    setLabel(p ? presetTitle(p) : '')
     address(p?.base ?? '')
     secret(p?.apiKey ?? '')
     rememberKey(!!p?.apiKey)
@@ -128,15 +138,16 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
         label.trim() ||
         [
           new URL(url).host,
-          options.model,
-          options.effort,
+          modelLabel(options),
           options.thinking === 'default' ? '' : options.thinking,
         ]
           .filter(Boolean)
           .join(' · ')
       ensure(!remember || key, '请先填写要保存的 API Key')
       ensure(
-        !saved.some((p) => p.name === presetName && p.name !== selected),
+        !saved.some(
+          (p) => p.name !== selected && (p.name === presetName || presetTitle(p) === presetName),
+        ),
         '已有同名预设，请换一个名称或选择原预设更新。',
       )
       const profile: Profile = {
@@ -213,7 +224,9 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
     resetNotice()
     start(true)
     try {
-      await run({ ...(await config()), name: name.trim(), scope })
+      const experimentName =
+        resume && name === localLabels(resume).title ? resume.name : name.trim()
+      await run({ ...(await config()), name: experimentName, scope })
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -275,7 +288,7 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
                   <option value="">新建连接</option>
                   {saved.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name}
+                      {presetTitle(p)}
                     </option>
                   ))}
                 </select>

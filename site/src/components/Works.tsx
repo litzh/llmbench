@@ -16,7 +16,6 @@ import { WorkDetails, WorkMetrics } from './RunDetails'
 import {
   download,
   runData,
-  workSettings,
   type Benchmark,
   type ExternalRun,
   type Item,
@@ -202,7 +201,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
                   {!blind && entry.run && !entry.run.example && (
                     <div className="workInfo">
                       <div className="row">
-                        <small>{workSettings(entry.run) || entry.run.date}</small>
+                        <small>{entry.run.tool || entry.run.date}</small>
                         <button className="text" onClick={() => show({ entry, panel: 'details' })}>
                           运行详情
                           <ChevronRight />
