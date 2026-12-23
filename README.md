@@ -1,6 +1,6 @@
 # LLMBench
 
-个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、OpenAI Chat Completions 适配器、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
+个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、多协议适配器（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
 
 ## 运行网站
 
@@ -56,13 +56,13 @@ SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与
 
 ## 用自己的模型测试
 
-1. 在心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以填写服务地址、API Key 和模型 ID。地址支持 `https://example.com/v1` 或完整的 `/chat/completions` 路径，本机回环地址可用 HTTP。
-2. 点击「保存预设」可在同一浏览器和站点下共享地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
-3. 心理旋转可从「精选体验」4 题开始，也可以在逐题页测试单题或筛选出的题目。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送 `reasoning_effort`，部分网关支持高级设置中的 `thinking`。
+1. 在心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
+2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
+3. 心理旋转可从「精选体验」4 题开始，也可以在逐题页测试单题或筛选出的题目。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
 4. 「检测连接」会发送 1～2 次独立的请求，可能计费。心理旋转使用测试图片，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
 5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
 
-**密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求和 Authorization 请求头，建议使用临时限额密钥。
+**密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
 
 ## 命令行
 
@@ -74,7 +74,7 @@ npm run bench -- inspect mrbench --suite sample
 npm run bench -- run mrbench --model example-model --suite sample --dry-run
 ```
 
-真实运行前由当前终端或密钥管理器提供 `OPENAI_API_KEY`，可用 `OPENAI_BASE_URL` 和 `OPENAI_MODEL` 指定默认参数。API Key 不接受命令行参数。只有回环服务允许不提供密钥。
+真实运行前由当前终端或密钥管理器提供对应密钥环境变量（`OPENAI_API_KEY`、`GEMINI_API_KEY` / `GOOGLE_API_KEY` 或 `ANTHROPIC_API_KEY`），可用 `--api openai-chat|openai-responses|gemini|anthropic` 切换接口协议，并用 `--base-url`（或 `OPENAI_BASE_URL` / `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL`）指定地址。API Key 不接受命令行参数。只有回环服务允许不提供密钥。
 
 ```sh
 npm run bench -- run mrbench --model example-model --suite sample \
@@ -88,7 +88,7 @@ npm run bench -- compare runs/sample.json runs/another.json
 ```
 
 - 题组可选 `sample`、`rotation`、`quick-png`。默认是声明中的首个题组。`--case` 可以传入该题组内一个或多个逗号分隔的题号。
-- `--base-url` 指定服务地址，`--no-stream` 关闭 SSE，`--no-stream-usage` 兼容不支持流式计量的服务。
+- `--api` 指定接口协议（默认 `openai-chat`），`--base-url` 指定服务地址，`--no-stream` 关闭 SSE，`--no-stream-usage` 兼容不支持流式计量的 OpenAI Chat 服务。
 - `--thinking enabled|disabled`、`--reasoning-effort`、`--temperature` 按需设置。`--max-tokens` 与 `--max-completion-tokens` 二选一。`--rpm` 按请求限流。
 - `--input-price` 和 `--output-price` 以美元每百万 Token 为单位。只有用量完整且提供价格时才显示费用估计。缺失的计量不会按免费计算。
 - 不指定 `--out` 时自动写入 `runs/<UUID>.json`。Ctrl+C 会中断并保存进度。若进程被强制终止，先确认没有运行中的同一实验，再清理对应的 `.lock` 文件。请勿在多个进程中同时操作同一个文件。

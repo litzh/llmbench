@@ -1,15 +1,55 @@
-import { ensure, type Options, type Attempt, type Event } from './types.ts'
+import {
+  ensure,
+  requestUrl,
+  type ApiProtocol,
+  type Options,
+  type Attempt,
+  type Event,
+} from './types.ts'
 
 export interface ToolCall {
   id: string
   answer: string | null
+}
+export interface ToolDefinition {
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+export interface RawToolCall {
+  id: string
+  wireId?: string
+  name: string
+  arguments: string
+}
+export interface Turn {
+  call: RawToolCall
+  result: unknown
+  reasoning?: string
+  content?: string
+  raw?: unknown
+}
+export interface PreparedRequest {
+  api: ApiProtocol
+  model: string
+  stream: boolean
+  body: Record<string, any>
+  allow: boolean
 }
 type FinalReply = {
   status: 'ok' | 'empty_response' | 'truncated' | 'tool_call' | 'invalid_response'
   response: string
 }
 export type Reply =
-  FinalReply | { status: 'checkpoint'; call: ToolCall; reasoning: string; content: string }
+  | FinalReply
+  | {
+      status: 'checkpoint'
+      call: ToolCall
+      reasoning: string
+      content: string
+      raw?: unknown
+      wireId?: string
+    }
 export class RequestError extends Error {
   code: number
   delay: number
@@ -19,22 +59,19 @@ export class RequestError extends Error {
     this.delay = delay
   }
 }
-const tool = {
-  type: 'function',
-  function: {
-    name: 'checkpoint',
-    description: '查询本题剩余秒数，也可暂存一个完整候选答案。不判断对错。',
-    parameters: {
-      type: 'object',
-      properties: {
-        answer: {
-          type: ['string', 'null'],
-          maxLength: 32768,
-          description: '省略或 null 时保留原候选。',
-        },
+const checkpointTool: ToolDefinition = {
+  name: 'checkpoint',
+  description: '查询本题剩余秒数，也可暂存一个完整候选答案。不判断对错。',
+  parameters: {
+    type: 'object',
+    properties: {
+      answer: {
+        type: ['string', 'null'],
+        maxLength: 32768,
+        description: '省略或 null 时保留原候选。',
       },
-      additionalProperties: false,
     },
+    additionalProperties: false,
   },
 }
 export function feedback(t: number, timeout: number, saved: string | null, count: number) {
@@ -114,7 +151,32 @@ export interface ToolProtocol<T> {
   names: string[]
   parse: (calls: unknown) => T | null
 }
-type ToolReply<T> = { status: 'function'; call: T; reasoning: string; content: string }
+export type ToolReply<T> = {
+  status: 'function'
+  call: T
+  rawCall: RawToolCall
+  reasoning: string
+  content: string
+  raw?: unknown
+}
+function validateToolCall<T>(
+  rawCall: RawToolCall,
+  tools: ToolProtocol<T>,
+  content: string,
+  reasoning = '',
+  raw?: unknown,
+): FinalReply | ToolReply<T> {
+  if (!tools.names.length) return rejected
+  const parsed = tools.parse([
+    {
+      type: 'function',
+      id: rawCall.id,
+      function: { name: rawCall.name, arguments: rawCall.arguments },
+    },
+  ])
+  if (!parsed) return rejected
+  return { status: 'function', call: parsed, rawCall, reasoning, content, ...(raw ? { raw } : {}) }
+}
 function reply<T>(
   message: Record<string, unknown>,
   finish: unknown,
@@ -126,7 +188,19 @@ function reply<T>(
   if (finish === 'tool_calls' || (calls != null && (!Array.isArray(calls) || calls.length > 0))) {
     const call = tools.names.length && finish === 'tool_calls' && tools.parse(message.tool_calls)
     if (!call) return rejected
-    return { status: 'function', call, reasoning: textOf(message.reasoning_content), content: text }
+    const first = (message.tool_calls as any[])[0]
+    return {
+      status: 'function',
+      call,
+      rawCall: {
+        id: first.id,
+        wireId: first.id,
+        name: first.function.name,
+        arguments: first.function.arguments,
+      },
+      reasoning: textOf(message.reasoning_content),
+      content: text,
+    }
   }
   if (text.length > 1000000 || (finish != null && finish !== 'stop' && finish !== 'length'))
     return { status: 'invalid_response', response: '' }
@@ -135,15 +209,52 @@ function reply<T>(
     response: text,
   }
 }
+function setUsage(record: Attempt, input?: unknown, output?: unknown) {
+  if (typeof input === 'number' && Number.isSafeInteger(input) && input >= 0) record.input = input
+  if (typeof output === 'number' && Number.isSafeInteger(output) && output >= 0)
+    record.output = output
+}
 function measure(record: Attempt, usage?: Record<string, unknown>) {
   if (!usage) return
-  for (const [k, field] of [
-    ['input', 'prompt_tokens'],
-    ['output', 'completion_tokens'],
-  ] as const) {
-    const n = usage[field]
-    if (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0) record[k] = n
+  setUsage(record, usage.prompt_tokens, usage.completion_tokens)
+}
+function measureGemini(record: Attempt, meta?: Record<string, unknown>) {
+  if (!meta) return
+  const cand = meta.candidatesTokenCount
+  const thought = meta.thoughtsTokenCount
+  const hasCand = typeof cand === 'number' && Number.isSafeInteger(cand) && cand >= 0
+  const hasThought = typeof thought === 'number' && Number.isSafeInteger(thought) && thought >= 0
+  const output =
+    hasCand || hasThought ? (hasCand ? cand : 0) + (hasThought ? thought : 0) : undefined
+  setUsage(record, meta.promptTokenCount, output)
+}
+function measureAnthropic(record: Attempt, u?: Record<string, unknown>) {
+  if (!u) return
+  if (
+    typeof u.input_tokens === 'number' &&
+    Number.isSafeInteger(u.input_tokens) &&
+    u.input_tokens >= 0
+  ) {
+    const cacheCreate =
+      typeof u.cache_creation_input_tokens === 'number' &&
+      Number.isSafeInteger(u.cache_creation_input_tokens) &&
+      u.cache_creation_input_tokens >= 0
+        ? u.cache_creation_input_tokens
+        : 0
+    const cacheRead =
+      typeof u.cache_read_input_tokens === 'number' &&
+      Number.isSafeInteger(u.cache_read_input_tokens) &&
+      u.cache_read_input_tokens >= 0
+        ? u.cache_read_input_tokens
+        : 0
+    setUsage(record, u.input_tokens + cacheCreate + cacheRead, undefined)
   }
+  setUsage(record, undefined, u.output_tokens)
+}
+function parseDataUrl(image: string) {
+  const m = image.match(/^data:([^;]+);base64,(.+)$/)
+  ensure(m, '无效的图片数据')
+  return { mediaType: m[1], data: m[2] }
 }
 async function* sse(response: Response) {
   const reader = response.body!.getReader(),
@@ -178,7 +289,16 @@ export async function readChat(
     attempt,
     received,
   )
-  return reply.status === 'function' ? { ...reply, status: 'checkpoint' } : reply
+  return reply.status === 'function'
+    ? {
+        status: 'checkpoint',
+        call: reply.call,
+        reasoning: reply.reasoning,
+        content: reply.content,
+        ...(reply.raw ? { raw: reply.raw } : {}),
+        ...(reply.rawCall.wireId ? { wireId: reply.rawCall.wireId } : {}),
+      }
+    : reply
 }
 export async function readCompletion<T>(
   res: Response,
@@ -241,7 +361,8 @@ export async function readCompletion<T>(
       id = call.id || id
       type = call.type || type
       const f = call.function ?? {}
-      if (typeof (f.name ?? '') !== 'string' || typeof (f.arguments ?? '') !== 'string') return rejected
+      if (typeof (f.name ?? '') !== 'string' || typeof (f.arguments ?? '') !== 'string')
+        return rejected
       name += f.name ?? ''
       args += f.arguments ?? ''
       if (!tools.names.some((tool) => tool.startsWith(name)) || args.length > 196736) return rejected
@@ -259,41 +380,566 @@ export async function readCompletion<T>(
     tools,
   )
 }
-export type History = { id: string; event: Event; reasoning?: string; content?: string }
-export function payload(o: Options, prompt: string, image: string | undefined, history: History[]) {
-  const cp = o.protocol === 'checkpoint',
-    text = cp ? checkpointPrompt(prompt, o.timeout) : prompt
+async function readResponses<T>(
+  res: Response,
+  tools: ToolProtocol<T>,
+  attempt: Attempt,
+  received: () => void,
+): Promise<FinalReply | ToolReply<T>> {
+  const allowed = tools.names.length > 0
+  function complete(resp: Record<string, any>): FinalReply | ToolReply<T> {
+    ensure(!resp.error && Array.isArray(resp.output), '无有效回答')
+    setUsage(attempt, resp.usage?.input_tokens, resp.usage?.output_tokens)
+    const calls: Record<string, any>[] = []
+    let text = ''
+    for (const item of resp.output) {
+      if (!item || typeof item !== 'object') continue
+      if (typeof item.type === 'string' && item.type.endsWith('_call') && item.type !== 'function_call')
+        return rejected
+      if (item.type === 'function_call') calls.push(item)
+      else if (item.type === 'message' && Array.isArray(item.content)) {
+        for (const part of item.content) {
+          if ((part?.type === 'output_text' || part?.type === 'text') && typeof part.text === 'string')
+            text += part.text
+        }
+      }
+    }
+    if (calls.length > 0) {
+      if (!allowed || calls.length !== 1 || (resp.status != null && resp.status !== 'completed'))
+        return rejected
+      const c = calls[0]
+      const callId = typeof c.call_id === 'string' && c.call_id ? c.call_id : c.id
+      if (typeof callId !== 'string' || typeof c.name !== 'string' || typeof c.arguments !== 'string')
+        return rejected
+      const raw = resp.output.filter((it: any) =>
+        ['reasoning', 'message', 'function_call'].includes(it?.type),
+      )
+      return validateToolCall(
+        { id: callId, wireId: callId, name: c.name, arguments: c.arguments },
+        tools,
+        text,
+        '',
+        raw,
+      )
+    }
+    if (text.length > 1000000) return { status: 'invalid_response', response: '' }
+    if (resp.status === 'incomplete') {
+      if (resp.incomplete_details?.reason === 'max_output_tokens')
+        return { status: !text.trim() ? 'empty_response' : 'truncated', response: text }
+      return { status: 'invalid_response', response: '' }
+    }
+    if (resp.status != null && resp.status !== 'completed')
+      return { status: 'invalid_response', response: '' }
+    return { status: !text.trim() ? 'empty_response' : 'ok', response: text }
+  }
+  if (!res.headers.get('content-type')?.includes('text/event-stream')) {
+    received()
+    return complete(await res.json())
+  }
+  let seen = false
+  let finalResp: Record<string, any> | null = null
+  let text = ''
+  let fnCount = 0
+  const items = new Map<number, Record<string, any>>()
+  for await (const line of sse(res)) {
+    if (line === '[DONE]') break
+    const ev = JSON.parse(line)
+    ensure(ev.type !== 'error' && ev.type !== 'response.failed' && !ev.error, '流错误')
+    seen = true
+    if (ev.type === 'response.output_text.delta') {
+      if (typeof ev.delta === 'string') {
+        if (ev.delta) received()
+        text += ev.delta
+      }
+    } else if (
+      ev.type === 'response.reasoning_summary_text.delta' ||
+      ev.type === 'response.reasoning_text.delta'
+    ) {
+      received()
+    } else if (ev.type === 'response.output_item.added') {
+      const item = ev.item
+      const idx = typeof ev.output_index === 'number' ? ev.output_index : items.size
+      if (typeof item?.type === 'string' && item.type.endsWith('_call') && item.type !== 'function_call')
+        return rejected
+      if (item?.type === 'function_call') {
+        received()
+        fnCount++
+        if (!allowed || fnCount > 1) return rejected
+        items.set(idx, {
+          ...item,
+          arguments: typeof item.arguments === 'string' ? item.arguments : '',
+        })
+      } else if (item && typeof item === 'object') {
+        items.set(idx, structuredClone(item))
+      }
+    } else if (ev.type === 'response.function_call_arguments.delta') {
+      received()
+      const idx = typeof ev.output_index === 'number' ? ev.output_index : 0
+      const cur = items.get(idx)
+      if (!allowed || !cur || cur.type !== 'function_call' || typeof ev.delta !== 'string')
+        return rejected
+      cur.arguments += ev.delta
+      if (cur.arguments.length > 196736) return rejected
+    } else if (ev.type === 'response.function_call_arguments.done') {
+      const idx = typeof ev.output_index === 'number' ? ev.output_index : 0
+      const cur = items.get(idx)
+      if (cur?.type === 'function_call' && typeof ev.arguments === 'string')
+        cur.arguments = ev.arguments
+    } else if (ev.type === 'response.output_item.done') {
+      const idx = typeof ev.output_index === 'number' ? ev.output_index : items.size
+      if (ev.item && typeof ev.item === 'object') items.set(idx, structuredClone(ev.item))
+    } else if (ev.type === 'response.completed' || ev.type === 'response.incomplete') {
+      finalResp = ev.response ?? ev
+    }
+  }
+  ensure(seen && finalResp, '流提前断开')
+  if (!Array.isArray(finalResp.output)) {
+    const reconstructed = [...items.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+    finalResp = {
+      ...finalResp,
+      output:
+        reconstructed.length > 0
+          ? reconstructed
+          : text
+            ? [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }]
+            : [],
+    }
+  }
+  return complete(finalResp)
+}
+function appendGeminiParts(acc: Record<string, any>[], incoming: Record<string, any>[]) {
+  const plain = (p: Record<string, any>) =>
+    typeof p.text === 'string' &&
+    !p.functionCall &&
+    !p.thoughtSignature &&
+    Object.keys(p).every((k) => k === 'text' || k === 'thought')
+  for (const part of incoming) {
+    if (!part || typeof part !== 'object') continue
+    const prev = acc.at(-1)
+    if (prev && plain(prev) && plain(part) && Boolean(prev.thought) === Boolean(part.thought)) {
+      prev.text += part.text
+    } else {
+      acc.push(structuredClone(part))
+    }
+  }
+}
+async function readGemini<T>(
+  res: Response,
+  tools: ToolProtocol<T>,
+  attempt: Attempt,
+  received: () => void,
+): Promise<FinalReply | ToolReply<T>> {
+  const allowed = tools.names.length > 0
+  function complete(parts: Record<string, any>[], finishReason: string | null): FinalReply | ToolReply<T> {
+    const calls = parts.filter((p) => p?.functionCall)
+    const text = parts
+      .filter((p) => typeof p?.text === 'string' && !p.thought)
+      .map((p) => p.text)
+      .join('')
+    const reasoning = parts
+      .filter((p) => typeof p?.text === 'string' && p.thought)
+      .map((p) => p.text)
+      .join('')
+    if (calls.length > 0) {
+      if (!allowed || calls.length !== 1) return rejected
+      const fc = calls[0].functionCall
+      if (typeof fc?.name !== 'string') return rejected
+      const argsObj = fc.args ?? {}
+      if (!argsObj || typeof argsObj !== 'object' || Array.isArray(argsObj)) return rejected
+      const wireId = typeof fc.id === 'string' && fc.id.trim() ? fc.id : undefined
+      const id = wireId ?? 'gemini_' + crypto.randomUUID()
+      return validateToolCall(
+        { id, wireId, name: fc.name, arguments: JSON.stringify(argsObj) },
+        tools,
+        text,
+        reasoning,
+        parts,
+      )
+    }
+    if (text.length > 1000000) return { status: 'invalid_response', response: '' }
+    if (finishReason != null && finishReason !== 'STOP' && finishReason !== 'MAX_TOKENS')
+      return { status: 'invalid_response', response: '' }
+    return {
+      status: !text.trim() ? 'empty_response' : finishReason === 'MAX_TOKENS' ? 'truncated' : 'ok',
+      response: text,
+    }
+  }
+  if (!res.headers.get('content-type')?.includes('text/event-stream')) {
+    received()
+    const data = await res.json()
+    ensure(!data.error && Array.isArray(data.candidates) && data.candidates.length === 1, '无有效回答')
+    measureGemini(attempt, data.usageMetadata)
+    const c = data.candidates[0]
+    const parts = Array.isArray(c?.content?.parts) ? c.content.parts : []
+    return complete(parts, c?.finishReason ?? null)
+  }
+  const parts: Record<string, any>[] = []
+  let finish: string | null = null
+  let seen = false
+  for await (const line of sse(res)) {
+    if (line === '[DONE]') break
+    const data = JSON.parse(line)
+    ensure(!data.error, '流错误')
+    measureGemini(attempt, data.usageMetadata)
+    if (!data.candidates?.length) continue
+    ensure(data.candidates.length === 1, '响应必须只有一项')
+    seen = true
+    const c = data.candidates[0]
+    const chunkParts = Array.isArray(c?.content?.parts) ? c.content.parts : []
+    if (chunkParts.some((p: any) => p?.text || p?.functionCall)) received()
+    appendGeminiParts(parts, chunkParts)
+    const fnCount = parts.filter((p) => p?.functionCall).length
+    if (fnCount > 0 && (!allowed || fnCount > 1)) return rejected
+    if (c?.finishReason) finish = c.finishReason
+  }
+  ensure(seen && finish, '流提前断开')
+  return complete(parts, finish)
+}
+async function readAnthropic<T>(
+  res: Response,
+  tools: ToolProtocol<T>,
+  attempt: Attempt,
+  received: () => void,
+): Promise<FinalReply | ToolReply<T>> {
+  const allowed = tools.names.length > 0
+  function complete(blocks: Record<string, any>[], stopReason: string | null): FinalReply | ToolReply<T> {
+    if (blocks.some((b) => b?.type === 'server_tool_use' || b?.type === 'mcp_tool_use'))
+      return rejected
+    const toolUses = blocks.filter((b) => b?.type === 'tool_use')
+    const text = blocks
+      .filter((b) => b?.type === 'text' && typeof b.text === 'string')
+      .map((b) => b.text)
+      .join('')
+    const reasoning = blocks
+      .filter((b) => b?.type === 'thinking' && typeof b.thinking === 'string')
+      .map((b) => b.thinking)
+      .join('')
+    if (stopReason === 'tool_use' || toolUses.length > 0) {
+      if (!allowed || stopReason !== 'tool_use' || toolUses.length !== 1) return rejected
+      const tu = toolUses[0]
+      if (typeof tu.id !== 'string' || typeof tu.name !== 'string') return rejected
+      let rawArgs: string
+      let parsedInput: unknown
+      if (typeof tu._rawJson === 'string' && tu._rawJson.length > 0) {
+        rawArgs = tu._rawJson
+        try {
+          parsedInput = JSON.parse(rawArgs)
+        } catch {
+          return rejected
+        }
+      } else {
+        parsedInput = tu.input ?? {}
+        if (!parsedInput || typeof parsedInput !== 'object' || Array.isArray(parsedInput))
+          return rejected
+        rawArgs = JSON.stringify(parsedInput)
+      }
+      const cleanBlocks = blocks.map((b) => {
+        if (b?.type !== 'tool_use') return b
+        const copy: Record<string, any> = { ...b, input: parsedInput }
+        delete copy._rawJson
+        return copy
+      })
+      return validateToolCall(
+        { id: tu.id, wireId: tu.id, name: tu.name, arguments: rawArgs },
+        tools,
+        text,
+        reasoning,
+        cleanBlocks,
+      )
+    }
+    if (text.length > 1000000) return { status: 'invalid_response', response: '' }
+    if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded')
+      return { status: !text.trim() ? 'empty_response' : 'truncated', response: text }
+    if (stopReason != null && stopReason !== 'end_turn' && stopReason !== 'stop_sequence')
+      return { status: 'invalid_response', response: '' }
+    return { status: !text.trim() ? 'empty_response' : 'ok', response: text }
+  }
+  if (!res.headers.get('content-type')?.includes('text/event-stream')) {
+    received()
+    const data = await res.json()
+    ensure(!data.error && data.type !== 'error' && Array.isArray(data.content), '无有效回答')
+    measureAnthropic(attempt, data.usage)
+    return complete(data.content, data.stop_reason ?? null)
+  }
+  const blocks = new Map<number, Record<string, any>>()
+  let stopReason: string | null = null
+  let seen = false
+  let done = false
+  let toolCount = 0
+  for await (const line of sse(res)) {
+    const ev = JSON.parse(line)
+    ensure(ev.type !== 'error' && !ev.error, '流错误')
+    if (ev.type === 'ping') continue
+    seen = true
+    if (ev.type === 'message_start') {
+      measureAnthropic(attempt, ev.message?.usage)
+    } else if (ev.type === 'content_block_start') {
+      const idx = typeof ev.index === 'number' ? ev.index : blocks.size
+      const b = structuredClone(ev.content_block ?? {})
+      if (b.type === 'server_tool_use' || b.type === 'mcp_tool_use') return rejected
+      if (b.type === 'tool_use') {
+        received()
+        toolCount++
+        if (!allowed || toolCount > 1) return rejected
+        if (typeof b.name === 'string' && !tools.names.includes(b.name)) return rejected
+        b._rawJson = ''
+      } else if (b.text || b.thinking || b.data) {
+        received()
+      }
+      blocks.set(idx, b)
+    } else if (ev.type === 'content_block_delta') {
+      const b = blocks.get(typeof ev.index === 'number' ? ev.index : 0)
+      const d = ev.delta ?? {}
+      if (!b) continue
+      if (d.type === 'text_delta' && typeof d.text === 'string') {
+        if (d.text) received()
+        b.text = (b.text ?? '') + d.text
+      } else if (d.type === 'thinking_delta' && typeof d.thinking === 'string') {
+        if (d.thinking) received()
+        b.thinking = (b.thinking ?? '') + d.thinking
+      } else if (d.type === 'signature_delta' && typeof d.signature === 'string') {
+        b.signature = (b.signature ?? '') + d.signature
+      } else if (d.type === 'input_json_delta' && typeof d.partial_json === 'string') {
+        if (!allowed || b.type !== 'tool_use') return rejected
+        if (d.partial_json) received()
+        b._rawJson = (b._rawJson ?? '') + d.partial_json
+        if (b._rawJson.length > 196736) return rejected
+      }
+    } else if (ev.type === 'message_delta') {
+      measureAnthropic(attempt, ev.usage)
+      if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason
+    } else if (ev.type === 'message_stop') {
+      done = true
+      break
+    }
+  }
+  ensure(seen && (done || stopReason), '流提前断开')
+  const ordered = [...blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b)
+  return complete(ordered, stopReason)
+}
+export function buildTurnRequest(
+  o: Options,
+  prompt: string,
+  image: string | undefined,
+  turns: Turn[],
+  tools: ToolDefinition[],
+  allowTools: boolean,
+): PreparedRequest {
+  const api = o.api
+  if (api === 'openai-responses') {
+    const input: unknown[] = [
+      {
+        type: 'message',
+        role: 'user',
+        content: image
+          ? [
+              { type: 'input_text', text: prompt },
+              { type: 'input_image', image_url: image },
+            ]
+          : prompt,
+      },
+    ]
+    for (const t of turns) {
+      if (Array.isArray(t.raw) && t.raw.length > 0) {
+        input.push(...t.raw)
+      } else {
+        if (t.content)
+          input.push({
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: t.content }],
+          })
+        input.push({
+          type: 'function_call',
+          call_id: t.call.wireId ?? t.call.id,
+          name: t.call.name,
+          arguments: t.call.arguments,
+        })
+      }
+      input.push({
+        type: 'function_call_output',
+        call_id: t.call.wireId ?? t.call.id,
+        output: JSON.stringify(t.result),
+      })
+    }
+    const body = {
+      model: o.model,
+      input,
+      stream: o.stream,
+      ...(o.effort ? { reasoning: { effort: o.effort } } : {}),
+      ...(o.temperature != null ? { temperature: o.temperature } : {}),
+      ...(o.maxTokens ? { max_output_tokens: o.maxTokens } : {}),
+      ...(tools.length
+        ? {
+            tools: tools.map((d) => ({
+              type: 'function',
+              name: d.name,
+              description: d.description,
+              parameters: d.parameters,
+            })),
+            tool_choice: allowTools ? 'auto' : 'none',
+          }
+        : {}),
+    }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+  }
+  if (api === 'gemini') {
+    const firstParts: unknown[] = [{ text: prompt }]
+    if (image) {
+      const { mediaType, data } = parseDataUrl(image)
+      firstParts.push({ inlineData: { mimeType: mediaType, data } })
+    }
+    const contents: unknown[] = [{ role: 'user', parts: firstParts }]
+    for (const t of turns) {
+      if (Array.isArray(t.raw) && t.raw.length > 0) {
+        contents.push({ role: 'model', parts: t.raw })
+      } else {
+        const parts: unknown[] = []
+        if (t.content) parts.push({ text: t.content })
+        parts.push({
+          functionCall: {
+            ...(t.call.wireId ? { id: t.call.wireId } : {}),
+            name: t.call.name,
+            args: JSON.parse(t.call.arguments),
+          },
+        })
+        contents.push({ role: 'model', parts })
+      }
+      contents.push({
+        role: 'user',
+        parts: [
+          {
+            functionResponse: {
+              ...(t.call.wireId ? { id: t.call.wireId } : {}),
+              name: t.call.name,
+              response: t.result,
+            },
+          },
+        ],
+      })
+    }
+    const thinkingConfig = o.effort
+      ? { thinkingLevel: o.effort }
+      : o.thinking === 'disabled'
+        ? { thinkingBudget: 0 }
+        : o.thinking === 'enabled'
+          ? { thinkingBudget: -1 }
+          : undefined
+    const generationConfig: Record<string, unknown> = {
+      ...(o.temperature != null ? { temperature: o.temperature } : {}),
+      ...(o.maxTokens ? { maxOutputTokens: o.maxTokens } : {}),
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    }
+    const body = {
+      contents,
+      ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
+      ...(tools.length
+        ? {
+            tools: [
+              {
+                functionDeclarations: tools.map((d) => ({
+                  name: d.name,
+                  description: d.description,
+                  parametersJsonSchema: d.parameters,
+                })),
+              },
+            ],
+            toolConfig: {
+              functionCallingConfig: {
+                mode: allowTools ? 'AUTO' : 'NONE',
+              },
+            },
+          }
+        : {}),
+    }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+  }
+  if (api === 'anthropic') {
+    const content = image
+      ? (() => {
+          const { mediaType, data } = parseDataUrl(image)
+          return [
+            { type: 'text', text: prompt },
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
+          ]
+        })()
+      : prompt
+    const messages: unknown[] = [{ role: 'user', content }]
+    for (const t of turns) {
+      if (Array.isArray(t.raw) && t.raw.length > 0) {
+        messages.push({ role: 'assistant', content: t.raw })
+      } else {
+        const blocks: unknown[] = []
+        if (t.content) blocks.push({ type: 'text', text: t.content })
+        blocks.push({
+          type: 'tool_use',
+          id: t.call.id,
+          name: t.call.name,
+          input: JSON.parse(t.call.arguments),
+        })
+        messages.push({ role: 'assistant', content: blocks })
+      }
+      messages.push({
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: t.call.id,
+            content: JSON.stringify(t.result),
+          },
+        ],
+      })
+    }
+    const body = {
+      model: o.model,
+      max_tokens: o.maxTokens || 16384,
+      messages,
+      stream: o.stream,
+      ...(o.temperature != null ? { temperature: o.temperature } : {}),
+      ...(o.thinking === 'enabled'
+        ? { thinking: { type: 'adaptive' } }
+        : o.thinking === 'disabled'
+          ? { thinking: { type: 'disabled' } }
+          : {}),
+      ...(o.effort ? { output_config: { effort: o.effort } } : {}),
+      ...(tools.length
+        ? {
+            tools: tools.map((d) => ({
+              name: d.name,
+              description: d.description,
+              input_schema: d.parameters,
+            })),
+            tool_choice: allowTools ? { type: 'auto' } : { type: 'none' },
+          }
+        : {}),
+    }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+  }
   const content = image
     ? [
-        { type: 'text', text },
+        { type: 'text', text: prompt },
         { type: 'image_url', image_url: { url: image } },
       ]
-    : text
+    : prompt
   const messages: unknown[] = [{ role: 'user', content }]
-  let saved: string | null = null,
-    allow = cp
-  for (const [i, h] of history.entries()) {
-    const { answer, elapsed_seconds } = h.event
-    saved = answer ?? saved
-    const result = feedback(elapsed_seconds, o.timeout, saved, i + 1)
-    allow = result.status !== 'urgent'
+  for (const t of turns) {
     messages.push(
       {
         role: 'assistant',
-        content: h.content || null,
-        ...(h.reasoning ? { reasoning_content: h.reasoning } : {}),
+        content: t.content || null,
+        ...(t.reasoning ? { reasoning_content: t.reasoning } : {}),
         tool_calls: [
           {
             type: 'function',
-            id: h.id,
+            id: t.call.id,
             function: {
-              name: 'checkpoint',
-              arguments: JSON.stringify(answer == null ? {} : { answer }),
+              name: t.call.name,
+              arguments: t.call.arguments,
             },
           },
         ],
       },
-      { role: 'tool', tool_call_id: h.id, content: JSON.stringify(result) },
+      { role: 'tool', tool_call_id: t.call.id, content: JSON.stringify(t.result) },
     )
   }
   const body = {
@@ -305,9 +951,76 @@ export function payload(o: Options, prompt: string, image: string | undefined, h
     ...(o.thinking !== 'default' ? { thinking: { type: o.thinking } } : {}),
     ...(o.temperature != null ? { temperature: o.temperature } : {}),
     ...(o.maxTokens ? { [o.tokenField]: o.maxTokens } : {}),
-    ...(cp ? { tools: [tool], tool_choice: allow ? 'auto' : 'none' } : {}),
+    ...(tools.length
+      ? {
+          tools: tools.map((d) => ({
+            type: 'function',
+            function: { name: d.name, description: d.description, parameters: d.parameters },
+          })),
+          tool_choice: allowTools ? 'auto' : 'none',
+        }
+      : {}),
   }
-  return { body, allow }
+  return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+}
+export type History = {
+  id: string
+  wireId?: string
+  event: Event
+  reasoning?: string
+  content?: string
+  raw?: unknown
+}
+export function payload(o: Options, prompt: string, image: string | undefined, history: History[]) {
+  const cp = o.protocol === 'checkpoint',
+    text = cp ? checkpointPrompt(prompt, o.timeout) : prompt
+  const turns: Turn[] = []
+  let saved: string | null = null,
+    allow = cp
+  for (const [i, h] of history.entries()) {
+    const { answer, elapsed_seconds } = h.event
+    saved = answer ?? saved
+    const result = feedback(elapsed_seconds, o.timeout, saved, i + 1)
+    allow = result.status !== 'urgent'
+    turns.push({
+      call: {
+        id: h.id,
+        wireId: h.wireId,
+        name: 'checkpoint',
+        arguments: JSON.stringify(answer == null ? {} : { answer }),
+      },
+      result,
+      reasoning: h.reasoning,
+      content: h.content,
+      raw: h.raw,
+    })
+  }
+  return buildTurnRequest(o, text, image, turns, cp ? [checkpointTool] : [], allow)
+}
+export async function requestTurn<T>(
+  url: string,
+  key: string,
+  prepared: PreparedRequest,
+  tools: ToolProtocol<T>,
+  signal: AbortSignal,
+  attempt: Attempt,
+  received: () => void,
+  send: typeof fetch = fetch,
+): Promise<FinalReply | ToolReply<T>> {
+  const res = await postProvider(
+    url,
+    prepared.api,
+    prepared.model,
+    prepared.stream,
+    key,
+    prepared.body,
+    signal,
+    send,
+  )
+  if (prepared.api === 'openai-responses') return readResponses(res, tools, attempt, received)
+  if (prepared.api === 'gemini') return readGemini(res, tools, attempt, received)
+  if (prepared.api === 'anthropic') return readAnthropic(res, tools, attempt, received)
+  return readCompletion(res, tools, attempt, received)
 }
 export async function request(
   url: string,
@@ -317,25 +1030,56 @@ export async function request(
   attempt: Attempt,
   received: () => void,
   send: typeof fetch,
-) {
-  const res = await postChat(url, key, prepared.body, signal, send)
-  const result = await readChat(res, prepared.allow, attempt, received)
+): Promise<Reply> {
+  const result = await requestTurn(
+    url,
+    key,
+    prepared,
+    { names: prepared.allow ? ['checkpoint'] : [], parse: parseTool },
+    signal,
+    attempt,
+    received,
+    send,
+  )
   const clean = (s: string) => (key ? s.replaceAll(key, '[REDACTED]') : s)
-  if (result.status === 'checkpoint') {
+  if (result.status === 'function') {
     if (result.call.answer != null) result.call.answer = clean(result.call.answer)
-  } else result.response = clean(result.response)
+    return {
+      status: 'checkpoint',
+      call: result.call,
+      reasoning: result.reasoning,
+      content: result.content,
+      ...(result.raw ? { raw: result.raw } : {}),
+      ...(result.rawCall.wireId ? { wireId: result.rawCall.wireId } : {}),
+    }
+  }
+  result.response = clean(result.response)
   return result
 }
-export async function postChat(
+export async function postProvider(
   url: string,
+  api: ApiProtocol,
+  model: string,
+  stream: boolean,
   key: string,
   body: unknown,
   signal: AbortSignal,
   send: typeof fetch,
 ) {
-  const res = await send(url, {
+  const target = requestUrl(url, api, model, stream)
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (api === 'anthropic') {
+    headers['anthropic-version'] = '2023-06-01'
+    headers['anthropic-dangerous-direct-browser-access'] = 'true'
+    if (key) headers['x-api-key'] = key
+  } else if (api === 'gemini') {
+    if (key) headers['x-goog-api-key'] = key
+  } else {
+    if (key) headers['Authorization'] = 'Bearer ' + key
+  }
+  const res = await send(target, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+    headers,
     referrerPolicy: 'no-referrer',
     credentials: 'omit',
     redirect: 'error',
@@ -348,4 +1092,13 @@ export async function postChat(
     throw new RequestError(res.status, Math.min(60, Number(res.headers.get('Retry-After')) || 0))
   }
   return res
+}
+export async function postChat(
+  url: string,
+  key: string,
+  body: unknown,
+  signal: AbortSignal,
+  send: typeof fetch,
+) {
+  return postProvider(url, 'openai-chat', '', false, key, body, signal, send)
 }

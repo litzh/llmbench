@@ -223,3 +223,112 @@ test('两个直达链接均打开空白模型测试，检测连接和保存预�
     await button(page, '关闭').click()
   }
 })
+
+test('支持切换 OpenAI Responses / Gemini / Anthropic 协议、保存预设与连接检测', async ({ page }) => {
+  await setup(page, 'mrbench')
+  const api = page.getByLabel('接口协议')
+  const base = page.getByLabel('服务地址')
+
+  // 1. OpenAI Responses probe on MRBench
+  await api.selectOption('openai-responses')
+  await expect(base).toHaveAttribute('placeholder', 'https://api.openai.com/v1')
+  await page.getByText('高级设置与费用').click()
+  await expect(page.getByLabel('输出上限字段')).toHaveCount(0)
+  await expect(page.getByLabel('请求用量')).toHaveCount(0)
+  let respBody: any
+  await page.route('https://resp.example/v1/responses', async (route) => {
+    expect(route.request().headers().authorization).toBe('Bearer ' + fake)
+    respBody = route.request().postDataJSON()
+    await route.fulfill({
+      json: {
+        status: 'completed',
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'OK' }] }],
+      },
+    })
+  })
+  await base.fill('https://resp.example/v1')
+  await page.getByLabel('API Key').fill(fake)
+  await page.getByLabel('模型 ID').fill('gpt-5')
+  await page.getByLabel('思考档位').fill('high')
+  await page.getByLabel('预设名称').fill('Responses 预设')
+  await button(page, '保存预设').click()
+  await button(page, '检测连接').click()
+  await expect(page.getByText(/连接正常/)).toBeVisible()
+  expect(respBody.reasoning).toEqual({ effort: 'high' })
+  expect(respBody.input[0].content[1].type).toBe('input_image')
+
+  // 2. Gemini probe on BlackBox (two-turn tool roundtrip)
+  await setup(page, 'blackbox')
+  await page.getByLabel('本地预设').selectOption('Responses 预设')
+  await expect(api).toHaveValue('openai-responses')
+  await api.selectOption('gemini')
+  await expect(base).toHaveAttribute('placeholder', 'https://generativelanguage.googleapis.com/v1beta')
+  let gemTurn = 0
+  await page.route('https://gem.example/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse', async (route) => {
+    expect(route.request().headers()['x-goog-api-key']).toBe(fake)
+    const body = route.request().postDataJSON()
+    if (gemTurn++ === 0) {
+      expect(body.toolConfig.functionCallingConfig.mode).toBe('AUTO')
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body:
+          'data: ' +
+          JSON.stringify({
+            candidates: [
+              { content: { role: 'model', parts: [{ functionCall: { name: 'get_tests', args: {} } }] }, finishReason: 'STOP' },
+            ],
+          }) +
+          '\n\n',
+      })
+    } else {
+      expect(body.toolConfig.functionCallingConfig.mode).toBe('NONE')
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body:
+          'data: ' +
+          JSON.stringify({
+            candidates: [{ content: { role: 'model', parts: [{ text: 'OK' }] }, finishReason: 'STOP' }],
+          }) +
+          '\n\n',
+      })
+    }
+  })
+  await base.fill('https://gem.example/v1beta')
+  await page.getByLabel('API Key').fill(fake)
+  await page.getByLabel('模型 ID').fill('gemini-3-pro')
+  await button(page, '检测连接').click()
+  await expect(page.getByText(/多轮工具往返成功/)).toBeVisible()
+
+  // 3. Anthropic probe on BlackBox (includes browser CORS header)
+  await api.selectOption('anthropic')
+  await expect(base).toHaveAttribute('placeholder', 'https://api.anthropic.com/v1')
+  let antTurn = 0
+  await page.route('https://ant.example/v1/messages', async (route) => {
+    const h = route.request().headers()
+    expect(h['x-api-key']).toBe(fake)
+    expect(h['anthropic-version']).toBe('2023-06-01')
+    expect(h['anthropic-dangerous-direct-browser-access']).toBe('true')
+    const body = route.request().postDataJSON()
+    if (antTurn++ === 0) {
+      expect(body.tool_choice).toEqual({ type: 'auto' })
+      await route.fulfill({
+        json: {
+          content: [{ type: 'tool_use', id: 'tu_probe', name: 'get_tests', input: {} }],
+          stop_reason: 'tool_use',
+        },
+      })
+    } else {
+      expect(body.tool_choice).toEqual({ type: 'none' })
+      await route.fulfill({
+        json: { content: [{ type: 'text', text: 'OK' }], stop_reason: 'end_turn' },
+      })
+    }
+  })
+  await base.fill('https://ant.example/v1')
+  await page.getByLabel('API Key').fill(fake)
+  await page.getByLabel('模型 ID').fill('claude-opus-4-6')
+  await button(page, '检测连接').click()
+  await expect(page.getByText(/多轮工具往返成功/)).toBeVisible()
+})

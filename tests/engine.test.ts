@@ -16,6 +16,7 @@ import { feedback, parseTool, payload, readChat } from '../packages/engine/chat.
 import { runExperiment, createRun, type Host } from '../packages/engine/runner.ts'
 import {
   endpoint,
+  requestUrl,
   optionsSchema,
   sha,
   type Bank,
@@ -490,4 +491,195 @@ test('已经恢复的实验不能切换目的地或更换图片', async () => {
     }),
     /题图摘要/,
   )
+})
+
+test('多协议地址规范化与 Gemini 流式路径生成', () => {
+  assert.equal(endpoint('https://api.openai.com', 'openai-chat'), 'https://api.openai.com/v1/chat/completions')
+  assert.equal(endpoint('https://api.openai.com', 'openai-responses'), 'https://api.openai.com/v1/responses')
+  assert.equal(endpoint('https://gateway.example/v1/', 'openai-responses'), 'https://gateway.example/v1/responses')
+  assert.equal(endpoint('https://api.anthropic.com', 'anthropic'), 'https://api.anthropic.com/v1/messages')
+  assert.equal(endpoint('https://api.anthropic.com/v1/', 'anthropic'), 'https://api.anthropic.com/v1/messages')
+  assert.equal(endpoint('https://gateway.example/custom', 'anthropic'), 'https://gateway.example/custom/messages')
+  assert.equal(
+    endpoint('https://generativelanguage.googleapis.com', 'gemini'),
+    'https://generativelanguage.googleapis.com/v1beta',
+  )
+  assert.equal(
+    endpoint('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent', 'gemini'),
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro',
+  )
+  assert.equal(
+    requestUrl('https://generativelanguage.googleapis.com/v1beta', 'gemini', 'models/gemini-3-pro', true),
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse',
+  )
+  assert.equal(
+    requestUrl('https://generativelanguage.googleapis.com/v1beta', 'gemini', 'gemini-3-pro', false),
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent',
+  )
+})
+
+test('MRBench 支持 OpenAI Responses / Gemini / Anthropic 图像输入与 Checkpoint 流式往返', async () => {
+  const png = new Uint8Array([137, 80, 78, 71])
+  const imgHash = await sha(png)
+  const imgQuestion = { ...bank.questions[0], image: 'q.png', imageHash: imgHash }
+  const imgBank: Bank = { questions: [imgQuestion], keys: bank.keys }
+  const imgDataset = { ...b, hash: await sha(imgBank) }
+
+  // 1. OpenAI Responses (SSE checkpoint + image + reasoning preservation)
+  {
+    let turn = 0
+    const r = await createRun(
+      imgDataset,
+      'all',
+      ['one'],
+      optionsSchema.parse({
+        api: 'openai-responses',
+        model: 'gpt-5',
+        protocol: 'checkpoint',
+        effort: 'medium',
+        maxTokens: 2048,
+      }),
+      'https://api.openai.com/v1',
+    )
+    const done = await runExperiment(r, imgDataset, imgBank.questions, {
+      ...host(async (url, init) => {
+        assert.equal(url, 'https://api.openai.com/v1/responses')
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.max_output_tokens, 2048)
+        assert.deepEqual(body.reasoning, { effort: 'medium' })
+        assert.equal(body.input[0].content[1].type, 'input_image')
+        assert.ok(body.input[0].content[1].image_url.startsWith('data:image/png;base64,'))
+        if (turn++ === 0) {
+          const events = [
+            { type: 'response.output_item.added', output_index: 0, item: { type: 'reasoning', id: 'rs_1' } },
+            {
+              type: 'response.output_item.added',
+              output_index: 1,
+              item: { type: 'function_call', id: 'fc_1', call_id: 'c1', name: 'checkpoint', arguments: '' },
+            },
+            { type: 'response.function_call_arguments.delta', output_index: 1, delta: '{"answer":"B"}' },
+            {
+              type: 'response.completed',
+              response: {
+                status: 'completed',
+                output: [
+                  { type: 'reasoning', id: 'rs_1', summary: [] },
+                  { type: 'function_call', id: 'fc_1', call_id: 'c1', name: 'checkpoint', arguments: '{"answer":"B"}' },
+                ],
+                usage: { input_tokens: 10, output_tokens: 6 },
+              },
+            },
+          ]
+          return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''), {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        }
+        assert.equal(body.input[1].type, 'reasoning')
+        assert.equal(body.input[3].type, 'function_call_output')
+        assert.equal(body.input[3].call_id, 'c1')
+        return Response.json({
+          status: 'completed',
+          output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'ANSWER: A' }] }],
+          usage: { input_tokens: 14, output_tokens: 4 },
+        })
+      }),
+      base: 'https://api.openai.com/v1',
+      image: async () => png,
+    })
+    assert.equal(done.predictions[0].status, 'ok')
+    assert.equal(done.predictions[0].requiresContext, true)
+    assert.equal(score(imgBank, done).results.one.correct, true)
+    assert.equal(usage(done).total_tokens, 34)
+  }
+
+  // 2. Gemini (image inlineData + checkpoint + thinking budget disabled)
+  {
+    let turn = 0
+    const r = await createRun(
+      imgDataset,
+      'all',
+      ['one'],
+      optionsSchema.parse({
+        api: 'gemini',
+        model: 'gemini-2.5-pro',
+        protocol: 'checkpoint',
+        thinking: 'disabled',
+        maxTokens: 1024,
+        stream: false,
+      }),
+      'https://generativelanguage.googleapis.com/v1beta',
+    )
+    const done = await runExperiment(r, imgDataset, imgBank.questions, {
+      ...host(async (url, init) => {
+        assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent')
+        const body = JSON.parse(String(init?.body))
+        assert.deepEqual(body.generationConfig, {
+          maxOutputTokens: 1024,
+          thinkingConfig: { thinkingBudget: 0 },
+        })
+        assert.equal(body.contents[0].parts[1].inlineData.mimeType, 'image/png')
+        if (turn++ === 0) {
+          return Response.json({
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [{ functionCall: { name: 'checkpoint', args: { answer: 'A' } } }],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+            usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 },
+          })
+        }
+        return Response.json({
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ text: 'ANSWER: A' }] },
+              finishReason: 'STOP',
+            },
+          ],
+          usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 5 },
+        })
+      }),
+      base: 'https://generativelanguage.googleapis.com/v1beta',
+      image: async () => png,
+    })
+    assert.equal(done.predictions[0].status, 'ok')
+    assert.equal(done.predictions[0].requiresContext, false)
+    assert.equal(score(imgBank, done).results.one.correct, true)
+    assert.equal(usage(done).total_tokens, 35)
+  }
+
+  // 3. Anthropic (image base64 + truncated max_tokens handling)
+  {
+    const r = await createRun(
+      imgDataset,
+      'all',
+      ['one'],
+      optionsSchema.parse({
+        api: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        stream: false,
+      }),
+      'https://api.anthropic.com/v1',
+    )
+    const done = await runExperiment(r, imgDataset, imgBank.questions, {
+      ...host(async (url, init) => {
+        assert.equal(url, 'https://api.anthropic.com/v1/messages')
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.messages[0].content[1].type, 'image')
+        assert.equal(body.messages[0].content[1].source.media_type, 'image/png')
+        return Response.json({
+          content: [{ type: 'text', text: 'partial' }],
+          stop_reason: 'max_tokens',
+          usage: { input_tokens: 8, output_tokens: 16384 },
+        })
+      }),
+      base: 'https://api.anthropic.com/v1',
+      image: async () => png,
+    })
+    assert.equal(done.predictions[0].status, 'truncated')
+    assert.equal(usage(done).total_tokens, 16392)
+  }
 })

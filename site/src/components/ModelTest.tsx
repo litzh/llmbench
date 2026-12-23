@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { ensure, sha, type Options } from '../../../packages/engine/types.ts'
+import { ensure, sha, type ApiProtocol, type Options } from '../../../packages/engine/types.ts'
 import { RequestError } from '../../../packages/engine/chat.ts'
 import {
   connection,
@@ -26,6 +26,35 @@ import { useModelLabels } from '../lib/model'
 import type { Live } from '../lib/local'
 import { Dialog } from './ui'
 import './model-test.css'
+
+const apiMeta: Record<
+  ApiProtocol,
+  { label: string; placeholder: string; footer: string; thinkingLabel?: string }
+> = {
+  'openai-chat': {
+    label: 'OpenAI Chat Completions',
+    placeholder: 'https://api.openai.com/v1',
+    footer: '浏览器直连 Chat Completions，需允许跨域请求，可能产生费用。',
+    thinkingLabel: '思考模式 · 部分网关支持',
+  },
+  'openai-responses': {
+    label: 'OpenAI Responses',
+    placeholder: 'https://api.openai.com/v1',
+    footer: '浏览器直连 OpenAI Responses，需允许跨域请求，可能产生费用。',
+  },
+  gemini: {
+    label: 'Google Gemini',
+    placeholder: 'https://generativelanguage.googleapis.com/v1beta',
+    footer: '浏览器直连 Gemini API（x-goog-api-key 请求头），需允许跨域请求，可能产生费用。',
+    thinkingLabel: '思考模式 · 未填档位时生效',
+  },
+  anthropic: {
+    label: 'Anthropic Messages',
+    placeholder: 'https://api.anthropic.com/v1',
+    footer: '浏览器直连 Anthropic Messages（自动附带浏览器直连头），需允许跨域请求，可能产生费用。',
+    thinkingLabel: '思考模式 · Anthropic',
+  },
+}
 
 export function useModelTestLink(enabled: boolean, open: () => void) {
   const launch = useEffectEvent(open)
@@ -309,11 +338,33 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
               )}
             </div>
             <label>
+              接口协议
+              <select
+                disabled={!!old}
+                value={o.api}
+                onChange={(e) => {
+                  const api = e.target.value as ApiProtocol
+                  change({
+                    api,
+                    ...(api === 'openai-responses' && o.thinking !== 'default'
+                      ? { thinking: 'default' }
+                      : {}),
+                  })
+                }}
+              >
+                {(Object.keys(apiMeta) as ApiProtocol[]).map((id) => (
+                  <option key={id} value={id}>
+                    {apiMeta[id].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
               服务地址
               <input
                 type="url"
                 required
-                placeholder="https://api.openai.com/v1"
+                placeholder={apiMeta[o.api].placeholder}
                 value={base}
                 onChange={(e) => {
                   address(e.target.value)
@@ -492,31 +543,37 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
             <details>
               <summary>{blackbox ? '高级设置' : '高级设置与费用'}</summary>
               <div className="modelAdvanced">
-                <label>
-                  思考模式 · 部分网关支持
-                  <select
-                    value={o.thinking}
-                    onChange={(e) => change({ thinking: e.target.value as Options['thinking'] })}
-                  >
-                    <option value="default">不发送 thinking 参数</option>
-                    <option value="enabled">开启</option>
-                    <option value="disabled">关闭</option>
-                  </select>
-                </label>
+                {apiMeta[o.api].thinkingLabel && (
+                  <label>
+                    {apiMeta[o.api].thinkingLabel}
+                    <select
+                      value={o.thinking}
+                      onChange={(e) => change({ thinking: e.target.value as Options['thinking'] })}
+                    >
+                      <option value="default">不发送 thinking 参数</option>
+                      <option value="enabled">
+                        {o.api === 'anthropic' ? '自适应开启（adaptive）' : '开启'}
+                      </option>
+                      <option value="disabled">关闭</option>
+                    </select>
+                  </label>
+                )}
                 <div className="pairFields">
                   {numberField('温度', 'temperature', 0, 2, true)}
                   {numberField('输出上限 · 0 默认', 'maxTokens', 0, 1000000)}
                 </div>
-                <label>
-                  输出上限字段
-                  <select
-                    value={o.tokenField}
-                    onChange={(e) => change({ tokenField: e.target.value as Options['tokenField'] })}
-                  >
-                    <option>max_completion_tokens</option>
-                    <option>max_tokens</option>
-                  </select>
-                </label>
+                {o.api === 'openai-chat' && (
+                  <label>
+                    输出上限字段
+                    <select
+                      value={o.tokenField}
+                      onChange={(e) => change({ tokenField: e.target.value as Options['tokenField'] })}
+                    >
+                      <option>max_completion_tokens</option>
+                      <option>max_tokens</option>
+                    </select>
+                  </label>
+                )}
                 <div className="actions">
                   <label className="check">
                     <input
@@ -526,15 +583,17 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
                     />
                     流式输出
                   </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      disabled={!o.stream}
-                      checked={o.streamUsage}
-                      onChange={(e) => change({ streamUsage: e.target.checked })}
-                    />
-                    请求用量
-                  </label>
+                  {o.api === 'openai-chat' && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        disabled={!o.stream}
+                        checked={o.streamUsage}
+                        onChange={(e) => change({ streamUsage: e.target.checked })}
+                      />
+                      请求用量
+                    </label>
+                  )}
                 </div>
                 {!blackbox && (
                   <>
@@ -563,7 +622,7 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
               <small>
                 {old
                   ? '中断题可能重复计费，检查点中断时间计入时限。'
-                  : '浏览器直连 Chat Completions，需允许跨域请求，可能产生费用。'}
+                  : apiMeta[o.api].footer}
               </small>
             </div>
             <button type="submit" className="primary" disabled={disabled}>

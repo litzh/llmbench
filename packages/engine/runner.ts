@@ -21,6 +21,7 @@ export async function createRun(
   config: Options,
   base: string,
 ): Promise<Experiment> {
+  const parsed = optionsSchema.parse(config)
   return verify(
     {
       version: ENGINE,
@@ -31,8 +32,8 @@ export async function createRun(
       suite,
       ids,
       suiteHash: await sha(ids),
-      endpointHash: await sha(endpoint(base)),
-      config: optionsSchema.parse(config),
+      endpointHash: await sha(endpoint(base, parsed.api)),
+      config: parsed,
       state: 'paused',
       predictions: [],
       active: [],
@@ -66,7 +67,7 @@ const delay = (ms: number, signal: AbortSignal) =>
 export async function runExperiment(input: Experiment, b: Dataset, questions: Question[], host: Host) {
   const run = await verify(input, b)
   ensure(run.state !== 'completed', '该实验已完成')
-  const url = endpoint(host.base)
+  const url = endpoint(host.base, run.config.api)
   ensure(run.endpointHash === (await sha(url)), '服务地址与原实验不符')
   const o = run.config,
     cp = o.protocol === 'checkpoint'
@@ -217,8 +218,25 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
       if (t >= o.timeout) return finish('timeout')
       const event = { elapsed_seconds: t, answer: reply.call.answer }
       p.checkpoints.push(event)
-      p.requiresContext ||= !!(reply.reasoning || reply.content)
-      history.push({ id: reply.call.id, event, reasoning: reply.reasoning, content: reply.content })
+      const opaque =
+        Array.isArray(reply.raw) &&
+        reply.raw.some(
+          (item: any) =>
+            item?.type === 'reasoning' ||
+            item?.type === 'thinking' ||
+            item?.type === 'redacted_thinking' ||
+            item?.thought ||
+            item?.thoughtSignature,
+        )
+      p.requiresContext ||= !!(reply.reasoning || reply.content || opaque)
+      history.push({
+        id: reply.call.id,
+        wireId: reply.wireId,
+        event,
+        reasoning: reply.reasoning,
+        content: reply.content,
+        raw: reply.raw,
+      })
       await save()
     }
   }

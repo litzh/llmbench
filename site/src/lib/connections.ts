@@ -5,6 +5,7 @@ export const profileStorage = 'llmbench-connections-v1'
 // Old profiles contained the entire experiment config. Only these model parameters travel between tests.
 export function modelOptions(o: Options) {
   return {
+    api: o.api,
     model: o.model,
     effort: o.effort,
     thinking: o.thinking,
@@ -65,7 +66,7 @@ export function connection(
 ) {
   let url: string
   try {
-    url = endpoint(base)
+    url = endpoint(base, options.api)
   } catch {
     throw new Error('请填写有效的 HTTPS 服务地址，本机可用 HTTP。地址不能包含凭据、查询参数或片段。')
   }

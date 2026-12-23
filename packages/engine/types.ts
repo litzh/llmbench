@@ -7,8 +7,13 @@ export const slug = z
   .max(100)
   .refine((s) => !Object.hasOwn(Object.prototype, s))
 export const digest = z.string().regex(/^[0-9a-f]{64}$/)
+export const apiProtocolSchema = z
+  .enum(['openai-chat', 'openai-responses', 'gemini', 'anthropic'])
+  .default('openai-chat')
+export type ApiProtocol = z.infer<typeof apiProtocolSchema>
 export const optionsSchema = z
   .strictObject({
+    api: apiProtocolSchema,
     model: z.string().trim().min(1).max(160),
     protocol: z.enum(['strict', 'checkpoint']).default('strict'),
     timeout: z.number().int().min(1).max(3600).default(600),
@@ -178,7 +183,7 @@ export async function sha(value: unknown) {
 export async function bankHash(benchmark: string, dataset: string, bank: Bank) {
   return sha({ benchmark, dataset, bank })
 }
-export function endpoint(raw: string) {
+export function endpoint(raw: string, api: ApiProtocol = 'openai-chat') {
   const url = new URL(raw.trim())
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
   ensure(
@@ -190,7 +195,41 @@ export function endpoint(raw: string) {
     '请输入不含凭据、查询参数或片段的 HTTPS 地址，本机可用 HTTP',
   )
   url.pathname = url.pathname.replace(/\/+$/, '')
-  if (!url.pathname.endsWith('/chat/completions'))
-    url.pathname = url.pathname.replace(/\/$/, '') + '/chat/completions'
+  const root = !url.pathname || url.pathname === '/'
+  if (api === 'openai-chat') {
+    if (!url.pathname.endsWith('/chat/completions')) {
+      if (url.hostname === 'api.openai.com' && root) url.pathname = '/v1/chat/completions'
+      else url.pathname = url.pathname.replace(/\/$/, '') + '/chat/completions'
+    }
+  } else if (api === 'openai-responses') {
+    if (!url.pathname.endsWith('/responses')) {
+      if (url.hostname === 'api.openai.com' && root) url.pathname = '/v1/responses'
+      else url.pathname = url.pathname.replace(/\/$/, '') + '/responses'
+    }
+  } else if (api === 'anthropic') {
+    if (!url.pathname.endsWith('/messages')) {
+      if (url.hostname === 'api.anthropic.com' && root) url.pathname = '/v1/messages'
+      else url.pathname = url.pathname.replace(/\/$/, '') + '/messages'
+    }
+  } else if (api === 'gemini') {
+    if (url.hostname === 'generativelanguage.googleapis.com' && root) url.pathname = '/v1beta'
+    url.pathname = url.pathname.replace(/:(?:stream)?generateContent$/i, '')
+  }
+  return url.href
+}
+export function requestUrl(normalized: string, api: ApiProtocol, model: string, stream: boolean) {
+  if (api !== 'gemini') return normalized
+  const url = new URL(normalized)
+  const path = url.pathname.replace(/\/+$/, '')
+  const cleanModel = model.trim().replace(/^models\//, '')
+  const action = stream ? ':streamGenerateContent' : ':generateContent'
+  if (/\/models\/[^/]+$/i.test(path)) {
+    url.pathname = path + action
+  } else if (path.endsWith('/models')) {
+    url.pathname = path + '/' + encodeURIComponent(cleanModel) + action
+  } else {
+    url.pathname = path + '/models/' + encodeURIComponent(cleanModel) + action
+  }
+  if (stream) url.search = '?alt=sse'
   return url.href
 }

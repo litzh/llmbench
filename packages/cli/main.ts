@@ -21,7 +21,14 @@ import {
   suggestRunId,
 } from './publish.ts'
 import { runId } from './run.ts'
-import { ensure, endpoint, optionsSchema, slug, type Experiment } from '../engine/types.ts'
+import {
+  apiProtocolSchema,
+  ensure,
+  endpoint,
+  optionsSchema,
+  slug,
+  type Experiment,
+} from '../engine/types.ts'
 import { createRun, runExperiment } from '../engine/runner.ts'
 import { verify, score, usage } from '../engine/score.ts'
 
@@ -33,6 +40,7 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: {
+    api: string,
     model: string,
     'base-url': string,
     suite: string,
@@ -267,7 +275,14 @@ async function main() {
   const resume = cmd === 'resume'
   const old = resume ? await load(target) : null
   const b = old?.b ?? get(target)
-  const base = f['base-url'] ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
+  const api = old?.r.config.api ?? apiProtocolSchema.parse(f.api)
+  const defaultBase =
+    api === 'gemini'
+      ? (process.env.GEMINI_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta')
+      : api === 'anthropic'
+        ? (process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com/v1')
+        : (process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1')
+  const base = f['base-url'] ?? defaultBase
   const suite = b.suites.find((s) => s.id === (f.suite ?? b.suites[0].id))
   ensure(suite, '未知题组')
   ensure(!f['max-tokens'] || !f['max-completion-tokens'], '输出上限选项不能同时指定')
@@ -278,6 +293,7 @@ async function main() {
       suite.id,
       f.case ? f.case.split(',') : suite.ids,
       optionsSchema.parse({
+        api,
         model: f.model ?? process.env.OPENAI_MODEL,
         effort: f['reasoning-effort'],
         thinking: f.thinking,
@@ -298,14 +314,27 @@ async function main() {
     ))
   const file = resume ? resolve(target) : resolve(f.out ?? join(root, 'runs', r.id + '.json'))
   ensure(resume || !existsSync(file), '文件已存在')
-  console.log(endpoint(base), r.config, r.ids.length, '题', file)
+  console.log(endpoint(base, r.config.api), r.config, r.ids.length, '题', file)
   if (f['dry-run']) return
-  const key = process.env.OPENAI_API_KEY ?? ''
+  const key =
+    (r.config.api === 'gemini'
+      ? (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)
+      : r.config.api === 'anthropic'
+        ? process.env.ANTHROPIC_API_KEY
+        : undefined) ??
+    process.env.OPENAI_API_KEY ??
+    ''
+  const keyHint =
+    r.config.api === 'gemini'
+      ? '请设置 GEMINI_API_KEY（或 GOOGLE_API_KEY）'
+      : r.config.api === 'anthropic'
+        ? '请设置 ANTHROPIC_API_KEY'
+        : '请设置 OPENAI_API_KEY'
   ensure(
     key ||
       new URL(base).hostname === 'localhost' ||
       ['127.0.0.1', '[::1]'].includes(new URL(base).hostname),
-    '请设置 OPENAI_API_KEY',
+    keyHint,
   )
   ensure(!key || !JSON.stringify(r).includes(key), '实验参数不能包含密钥')
   mkdirSync(dirname(file), { recursive: true })

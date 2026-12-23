@@ -114,7 +114,7 @@ export async function execute(
   ready: (w: Worker) => void,
   progress: (x: Live) => void,
 ) {
-  ensure((await sha(endpoint(base))) === run.endpointHash, '续跑请使用原服务地址')
+  ensure((await sha(endpoint(base, run.config.api))) === run.endpointHash, '续跑请使用原服务地址')
   const bank = await loadBank(b)
   const job = async () => {
     const stored = await lib.find(run.id)

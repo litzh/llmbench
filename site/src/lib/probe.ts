@@ -32,9 +32,11 @@ export async function probe(
     if (res.status === 'checkpoint' && !i) {
       history.push({
         id: res.call.id,
+        wireId: res.wireId,
         event: { answer: res.call.answer, elapsed_seconds: 0 },
         content: res.content,
         reasoning: res.reasoning,
+        raw: res.raw,
       })
       continue
     }

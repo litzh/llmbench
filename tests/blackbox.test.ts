@@ -440,3 +440,248 @@ test('最后一次查询同步返回输出与试卷，保留一轮终答', async
   assert.equal(count(testsFor(puzzles[0], trial), final.answers), 3)
   assert.deepEqual(trial.submission, final)
 })
+
+test('OpenAI Responses 协议支持黑盒多轮工具调用、推理上下文回传与关卷禁工具', async () => {
+  let i = 0
+  const seenUrls: string[] = []
+  const trial = await runPuzzle(
+    puzzles[0],
+    optionsSchema.parse({ api: 'openai-responses', model: 'gpt-5', effort: 'high' }),
+    'https://api.openai.com/v1/responses',
+    'resp-secret',
+    new AbortController().signal,
+    () => {},
+    async (input, init) => {
+      seenUrls.push(String(input))
+      const headers = init?.headers as Record<string, string>
+      assert.equal(headers.Authorization, 'Bearer resp-secret')
+      const body = JSON.parse(String(init?.body))
+      assert.deepEqual(body.reasoning, { effort: 'high' })
+      assert.equal(body.tools[0].type, 'function')
+      assert.equal(body.tools[0].name, 'query')
+      const step = i++
+      if (step === 0) {
+        assert.equal(body.tool_choice, 'auto')
+        return Response.json({
+          status: 'completed',
+          output: [
+            { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'enc_1' },
+            {
+              type: 'function_call',
+              id: 'fc_1',
+              call_id: 'call_1',
+              name: 'query',
+              arguments: '{"input":[2,2,2]}',
+            },
+          ],
+          usage: { input_tokens: 15, output_tokens: 25 },
+        })
+      }
+      if (step === 1) {
+        assert.equal(body.input[1].type, 'reasoning')
+        assert.equal(body.input[1].encrypted_content, 'enc_1')
+        assert.equal(body.input[3].type, 'function_call_output')
+        assert.equal(body.input[3].call_id, 'call_1')
+        assert.deepEqual(JSON.parse(body.input[3].output).output, [3, 3])
+        return Response.json({
+          status: 'completed',
+          output: [
+            {
+              type: 'function_call',
+              id: 'fc_2',
+              call_id: 'call_2',
+              name: 'get_tests',
+              arguments: '{}',
+            },
+          ],
+          usage: { input_tokens: 20, output_tokens: 10 },
+        })
+      }
+      assert.equal(body.tool_choice, 'none')
+      return Response.json({
+        status: 'completed',
+        output: [
+          {
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: JSON.stringify(final) }],
+          },
+        ],
+        usage: { input_tokens: 30, output_tokens: 40 },
+      })
+    },
+  )
+  assert.equal(seenUrls.length, 3)
+  assert.deepEqual(trial.submission, final)
+  assert.deepEqual(trial.attempts, [
+    { input: 15, output: 25 },
+    { input: 20, output: 10 },
+    { input: 30, output: 40 },
+  ])
+})
+
+test('Gemini 协议支持黑盒流式工具调用、保留 thoughtSignature 并按头鉴权', async () => {
+  let i = 0
+  const trial = await runPuzzle(
+    puzzles[0],
+    optionsSchema.parse({ api: 'gemini', model: 'gemini-3-pro', effort: 'high' }),
+    'https://generativelanguage.googleapis.com/v1beta',
+    'gem-secret',
+    new AbortController().signal,
+    () => {},
+    async (input, init) => {
+      const url = String(input)
+      assert.equal(
+        url,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse',
+      )
+      assert.ok(!url.includes('gem-secret'))
+      const headers = init?.headers as Record<string, string>
+      assert.equal(headers['x-goog-api-key'], 'gem-secret')
+      const body = JSON.parse(String(init?.body))
+      assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'high' })
+      assert.ok(body.tools[0].functionDeclarations[0].parametersJsonSchema)
+      const step = i++
+      if (step === 0) {
+        assert.equal(body.toolConfig.functionCallingConfig.mode, 'AUTO')
+        const sseBody =
+          'data: ' +
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [
+                    { text: 'internal thought', thought: true },
+                    {
+                      functionCall: { name: 'query', args: { input: [2, 2, 2] } },
+                      thoughtSignature: 'sig_abc',
+                    },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+            usageMetadata: { promptTokenCount: 11, candidatesTokenCount: 4, thoughtsTokenCount: 9 },
+          }) +
+          '\n\n'
+        return new Response(sseBody, { headers: { 'content-type': 'text/event-stream' } })
+      }
+      if (step === 1) {
+        const modelParts = body.contents[1].parts
+        assert.equal(modelParts[1].thoughtSignature, 'sig_abc')
+        const fnResp = body.contents[2].parts[0].functionResponse
+        assert.equal(fnResp.name, 'query')
+        assert.equal(fnResp.id, undefined)
+        assert.deepEqual(fnResp.response.output, [3, 3])
+        return Response.json({
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ functionCall: { id: 'g2', name: 'get_tests', args: {} } }] },
+              finishReason: 'STOP',
+            },
+          ],
+          usageMetadata: { promptTokenCount: 22, candidatesTokenCount: 5 },
+        })
+      }
+      assert.equal(body.toolConfig.functionCallingConfig.mode, 'NONE')
+      assert.equal(body.contents[4].parts[0].functionResponse.id, 'g2')
+      return Response.json({
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [
+                { text: 'ignore this thinking', thought: true },
+                { text: JSON.stringify(final) },
+              ],
+            },
+            finishReason: 'STOP',
+          },
+        ],
+        usageMetadata: { promptTokenCount: 33, candidatesTokenCount: 12, thoughtsTokenCount: 8 },
+      })
+    },
+  )
+  assert.deepEqual(trial.submission, final)
+  assert.deepEqual(trial.attempts, [
+    { input: 11, output: 13 },
+    { input: 22, output: 5 },
+    { input: 33, output: 20 },
+  ])
+})
+
+test('Anthropic 协议支持黑盒流式思考签名回传、CORS 浏览器头与关卷 tool_choice=none', async () => {
+  let i = 0
+  const trial = await runPuzzle(
+    puzzles[0],
+    optionsSchema.parse({
+      api: 'anthropic',
+      model: 'claude-opus-4-6',
+      thinking: 'enabled',
+      effort: 'high',
+    }),
+    'https://api.anthropic.com/v1/messages',
+    'ant-secret',
+    new AbortController().signal,
+    () => {},
+    async (input, init) => {
+      assert.equal(String(input), 'https://api.anthropic.com/v1/messages')
+      const headers = init?.headers as Record<string, string>
+      assert.equal(headers['x-api-key'], 'ant-secret')
+      assert.equal(headers['anthropic-version'], '2023-06-01')
+      assert.equal(headers['anthropic-dangerous-direct-browser-access'], 'true')
+      const body = JSON.parse(String(init?.body))
+      assert.equal(body.max_tokens, 16384)
+      assert.deepEqual(body.thinking, { type: 'adaptive' })
+      assert.deepEqual(body.output_config, { effort: 'high' })
+      assert.ok(body.tools[0].input_schema)
+      const step = i++
+      if (step === 0) {
+        assert.deepEqual(body.tool_choice, { type: 'auto' })
+        const events = [
+          { type: 'message_start', message: { usage: { input_tokens: 10, cache_read_input_tokens: 5 } } },
+          { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'hmm' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig_ant' } },
+          { type: 'content_block_stop', index: 0 },
+          { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu_1', name: 'query', input: {} } },
+          { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"in' } },
+          { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: 'put":[2,2,2]}' } },
+          { type: 'content_block_stop', index: 1 },
+          { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 18 } },
+          { type: 'message_stop' },
+        ]
+        return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''), {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }
+      if (step === 1) {
+        assert.equal(body.messages[1].content[0].type, 'thinking')
+        assert.equal(body.messages[1].content[0].signature, 'sig_ant')
+        assert.equal(body.messages[1].content[1].type, 'tool_use')
+        assert.deepEqual(body.messages[1].content[1].input, { input: [2, 2, 2] })
+        assert.equal(body.messages[2].content[0].type, 'tool_result')
+        assert.equal(body.messages[2].content[0].tool_use_id, 'tu_1')
+        return Response.json({
+          content: [{ type: 'tool_use', id: 'tu_2', name: 'get_tests', input: {} }],
+          stop_reason: 'tool_use',
+          usage: { input_tokens: 25, output_tokens: 7 },
+        })
+      }
+      assert.deepEqual(body.tool_choice, { type: 'none' })
+      assert.equal(body.tools.length, 2)
+      return Response.json({
+        content: [{ type: 'text', text: JSON.stringify(final) }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 40, output_tokens: 35 },
+      })
+    },
+  )
+  assert.deepEqual(trial.submission, final)
+  assert.deepEqual(trial.attempts, [
+    { input: 15, output: 18 },
+    { input: 25, output: 7 },
+    { input: 40, output: 35 },
+  ])
+})
