@@ -1,6 +1,25 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ExternalLink, X } from 'lucide-react'
-import type { Benchmark } from '../lib/data'
+import { ChevronRight, ExternalLink, X } from 'lucide-react'
+import { base, categories, type Benchmark } from '../lib/data'
+
+export function BenchmarkCrumb({ b }: { b: Benchmark }) {
+  const category = categories[b.category]
+  return (
+    <div className="crumb">
+      <a href={base}>评测</a>
+      <ChevronRight />
+      {b.topic}
+      {b.switchrun && (
+        <>
+          <ChevronRight />
+          SwitchRun
+        </>
+      )}
+      <span className={'pill ' + category.tone}>{category.title}</span>
+    </div>
+  )
+}
+
 export function Dialog({
   title,
   children,

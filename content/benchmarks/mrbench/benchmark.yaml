@@ -2,6 +2,7 @@ id: mrbench
 title: MRBench 心理旋转
 description: 从不同视角辨认同一组积木，测试模型的三维空间推理能力。
 topic: spatial
+category: formal
 execution: browser
 scoring: mrbench
 dataset:

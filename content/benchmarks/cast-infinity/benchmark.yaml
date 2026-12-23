@@ -2,6 +2,7 @@ id: cast-infinity
 title: 魔金永 · Cast Infinity
 description: 从外观图和五层槽位表推导零件结构，在单个 HTML 中实现可拆装的三维机械谜题。
 topic: spatial
+category: fun
 execution: external
 scoring: manual
 output: html

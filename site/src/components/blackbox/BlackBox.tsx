@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Square,
 } from 'lucide-react'
-import { base, download, type Benchmark } from '../../lib/data'
+import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import type { BoxRecord, Library } from '../../lib/local'
 import { hint, puzzleScopes } from '../../../../packages/engine/blackbox/puzzles.ts'
@@ -34,7 +34,7 @@ import {
   testsFor,
   type Progress,
 } from '../../../../packages/engine/blackbox/protocol.ts'
-import { Dialog, Intro } from '../ui'
+import { BenchmarkCrumb, Dialog, Intro } from '../ui'
 import { Log, Practice, TrialView, newPlay, type Play } from './Practice'
 import { Pair } from './Board'
 import { checkCode } from './judge'
@@ -186,11 +186,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   }
   return (
     <div className="bx">
-      <div className="crumb">
-        <a href={base}>评测</a>
-        <ChevronRight />
-        {b.topic}
-      </div>
+      <BenchmarkCrumb b={b} />
       <Intro
         title={b.title}
         desc={

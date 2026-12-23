@@ -46,11 +46,28 @@ export interface ReviewData {
   review?: string
   reviewTree?: HastNode
 }
+export const categories = {
+  formal: {
+    title: '正式评测',
+    description: '按统一标准自动评分，比较模型在特定能力上的表现。',
+    featured: 'switchrun',
+    tone: 'teal',
+  },
+  fun: {
+    title: '趣味评测',
+    description: '从游戏策略到三维建模，看看不同模型如何解题和创作。',
+    featured: 'poker-rogue',
+    tone: 'warm',
+  },
+}
+export type Category = keyof typeof categories
+export const categoryIds = Object.keys(categories) as Category[]
 export interface Benchmark {
   puzzleHashes?: Record<string, string>
   id: string
   title: string
   topic: string
+  category: Category
   description: string
   method: string
   sources?: { title: string; url: string }[]

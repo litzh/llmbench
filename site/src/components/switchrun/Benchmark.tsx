@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Blocks, Bot, ChevronRight, Download, Gamepad2, Swords } from 'lucide-react'
+import { Blocks, Bot, Download, Gamepad2, Swords } from 'lucide-react'
 import { assets, base, download, load, type Benchmark } from '../../lib/data'
-import { Dialog, Method, Tabs } from '../ui'
+import { BenchmarkCrumb, Dialog, Method, Tabs } from '../ui'
 import { parseResults, type Results } from '../../../../packages/engine/switchrun/league'
 import type { Level } from '../../../../packages/engine/switchrun/game'
 import type { Report } from '../../../../packages/engine/switchrun/judge'
@@ -221,13 +221,7 @@ export default function SwitchRunBench({ b, info }: { b: Benchmark; info: Info }
   }
   return (
     <div className="sr-bench">
-      <div className="crumb">
-        <a href={base}>评测</a>
-        <ChevronRight />
-        {b.topic}
-        <ChevronRight />
-        SwitchRun
-      </div>
+      <BenchmarkCrumb b={b} />
       <div className="row intro">
         <div>
           <h1>{b.title}</h1>

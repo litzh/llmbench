@@ -1,5 +1,5 @@
 import LocalGuide from './LocalGuide'
-import { Intro, Badge } from './ui'
+import { Intro, Badge, BenchmarkCrumb } from './ui'
 import { useState, useEffect, useMemo } from 'react'
 import {
   ArrowRight,
@@ -27,11 +27,14 @@ import {
   assets,
   base,
   benchUrl,
+  categories,
+  categoryIds,
   protocolName,
   runResult,
   publishedResults,
   type Benchmark,
   type Catalog,
+  type Category,
   type Item,
 } from '../lib/data'
 import { complete, useLocal, type Library } from '../lib/local'
@@ -45,20 +48,84 @@ import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
 
+function participation(b: Benchmark) {
+  if (b.scoring === 'blackbox') return '手动试玩 · 模型测试'
+  const models = new Set(b.runs.filter((r) => !r.reference).map((r) => r.model)).size
+  if (!models) {
+    if (b.switchrun) return b.switchrun.solvers.length + ' 个公开求解器'
+    if (b.poker) return b.poker.baselines.length + ' 种基线'
+    if (b.execution === 'browser') return '模型测试'
+  }
+  return models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')
+}
+
+function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
+  const ext = b.execution === 'external'
+  const example = query && b.switchrun?.examples.find((e) => e.name.toLowerCase().includes(query))
+  return (
+    <a
+      className={'benchmark ' + (ext ? 'html' : 'mr')}
+      href={benchUrl(b.id) + (example ? '?example=' + example.id : '')}
+    >
+      <div className="art">
+        {b.cover ? (
+          <img className="cover" alt="" src={assets(b, 'cover.svg')} />
+        ) : (
+          <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
+        )}
+        <span className="label">
+          {b.switchrun ? <Gamepad2 /> : b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
+          {b.poker || b.switchrun ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
+        </span>
+      </div>
+      <div className="caption">
+        <div className="row">
+          <h3>{b.title}</h3>
+          <ArrowUpRight />
+        </div>
+        <p>{b.description}</p>
+        <div className="meta">
+          <span className={'pill ' + (ext ? 'warm' : 'teal')}>{b.topic}</span>
+          <span>
+            <FileText />
+            {b.switchrun
+              ? b.count + ' 张公开图'
+              : b.poker
+                ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
+                : b.count + ' 道题'}
+          </span>
+          <span>
+            <Layers />
+            {participation(b)}
+          </span>
+        </div>
+      </div>
+    </a>
+  )
+}
+
 function Home({ list }: { list: Benchmark[] }) {
   const [topic, setTopic] = useState(''),
     [search, setSearch] = useState(''),
     [grid, setGrid] = useState(true)
-  const entries = list.filter(
+  const query = search.trim().toLowerCase()
+  const ordered = list.toSorted(
+    (a, b) =>
+      Number(b.id === categories[b.category].featured) -
+      Number(a.id === categories[a.category].featured),
+  )
+  const entries = ordered.filter(
     (b) =>
       (!topic || b.topic === topic) &&
       [
         b.title,
         b.description,
         b.topic,
+        categories[b.category].title,
         b.id,
         b.switchrun
-          ? '跳跃 地图 TypeScript 编程 接口 对抗 通用求解器 ' + b.switchrun.examples.map((e) => e.name).join(' ')
+          ? '跳跃 地图 TypeScript 编程 接口 对抗 通用求解器 ' +
+            b.switchrun.examples.map((e) => e.name).join(' ')
           : b.poker
             ? '扑克 回放 策略 json'
             : b.execution === 'external'
@@ -67,7 +134,7 @@ function Home({ list }: { list: Benchmark[] }) {
       ]
         .join(' ')
         .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+        .includes(query),
   )
   const recent = publishedResults(list)
     .sort((a, b) => b.r.date.localeCompare(a.r.date))
@@ -88,8 +155,13 @@ function Home({ list }: { list: Benchmark[] }) {
       </Intro>
       <div className="row filter">
         <div className="filters">
-          {['', ...new Set(list.map((b) => b.topic))].map((t) => (
-            <button key={t} className={topic === t ? 'active' : ''} onClick={() => setTopic(t)}>
+          {['', ...new Set(ordered.map((b) => b.topic))].map((t) => (
+            <button
+              key={t}
+              aria-pressed={topic === t}
+              className={topic === t ? 'active' : ''}
+              onClick={() => setTopic(t)}
+            >
               {t || '全部'}
               <span>{list.filter((b) => !t || b.topic === t).length}</span>
             </button>
@@ -99,6 +171,7 @@ function Home({ list }: { list: Benchmark[] }) {
           <button
             className={'square ' + (grid ? 'active' : '')}
             aria-label="卡片视图"
+            aria-pressed={grid}
             onClick={() => setGrid(true)}
           >
             <LayoutGrid />
@@ -106,80 +179,45 @@ function Home({ list }: { list: Benchmark[] }) {
           <button
             className={'square ' + (!grid ? 'active' : '')}
             aria-label="列表视图"
+            aria-pressed={!grid}
             onClick={() => setGrid(false)}
           >
             <List />
           </button>
         </div>
       </div>
-      <div className={'catalog ' + (grid ? 'grid' : 'list')}>
-        {entries.map((b) => {
-          const ext = b.execution === 'external'
-          const models = new Set(b.runs.filter((r) => !r.reference).map((r) => r.model)).size
-          const query = search.trim().toLowerCase()
-          const example = query && b.switchrun?.examples.find((e) => e.name.toLowerCase().includes(query))
-          return (
-            <a key={b.id} className={'benchmark ' + (ext ? 'html' : 'mr')}
-              href={benchUrl(b.id) + (example ? '?example=' + example.id : '')}>
-              <div className="art">
-                {b.cover ? (
-                  <img className="cover" alt="" src={assets(b, 'cover.svg')} />
-                ) : (
-                  <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
-                )}
-                <span className="label">
-                  {b.switchrun ? <Gamepad2 /> : b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
-                  {b.poker || b.switchrun ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
-                </span>
-              </div>
-              <div className="caption">
-                <div className="row">
-                  <h2>{b.title}</h2>
-                  <ArrowUpRight />
-                </div>
-                <p>{b.description}</p>
-                <div className="meta">
-                  <span className={'pill ' + (ext ? 'warm' : 'teal')}>{b.topic}</span>
-                  <span>
-                    <FileText />
-                    {b.switchrun
-                      ? b.count + ' 张公开地图'
-                      : b.poker
-                        ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
-                        : b.count + ' 道题'}
-                  </span>
-                  <span>
-                    <Layers />
-                    {b.scoring === 'blackbox'
-                      ? '手动试玩 · 模型测试'
-                      : b.switchrun
-                        ? models
-                          ? models + ' 个参评模型'
-                          : b.switchrun.solvers.length + ' 个公开求解器'
-                        : b.poker && !models
-                          ? b.poker.baselines.length + ' 种基线'
-                          : models +
-                            (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')}
-                  </span>
-                </div>
-              </div>
-            </a>
-          )
-        })}
-        {!entries.length && (
-          <div className="empty">
-            没有匹配的评测
-            <button
-              onClick={() => {
-                setTopic('')
-                setSearch('')
-              }}
-            >
-              清除筛选
-            </button>
-          </div>
-        )}
-      </div>
+      {categoryIds.map((id) => {
+        const { title, description, tone } = categories[id]
+        const items = entries.filter((b) => b.category === id)
+        if (!items.length) return null
+        return (
+          <section className="catalogGroup" key={id} aria-labelledby={'category-' + id}>
+            <div className="catalogHeading">
+              <h2 id={'category-' + id}>{title}</h2>
+              <span className={'pill ' + tone}>{items.length}</span>
+              <p>{description}</p>
+            </div>
+            <div className={'catalog ' + (grid ? 'grid' : 'list')}>
+              {items.map((b) => (
+                <BenchmarkCard key={b.id} b={b} query={query} />
+              ))}
+            </div>
+          </section>
+        )
+      })}
+      {!entries.length && (
+        <div className="empty">
+          没有匹配的评测
+          <button
+            onClick={() => {
+              setTopic('')
+              setSearch('')
+            }}
+          >
+            清除筛选
+          </button>
+        </div>
+      )}
       {recent.length > 0 && (
         <>
           <div className="row section">
@@ -207,21 +245,36 @@ function Home({ list }: { list: Benchmark[] }) {
   )
 }
 function Models({ list }: { list: Benchmark[] }) {
+  const [category, setCategory] = useState<Category | ''>('')
   const results = publishedResults(list).sort((x, y) => x.r.model.localeCompare(y.r.model))
+  const visible = results.filter(({ b }) => !category || b.category === category)
   return (
     <>
       <Intro title="模型" desc="按实验查看已收录的模型表现，模拟作品和参考实现不计入。" />
+      <div className="filters filter" role="group" aria-label="按评测分类筛选">
+        {(['', ...categoryIds] as const).map((id) => (
+          <button
+            key={id}
+            aria-pressed={category === id}
+            className={category === id ? 'active' : ''}
+            onClick={() => setCategory(id)}
+          >
+            {id ? categories[id].title : '全部'}
+            <span>{results.filter(({ b }) => !id || b.category === id).length}</span>
+          </button>
+        ))}
+      </div>
       <div className="panel">
-        {!results.length && (
+        {!visible.length && (
           <div className="empty">
-            <h3>尚无公开成绩</h3>
+            <h3>{category && categories[category].title}尚无公开成绩</h3>
             <p>真实测试保存在「我的实验」，仅作者提交的公开实验显示在此处。</p>
             <a href={base}>
               选择评测 <ArrowRight />
             </a>
           </div>
         )}
-        {results.map(({ b, r }) => (
+        {visible.map(({ b, r }) => (
           <a className="modelrow" key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
             <Badge name={r.name} />
             <div>
@@ -274,11 +327,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   )
   return (
     <>
-      <div className="crumb">
-        <a href={base}>评测</a>
-        <ChevronRight />
-        {b.topic}
-      </div>
+      <BenchmarkCrumb b={b} />
       <Intro
         title={b.title}
         desc={

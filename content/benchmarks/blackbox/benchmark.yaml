@@ -3,6 +3,7 @@ version: 3
 title: BlackBox 黑盒解谜
 description: 用有限次实验探索未知函数，发现规律并预测新输入的结果。
 topic: induction
+category: formal
 execution: browser
 scoring: blackbox
 output: json

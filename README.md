@@ -97,10 +97,13 @@ ID 使用小写字母、数字和中划线。只有实验目录名（实验 ID�
 
 在 `content/benchmarks/<id>/` 中提供 `benchmark.yaml`，同目录放 `prompt.md` 或按文件名排序的 `cases/*.md`。可选 `cover.svg` 作为封面，`README.md` 支持空行分段和独立的二级标题。
 
+`category` 决定首页分区和模型页筛选。聚焦特定能力、按统一标准自动评分的项目用 `formal`（正式评测），综合挑战和作品展示用 `fun`（趣味评测）。`topic` 独立标注能力主题。分类不影响题库摘要和评分。
+
 ```yaml
 id: arithmetic
 title: 算术推理
 topic: spatial
+category: formal
 execution: browser
 scoring: exact
 ```

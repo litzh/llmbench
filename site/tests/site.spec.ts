@@ -17,6 +17,51 @@ async function start(page: Page, path: string) {
   await page.goto(path)
   await page.locator('astro-island:not([ssr])').waitFor()
 }
+test('首页按评测定位分区，支持跨区筛选、切换视图和搜索', async ({ page }) => {
+  await start(page, './')
+  const formal = page.getByRole('region', { name: '正式评测' })
+  const fun = page.getByRole('region', { name: '趣味评测' })
+  await expect(formal.getByRole('heading', { level: 3 })).toHaveText([
+    /SwitchRun/,
+    /BlackBox/,
+    /MRBench/,
+  ])
+  await expect(fun.getByRole('heading', { level: 3 })).toHaveText([/Poker Rogue/, /魔金永/])
+  await page.getByRole('button', { name: /空间智能/ }).click()
+  await page.getByRole('button', { name: '列表视图' }).click()
+  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/])
+  await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
+  const search = page.getByRole('searchbox', { name: '搜索评测' })
+  await search.fill('正式评测')
+  await expect(formal.locator('.benchmark')).toHaveCount(1)
+  await expect(fun).toHaveCount(0)
+  await search.fill('没有这项评测')
+  await page.getByRole('button', { name: '清除筛选' }).click()
+  await expect(page.locator('.benchmark')).toHaveCount(5)
+  await page.getByRole('button', { name: '卡片视图' }).click()
+  await formal.getByRole('link', { name: /SwitchRun/ }).click()
+  await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
+})
+
+test('模型页按评测分类筛选公开实验，详情显示对应分类', async ({ page }) => {
+  await start(page, 'models/')
+  const filter = page.getByRole('group', { name: '按评测分类筛选' })
+  const rows = page.locator('.modelrow')
+  const total = await rows.count()
+  const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
+  for (const [category, name] of [['formal', /正式评测/], ['fun', /趣味评测/]] as const) {
+    await filter.getByRole('button', { name }).click()
+    for (const b of catalog.benchmarks) {
+      const count = b.category === category ? b.runs.filter((r) => !r.reference && !r.example).length : 0
+      await expect(page.locator(`.modelrow[href*="/${b.id}/"]`)).toHaveCount(count)
+    }
+  }
+  await filter.getByRole('button', { name: /全部/ }).click()
+  await expect(rows).toHaveCount(total)
+  await page.locator('.modelrow[href*="/poker-rogue/"]').first().click()
+  await expect(page.locator('.crumb .pill')).toHaveText('趣味评测')
+})
+
 test('作品只在沙箱中执行，导入与重载要求手动预览', async ({ page }) => {
   // Keep this import test independent of the gallery's 3D renderers.
   const html = `<button onclick="this.textContent='继续'">暂停</button>`
