@@ -1,41 +1,21 @@
 {
-  "v2": {
+  "v1": {
     "public": {
-      "practice-1": "33a891c3a9ebb5e5",
-      "practice-2": "fc595b58530fd5f4",
-      "practice-3": "ab1cf34f2b371439",
-      "practice-4": "4f5bfe947d07ff58",
-      "hub": "4871f3f9c0f8ec2b",
-      "needle": "4481244d872a68b9",
-      "phase-lock": "f2d489f071634730",
-      "rebound": "16f94c516ba0c7dd",
-      "relay": "c83b848ed231797e",
-      "return": "5407bc6d6130a8db",
-      "sprint": "ee2282830eb593b5",
-      "transfer": "44a5b1634bd4accf",
-      "twin-well": "aeda30afc5c08085",
-      "dusk-corridor": "ca2d081297da0146",
-      "switchback-clocktower": "96c6a63240d79e90"
-    },
-    "privateCount": 10
-  },
-  "v2-1": {
-    "public": {
-      "practice-1": "33a891c3a9ebb5e5",
-      "practice-2": "fc595b58530fd5f4",
-      "practice-3": "ab1cf34f2b371439",
-      "practice-4": "4f5bfe947d07ff58",
-      "hub": "4871f3f9c0f8ec2b",
-      "needle": "4481244d872a68b9",
-      "phase-lock": "f2d489f071634730",
-      "rebound": "16f94c516ba0c7dd",
-      "relay": "c83b848ed231797e",
-      "return": "5407bc6d6130a8db",
-      "sprint": "ee2282830eb593b5",
-      "transfer": "44a5b1634bd4accf",
-      "twin-well": "aeda30afc5c08085",
-      "dusk-corridor": "ca2d081297da0146",
-      "switchback-clocktower": "96c6a63240d79e90"
+      "practice-1": "930bf5590f91dda7",
+      "practice-2": "65182a0641a2cf36",
+      "practice-3": "a1f2e3dd08728dfb",
+      "practice-4": "eb5b629ea51bc05a",
+      "hub": "b581fb0311f04de9",
+      "needle": "d177f0df9383223b",
+      "phase-lock": "0a57badaf2ca6eb2",
+      "rebound": "88c58c2707600d9f",
+      "relay": "6423bb68e44e4ebc",
+      "return": "14fce4af54a99119",
+      "sprint": "cde77c79f98b5df7",
+      "transfer": "f43c0b117d9e84cd",
+      "twin-well": "91804185aa8396c7",
+      "dusk-corridor": "51b1bd90a08183c4",
+      "switchback-clocktower": "2e80b8709e8e62d2"
     },
     "privateCount": 12
   }

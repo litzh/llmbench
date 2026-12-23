@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { readSolver } from '../engine/switchrun/kit/client.ts'
@@ -10,7 +10,7 @@ import { runId } from './run.ts'
 export const archiveUsage = 'archive --from 正式复测目录 --solver 冻结源码.ts [--id 提交编号]'
 
 // Organizer-only step. The site builder never needs the archive or the full match report.
-export function archiveSolver(args: string[], root = repo) {
+export function archiveSolver(args: string[], root = repo, verifyExisting = false) {
   const { values } = parseArgs({
     args,
     options: { from: { type: 'string' }, solver: { type: 'string' }, id: { type: 'string' } },
@@ -36,8 +36,22 @@ export function archiveSolver(args: string[], root = repo) {
   if (physicalPath(base) !== base) throw Error('归档目录不能是符号链接')
   mkdirSync(base, { recursive: true })
   const dir = join(base, id)
-  mkdirSync(dir) // Refuse to overwrite any previous submission, including a symlink.
-  writeFileSync(join(dir, 'solver.ts'), source, { flag: 'wx' })
-  writeFileSync(join(dir, 'solver.sha256'), digest + '  solver.ts\n', { flag: 'wx' })
+  if (verifyExisting) {
+    if (
+      physicalPath(dir) !== dir ||
+      readFileSync(join(dir, 'solver.ts'), 'utf8') !== source ||
+      readFileSync(join(dir, 'solver.sha256'), 'utf8').trimEnd() !== digest + '  solver.ts'
+    )
+      throw Error('已归档的求解器与本次提交不同，请使用新的实验 ID')
+    return { id, dir, digest }
+  }
+  mkdirSync(dir)
+  try {
+    writeFileSync(join(dir, 'solver.ts'), source, { flag: 'wx' })
+    writeFileSync(join(dir, 'solver.sha256'), digest + '  solver.ts\n', { flag: 'wx' })
+  } catch (e) {
+    rmSync(dir, { recursive: true, force: true })
+    throw e
+  }
   return { id, dir, digest }
 }

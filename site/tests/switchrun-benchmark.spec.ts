@@ -54,7 +54,7 @@ const mixed = {
 
 test('正式成绩与发布清单一致，空榜可查看公开图和内置基准', async ({ page }) => {
   await page.goto(bench)
-  await expect(page.getByRole('heading', { name: /SwitchRun v2/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /SwitchRun · 通用求解器/ })).toBeVisible()
   await expectArena(page)
   const picker = input(page, '选择正式提交')
   await expect(picker).toHaveCount(submissions.length > 1 ? 1 : 0)
@@ -212,7 +212,7 @@ test('首页和模型页只链接已收录的正式提交', async ({ page }) => 
   }
 })
 
-test('v2 五张新增公开图均能加载和试玩，试玩页不附作者解', async ({ page }) => {
+test('五张精选公开图均能加载和试玩，试玩页不附作者解', async ({ page }) => {
   await page.goto(bench + '#maps')
   for (const [id, name] of [
     ['hub', '三色回廊'],
@@ -266,7 +266,7 @@ test('内置基准默认展示匿名保密成绩，切换公开组后才提供�
     JSON.parse(readFileSync('../content/benchmarks/switchrun/results.json', 'utf8')),
   )
   await page.goto(bench + '#baselines')
-  await expect(page.getByRole('heading', { name: '内置基准 · 评测集 v2-1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '内置基准 · 评测集 v1' })).toBeVisible()
   await expect(page.locator('.sr-source')).toContainText('可调用官方模拟器')
   const group = page.getByRole('group', { name: '成绩分组' })
   await expect(group.getByText('保密地图')).toHaveAttribute('aria-pressed', 'true')
@@ -327,7 +327,7 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
   await expect(page.locator('.sr-steps')).not.toContainText('npm run switchrun:serve')
   await expect(page.getByRole('link', { name: '下载求解器包' })).toHaveCount(0)
   const files = unzipSync(await (await page.request.get('data/switchrun/task.zip')).body())
-  for (const text of ['submission/solver.ts', 'SwitchRun v2', '15 张公开图', '保密图', '泛化']) {
+  for (const text of ['submission/solver.ts', 'SwitchRun 通用求解器', '15 张公开图', '保密图', '泛化']) {
     expect(strFromU8(files['TASK.md'])).toContain(text)
   }
   expect(Object.keys(files).join(' ')).not.toMatch(
@@ -348,8 +348,7 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
     '--maps private --solvers all --solver runs/bench/sessions/abcdef0123456789abcdef01/final/solver.ts --name challenger',
   )
   await button(page, '正式复测').click()
-  await expect(page.locator('.sr-steps')).toContainText('评测集 v2 · 公开图 15 张 · 保密图 10 张')
-  await expect(page.locator('.sr-steps')).toContainText('评测集 v2-1 · 公开图 15 张 · 保密图 12 张')
+  await expect(page.locator('.sr-steps')).toContainText('评测集 v1 · 公开图 15 张 · 保密图 12 张')
   await expect(input(page, '求解器库')).toHaveCount(0)
   await input(page, '输出批次').fill('07')
   await input(page, '参评编号').fill('beam')

@@ -1,8 +1,18 @@
 import { execFile } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import { Problem, type Context } from './types.ts'
 
 const { start, parseManifest } = await import(
@@ -22,6 +32,32 @@ export type Submission = {
   name: string
   withPolicy: <T>(run: Run<T>) => Promise<T>
   check: (kit: Record<string, Uint8Array>) => Promise<string[]>
+}
+
+// Directory submissions from the CLI pass through the same ZIP validator and
+// private staging directory as uploads. Do not follow links into other data.
+export function packSubmission(dir: string) {
+  const files: Record<string, Uint8Array> = Object.create(null)
+  let size = 0
+  let count = 0
+  function visit(folder: string, prefix: string, depth: number) {
+    if (!lstatSync(folder).isDirectory() || depth > 12) throw new Problem('策略目录无效或嵌套过深')
+    for (const name of readdirSync(folder).sort()) {
+      const entry = prefix + name
+      if (name.startsWith('.') || name === '__proto__' || entry.length > 240 || ++count > 256)
+        throw new Problem('策略目录禁止隐藏文件，最多 256 项，路径不得超过 240 字符')
+      const path = join(folder, name)
+      const stat = lstatSync(path)
+      if (stat.isDirectory()) visit(path, entry + '/', depth + 1)
+      else {
+        if (!stat.isFile()) throw new Problem('策略目录只允许普通文件，不允许符号链接')
+        if ((size += stat.size) > 12 * 1024 * 1024) throw new Problem('策略目录超过 12 MiB')
+        files[entry] = readFileSync(path)
+      }
+    }
+  }
+  visit(dir, '', 1)
+  return Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1), level: 6 }))
 }
 
 function unpack(bytes: Buffer) {
@@ -146,7 +182,7 @@ function stage(dir: string, files: Record<string, Uint8Array>) {
 // Mount only fresh copies of the submission and public fixtures. Never run
 // an uploaded command on the host, even when the Docker daemon is unavailable.
 export async function withSubmission<T>(
-  ctx: Context,
+  ctx: Pick<Context, 'mode' | 'dir' | 'signal'>,
   bytes: Buffer,
   demo: Uint8Array,
   callback: (s: Submission) => Promise<T>,

@@ -1,8 +1,11 @@
-import type { AdditionalPrompt, Execution, RecordedUsage } from '../../../packages/cli/run.ts'
+import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '../../../packages/cli/run.ts'
+import type { MetricsSpec, MetricsResult } from '../../../packages/cli/build.ts'
 import type { SwitchRunData, SwitchRunSummary } from '../../../packages/cli/switchrun.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
 import type { PokerSummary } from '../../../packages/engine/poker.ts'
+
+export type { MetricsSpec, MetricsResult, JudgeMeta }
 
 export type Protocol = 'external' | 'strict' | 'checkpoint'
 export interface Suite {
@@ -23,6 +26,7 @@ interface RunBase {
   reference?: boolean
   tool?: string
   effort?: string
+  judge?: JudgeMeta
   suite: string
   timeout_seconds?: number
   total?: number
@@ -33,6 +37,7 @@ export type ExternalRun = RunBase & {
   protocol: 'external'
   poker?: PokerSummary & { labels?: Record<string, string> }
   switchrun?: SwitchRunSummary
+  metrics?: Record<string, number>
   usage?: RecordedUsage
   execution?: Execution
 }
@@ -75,8 +80,9 @@ export interface Benchmark {
   dataset: string
   hash: string
   execution: 'browser' | 'external'
-  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun' | 'blackbox'
+  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun' | 'blackbox' | 'metrics'
   switchrun?: SwitchRunData['info']
+  metrics?: MetricsSpec
   poker?: {
     baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]
     labels: Record<string, string>
@@ -86,7 +92,7 @@ export interface Benchmark {
   count: number
 }
 export interface Catalog {
-  version: 2
+  version: 1
   scorer: string
   modelNames: Record<string, string>
   benchmarks: Benchmark[]
@@ -145,12 +151,25 @@ export async function load<T>(url: string): Promise<T> {
 export const runData = <T>(b: Benchmark, id: string) => load<T>(assets(b, 'runs/' + id + '.json'))
 export const pct = (value: number, total = 1) =>
   total ? ((100 * value) / total).toFixed(1).replace(/\.0$/, '') + '%' : '—'
-export function runResult(r: Run, short = false) {
+export function formatMetric(value: number, col: MetricsSpec['columns'][number]) {
+  if (col.format === 'percent') return pct(value, value <= 1 ? 1 : 100)
+  if (col.format === 'duration') return sec(value)
+  const text = Number.isInteger(value) ? fmt(value) : value.toFixed(2).replace(/\.?0+$/, '')
+  return col.unit ? text + ' ' + col.unit : text
+}
+export function runResult(r: Run, short = false, b?: Benchmark) {
   if (r.protocol === 'external' && r.switchrun) {
     const { private: hidden, public: open } = r.switchrun
     return [`保密 ${hidden.solved}/${hidden.total}`, `公开 ${open.solved}/${open.total}`].join(short ? '\n' : ' · ')
   }
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
+  if (r.protocol === 'external' && r.metrics) {
+    const col = b?.metrics?.columns.find((c) => c.key === b.metrics?.primary)
+    if (col && Object.hasOwn(r.metrics, col.key))
+      return (short ? '' : col.label + ' ') + formatMetric(r.metrics[col.key], col)
+    const [first] = Object.entries(r.metrics)
+    if (first) return `${first[0]} ${first[1]}`
+  }
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'
 }

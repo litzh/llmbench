@@ -66,15 +66,6 @@ test('每版保密图均可复验作者解法，未复用公开图，且与归�
   }
 })
 
-test('v2-1 保留 v2 保密图及作者证明的内容和顺序', () => {
-  const sums = (version: string) =>
-    readFileSync(join(archive, 'private', version, 'SHA256SUMS'), 'utf8')
-      .trimEnd()
-      .split(/\r?\n/)
-  const original = sums('v2')
-  assert.deepEqual(sums('v2-1').slice(0, original.length), original)
-})
-
 test('归档核对源码与已收录成绩，只写入源码和摘要，拒绝覆盖', (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'switchrun-archive-')))
   t.after(() => rmSync(root, { recursive: true, force: true }))

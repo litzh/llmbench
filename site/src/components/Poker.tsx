@@ -264,7 +264,7 @@ function Notes({ b, run }: { b: Benchmark; run: ExternalRun }) {
         <div>
           {error && <p role="alert">无法加载策略说明，请刷新重试。</p>}
           {data?.strategy && <Markdown text={data.strategy} tree={data.strategyTree} />}
-          {data?.review && <Review data={data} />}
+          {data?.review && <Review data={data} judge={run.judge} />}
           {!!data?.additional_prompts?.length && <AdditionalPrompts prompts={data.additional_prompts} />}
         </div>
       )}

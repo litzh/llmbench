@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
-import { fileURLToPath } from 'node:url'
+import { root as repo } from '../../cli/build.ts'
 import { join } from 'node:path'
 import { serve } from './server.ts'
 import { arenaProject } from './arena.ts'
@@ -10,6 +10,8 @@ import { solo } from './solo.ts'
 import { poker } from './poker.ts'
 import { designer } from './designer.ts'
 import { loadMR } from './mrbench.ts'
+import { htmlProject } from './html.ts'
+import { judgeProject } from './judge.ts'
 
 const { values } = parseArgs({
   options: { port: { type: 'string', default: '6101' }, local: { type: 'boolean' } },
@@ -27,7 +29,6 @@ if (mode === 'docker') {
     throw Error('请先启动 Docker 并执行 docker pull node:24-slim。服务不会自动切换到宿主机执行。')
   }
 }
-const repo = fileURLToPath(new URL('../../../', import.meta.url))
 const root = join(
   repo,
   'runs',
@@ -41,8 +42,10 @@ const projects = [
   poker,
   blackbox,
   loadMR(join(repo, 'site/public/data')),
+  htmlProject,
+  judgeProject,
 ]
-const app = await serve(root, port, projects, mode)
+const app = await serve(root, port, projects, mode, repo)
 const entry = join(root, 'console.html')
 writeFileSync(
   entry,

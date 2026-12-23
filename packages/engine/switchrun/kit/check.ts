@@ -9,7 +9,7 @@ try {
   if (!positionals[0] || positionals.length !== 1)
     throw Error('用法：node check.ts submission/solver.ts [--debug]')
   const sample = {
-    version: '0.2.1',
+    version: '0.1.0',
     name: '离线接口检查',
     rows: [
       ...Array(7).fill('................'),

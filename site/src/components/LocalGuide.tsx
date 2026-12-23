@@ -3,6 +3,10 @@ import { ArrowUpRight, Check, Clipboard, ChevronDown, Laptop } from 'lucide-reac
 import './local-guide.css'
 
 const projects = {
+  html: [
+    'HTML 交互作品',
+    'AI 可从任务链接下载题面与参考图并提交单文件作品。组织者也可上传作品，采集运行截图后交由独立裁判盲评。',
+  ],
   switchrun: [
     'SwitchRun · 单人求解器',
     'AI 自行获取规则，上传 solver.ts，试跑 15 张公开图。冻结后由组织者单独复测保密图。',
@@ -37,9 +41,11 @@ const start = 'npm ci --ignore-scripts\ndocker pull node:24-slim\nnpm run bench:
 export default function LocalGuide({
   project,
   compact = false,
+  benchmark,
 }: {
   project: keyof typeof projects
   compact?: boolean
+  benchmark?: string
 }) {
   const [title, desc] = projects[project]
   const manual = manualGuides[project]
@@ -64,6 +70,8 @@ export default function LocalGuide({
                 仓库根目录
               </a>
               执行。首次准备后，只需运行最后一行。
+              {project === 'poker-rogue' && '导出正式回放还需 uv 和 Python 3.10+。'}
+              {project === 'html' && '截图取证需要 Chromium 或 Chrome。'}
             </span>
           </li>
           <li>
@@ -99,7 +107,11 @@ export default function LocalGuide({
         </div>
         <div className="lg-action">
           <a
-            href={'http://127.0.0.1:6101/?project=' + project}
+            href={
+              'http://127.0.0.1:6101/?project=' +
+              project +
+              (benchmark ? '&option=' + encodeURIComponent(benchmark) : '')
+            }
             target="_blank"
             rel="noopener noreferrer"
           >

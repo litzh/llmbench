@@ -22,7 +22,6 @@ import {
 import {
   compatible,
   puzzleSetVersion,
-  readable,
   selectionVersion,
 } from '../../../../packages/engine/blackbox/version.ts'
 import { puzzles } from './registry'
@@ -63,7 +62,8 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const start = useRef(0)
   const running = !!live
   const history = lib.records.filter(
-    (r): r is BoxRecord => r.kind === 'blackbox' && r.benchmark === b.id && readable(r),
+    (r): r is BoxRecord =>
+      r.kind === 'blackbox' && r.benchmark === b.id && compatible(r, b.puzzleHashes),
   )
   function readRecord(r?: BoxRecord) {
     target.current = null
@@ -98,7 +98,6 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       window.removeEventListener('beforeunload', guard)
     }
   }, [running])
-  const historical = record && !compatible(record, b.puzzleHashes)
   const list = record?.questions ?? puzzles
   const p = list.find((q) => q.id === selected) ?? list[0]
   const play = 'evaluate' in p ? (games[p.id] ?? newPlay(p)) : undefined
@@ -208,23 +207,16 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           ) : (
             <>
               {record && <button onClick={() => readRecord()}>手动试玩</button>}
-              {!historical && (
-                <button className="primary" onClick={() => open('setup')}>
-                  <Bot />
-                  模型测试
-                </button>
-              )}
+              <button className="primary" onClick={() => open('setup')}>
+                <Bot />
+                模型测试
+              </button>
             </>
           )}
         </div>
       </Intro>
       {!running && !record && <LocalGuide project="blackbox" compact />}
       {notice && <p role="status">{notice}</p>}
-      {historical && (
-        <p className="bx-sealed">
-          历史版本 · 只读。题面与成绩来自保存的记录，未重新判分或执行提交代码。
-        </p>
-      )}
       {record && !running && record.ids.length > 1 && (
         <div className="bx-scores">
           <strong>
@@ -297,12 +289,10 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               })}
             </div>
           </div>
-          {!historical && (
-            <button className="text bx-about" onClick={() => open('method')}>
-              <FileText />
-              评测说明
-            </button>
-          )}
+          <button className="text bx-about" onClick={() => open('method')}>
+            <FileText />
+            评测说明
+          </button>
           {!running && history.length > 0 && (
             <label className="bx-history">
               本机实验
@@ -314,8 +304,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                 <option value="">手动试玩</option>
                 {history.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {localLabels(r).title} · {r.puzzleSetVersion}
-                    {!compatible(r, b.puzzleHashes) && '（只读）'} ·{' '}
+                    {localLabels(r).title} · {r.puzzleSetVersion} ·{' '}
                     {new Date(r.created).toLocaleString()}
                   </option>
                 ))}
@@ -405,7 +394,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         </div>
       </div>
       {!record && <div className="bx-hint">{hint}</div>}
-      {modal === 'setup' && !historical && (
+      {modal === 'setup' && (
         <ModelTest b={b} initialScope={p.id} close={() => open('')} run={run} scopes={scopes} />
       )}
       {modal === 'prompt' && (

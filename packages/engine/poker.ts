@@ -3,7 +3,7 @@ import { ensure } from './types.ts'
 
 // Versioned public benchmark. No engine modules are needed to validate or score a file.
 // Instructions and development quota can change independently of the public seed set.
-export const POKER_TASK_VERSION = 2
+export const POKER_TASK_VERSION = 1
 export const POKER_SUITE = 'paired-1000-v1'
 export const POKER_ENGINE = '0.1.0'
 export const POKER_COUNT = 1000

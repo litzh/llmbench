@@ -24,7 +24,6 @@ import {
   COST,
   FPS,
   HEIGHT,
-  LEGACY_MAP_VERSION,
   PERIODS,
   VERSION,
   WIDTH,
@@ -431,9 +430,7 @@ export default function Editor({
         setSaved(level)
         notice('草稿已保存在当前浏览器。')
       } else {
-        const raw =
-          localStorage.getItem(draftKey) ??
-          localStorage.getItem('llmbench.switchrun.draft.' + LEGACY_MAP_VERSION)
+        const raw = localStorage.getItem(draftKey)
         if (!raw) {
           notice('本机还没有草稿。')
           return
@@ -441,7 +438,7 @@ export default function Editor({
         const data: Level = JSON.parse(raw)
         // An unfinished local draft can still have a missing start or exceed the budget.
         if (
-          (data.version !== VERSION && data.version !== LEGACY_MAP_VERSION) ||
+          data.version !== VERSION ||
           !Array.isArray(data.rows) ||
           !validSize(data.rows[0]?.length, data.rows.length) ||
           !data.rows.every((row) => typeof row === 'string' && row.length === data.rows[0].length)

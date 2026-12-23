@@ -44,6 +44,7 @@ import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
 import Works from './Works'
 import Poker from './Poker'
+import Metrics from './Metrics'
 import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
@@ -75,7 +76,11 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
         )}
         <span className="label">
           {b.switchrun ? <Gamepad2 /> : b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
-          {b.poker || b.switchrun ? '外部执行 · 自动评分' : ext ? '外部执行' : '推理题库'}
+          {b.poker || b.switchrun || b.metrics
+            ? '外部执行 · 自动评分'
+            : ext
+              ? '外部执行'
+              : '推理题库'}
         </span>
       </div>
       <div className="caption">
@@ -234,7 +239,7 @@ function Home({ list }: { list: Benchmark[] }) {
                 <strong>
                   {r.name} · {b.title}
                 </strong>
-                <small className="push">{runResult(r)}</small>
+                <small className="push">{runResult(r, false, b)}</small>
                 <ChevronRight />
               </a>
             ))}
@@ -287,7 +292,7 @@ function Models({ list }: { list: Benchmark[] }) {
             <span>
               <span className="pill">{protocolName[r.protocol]}</span>
             </span>
-            <b>{runResult(r, true)}</b>
+            <b>{runResult(r, true, b)}</b>
             <ChevronRight />
           </a>
         ))}
@@ -337,10 +342,12 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         }
       >
         {external ? (
-          <button className="primary" onClick={() => start(b)}>
-            <Upload />
-            {b.poker ? '导入策略成绩' : '导入我的作品'}
-          </button>
+          b.metrics ? null : (
+            <button className="primary" onClick={() => start(b)}>
+              <Upload />
+              {b.poker ? '导入策略成绩' : '导入我的作品'}
+            </button>
+          )
         ) : (
           <button className="primary" onClick={() => start(b)}>
             <Bot />
@@ -349,16 +356,27 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         )}
       </Intro>
       {b.id === 'mrbench' && <LocalGuide project="mrbench" compact />}
+      {b.scoring === 'manual' && b.count === 1 && (
+        <LocalGuide project="html" benchmark={b.id} compact />
+      )}
       {error ? (
         <p role="alert">题目加载失败，请刷新页面重试。</p>
       ) : !items.length ? (
         <p>正在加载题目…</p>
       ) : b.poker ? (
         <Poker b={b} lib={lib} poker={b.poker} />
+      ) : b.metrics ? (
+        <Metrics b={b} items={items} />
       ) : external ? (
         <Works b={b} items={items} lib={lib} />
       ) : (
-        <Reasoning key={current.runs.length ? 1 : 0} b={current} items={items} lib={lib} start={start} />
+        <Reasoning
+          key={current.runs.length ? 1 : 0}
+          b={current}
+          items={items}
+          lib={lib}
+          start={start}
+        />
       )}
     </>
   )

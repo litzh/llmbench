@@ -176,7 +176,7 @@ test('可变尺寸、地形成本和 100 点预算边界，拒绝非法元数据
   l.rows[2] = 'r' + '.'.repeat(31)
   assert.throws(() => compile(l), /预算/)
   for (const weird of [
-    { version: '0.3' },
+    { version: '0.2.0' },
     { motion: null },
     { script: 'no' },
     { referenceFrames: 0 },
@@ -290,7 +290,7 @@ test('同帧开关按颜色聚合，死亡优先于通关，最后一帧仍可�
   assert.equal(step(compile(danger), near, RIGHT).status, 'spikes')
 })
 
-test('解法与地图及版本绑定，旧格式须重新验算，能定位非法与未通关的输入', () => {
+test('解法与地图及版本绑定，能定位非法与未通关的输入', () => {
   const w = compile(levels[0])
   const file = bind(w, sprint)
   const result = judge(w, file)
@@ -300,11 +300,7 @@ test('解法与地图及版本绑定，旧格式须重新验算，能定位非�
   assert.equal(result.jumps, 5)
   assert.equal(eventsOf(result.history).at(-1)?.kind, 'won')
   assert.equal(file.version, VERSION)
-  const legacy = compile({ ...levels[0], version: '0.2', referenceFrames: 1 })
-  assert.equal(legacy.referenceFrames, undefined)
-  assert.equal(mapId(legacy), mapId(w))
-  assert.match(judge(legacy, { ...file, version: '0.2' }).error!, /版本/)
-  assert.equal(judge(legacy, file.moves).frames, 284)
+  assert.throws(() => compile({ ...levels[0], version: '0.2' }), /版本/)
   assert.equal(judge(compile(levels[1]), file).valid, false)
   assert.match(judge(w, { ...file, version: 'old' }).error!, /版本/)
   assert.equal(judge(w, { ...file, frames: 1 }).valid, false)

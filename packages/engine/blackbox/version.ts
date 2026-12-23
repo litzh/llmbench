@@ -2,7 +2,7 @@ import { ensure, sha } from '../types.ts'
 
 // The record format and the puzzle release evolve independently.
 export const schemaVersion = 1
-export const puzzleSetVersion = '2026.12.21'
+export const puzzleSetVersion = '0.1.0'
 
 type Hashes = Record<string, string>
 

@@ -68,7 +68,7 @@ const prediction = (extra: Partial<Prediction> = {}): Prediction => ({
   ...extra,
 })
 
-test('锁定的 v2 题库逐题可验证，包含四个非镜像等价的重建结构', async () => {
+test('锁定的 v1 题库逐题可验证，包含四个非镜像等价的重建结构', async () => {
   const raw = readFileSync('content/benchmarks/mrbench/benchmark.yaml', 'utf8')
   const cfg = parse(raw)
   const images = new Map<string, Uint8Array>()

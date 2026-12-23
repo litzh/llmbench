@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
+import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { loadBlackbox } from './blackbox.ts'
 import { generate } from '../generator/index.ts'
@@ -54,7 +55,7 @@ const children = (path: string) =>
     : []
 const desc = z.string().trim().min(1)
 const model = z.strictObject({ name: desc, example: z.boolean().default(false) })
-function modelRegistry() {
+function modelRegistry(content: string) {
   const folder = join(content, 'models')
   const models = new Map<string, z.infer<typeof model> & { id: string }>()
   for (const file of children(folder).filter((file) => file.endsWith('.yaml'))) {
@@ -68,6 +69,39 @@ function modelRegistry() {
   }
   return models
 }
+const metricColumn = z.strictObject({
+  key: slug,
+  label: desc,
+  unit: z.string().trim().max(20).optional(),
+  format: z.enum(['number', 'percent', 'duration']).default('number'),
+})
+const metricsSpec = z
+  .strictObject({
+    primary: slug,
+    order: z.enum(['desc', 'asc']).default('desc'),
+    columns: z.array(metricColumn).min(1),
+  })
+  .refine(
+    (m) => m.columns.some((c) => c.key === m.primary),
+    'metrics.primary 必须包含在 columns 中',
+  )
+export type MetricsSpec = z.infer<typeof metricsSpec>
+const metricsResult = z.strictObject({
+  metrics: z.record(z.string().min(1), z.number().finite()),
+  items: z
+    .array(
+      z.strictObject({
+        id: desc,
+        title: desc.optional(),
+        status: desc.optional(),
+        score: z.number().finite().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .optional(),
+})
+export type MetricsResult = z.infer<typeof metricsResult>
+
 const config = z.strictObject({
   id: slug,
   title: desc,
@@ -76,8 +110,17 @@ const config = z.strictObject({
   category: z.enum(['formal', 'fun']),
   version: z.number().int().positive().default(1),
   execution: z.enum(['browser', 'external']),
-  scoring: z.enum(['manual', 'exact', 'mrbench', 'poker-rogue', 'switchrun', 'blackbox']),
+  scoring: z.enum([
+    'manual',
+    'exact',
+    'mrbench',
+    'poker-rogue',
+    'switchrun',
+    'blackbox',
+    'metrics',
+  ]),
   output: z.enum(['html', 'text', 'json']).default('text'),
+  metrics: metricsSpec.optional(),
   images: z
     .array(
       z.strictObject({
@@ -220,7 +263,12 @@ export function metadata(r: Experiment, bank: Bank) {
     config: r.config,
   }
 }
-async function compile(id: string, staging: string, models: ReturnType<typeof modelRegistry>) {
+async function compile(
+  id: string,
+  staging: string,
+  models: ReturnType<typeof modelRegistry>,
+  content: string,
+) {
   const folder = join(content, 'benchmarks', slug.parse(id)),
     out = join(staging, id)
   const spec = config.parse(yaml(join(folder, 'benchmark.yaml')))
@@ -228,13 +276,17 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
   if (spec.scoring === 'poker-rogue')
     ensure(spec.version === POKER_TASK_VERSION, '任务包与评测目录版本不一致')
   ensure(
-    spec.scoring === 'poker-rogue' || spec.scoring === 'switchrun'
+    spec.scoring === 'poker-rogue' || spec.scoring === 'switchrun' || spec.scoring === 'metrics'
       ? spec.execution === 'external' && spec.output === 'json'
       : spec.scoring === 'manual'
         ? spec.execution === 'external' && spec.output === 'html'
         : spec.execution === 'browser' &&
           spec.output === (spec.scoring === 'blackbox' ? 'json' : 'text'),
     '执行方式与输出类型不符',
+  )
+  ensure(
+    spec.scoring === 'metrics' ? !!spec.metrics : !spec.metrics,
+    'metrics 配置仅用于通用指标评测',
   )
   ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
   const topic = z
@@ -286,6 +338,16 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     )
     const meta = { ...info, id: key, model: m.id, name: m.name }
     const review = existsText(join(path, 'review.md'))
+    if (info.judge) {
+      const project = spec.scoring === 'manual' ? 'html' : spec.scoring
+      ensure(
+        review &&
+          info.judge.rubric === rubricFor(project).version &&
+          validScores(project, info.judge.scores),
+        '盲评缺少评语或评分维度与细则不一致 ' + key,
+      )
+      if (poker) ensure(existsText(join(path, 'strategy.md')), '扑克盲评缺少策略说明')
+    }
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
     if (submission) {
@@ -308,6 +370,19 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
           : undefined,
       })
       runs.push({ ...meta, suite: 'all', protocol: 'external', poker: stats })
+    } else if (spec.scoring === 'metrics') {
+      const parsed = metricsResult.parse(read(join(path, 'results.json')))
+      for (const col of spec.metrics!.columns)
+        ensure(Object.hasOwn(parsed.metrics, col.key), '缺少指标字段 ' + col.key)
+      write(dest, {
+        ...parsed,
+        review,
+        reviewTree,
+        additional_prompts: additional_prompts?.length
+          ? compilePrompts(path, additional_prompts)
+          : undefined,
+      })
+      runs.push({ ...meta, suite: 'all', protocol: 'external', metrics: parsed.metrics })
     } else if (spec.scoring === 'manual') {
       ensure(!info.reference || (!info.example && review), '请为参考实现单独说明生成条件')
       const results: Record<string, { html: string }> = {}
@@ -355,6 +430,7 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     switchrun: trial?.info,
     puzzleHashes: box?.puzzleHashes,
     poker,
+    metrics: spec.metrics,
     topic,
     category: spec.category,
     dataset,
@@ -366,22 +442,51 @@ async function compile(id: string, staging: string, models: ReturnType<typeof mo
     method: existsText(join(folder, 'README.md')),
   }
 }
-export async function build() {
+// Keep standalone generation and publication from observing each other's partial writes.
+export async function withBuildLock<T>(
+  repoRoot: string,
+  operation: (rebuild: () => ReturnType<typeof buildData>) => Promise<T>,
+) {
+  const dir = join(repoRoot, '.generated')
+  mkdirSync(dir, { recursive: true })
+  const lock = join(dir, 'content.lock')
+  try {
+    writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST')
+      throw Error('已有构建或收录正在进行，请稍后重试。若进程已中断，请核实后清理 ' + lock)
+    throw e
+  }
+  try {
+    return await operation(() => buildData(repoRoot))
+  } finally {
+    rmSync(lock, { force: true })
+  }
+}
+
+export function build(repoRoot = root) {
+  return withBuildLock(repoRoot, (rebuild) => rebuild())
+}
+
+async function buildData(repoRoot: string) {
+  const content = join(repoRoot, 'content')
+  const dataDir = join(repoRoot, 'site/public/data')
+  mkdirSync(dirname(dataDir), { recursive: true })
   for (const name of readdirSync(content, { recursive: true, encoding: 'utf8' }))
     ensure(!lstatSync(join(content, name)).isSymbolicLink(), '内容目录禁止符号链接')
   const tmp = mkdtempSync(join(dirname(dataDir), '.build-')),
     next = join(tmp, 'data')
   try {
     const benchmarks = []
-    const models = modelRegistry()
+    const models = modelRegistry(content)
     for (const name of children(join(content, 'benchmarks')))
-      benchmarks.push(await compile(name, next, models))
+      benchmarks.push(await compile(name, next, models, content))
     ensure(benchmarks.length, '没有评测')
     benchmarks.sort(
       (a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'),
     )
     const modelNames = Object.fromEntries([...models.values()].map(({ id, name }) => [id, name]))
-    const catalog = { version: 2, scorer: ENGINE, modelNames, benchmarks }
+    const catalog = { version: 1, scorer: ENGINE, modelNames, benchmarks }
     write(join(next, 'catalog.json'), catalog)
     if (existsSync(dataDir)) {
       ensure(existsSync(join(dataDir, 'catalog.json')), '拒绝覆盖非生成目录')
@@ -395,7 +500,13 @@ export async function build() {
     }
     return catalog
   } finally {
-    if (existsSync(dataDir)) rmSync(tmp, { recursive: true, force: true })
+    if (existsSync(dataDir) || !existsSync(join(tmp, 'old'))) {
+      try {
+        rmSync(tmp, { recursive: true, force: true })
+      } catch (err) {
+        console.warn('请清理构建临时目录', tmp, err)
+      }
+    }
   }
 }
 export function bankFor(b: Dataset): Bank {

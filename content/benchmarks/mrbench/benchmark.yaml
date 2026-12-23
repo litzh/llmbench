@@ -6,7 +6,7 @@ category: formal
 execution: browser
 scoring: mrbench
 dataset:
-  id: diagnostic-v2
+  id: diagnostic-v1
   hash: 23fe480bd4d488e97e6cdc7ab2d52acb591b27c2ea2139b12f8e6dfd396a1132
 suites:
   quick-png:

@@ -1,8 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { publishRun } from '../packages/cli/publish.ts'
 import { compilePoker, compilePokerResults } from '../packages/cli/poker.ts'
 import { parsePoker, summarizePoker, type PokerReplayData } from '../packages/engine/poker.ts'
 
@@ -35,7 +44,11 @@ test('成对基线从逐局数据重算，回放记录与各自成绩和动作�
       assert.equal(frames[0].phase, 'BLIND_SELECT')
       for (const [i, f] of frames.entries()) {
         const next = frames[i + 1]
-        if (f.phase === 'PLAYING_BLIND' && next?.phase === 'PLAYING_BLIND' && next.round === f.round)
+        if (
+          f.phase === 'PLAYING_BLIND' &&
+          next?.phase === 'PLAYING_BLIND' &&
+          next.round === f.round
+        )
           assert.equal(next.score, f.score + (f.handScore ?? 0))
       }
     }
@@ -54,17 +67,100 @@ test('成对基线从逐局数据重算，回放记录与各自成绩和动作�
   assert.deepEqual(example, sample().games[0])
 })
 
+// Build a candidate from the current public fixture. No model submissions,
+// sessions or archive files are needed to exercise the replay validator.
+function candidateFixture(dir: string, strategy: string) {
+  const model = parsePoker(json(join(root, 'baselines/random.json')))
+  model.strategy = strategy
+  const resultsPath = join(dir, 'results.json')
+  const replaysDir = join(dir, 'replays')
+  mkdirSync(replaysDir, { recursive: true })
+  for (const seed of ['TEST1234', 'TEST127P', 'TEST12CT', 'TEST12FI']) {
+    const data: PokerReplayData = json(join(root, 'baselines/replays', seed + '.json'))
+    const player = data.traces.find((trace) => trace.strategy === 'random')!
+    player.strategy = strategy
+    for (const frame of data.traces.flatMap((t) => t.frames)) {
+      if (frame.handScore !== undefined) {
+        frame.chips = frame.handScore
+        frame.mult = 1
+      }
+    }
+    if (seed === 'TEST12CT') {
+      // Give this synthetic candidate a winning record and a few special frames.
+      Object.assign(player.game, { status: 'win', round: 24, peakAnte: 8, bossesDefeated: 8 })
+      Object.assign(
+        model.games.find((game) => game.seed === seed)!,
+        player.game,
+      )
+      Object.assign(player.frames.at(-1)!, { round: 24, ante: 8 })
+      const special = player.frames.find((f, i) => i > 1 && f.action === 'DISCARD')!
+      special.hand[0] = '?'
+      special.handModifiers[0] = null
+      special.jokers = ['?']
+      special.action = 'USE_CONSUMABLE'
+      special.consumables = ['皇帝']
+      special.used = { name: '皇帝', kind: '塔罗牌', source: '库存', effect: '生成塔罗牌' }
+    }
+    writeFileSync(join(replaysDir, seed + '.json'), JSON.stringify(data))
+  }
+  writeFileSync(resultsPath, JSON.stringify(model))
+  return { resultsPath, replaysDir }
+}
+
+test('Poker 自动收录将匿名回放关联到最终实验 ID，真实重建站点并保留原始证据', async (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'poker-publication-'))
+  t.after(() => rmSync(repo, { recursive: true, force: true }))
+  const benchmark = 'poker-rogue'
+  const src = join(repo, 'content/benchmarks', benchmark)
+  mkdirSync(src, { recursive: true })
+  for (const file of ['benchmark.yaml', 'prompt.md', 'protocol.md', 'baselines'])
+    cpSync(join(root, file), join(src, file), { recursive: true })
+  mkdirSync(join(repo, 'content/topics'))
+  writeFileSync(join(repo, 'content/topics/agent.yaml'), 'name: 智能体编程\n')
+  const id = 'example-2.5-high'
+  const source = candidateFixture(join(repo, 'formal-temporary-batch'), 'candidate')
+  const output = await publishRun({
+    benchmark,
+    id,
+    model: 'Demo Model',
+    registerModel: true,
+    repoRoot: repo + '/',
+    ...source,
+  })
+  const data = join(repo, 'site/public/data')
+  const [item] = json(join(data, 'catalog.json')).benchmarks
+  const [run] = item.runs
+  assert.equal(run.id, id)
+  assert.equal(run.model, 'demo-model')
+  assert.equal(run.poker.count, 1000)
+  assert.equal(run.poker.wins, 1)
+  assert.equal(Object.keys(run.poker.labels).length, 4)
+  assert.equal(json(join(data, benchmark, 'results', id + '.json')).strategy, id)
+  for (const seed of Object.keys(run.poker.labels)) {
+    const file = seed + '.json'
+    const published = json(join(output.dir, 'replays', file)) as PokerReplayData
+    assert.deepEqual(
+      published.traces.map((trace) => trace.strategy),
+      [id, 'greedy'],
+    )
+    assert.deepEqual(json(join(data, benchmark, 'replays', id, file)), published)
+    assert.equal(json(join(source.replaysDir, file)).traces[0].strategy, 'candidate')
+  }
+  assert.equal(json(source.resultsPath).strategy, 'candidate')
+})
+
 test('模型精选局与贪心逐局成绩一致，同种子基线可共存，拒绝错配与篡改', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'poker-replays-'))
   t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'deepseek-v4.1-flash-1214-high-dsh'
-  const src = join(root, 'runs', id)
+  const id = 'test-player-v1'
+  const src = join(out, 'candidate')
+  candidateFixture(src, id)
   compilePoker(root, out)
   const stats = compilePokerResults(src, out, id)
   assert.ok('labels' in stats)
   const seeds = Object.keys(stats.labels)
-  assert.deepEqual(seeds, ['TEST12GU', 'TEST127P', 'TEST12Q8', 'TEST128M'])
-  assert.match(stats.labels.TEST12GU, /最高单手.*通关/)
+  assert.deepEqual(seeds.sort(), ['TEST1234', 'TEST127P', 'TEST12CT', 'TEST12FI'])
+  assert.match(stats.labels.TEST12CT, /最高单手.*通关/)
   const model = parsePoker(json(join(src, 'results.json')))
   const greedy = sample()
   for (const seed of seeds) {
@@ -93,18 +189,10 @@ test('模型精选局与贪心逐局成绩一致，同种子基线可共存，�
   const scratch = join(out, 'scratch')
   mkdirSync(join(scratch, 'replays'), { recursive: true })
   copyFileSync(join(src, 'results.json'), join(scratch, 'results.json'))
-  const file = join(scratch, 'replays', 'TEST12GU.json')
-  const data: PokerReplayData = json(join(src, 'replays', 'TEST12GU.json'))
-  const best = data.traces[0].frames[185]
+  const file = join(scratch, 'replays', 'TEST12CT.json')
+  const data: PokerReplayData = json(join(src, 'replays', 'TEST12CT.json'))
+  const best = data.traces[0].frames.find((f) => f.handScore === stats.bestHand)!
   assert.equal(best.handScore, stats.bestHand)
-  assert.deepEqual(best.jokers, ['未断选票', '蓝图', '照片', '头脑风暴', '喜与悲'])
-  assert.match(data.jokerEffects['未断选票'].effect, /第一张额外触发 2 次/)
-  assert.equal(best.jokerHints?.[3], '闪箔 · 筹码加 50')
-  assert.deepEqual(best.handModifiers[1], { enhancement: 'Mult', permaChips: 10 })
-  assert.deepEqual(
-    best.selected.map((i) => best.hand[i]),
-    ['KH'],
-  )
   const faceDown = data.traces[0].frames.find((f) => f.hand.includes('?'))!
   const hidden = faceDown.hand.indexOf('?')
   assert.equal(faceDown.handModifiers[hidden], null)
@@ -117,237 +205,18 @@ test('模型精选局与贪心逐局成绩一致，同种子基线可共存，�
   writeFileSync(file, JSON.stringify(data))
   assert.throws(() => compilePokerResults(scratch, out, id), /暗牌包含额外信息/)
   delete jokers.jokerHints
-  const inventory = data.traces[0].frames[63]
+  const inventory = data.traces[0].frames.find((f) => f.action === 'USE_CONSUMABLE')!
   inventory.consumables = []
   writeFileSync(file, JSON.stringify(data))
   assert.throws(() => compilePokerResults(scratch, out, id), /消耗牌使用记录与动作或库存不符/)
   inventory.consumables = ['皇帝']
-  best.mult = 1
+  best.mult = 2
   writeFileSync(file, JSON.stringify(data))
   assert.throws(() => compilePokerResults(scratch, out, id), /单手筹码与倍率不符/)
-  best.mult = 42320
+  best.mult = 1
   data.traces[1].game.bestHandScore++
   writeFileSync(file, JSON.stringify(data))
   assert.throws(() => compilePokerResults(scratch, out, id), /回放与逐局结果不符/)
-})
-
-test('Kimi 正式成绩、同种子回放及标准包选择的牌面一致', (t) => {
-  const out = mkdtempSync(join(tmpdir(), 'poker-kimi-'))
-  t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'kimi-k3.1-pro-high-kimi-code'
-  const deepseek = 'deepseek-v4.1-flash-1214-high-dsh'
-  compilePoker(root, out)
-  const stats = compilePokerResults(join(root, 'runs', id), out, id)
-  assert.equal(stats.completed, 1000)
-  assert.equal(stats.wins, 9)
-  assert.equal(stats.meanAnte, 3.422)
-  assert.equal(stats.bestHand, 228660)
-  assert.ok('labels' in stats)
-  assert.deepEqual(Object.keys(stats.labels), ['TEST12VB', 'TEST12DW', 'TEST12GU', 'TEST127P'])
-  assert.match(stats.labels.TEST12DW, /通关/)
-  assert.match(stats.labels.TEST12VB, /最高单手/)
-  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
-  const win = read('TEST12DW').traces[0]
-  assert.equal(win.strategy, id)
-  assert.equal(win.frames[74].detail, '选择梅花 4 · 幸运牌 · 全息版 · 金色蜡封')
-  const hand = win.frames[172]
-  assert.deepEqual(hand.hand.slice(5, 7), ['4C', '4C'])
-  assert.deepEqual(hand.handModifiers[5], { permaChips: 5 })
-  assert.deepEqual(hand.handModifiers[6], {
-    enhancement: 'Lucky',
-    edition: 'Holographic',
-    seal: 'Gold',
-  })
-  for (const seed of ['TEST12GU', 'TEST127P']) {
-    const other: PokerReplayData = json(join(root, 'runs', deepseek, 'replays', seed + '.json'))
-    assert.deepEqual(read(seed).traces[1], other.traces[1])
-  }
-})
-
-test('Kimi K3.2 Flash 的回放保留正式局的出牌顺序和翠绿之叶的连续出售', (t) => {
-  const out = mkdtempSync(join(tmpdir(), 'poker-kimi-flash-'))
-  t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'kimi-k3.2-flash-high-kimi-code-cli'
-  compilePoker(root, out)
-  const stats = compilePokerResults(join(root, 'runs', id), out, id)
-  assert.equal(stats.completed, 1000)
-  assert.equal(stats.wins, 29)
-  assert.equal(stats.meanAnte, 4.344)
-  assert.deepEqual(stats.reached, [1000, 945, 843, 679, 442, 246, 128, 61, 29])
-  assert.ok('labels' in stats)
-  assert.match(stats.labels.TEST1299, /最高单手.*通关/)
-  assert.match(stats.labels.TEST127P, /贪心领先.*贪心最远进度/)
-  assert.match(stats.labels.TEST126U, /底注 8 首领失利/)
-  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
-  const peak = read('TEST1299').traces[0].frames[221]
-  assert.equal(peak.hand[peak.selected[0]], 'KS')
-  assert.equal(peak.handScore, Math.floor(341 * (38 * 3 ** 3 * 1.5 ** 4 * 2.9 + 11)))
-  assert.equal(peak.handScore, stats.bestHand)
-  const leaf = read('TEST126U').traces[0]
-  const sales = leaf.frames.slice(242, 248)
-  assert.equal(sales[0].detail, '出售蓝色小丑')
-  assert.equal(sales[0].handModifiers.filter((c) => c?.debuffed).length, 8)
-  assert.ok(sales[1].handModifiers.every((c) => !c?.debuffed))
-  assert.ok(sales.every((f) => f.action === 'SELL_JOKER'))
-  assert.deepEqual(leaf.frames[248].jokers, [])
-  const last = leaf.frames.at(-1)!
-  assert.equal(last.score + last.handScore!, 11758)
-  const pair = read('TEST12BG').traces[0].frames.at(-1)!
-  assert.deepEqual(
-    pair.selected.map((i) => pair.hand[i]),
-    ['10C', '8C', '8D', '4S', '4C'],
-  )
-  assert.equal(pair.handScore, 314 * 17)
-  assert.equal(pair.target - pair.score - pair.handScore!, 797)
-  const [flash, greedy] = read('TEST127P').traces
-  assert.equal(flash.strategy, id)
-  assert.equal(greedy.strategy, 'greedy')
-  assert.deepEqual(flash.frames[100].jokers.slice(0, 2), ['特技演员', '杂技演员'])
-  assert.equal(flash.frames[100].handScore, 545 * 6)
-  assert.equal(greedy.game.peakAnte, 7)
-})
-
-test('Gemini 正式成绩与四组回放一致，暗牌不影响可见的用牌记录', (t) => {
-  const out = mkdtempSync(join(tmpdir(), 'poker-gemini-'))
-  t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'gemini-4-neon-high-antigravity-cli'
-  compilePoker(root, out)
-  const stats = compilePokerResults(join(root, 'runs', id), out, id)
-  assert.equal(stats.completed, 1000)
-  assert.equal(stats.meanAnte, 6.968)
-  assert.equal(stats.wins, 619)
-  assert.ok('labels' in stats)
-  assert.deepEqual(Object.keys(stats.labels), ['TEST12OM', 'TEST127P', 'TEST124S', 'TEST12Q8'])
-  const data: PokerReplayData = json(join(out, 'replays', id, 'TEST12OM.json'))
-  const [model, greedy] = data.traces
-  assert.equal(model.strategy, id)
-  assert.equal(greedy.strategy, 'greedy')
-  assert.deepEqual(model.frames[1].hand, greedy.frames[1].hand)
-  const [empress, devil, after] = model.frames.slice(192, 195)
-  assert.deepEqual(empress.consumables, ['皇后', '恶魔'])
-  assert.deepEqual(devil.consumables, ['恶魔'])
-  assert.deepEqual(after.consumables, [])
-  for (const [frame, next, enhancement] of [
-    [empress, devil, 'Mult'],
-    [devil, after, 'Gold'],
-  ] as const) {
-    assert.equal(frame.hand[1], '?')
-    assert.equal(frame.handModifiers[1], null)
-    assert.equal(frame.used?.name, frame.consumables[0])
-    assert.deepEqual(frame.used?.applied, { enhancement })
-    for (const i of frame.selected) assert.equal(next.handModifiers[i]?.enhancement, enhancement)
-  }
-  const best = model.frames[294]
-  assert.equal(best.handScore, 1113833905)
-  assert.equal(best.handScore, Math.floor(552 * 12 * 9 ** 4 * 2.25 ** 4))
-  assert.equal(best.handScore, stats.bestHand)
-})
-
-test('MiniMax 四组回放保留正式成绩、原始小丑牌顺序与用牌目标', (t) => {
-  const out = mkdtempSync(join(tmpdir(), 'poker-minimax-'))
-  t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'minimax-m4-high-dsh'
-  compilePoker(root, out)
-  const stats = compilePokerResults(join(root, 'runs', id), out, id)
-  assert.equal(stats.completed, 1000)
-  assert.equal(stats.wins, 3)
-  assert.equal(stats.meanAnte, 3.913)
-  assert.equal(stats.bestHand, 93525)
-  assert.deepEqual(stats.reached, [1000, 935, 818, 648, 357, 110, 35, 10, 3])
-  assert.ok('labels' in stats)
-  assert.deepEqual(Object.keys(stats.labels), ['TEST12IP', 'TEST12D7', 'TEST12JT', 'TEST12Q8'])
-  assert.match(stats.labels.TEST12IP, /最高单手/)
-  assert.match(stats.labels.TEST12IP, /通关/)
-  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
-  assert.equal(read('TEST12IP').traces[0].frames[148].handScore, stats.bestHand)
-  const [model, greedy] = read('TEST12D7').traces
-  assert.equal(model.strategy, id)
-  assert.equal(greedy.strategy, 'greedy')
-  assert.equal(model.frames[216].handScore, 16929)
-  assert.deepEqual(model.frames[225].jokers.slice(2, 4), ['吸血鬼', '备用裤子'])
-  const last = model.frames.at(-1)!
-  assert.equal(last.score + (last.handScore ?? 0), 92185)
-  assert.equal(model.game.status, 'loss')
-  const pack = read('TEST12JT').traces[0].frames[104]
-  assert.equal(pack.used?.name, '太阳')
-  assert.deepEqual(pack.selected, [0])
-  const shop = read('TEST12Q8').traces[0].frames[70]
-  assert.equal(shop.action, 'NEXT_ROUND')
-  assert.equal(shop.money, 20)
-})
-
-test('Gemini Helium 正式成绩与回放保留玻璃牌调位、最高单手和首领失利', (t) => {
-  const out = mkdtempSync(join(tmpdir(), 'poker-helium-'))
-  t.after(() => rmSync(out, { recursive: true, force: true }))
-  const id = 'gemini-helium-high-antigravity-cli'
-  compilePoker(root, out)
-  const stats = compilePokerResults(join(root, 'runs', id), out, id)
-  assert.equal(stats.completed, 1000)
-  assert.equal(stats.wins, 221)
-  assert.equal(stats.meanAnte, 5.202)
-  assert.deepEqual(stats.reached, [1000, 957, 873, 757, 575, 424, 339, 277, 221])
-  assert.ok('labels' in stats)
-  assert.deepEqual(Object.keys(stats.labels), ['TEST12EW', 'TEST127P', 'TEST12IO', 'TEST12Q8'])
-  assert.match(stats.labels.TEST12EW, /最高单手.*通关/)
-  assert.match(stats.labels.TEST127P, /贪心最远进度/)
-  assert.match(stats.labels.TEST12Q8, /贪心领先/)
-  const read = (seed: string): PokerReplayData => json(join(out, 'replays', id, seed + '.json'))
-  const [model, greedy] = read('TEST12EW').traces
-  assert.equal(model.strategy, id)
-  assert.equal(greedy.strategy, 'greedy')
-  const [justice, , move, best] = model.frames.slice(268, 272)
-  assert.equal(justice.used?.name, '正义')
-  assert.deepEqual(justice.selected, [0])
-  assert.equal(move.jokers[3], '未断选票')
-  assert.equal(best.jokers[0], '未断选票')
-  assert.deepEqual(best.selected, [0])
-  assert.equal(best.hand[0], 'KC')
-  assert.equal(best.handModifiers[0]?.enhancement, 'Glass')
-  assert.equal(best.handScore, 355 * 6 * 4 ** 5 * 2.25)
-  assert.equal(best.handScore, stats.bestHand)
-  const loss = read('TEST12IO').traces[0]
-  assert.equal(loss.frames[239].detail, '出售未断选票')
-  assert.equal(loss.game.status, 'loss')
-  const last = loss.frames.at(-1)!
-  assert.equal(last.target - last.score - last.handScore!, 6374)
-})
-
-test('精选回放只统计实际用牌，区分库存和开包，并保留本步结果', () => {
-  const dir = join(root, 'runs', 'deepseek-v4.1-flash-1214-high-dsh', 'replays')
-  const replays: PokerReplayData[] = ['TEST12GU', 'TEST127P', 'TEST12Q8', 'TEST128M'].map((seed) =>
-    json(join(dir, seed + '.json')),
-  )
-  const uses = (side: number) =>
-    replays.flatMap(({ traces }) => traces[side].frames.flatMap((f) => (f.used ? [f.used] : [])))
-  const deepseek = uses(0)
-  assert.equal(deepseek.length, 69)
-  assert.equal(deepseek.filter((u) => u.kind === '塔罗牌').length, 42)
-  assert.equal(deepseek.filter((u) => u.kind === '星球牌').length, 23)
-  assert.equal(deepseek.filter((u) => u.kind === '幻灵牌').length, 4)
-  assert.equal(deepseek.filter((u) => u.source === '库存').length, 28)
-  const greedy = uses(1)
-  assert.equal(greedy.length, 26)
-  assert.ok(greedy.every((u) => u.kind === '星球牌' && u.source === '卡包'))
-  const frames = replays[0].traces[0].frames
-  assert.equal(frames[63].used?.effect, '生成 世界 · 隐者')
-  assert.deepEqual(frames[64].consumables, ['世界', '隐者'])
-  assert.equal(frames[64].used?.effect, '获得 20 元')
-  assert.deepEqual(frames[65].consumables, ['世界'])
-  assert.equal(frames[168].used?.effect, '生成 魔术师')
-  assert.deepEqual(frames[181].consumables, ['审判', '魔术师'])
-  assert.deepEqual(frames[182].consumables, frames[181].consumables)
-  assert.deepEqual(frames[181].used, {
-    name: '正义',
-    kind: '塔罗牌',
-    source: '卡包',
-    effect: '1 张手牌变为玻璃牌',
-    applied: { enhancement: 'Glass' },
-  })
-  assert.deepEqual(frames[181].handModifiers[0], { permaChips: 100 })
-  assert.deepEqual(replays[2].traces[0].frames[137].used?.applied, { seal: 'Red' })
-  const discard = replays[3].traces[0].frames[36]
-  assert.match(discard.detail, /弃掉.*升级/)
-  assert.equal(discard.used, undefined)
 })
 
 test('拒绝不完整、种子顺序错误、额外字段及与推进深度冲突的成绩', () => {

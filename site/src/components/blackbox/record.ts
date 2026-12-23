@@ -15,9 +15,8 @@ export async function importBox(
   current: Record<string, string> | undefined,
 ): Promise<BoxRecord> {
   const data = await parseRecord(raw)
-  if (!compatible(data, current)) return data
+  ensure(compatible(data, current), '黑盒记录与当前题库版本不一致')
 
-  // Only current imports are replayed. Rebuild the snapshot and both scores locally.
   const selected = data.ids.map((id) => puzzles.find((p) => p.id === id)!)
   data.questions = selected.map((p, i) => {
     ensure(data.questions[i].limit === p.limit, '查询额度不匹配')

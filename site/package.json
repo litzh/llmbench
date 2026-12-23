@@ -9,7 +9,7 @@
     "check": "npm run data && astro check",
     "preview": "astro preview --host 127.0.0.1",
     "test": "playwright test",
-    "arena:admin": "vite build arena-admin"
+    "console:build": "vite build bench-console"
   },
   "dependencies": {
     "astro": "7.5.2",

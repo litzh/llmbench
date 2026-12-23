@@ -50,15 +50,8 @@ export function useLocal() {
   const [error, setError] = useState(false)
   const [now, time] = useState(0)
   useEffect(() => {
-    const db = new Dexie('llmbench-v1')
+    const db = new Dexie('llmbench')
     db.version(1).stores({ records: 'id,created' })
-    // Older BlackBox records without question snapshots cannot be replayed.
-    db.version(2).upgrade(async (tx) => {
-      await tx
-        .table<Local>('records')
-        .filter((r) => r.kind === 'blackbox' && (r.questions == null || r.questions.length === 0))
-        .delete()
-    })
     const table = db.table('records') as Table<Local>
     store.current = table
     time(Date.now())

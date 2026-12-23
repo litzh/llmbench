@@ -278,7 +278,7 @@ export default function Works({ b, items, lib }: { b: Benchmark; items: Item[]; 
             >
               {modal.panel === 'source' && <pre>{modal.entry.html}</pre>}
               {modal.panel === 'preview' && <Preview work={modal.entry} />}
-              {modal.panel === 'review' && <Review data={modal.entry} />}
+              {modal.panel === 'review' && <Review data={modal.entry} judge={modal.entry.run?.judge} />}
               {modal.panel === 'prompts' && modal.entry.additional_prompts && (
                 <AdditionalPrompts prompts={modal.entry.additional_prompts} />
               )}

@@ -275,14 +275,14 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
 
   await expect(page.locator('.bx-heading')).toContainText('数字机器')
 })
-test('历史记录按原题面只读展示，不运行提交程序，不接收未标版本的文件', async ({ page }) => {
+test('拒绝导入与当前题库版本不一致或缺少版本的黑盒记录', async ({ page }) => {
   const manifest = await selectionVersion(['99'], { '99': 'a'.repeat(64) })
   const record = {
     ...manifest,
-    puzzleSetVersion: '2026.01.01',
+    puzzleSetVersion: '0.0.1',
     kind: 'blackbox',
     benchmark: 'blackbox',
-    name: '归档的题目',
+    name: '旧版本记录',
     model: 'k3-2-flash',
     id: crypto.randomUUID(),
     created: Date.now(),
@@ -330,94 +330,16 @@ test('历史记录按原题面只读展示，不运行提交程序，不接收�
   const unversioned = {
     ...record,
     id: crypto.randomUUID(),
-    name: '未标版本的记录',
     schemaVersion: undefined,
     puzzleSetVersion: undefined,
   }
-  // Seed the previous database before the app opens it. Dexie version 1 uses IDB version 10.
-  await page.goto('data/catalog.json')
-  await page.evaluate(
-    (item) =>
-      new Promise<void>((resolve, reject) => {
-        const db = indexedDB.open('llmbench-v1', 10)
-        db.onerror = () => reject(db.error)
-        db.onupgradeneeded = () => {
-          const records = db.result.createObjectStore('records', { keyPath: 'id' })
-          records.createIndex('created', 'created')
-          records.put(item)
-          records.put({ ...item, id: 'missing', questions: undefined })
-          records.put({ ...item, id: 'empty', questions: [] })
-          records.put({
-            id: 'work',
-            kind: 'html',
-            name: '本地作品',
-            created: 1,
-            benchmark: 'cast-infinity',
-          })
-        }
-        db.onsuccess = () => {
-          db.result.close()
-          resolve()
-        }
-      }),
-    unversioned,
-  )
   await page.goto('lab/')
-  await expect(page.locator('.record')).toHaveCount(2)
-  const keys = await page.evaluate(
-    () =>
-      new Promise<IDBValidKey[]>((resolve, reject) => {
-        const db = indexedDB.open('llmbench-v1')
-        db.onerror = () => reject(db.error)
-        db.onsuccess = () => {
-          const all = db.result.transaction('records').objectStore('records').getAllKeys()
-          all.onsuccess = () => resolve(all.result)
-          all.onerror = () => reject(all.error)
-          db.result.close()
-        }
-      }),
-  )
-  expect(keys).toEqual([unversioned.id, 'work'])
-  await upload({ ...unversioned, id: crypto.randomUUID() })
+  await upload(unversioned)
   await expect(page.getByText(/导入失败，黑盒记录缺少版本号/)).toBeVisible()
-  await expect(page.locator('.record')).toHaveCount(2)
-  const unsupported = page.locator('.record').filter({ hasText: unversioned.name })
-  await expect(unsupported).toContainText('不支持的版本')
-  await expect(unsupported.getByRole('link')).toHaveCount(0)
-  await unsupported.getByRole('button', { name: '详情' }).click()
-  await expect(button(page, '导出')).toBeVisible()
-  await expect(button(page, '删除')).toBeVisible()
-  await button(page, '关闭').click()
-  const workers: string[] = []
-  page.on('worker', (w) => workers.push(w.url()))
+  await expect(page.locator('.record')).toHaveCount(0)
   await upload(record)
-  await expect(page.getByText(/已导入历史记录/)).toBeVisible()
-  const row = page.locator('.record').filter({ hasText: '归档的题目' })
-  await expect(row).toContainText('2026.01.01')
-  await expect(row.locator('.name')).toHaveText('归档的题目')
-  await expect(row).toContainText('Kimi-K3.2-Flash (high)')
-  await row.getByText('只读查看').click()
-  await expect(page.locator('.bx-heading')).toContainText('已移除的题目')
-  await expect(page.locator('.bx-heading .teal')).toHaveText('Kimi-K3.2-Flash (high)')
-  await expect(page.getByLabel('本机实验').locator('option')).toHaveCount(2)
-  await expect(page.getByText(/历史版本 · 只读/)).toBeVisible()
-  await expect(page.getByText('答案正确 3 / 4')).toBeVisible()
-  await expect(page.getByText('程序复测 37 / 64')).toBeVisible()
-  await expect(page.locator('.bx-log')).toContainText('42')
-  await expect(page.getByText('当时的规律')).toBeVisible()
-  await expect(page.locator('.bx-eval .miss')).toHaveCount(1)
-  await expect(button(page, '模型测试')).toHaveCount(0)
-  await expect(button(page, '调用 F')).toHaveCount(0)
-  await page.getByText('查看提交代码').click()
-  await expect(page.getByText(/never run/)).toBeVisible()
-  await button(page, '题面与提示词').click()
-  await expect(page.getByRole('dialog')).toContainText('当时的提示词')
-  await button(page, '关闭').click()
-  await page.reload()
-  await expect(page.getByText('程序复测 37 / 64')).toBeVisible()
-  expect(workers).toHaveLength(0)
-  await button(page, '手动试玩').click()
-  await expect(button(page, '调用 F')).toBeVisible()
+  await expect(page.getByText(/导入失败/)).toBeVisible()
+  await expect(page.locator('.record')).toHaveCount(0)
 })
 test('批量测试逐题隔离，复测异常保留直接答案，停止后不再发题', async ({ page }) => {
   await open(page)

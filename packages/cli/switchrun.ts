@@ -86,31 +86,22 @@ export function compileSwitchRun(folder: string, out: string) {
     ensure(stat.isFile(), '基准成绩 results.json 需为普通文件')
     const report = parseResults(JSON.parse(readFileSync(snapshot, 'utf8')))
     const config = join(folder, 'baselines.yaml')
-    const metadata = lstatSync(config, { throwIfNoEntry: false })
-    if (metadata) {
-      ensure(metadata.isFile(), '内置基准 baselines.yaml 需为普通文件')
-      baselineMapSet = z
-        .strictObject({ map_set: slug })
-        .parse(parse(readFileSync(config, 'utf8'))).map_set
-      const expected = checkMapSet(report, mapSets, baselineMapSet)
-      ensure(
-        Object.entries(expected.public).every(([id, mapId]) =>
-          examples.some((m) => m.id === id && m.mapId === mapId),
-        ),
-        '内置基准的公开地图已更新或下线',
-      )
-      ensure(
-        report.solvers.length === baselineIds.length &&
-          baselineIds.every((id) => report.solvers.some((s) => s.pool === 'public' && s.id === id)),
-        '内置基准只能包含三个内置求解器',
-      )
-    } else {
-      ensure(
-        report.maps.every((m) => m.pool === 'public' && examples.some((e) => e.id === m.id)) &&
-          report.solvers.every((s) => s.pool === 'public' && solvers.includes(s.id)),
-        '未指定评测集时只接受已登记的公开地图和公开求解器',
-      )
-    }
+    ensure(lstatSync(config, { throwIfNoEntry: false })?.isFile(), '缺少内置基准配置 baselines.yaml')
+    baselineMapSet = z
+      .strictObject({ map_set: slug })
+      .parse(parse(readFileSync(config, 'utf8'))).map_set
+    const expected = checkMapSet(report, mapSets, baselineMapSet)
+    ensure(
+      Object.entries(expected.public).every(([id, mapId]) =>
+        examples.some((m) => m.id === id && m.mapId === mapId),
+      ),
+      '内置基准的公开地图已更新或下线',
+    )
+    ensure(
+      report.solvers.length === baselineIds.length &&
+        baselineIds.every((id) => report.solvers.some((s) => s.pool === 'public' && s.id === id)),
+      '内置基准只能包含三个内置求解器',
+    )
     writeFileSync(join(out, 'results.json'), JSON.stringify(report, null, 2) + '\n')
   }
   return {

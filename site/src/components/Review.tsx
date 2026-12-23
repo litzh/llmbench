@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import type { HastNode } from 'satteri'
-import type { ReviewData } from '../lib/data'
+import type { JudgeMeta, ReviewData } from '../lib/data'
 
 // Render a restricted set of elements, without copying raw HTML, styles or handlers.
 const tags = new Set([
@@ -45,14 +45,40 @@ function render(node: HastNode, key: number): ReactNode {
   }
   if (tagName === 'img') return String(properties.alt ?? '')
   if (!tags.has(tagName)) return null
-  const start = tagName === 'ol' && typeof properties.start === 'number' ? properties.start : undefined
+  const start =
+    tagName === 'ol' && typeof properties.start === 'number' ? properties.start : undefined
   return createElement(tagName, { key, start }, children)
 }
 
 export function Markdown({ text, tree }: { text: string; tree?: HastNode }) {
-  return <div className="reviewBody">{tree ? render(tree, 0) : <p className="verbatim">{text}</p>}</div>
+  return (
+    <div className="reviewBody">{tree ? render(tree, 0) : <p className="verbatim">{text}</p>}</div>
+  )
 }
 
-export default function Review({ data }: { data: ReviewData }) {
-  return data.review ? <Markdown text={data.review} tree={data.reviewTree} /> : null
+export default function Review({ data, judge }: { data: ReviewData; judge?: JudgeMeta }) {
+  if (!data.review) return null
+  return (
+    <>
+      {judge && (
+        <p className="sub" style={{ marginBottom: 10 }}>
+          评语由 {judge.model}
+          {judge.effort ? ' · ' + judge.effort : ''}
+          {judge.tool ? `（${judge.tool}）` : ''}
+          {judge.blind ? '盲评' : '评审'}生成
+          {' · ' + judge.rubric}
+          {judge.edited ? ' · 经人工修订' : ''}
+          {judge.flags.length ? ' · 风险提示 ' + judge.flags.join('、') : ''}
+          {judge.date ? ` · ${judge.date}` : ''}
+          {judge.scores && Object.keys(judge.scores).length > 0
+            ? ' · ' +
+              Object.entries(judge.scores)
+                .map(([k, v]) => `${k} ${v}`)
+                .join(' / ')
+            : ''}
+        </p>
+      )}
+      <Markdown text={data.review} tree={data.reviewTree} />
+    </>
+  )
 }

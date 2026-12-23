@@ -38,7 +38,7 @@ test('公开基准的开发集成绩可由按键重建，多路探索能通过�
   }
 })
 
-test('v2 作者路线实际经过新机关，保留不同的时序与状态要求', () => {
+test('公开图作者路线实际经过全部机关，保留不同的时序与状态要求', () => {
   const deck = developmentDeck()
   function replay(id: string) {
     const card = deck.find((m) => m.id === id)!

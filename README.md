@@ -17,16 +17,24 @@ npm run dev
 
 ## 用一条链接给 AI 发题
 
-安装 Node.js 24、仓库依赖并启动 Docker 后，首次准备镜像。以下命令在仓库根目录执行。以后只需运行最后一行。
+仅组织者需要本仓库、Node.js 24、npm 和 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
 
 ```sh
+npm ci --ignore-scripts
 docker pull node:24-slim
 npm run bench:serve
 ```
 
 打开本机生成的 `runs/bench/console.html`，或访问[本地控制台](http://127.0.0.1:6101/)并选择 `runs/bench/admin.key`。为每个参测 AI 选择项目、创建会话，点击「复制发题提示词」。只给 AI 独立空目录和对应的任务链接。保管好控制台入口、密钥、仓库和其他会话数据。
 
-支持 SwitchRun 单人求解、SwitchRun 地图设计、Arena 双人对战、Poker Rogue、BlackBox 和 MRBench。控制台提供测试进度、结果、历史版本、冻结归档和 Arena 回放。BlackBox、MRBench 的自主答题使用独立协议，网页仍提供原有的「模型测试」在线 API。魔金永按原流程复制题面并提供参考图，通过浏览器导入作品人工评价。
+**参测 AI 和裁判 AI 各用一个仓库外的独立空目录**，只需能访问组织者的本机服务。不要把管理密钥、其他会话链接或项目目录提供给 AI。
+
+1. **发题与冻结**。创建会话，保存参评模型、工具和档位。AI 通过专属链接获取题面、规则和材料，调用接口检查、测试并冻结提交。HTML 也可以直接在控制台上传。
+2. **复测与取证**。在原会话中启动 SwitchRun 27 图或 Poker Rogue 1,000 局正式复测。HTML 作品可采集截图、控制台和页面报错。缺少运行证据时只能做静态评审。
+3. **独立盲评**。填写裁判模型，创建裁判会话。先下载证据包检查匿名性，再将裁判的专属提示词交给另一个 AI。评分细则、证据和提交格式都可以通过裁判链接获取。
+4. **收录**。返回原会话，核对测试信息和用量，选择裁判、按需编辑评语，确认收录。控制台写入 `content/`、归档 SwitchRun 求解器并重建站点数据。组织者仍需自行复核和发布 Git 变更。
+
+SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与冻结。制图另走地图验收流程，Agent 答题记录与在线 API 实验分开管理。
 
 详见[项目差异、隔离范围、正式复测和 API](packages/engine/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
 
@@ -42,7 +50,7 @@ npm run bench:serve
 
 新增一题只需在 [puzzles](content/benchmarks/blackbox/puzzles/) 放一个带编号的 TypeScript 文件，然后运行 `npm run blackbox:check`。运行 `npm run blackbox:kit` 可将[出题说明和 AI 提示词](content/benchmarks/blackbox/AUTHORING.md)、[数字模板](content/benchmarks/blackbox/templates/puzzle.ts)和 [JSON 模板](content/benchmarks/blackbox/templates/json.ts)合并成一个 Markdown 附件。
 
-黑盒浏览器记录从格式 v1 开始，保存题库版本、题目指纹、题面、提示词和逐项判分。导入当前题库的记录会核对查询和试卷，再重新评分。题库版本或所选题目的指纹发生变化时，可在「我的实验」只读查看原始记录，成绩来自记录本身，浏览器不会重新判分或执行提交的代码。本地数据库升级时会删除未保存题面的旧黑盒实验。保留了题面但没有版本号的记录仍可导出或删除，不支持导入和回看。
+黑盒浏览器记录保存题库版本、题目指纹、题面、提示词和逐项判分。导入与当前题库一致的记录会核对查询和试卷并重新评分；题库版本或题目指纹不匹配的旧记录不再导入。
 
 例题在浏览器本地执行，静态资源包含规则及测试数据，不适合作为保密题库。
 
@@ -89,7 +97,28 @@ npm run bench -- compare runs/sample.json runs/another.json
 
 ## 新增内容与发布结果
 
-ID 使用小写字母、数字和中划线。只有实验目录名（实验 ID）还允许用点分隔字母或数字，例如 `kimi-k3.1-pro-high-kimi-code`。网站和 CLI 的 `publish-run --id` 都会保留版本号中的点。
+日常收录建议使用本地控制台。也可以用 CLI 注册模型、新建评测和导入结果。通用指标表使用 CLI 导入客观成绩。
+
+```sh
+# 1. 查看或注册模型（写入 content/models/<id>.yaml）
+npm run bench -- models
+npm run bench -- models add claude-4-5-sonnet "Claude 4.5 Sonnet"
+
+# 2. 新建评测脚手架（支持通用指标表 metrics、单文件作品 html、固定题库 exact）
+npm run bench -- new-benchmark my-bench --title "我的评测" --kind metrics --topic agent --category formal
+
+# 3. 统一收录结果（支持自动触发 SwitchRun 27 图 / Poker Rogue 1000 局复测、归档源码并校验构建）
+npm run bench -- publish switchrun --model claude-4-5-sonnet --effort high --tool "Claude Code" --solver ./solver.ts
+npm run bench -- publish poker-rogue --model claude-4-5-sonnet --submission runs/poker/submission
+npm run bench -- publish cast-infinity --model claude-4-5-sonnet --html ./artifact.html --review ./review.md
+npm run bench -- publish my-bench --model claude-4-5-sonnet --results ./results.json
+```
+
+脚手架默认的 `results.json` 示例为 `{"metrics":{"score":87.5,"pass-rate":0.9}}`。已完成 SwitchRun 复测时，提供 `--match-dir` 和原始 `--solver` 即可复用结果。
+
+其中 `scoring: metrics` 为**通用声明式指标表评测**，只需在 `benchmark.yaml` 中声明 `metrics.primary`、`order` 和 `columns`，站点会自动渲染榜单、详情与评语，无需新增前端组件。
+
+模型和评测 ID 使用小写字母、数字和中划线。只有实验目录名（实验 ID）还允许用点分隔字母或数字，例如 `kimi-k3.1-pro-high-kimi-code`。网站和 CLI 都会保留版本号中的点。历史重构前的旧模型成绩统一归档在 [archive/legacy-runs/](archive/legacy-runs/README.md)。
 
 主题放在 `content/topics/<id>.yaml`，模型放在 `content/models/<id>.yaml`。二者使用 `name` 字段。模型名称用连字符分隔，例如 `Kimi-K3.2-Flash`。思考档位单独记录在实验的 `effort` 中，网站显示为 `Kimi-K3.2-Flash (high)`，未记录时省略括号。`run.yaml` 的 `model` 可以填模型 ID，也可以填已注册的完整名称，区分大小写。例如 `deepseek-v4-1-flash-1214` 和 `DeepSeek-V4.1-Flash-1214` 对应同一条模型记录。名称和 ID 不能与其他模型重名。演示模型和相应实验同时设置 `example: true`，不计入公开模型列表。服务商凭据不放进 `content/`。
 
@@ -127,19 +156,19 @@ answer: "3"
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
 
-### SwitchRun v2 通用求解器
+### SwitchRun 通用求解器
 
 每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[任务说明](packages/engine/switchrun/kit/TASK.md)、[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。15 张公开图可以反复试跑。提交冻结后，组织者用未向参评者开放的保密图单独排名。
 
 `npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。在「正式提交」点击「导入对抗成绩」，选择输出目录里的 `results.json` 即可查看。私有报告 `report.json` 留在组织者本机。
 
-当前评测集 v2-1 使用 15 张公开图和 12 张保密图。「求解器对比」展示三个[内置求解器](packages/engine/switchrun/README.md#更新内置基准)在这两组地图上的成绩，与模型提交分开排名。[v2 的 25 图成绩与回放](content/benchmarks/switchrun/archive/v2/)保留供对照。
+当前评测集 v1 使用 15 张公开图和 12 张保密图。「求解器对比」展示三个[内置求解器](packages/engine/switchrun/README.md#更新内置基准)在这两组地图上的成绩，与模型提交分开排名。
 
 开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](packages/engine/switchrun/README.md#赛后补测)。
 
 制图者可以使用[独立制图包](packages/engine/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](packages/engine/switchrun/README.md#开发和验收保密地图)。
 
-正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v2-1`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。[旧版单图提交](content/benchmarks/switchrun/archive/single-map/)仅供追溯。
+正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交（或在本地控制台点击「开始正式复测」）。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v1`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。
 
 每次收录 SwitchRun 正式成绩时，按[归档步骤](packages/engine/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还按评测集版本保存保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
 
@@ -161,7 +190,7 @@ cd runs/poker-local
 node test.mjs ./examples --games 1
 ```
 
-**给其他模型出题**时，运行 `npm run poker:serve -- --model model-a --workspace runs/model-a`。服务会准备任务文件和本次连接信息。只把独立工作目录开放给该模型，使用 [prompt.md](content/benchmarks/poker-rogue/prompt.md) 原文发题。第 2 版包含[玩家手册](tools/poker-rogue/kit/RULES.md)和 335 条可离线查询的图鉴。模型可用 `node test.mjs ./submission --games 100` 试跑并分析失分，每个模型累计最多 1,000 局。另可运行 `npm run poker:kit` 导出无凭据的通用 ZIP。收回 `submission/` 后，用独立的公开对照组生成网站成绩。详见[评测操作指南](tools/poker-rogue/README.md)。
+**给其他模型出题**时，运行 `npm run poker:serve -- --model model-a --workspace runs/model-a`。服务会准备任务文件和本次连接信息。只把独立工作目录开放给该模型，使用 [prompt.md](content/benchmarks/poker-rogue/prompt.md) 原文发题。任务包包含[玩家手册](tools/poker-rogue/kit/RULES.md)和 335 条可离线查询的图鉴。模型可用 `node test.mjs ./submission --games 100` 试跑并分析失分，每个模型累计最多 1,000 局。另可运行 `npm run poker:kit` 导出无凭据的通用 ZIP。收回 `submission/` 后，用独立的公开对照组生成网站成绩。详见[评测操作指南](tools/poker-rogue/README.md)。
 
 网站只分发公开成绩、回放和模型任务资料。以下基线复测命令从仓库根目录执行，另需 uv 和 Python 3.10+。第一条命令复测并比对已有文件，第二条重新导出到独立的本地目录。
 
@@ -176,7 +205,7 @@ uv run --no-project tools/poker-rogue/export.py --out runs/poker-rogue
 
 ### 给作品补充用量与评价
 
-每次外部实验的结构化数据放在 [run.yaml](content/benchmarks/cast-infinity/runs/deepseek-v4.1-flash-1214-high-dsh/run.yaml)。下面是魔金永的记录。`usage` 与 `execution` 都可省略，数值按整次实验填写。
+每次外部实验的结构化数据放在 `runs/<实验ID>/run.yaml`。下面是魔金永的记录示例。`usage`、`execution` 与 `judge`（盲评裁判元数据）都可省略，数值按整次实验填写。
 
 ```yaml
 model: DeepSeek-V4.1-Flash-1214
@@ -199,7 +228,7 @@ execution:
 - 有独立的缓存统计时，`input_tokens` 填未命中的输入，`cached_input_tokens` 填命中的输入。四个 Token 字段都填入时，构建会检查总量是否等于两类输入与输出之和。如果供应商只提供总量，可以只填 `total_tokens`。不确定的分项留空。
 - `elapsed_seconds` 以秒计，`cost_usd` 以美元计。省略或留空的数值不会显示，显式填 `0` 会显示零值。`note` 可用于说明统计口径或推算依据。
 - `turns` 记录交互轮数，`human_interventions` 记录人工干预次数。MRBench 等自动运行的评测从 `experiment.json` 计算用量，不接受手填统计。
-- [review.md](content/benchmarks/cast-infinity/runs/deepseek-v4.1-flash-1214-high-dsh/review.md) 用于生成条件、试玩观察和详细评价。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
+- `review.md` 用于生成条件、试玩观察和详细评价（可由控制台 LLM-as-Judge 盲评自动生成后人工微调）。支持 Markdown 标题、列表、强调、引用、代码、表格和 HTTP(S) 链接。页面不执行内嵌 HTML，不加载评价中的外部图片。
 
 ### 记录附加提示词
 
@@ -235,7 +264,7 @@ npm run build
 
 ## MRBench 与复现
 
-[diagnostic-v2](content/benchmarks/mrbench/benchmark.yaml) 使用固定的 32 位随机序列、整数几何、双视角正交投影和内置字形。默认生成 48 张题图，涵盖四档难度。题库会验证可见性、镜像、选项唯一性及重建答案。`questions.json` 和 `scoring.json` 分离，网站可以查看参考答案，发送给模型的内容只取提示词和原始 PNG。
+[diagnostic-v1](content/benchmarks/mrbench/benchmark.yaml) 使用固定的 32 位随机序列、整数几何、双视角正交投影和内置字形。默认生成 48 张题图，涵盖四档难度。题库会验证可见性、镜像、选项唯一性及重建答案。`questions.json` 和 `scoring.json` 分离，网站可以查看参考答案，发送给模型的内容只取提示词和原始 PNG。
 
 - `dataset.hash` 锁定生成器输出，包括每张 PNG 的 SHA-256。实验另外保存题库、题号顺序、服务地址摘要和引擎版本。缓存由生成配置、源代码和锁文件决定，命中后仍验证摘要。
 - 首次创建新题库可暂时省略 `dataset.hash`，将 `npm run data` 打印的 `bank hash` 写回声明。已经发布的题库应保留原声明，改题另建评测 ID。勿通过替换旧摘要让新题与旧答卷混合。
@@ -249,7 +278,9 @@ npm run build
 | `packages/engine/` | 双端共享协议、请求、流式处理、评分、几何和实验记录 |
 | `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
 | `packages/cli/` | Node.js 构建、本地实验、续跑、比较和发布导入 |
-| `site/` | Astro、React、Web Worker 和 Dexie |
+| `packages/engine/local/` | 本机任务、复测、证据包、盲评与会话收录 |
+| `site/bench-console/` | 组织者本地控制台，独立构建，不随静态网站发布 |
+| `site/src/` | Astro、React、Web Worker 和 Dexie |
 | `tests/`、`site/tests/` | 核心测试和使用本地模拟 API 的跨端测试 |
 
 ```sh

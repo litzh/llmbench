@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { parse } from 'yaml'
+import { scaffoldBenchmark } from '../packages/cli/publish.ts'
+import { createHtmlProject } from '../packages/engine/local/html.ts'
+import { judgeProject } from '../packages/engine/local/judge.ts'
+import { serve } from '../packages/engine/local/server.ts'
+
+// Build the console first (npm run console:build -w site). All data is generated in a throwaway repo.
+test(
+  '控制台可从空目录发题，冻结 HTML，盲评，选择或取消裁判并校验收录',
+  { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 45000 },
+  async (t) => {
+    const { chromium } = await import('@playwright/test')
+    const repo = mkdtempSync(join(tmpdir(), 'llmbench-console-'))
+    t.after(() => rmSync(repo, { recursive: true, force: true }))
+    mkdirSync(join(repo, 'content/topics'), { recursive: true })
+    writeFileSync(join(repo, 'content/topics/agent.yaml'), 'name: 测试主题\n')
+    const { folder } = await scaffoldBenchmark({
+      repoRoot: repo,
+      id: 'demo-html',
+      title: '测试作品',
+      kind: 'html',
+    })
+    const app = await serve(
+      join(repo, 'runs'),
+      0,
+      [createHtmlProject(repo), judgeProject],
+      'local',
+      repo,
+    )
+    t.after(() => app.close())
+    const browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.CHROMIUM_BIN,
+      chromiumSandbox: true,
+    })
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    await page.addInitScript((key) => {
+      sessionStorage.setItem('bench-console', key)
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text: string) => sessionStorage.setItem('copied', text),
+        },
+      })
+    }, app.db.admin)
+    await page.goto(app.origin)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    async function readPrompt() {
+      await button('复制发题提示词').click()
+      const prompt = await page.evaluate(() => sessionStorage.getItem('copied'))
+      assert.ok(prompt && prompt.includes('独立空目录'))
+      assert.ok(!prompt.includes('Candidate-X') && !prompt.includes('Judge-Y'))
+      const url = prompt.split('\n').at(-1)!
+      assert.equal((await fetch(url)).status, 200)
+      return url.slice(0, -5)
+    }
+    await page.getByPlaceholder('选择或输入模型 ID').fill('Candidate-X')
+    await button('创建会话').click()
+    const candidate = await readPrompt()
+    assert.ok((await fetch(candidate + '/prompt')).ok)
+    await page.locator('.lm-upload input[type=file]').setInputFiles({
+      name: 'artifact.html',
+      mimeType: 'text/html',
+      buffer: Buffer.from('<!doctype html><h1>Candidate-X demo</h1>'),
+    })
+    await page.getByLabel('裁判模型').fill('Judge-Y')
+    await page.getByLabel('裁判推理档位').fill('high')
+    await button('创建盲评任务').click()
+    await button('返回参测会话').waitFor()
+    const judge = await readPrompt()
+    assert.ok(judge !== candidate)
+    assert.ok((await fetch(judge + '/evidence.zip')).ok)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      button('下载证据包').click(),
+    ])
+    assert.equal(download.suggestedFilename(), 'evidence.zip')
+    await button('返回参测会话').click()
+    await button('展开收录表单').click()
+
+    // Simulate an independent judge while the operator keeps the publication form open.
+    const review = '已按题面核对源码，标题可以显示。缺少运行截图，无法确认实际交互。'
+    const body = JSON.stringify({
+      summary: '标题可见',
+      review,
+      flags: [],
+      scores: { 外观还原: 60, 结构正确性: 60, 交互体验: 40, 代码实现: 60 },
+    })
+    const report = await (await fetch(judge + '/test', { method: 'POST', body })).json()
+    await app.db.queue
+    assert.ok(
+      (
+        await fetch(judge + '/submit', {
+          method: 'POST',
+          body: JSON.stringify({ testId: report.testId }),
+        })
+      ).ok,
+    )
+    const picker = page.getByLabel('引用盲评裁判结论')
+    await picker.waitFor()
+    const text = page.getByLabel(/评语（review.md/)
+    assert.equal(await text.inputValue(), review)
+    const judgeId = await picker.inputValue()
+    assert.ok(judgeId)
+    await picker.selectOption('')
+    assert.equal(await text.inputValue(), '')
+    const publish = async () => {
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/publish')),
+        button('确认收录并重建数据').click(),
+      ])
+      assert.equal(response.status(), 201, await response.text())
+    }
+    await publish()
+    const run = join(folder, 'runs/candidate-x')
+    const meta = () => parse(readFileSync(join(run, 'run.yaml'), 'utf8'))
+    assert.equal(meta().judge, undefined)
+    assert.ok(!existsSync(join(run, 'review.md')))
+    await button('重新收录 / 更新').click()
+    await picker.selectOption(judgeId)
+    await text.fill(review + ' 人工复核。')
+    await page.getByLabel('允许覆盖已有同 ID 目录').check()
+    await publish()
+    assert.equal(meta().judge.model, 'Judge-Y')
+    assert.equal(meta().judge.effort, 'high')
+    assert.equal(meta().judge.edited, true)
+    assert.ok(existsSync(join(repo, 'site/public/data/demo-html/runs/candidate-x.json')))
+    // A fresh capture replaces the static evidence. Old verdicts remain visible but unusable.
+    await button('采集运行态').click()
+    await page.locator('.lm-eval-box.completed').waitFor()
+    await page.getByText(/标记为「已过期」/).waitFor()
+    await button('重新收录 / 更新').click()
+    assert.equal(await picker.count(), 0)
+    assert.equal(await text.inputValue(), '')
+    await page.setViewportSize({ width: 375, height: 840 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 375))
+  },
+)

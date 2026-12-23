@@ -384,7 +384,7 @@ def replay_labels(client):
     return labels
 
 
-def selected_replays(client, run, selected):
+def selected_replays(client, run, selected, strategy_id):
     from play import play
 
     def indexed(file):
@@ -399,7 +399,7 @@ def selected_replays(client, run, selected):
         if seed not in greedy or seed not in official:
             raise ValueError("需要正式对照组中的种子")
         traces = []
-        for name, expected in ((run.name, official[seed]), ("greedy", greedy[seed])):
+        for name, expected in ((strategy_id, official[seed]), ("greedy", greedy[seed])):
             if name == "greedy":
                 result = play(client, name, seed, CONFIG)
                 if result["status"] != expected["status"]:
@@ -425,7 +425,7 @@ def selected_replays(client, run, selected):
     return replays
 
 
-def measure(engine, workers, run=None, selected_seeds=None):
+def measure(engine, workers, run=None, selected_seeds=None, strategy_id=None):
     # Only the local client and its reference policies are imported at export time.
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(engine / "examples/python"))
@@ -446,7 +446,7 @@ def measure(engine, workers, run=None, selected_seeds=None):
 
     if run:
         with Meter() as client:
-            return [], selected_replays(client, run, selected_seeds)
+            return [], selected_replays(client, run, selected_seeds, strategy_id or run.name)
 
     def play_one(client, name, seed):
         row = play(client, name, seed, CONFIG)
@@ -513,6 +513,7 @@ def main():
     )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--run", type=Path, help="本地冻结实验目录，读取已核对的动作和正式成绩")
+    parser.add_argument("--strategy-id", help="回放中的参赛方标识，默认使用实验目录名")
     parser.add_argument("--seeds", nargs="+", help="所选正式种子，与 --run 一起使用")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--check", action="store_true", help="重新评测并核对现有文件，不写入")
@@ -525,8 +526,12 @@ def main():
         parser.error("需要带有示例策略的 0.1.0 引擎")
     if bool(args.run) != bool(args.seeds):
         parser.error("--run 和 --seeds 须一起传入")
+    if args.strategy_id and not args.run:
+        parser.error("--strategy-id 需要 --run")
+    if args.run and (args.strategy_id or args.run.name) in PLAYERS:
+        parser.error("参赛方标识不可与基线同名")
     out = args.out or (OUT.parent / "runs" / args.run.name if args.run else OUT)
-    pairs, replays = measure(engine, args.workers, args.run, args.seeds)
+    pairs, replays = measure(engine, args.workers, args.run, args.seeds, args.strategy_id)
     files = {
         f"{name}.json": {
             "version": 1,

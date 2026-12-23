@@ -41,7 +41,7 @@ test('Poker 独立任务包、会话任务和下载包共用评分目标及开�
   const session = poker.task(ctx)
   const download = strFromU8(unzipSync((await get('/kit')) as Uint8Array)['prompt.md'])
   const intro = standalone.split('### 开始前')[0].trim()
-  assert.match(intro, /提示词 v2\.1/)
+  assert.match(intro, /Poker Rogue · 自动玩家挑战/)
   assert.match(intro, /正式评测成绩.*通关率.*平均最高底注/)
   assert.match(intro, /用完全部 1,000 局不会扣分，剩余额度也不加分/)
   assert.match(intro, /自主安排试跑批次.*继续迭代.*无需为凑满局数重复试跑/)

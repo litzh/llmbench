@@ -18,13 +18,6 @@ dist/
 /site/src/generated/
 /site/test-results/
 /site/playwright-report/
-# Historical prototype kept locally. Website inputs live under content/.
-/prototype/
-/mrbench/datasets/
-/mrbench/reports/
-/mrbench/runs/
-/mrbench/configs/models.yaml
-/mrbench/configs/*.local.yaml
 /runs/
 /saves/
 /tools/poker-rogue/engine/saves/

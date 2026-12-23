@@ -71,13 +71,13 @@ function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
   const file = assets(b, q.image!)
   const count =
     q.ability === 'discrimination' ? 5 : ['chirality', 'rotation'].includes(q.ability || '') ? 2 : 1
-  if (count === 1 || b.dataset !== 'diagnostic-v2')
+  if (count === 1 || b.dataset !== 'diagnostic-v1')
     return (
       <button className="questionImg" onClick={zoom}>
         <img alt="原始题图" src={file} />
       </button>
     )
-  // The diagnostic-v2 composite is 542 px wide. Keep both 256 px views together.
+  // The diagnostic-v1 composite is 542 px wide. Keep both 256 px views together.
   const labels = count === 5 ? ['目标', 'A', 'B', 'C', 'D'] : ['A', 'B']
   return (
     <div className={'views views' + count}>

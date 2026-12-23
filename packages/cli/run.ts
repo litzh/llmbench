@@ -25,6 +25,7 @@ const amount = z
   .transform((v) => v ?? undefined)
 export const recordedUsage = z
   .strictObject({
+    model_seconds: amount,
     elapsed_seconds: amount,
     first_pass_seconds: amount,
     model_calls: count,
@@ -87,6 +88,20 @@ const prompt = z.union([
     file: z.string().regex(/^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*\.md$/u, '请引用同目录的 .md 文件'),
   }),
 ])
+const judgeMeta = z.strictObject({
+  model: name,
+  tool: name.optional(),
+  effort: name.optional(),
+  date: z.iso.date(),
+  blind: z.literal(true),
+  rubric: name,
+  evidence_sha256: digest,
+  edited: z.boolean(),
+  scores: z.record(name, z.int().min(0).max(100)),
+  flags: z.array(name.max(120)).max(12),
+})
+export type JudgeMeta = z.infer<typeof judgeMeta>
+
 const run = z.strictObject({
   model: name,
   date: z.iso.date(),
@@ -97,6 +112,7 @@ const run = z.strictObject({
   dataset_hash: digest.optional(),
   usage: recordedUsage.optional(),
   execution: execution.optional(),
+  judge: judgeMeta.optional(),
   additional_prompts: z.array(prompt).optional(),
 })
 export function parseRun(input: unknown, manual: boolean) {

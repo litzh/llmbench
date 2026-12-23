@@ -10,8 +10,16 @@ import {
 } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { stringify } from 'yaml'
 import { build, bankFor, content, dataDir, read, root, yaml } from './build.ts'
+import {
+  evaluatePoker,
+  evaluateSwitchRun,
+  listRegisteredModels,
+  publishRun,
+  registerModel,
+  scaffoldBenchmark,
+  suggestRunId,
+} from './publish.ts'
 import { runId } from './run.ts'
 import { ensure, endpoint, optionsSchema, slug, type Experiment } from '../engine/types.ts'
 import { createRun, runExperiment } from '../engine/runner.ts'
@@ -20,7 +28,7 @@ import { verify, score, usage } from '../engine/score.ts'
 const string = { type: 'string' } as const,
   bool = { type: 'boolean' } as const
 const {
-  positionals: [cmd, target, other],
+  positionals: [cmd, target, other, ...rest],
   values: f,
 } = parseArgs({
   allowPositionals: true,
@@ -47,6 +55,29 @@ const {
     'model-id': string,
     'input-price': string,
     'output-price': string,
+    // Unified publish & scaffold options
+    tool: string,
+    effort: string,
+    date: string,
+    'register-model': bool,
+    solver: string,
+    submission: string,
+    html: string,
+    results: string,
+    replays: string,
+    review: string,
+    strategy: string,
+    'match-dir': string,
+    'map-set': string,
+    'skip-eval': bool,
+    local: bool,
+    overwrite: bool,
+    workers: string,
+    title: string,
+    description: string,
+    topic: string,
+    category: string,
+    kind: string,
   },
 })
 const num = (s?: string) => (s === undefined ? undefined : Number(s))
@@ -58,8 +89,102 @@ function atomic(file: string, value: unknown) {
 async function main() {
   if (!cmd || cmd === 'help') {
     console.log(
-      'npm run bench -- list | inspect <id> | generate | run <id> --model <model> | resume <file> | score <file> | compare <file> <file> | publish-run <file> --id <id> --model-id <id>',
+      [
+        'npm run bench -- list | inspect <id> | generate',
+        '  run <id> --model <model> | resume <file> | score <file> | compare <file> <file>',
+        '  models | models add <id> <name>',
+        '  new-benchmark <id> --title <标题> --kind html|exact|metrics [--topic agent] [--category formal|fun]',
+        '  publish <benchmark> --model <模型> [--id <实验ID>] [--register-model] [--tool ...] [--effort ...]',
+        '    [--solver solver.ts] [--submission dir/] [--html artifact.html] [--results results.json]',
+        '    [--replays dir|json] [--review review.md] [--strategy strategy.md] [--skip-eval] [--local]',
+        '  publish-run <file> --id <id> --model-id <id>',
+      ].join('\n'),
     )
+    return
+  }
+  if (cmd === 'models') {
+    if (target === 'add') {
+      ensure(other, '用法：npm run bench -- models add <id> <名称>')
+      const name = [f.title, ...rest].filter(Boolean).join(' ').trim()
+      const created = registerModel({ id: other, name: name || other })
+      console.log(JSON.stringify(created, null, 2))
+    } else {
+      console.log(JSON.stringify(listRegisteredModels(), null, 2))
+    }
+    return
+  }
+  if (cmd === 'new-benchmark') {
+    ensure(
+      target && f.title,
+      '用法：npm run bench -- new-benchmark <id> --title <标题> --kind html|exact|metrics',
+    )
+    const kind = (f.kind ?? 'metrics') as 'html' | 'exact' | 'metrics'
+    ensure(['html', 'exact', 'metrics'].includes(kind), '--kind 仅支持 html、exact 或 metrics')
+    const created = await scaffoldBenchmark({
+      id: target,
+      title: f.title,
+      description: f.description,
+      topic: f.topic,
+      category: f.category as 'formal' | 'fun' | undefined,
+      kind,
+    })
+    console.log(JSON.stringify(created, null, 2))
+    return
+  }
+  if (cmd === 'publish') {
+    ensure(target && f.model, '用法：npm run bench -- publish <benchmark> --model <模型> [选项]')
+    const id = runId.parse(f.id ?? suggestRunId({ model: f.model, effort: f.effort, tool: f.tool }))
+    let resultsPath = f.results
+    let replaysPath = f.replays
+    let replaysDir = f.replays
+    let matchDir = f['match-dir']
+    if (target === 'switchrun' && f.solver && !f['skip-eval'] && !matchDir && !resultsPath) {
+      const outDir = join(root, 'runs/switchrun', `formal-${id}-${Date.now()}`)
+      const res = await evaluateSwitchRun({
+        solverPath: f.solver,
+        name: 'candidate',
+        outDir,
+        mode: f.local ? 'local' : 'docker',
+        mapSet: f['map-set'],
+      })
+      matchDir = res.outDir
+      resultsPath = res.resultsPath
+      replaysPath = existsSync(res.replaysPath) ? res.replaysPath : undefined
+    } else if (target === 'poker-rogue' && f.submission && !f['skip-eval'] && !resultsPath) {
+      const outDir = join(root, 'runs/evaluations', `${id}-${Date.now()}`)
+      const res = await evaluatePoker({
+        submissionDir: f.submission,
+        outDir,
+        workers: num(f.workers),
+        captureReplays: true,
+        mode: f.local ? 'local' : 'docker',
+      })
+      resultsPath = res.resultsPath
+      replaysDir = res.replaysDir
+    }
+    const review = f.review ? readFileSync(resolve(f.review), 'utf8') : undefined
+    const strategy = f.strategy ? readFileSync(resolve(f.strategy), 'utf8') : undefined
+    const res = await publishRun({
+      benchmark: target,
+      id,
+      model: f.model,
+      modelId: f['model-id'],
+      registerModel: f['register-model'],
+      date: f.date,
+      tool: f.tool,
+      effort: f.effort,
+      htmlPath: f.html ? resolve(f.html) : undefined,
+      resultsPath: resultsPath ? resolve(resultsPath) : undefined,
+      replaysPath: replaysPath ? resolve(replaysPath) : undefined,
+      replaysDir: replaysDir ? resolve(replaysDir) : undefined,
+      matchDir: matchDir ? resolve(matchDir) : undefined,
+      solverPath: f.solver ? resolve(f.solver) : undefined,
+      mapSet: f['map-set'],
+      review,
+      strategy,
+      overwrite: f.overwrite,
+    })
+    console.log(JSON.stringify(res, null, 2))
     return
   }
   const catalog = await build()
@@ -67,7 +192,7 @@ async function main() {
   const get = (id: string) => {
     const b = catalog.benchmarks.find((b) => b.id === id)
     ensure(b && b.execution === 'browser', '请选择可执行的推理评测')
-    ensure(b.scoring !== 'blackbox' || cmd === 'inspect','请在浏览器中运行黑盒解谜')
+    ensure(b.scoring !== 'blackbox' || cmd === 'inspect', '请在浏览器中运行黑盒解谜')
     return b
   }
   async function load(path: string, complete = false) {
@@ -90,7 +215,12 @@ async function main() {
     const { b, r, bank } = await load(target, cmd !== 'score')
     const scored = score(bank, r)
     if (cmd === 'score') {
-      const result = { ...scored, usage: usage(r), total: r.ids.length, completed: r.predictions.length }
+      const result = {
+        ...scored,
+        usage: usage(r),
+        total: r.ids.length,
+        completed: r.predictions.length,
+      }
       if (f.out) writeFileSync(f.out, JSON.stringify(result, null, 2), { flag: 'wx' })
       else console.log(JSON.stringify(result, null, 2))
     } else if (cmd === 'compare') {
@@ -121,17 +251,14 @@ async function main() {
         model = slug.parse(f['model-id'])
       ensure(!yaml(join(content, 'models', model + '.yaml')).example, '请指定公开模型')
       ensure(r.suiteHash === b.suites.find((s) => s.id === r.suite)?.hash, '只能发布完整题组')
-      const dest = join(content, 'benchmarks', b.id, 'runs', id)
-      ensure(!existsSync(dest), '实验 ID 已存在')
-      mkdirSync(dirname(dest), { recursive: true })
-      const tmp = join(dirname(dest), '.new-' + crypto.randomUUID())
-      mkdirSync(tmp)
-      atomic(join(tmp, 'experiment.json'), r)
-      writeFileSync(
-        join(tmp, 'run.yaml'),
-        stringify({ model, date: new Date(r.created).toISOString().slice(0, 10), dataset_hash: r.hash }),
-      )
-      renameSync(tmp, dest)
+      const { dir: dest } = await publishRun({
+        benchmark: b.id,
+        id,
+        model,
+        experimentPath: target,
+        datasetHash: r.hash,
+        date: new Date(r.created).toISOString().slice(0, 10),
+      })
       console.log('已写入', dest, '请核对模型和回答再提交 Git')
     }
     return
@@ -188,7 +315,8 @@ async function main() {
   process.once('SIGINT', () => controller.abort())
   let last = -1
   try {
-    if (old) ensure(JSON.stringify(read(file)) === JSON.stringify(old.raw), '实验已经变化，请重新读取')
+    if (old)
+      ensure(JSON.stringify(read(file)) === JSON.stringify(old.raw), '实验已经变化，请重新读取')
     const result = await runExperiment(r, b, bankFor(b).questions, {
       base,
       key,

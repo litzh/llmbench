@@ -16,7 +16,8 @@ function duration(seconds: number) {
 }
 
 export function elapsedDuration(run: Run) {
-  const seconds = run.usage?.elapsed_seconds
+  const external = run.protocol === 'external' ? run.usage : undefined
+  const seconds = external?.model_seconds ?? run.usage?.elapsed_seconds
   if (seconds == null) return '—'
   return duration(run.protocol === 'external' && run.switchrun ? Math.round(seconds) : seconds)
 }
@@ -30,12 +31,13 @@ const dollars = new Intl.NumberFormat('en-US', {
 export function WorkMetrics({ run }: { run: ExternalRun }) {
   const u = run.usage
   const turns = run.execution?.turns
+  const seconds = u?.model_seconds ?? u?.elapsed_seconds
   return (
     <div className="workMetrics">
-      {u?.elapsed_seconds != null && (
+      {seconds != null && (
         <span>
           <Clock3 />
-          {elapsedDuration(run)}
+          {u?.model_seconds != null ? '模型 ' + duration(u.model_seconds) : elapsedDuration(run)}
         </span>
       )}
       {u?.total_tokens != null && (
@@ -78,7 +80,19 @@ export function UsageRows({ run }: { run: Run }) {
   const showBreakdown = run.protocol === 'external' || !run.usage?.unmetered_requests
   return (
     <>
-      {u.elapsed_seconds != null && <Field label="总耗时" value={elapsedDuration(run)} />}
+      {external?.model_seconds != null && (
+        <Field label="模型调用耗时" value={duration(external.model_seconds)} />
+      )}
+      {u.elapsed_seconds != null && (
+        <Field
+          label="总耗时"
+          value={duration(
+            run.protocol === 'external' && run.switchrun
+              ? Math.round(u.elapsed_seconds)
+              : u.elapsed_seconds,
+          )}
+        />
+      )}
       {external?.first_pass_seconds != null && (
         <>
           <Field label="首次通关耗时" value={duration(external.first_pass_seconds)} />
@@ -126,6 +140,16 @@ export function WorkDetails({ run, title = run.name }: { run: ExternalRun; title
         <Field label="运行日期" value={run.date} />
         <Field label="运行工具" value={run.tool} />
         <Field label="思考档位" value={run.effort} />
+        {run.judge && (
+          <Field
+            label="评审裁判"
+            value={
+              run.judge.model +
+              (run.judge.blind ? '（盲评）' : '') +
+              (run.judge.date ? ' · ' + run.judge.date : '')
+            }
+          />
+        )}
         <Field label="交互轮数" value={run.execution?.turns} />
         <Field label="人工干预次数" value={run.execution?.human_interventions} />
         {run.poker && run.usage?.development_games != null && (

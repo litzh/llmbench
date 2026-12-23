@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-test('六个发题入口预选项目，保留两种在线 API，魔金永只用提示词', async ({ page }) => {
+test('各发题入口预选项目，保留两种在线 API 和魔金永的独立提示词', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   for (const [url, id] of [
     ['benchmarks/switchrun/#test', 'switchrun'],
@@ -39,6 +39,10 @@ test('六个发题入口预选项目，保留两种在线 API，魔金永只用�
   }
   await page.goto('benchmarks/cast-infinity/')
   await page.locator('astro-island:not([ssr])').waitFor()
-  await expect(page.locator('.local-guide')).toHaveCount(0)
+  await page.locator('.local-guide summary').click()
+  await expect(page.getByRole('link', { name: '打开本地控制台' })).toHaveAttribute(
+    'href',
+    'http://127.0.0.1:6101/?project=html&option=cast-infinity',
+  )
   await expect(page.getByRole('button', { name: '复制提示词' })).toBeVisible()
 })

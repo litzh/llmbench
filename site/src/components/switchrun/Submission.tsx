@@ -279,7 +279,7 @@ export default function SubmissionView({
             {detail.review && (
               <section className="panel">
                 <h3>解法分析</h3>
-                <Review data={detail} />
+                <Review data={detail} judge={run.judge} />
               </section>
             )}
           </aside>

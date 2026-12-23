@@ -11,9 +11,7 @@ export const LEFT = 1,
   RUN = 8
 export const COLORS = ['R', 'B', 'Y']
 export const TILES = '.#=^SG*<>123RBYrby'
-export const VERSION = '0.2.1'
-// Layouts are compatible, but times and bound replays belong to their own physics version.
-export const LEGACY_MAP_VERSION = '0.2'
+export const VERSION = '0.1.0'
 export const BUDGET = 100
 export const PERIODS = [60, 120, 180, 240]
 export const COST: Record<string, number> = Object.fromEntries(
@@ -86,9 +84,7 @@ export function draftWorld(level: Level): World {
     movers,
     spawn,
     ...(motion.length ? { motion } : {}),
-    ...(level.version !== LEGACY_MAP_VERSION && level.referenceFrames !== undefined
-      ? { referenceFrames: level.referenceFrames }
-      : {}),
+    ...(level.referenceFrames !== undefined ? { referenceFrames: level.referenceFrames } : {}),
   }
 }
 
@@ -173,7 +169,7 @@ function inspect(input: unknown): Validation & { world?: World } {
     Object.keys(level).some((k) => !['version', 'name', 'rows', 'motion', 'referenceFrames'].includes(k))
   )
     errors.push({ message: '地图包含未知字段' })
-  if (version !== undefined && version !== VERSION && version !== LEGACY_MAP_VERSION)
+  if (version !== undefined && version !== VERSION)
     errors.push({ message: '不支持的规则版本，请使用 ' + VERSION })
   if (
     typeof name !== 'string' ||

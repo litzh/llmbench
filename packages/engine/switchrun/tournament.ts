@@ -130,7 +130,7 @@ function programsFor(root: string, selection?: string, solver?: string, name = '
   return programs
 }
 
-export async function match(args: string[]) {
+export async function match(args: string[], signal?: AbortSignal) {
   const {
     values: { out, root: library = defaultRoot, maps = 'public', solvers, solver, name, docker },
   } = parseArgs({
@@ -162,7 +162,7 @@ export async function match(args: string[]) {
   if (maps !== 'public') checkUnlocked(root)
   const cards = mapsFor(root, maps)
   const programs = programsFor(root, solvers ?? (solver ? undefined : 'public'), solver, name)
-  const result = await runMatch(cards, programs, destination, docker, !!solver && !solvers)
+  const result = await runMatch(cards, programs, destination, docker, !!solver && !solvers, signal)
   return { ...result, out }
 }
 
@@ -216,6 +216,7 @@ async function runMatch(
   out: string,
   docker = false,
   singleSubmission = false,
+  signal?: AbortSignal,
 ) {
   const labels = aliases('map', cards)
   const players = aliases('solver', programs)
@@ -237,7 +238,10 @@ async function runMatch(
     const reference = frames(card.author)
     const games: (SolverResult & Game)[] = []
     for (const [j, { source, baselineGame }] of programs.entries()) {
+      signal?.throwIfAborted()
       const result = await runSolver(source, map, {
+        signal,
+        stagingRoot: docker ? out : undefined,
         sandbox,
         timeoutMs: TIME_LIMIT,
         baselineGame,

@@ -1,18 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import {
-  parsePoker,
-  pokerSeeds,
-  POKER_ENGINE,
-  POKER_SUITE,
-  POKER_TASK_VERSION,
-  summarizePoker,
-} from '../../packages/engine/poker.ts'
+import { pokerSeeds } from '../../packages/engine/poker.ts'
+import { runBatch } from './batch.mjs'
 import { parseManifest, start } from './kit/process.mjs'
-import { engineRoot, engineAt, game, limits } from './session.mjs'
-import { defaultState, openQuota } from './quota.mjs'
+import { engineRoot, limits } from './session.mjs'
+import { defaultState } from './quota.mjs'
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'))
 function options() {
@@ -54,10 +48,10 @@ function options() {
       .parse(v[key] ?? fallback)
   const engine = engineRoot(v.engine)
   const agent = resolve(v.agent)
-  const parsed = parseManifest(read(join(agent, 'agent.json')))
   const count =
     mode === 'paired' ? pokerSeeds().length : number('games', mode === 'smoke' ? 3 : 100, 1000)
-  if (mode !== 'paired' && !v.model) throw Error('开发组需要 --model <模型 ID>，与黑盒服务共用开发额度')
+  if (mode !== 'paired' && !v.model)
+    throw Error('开发组需要 --model <模型 ID>，与黑盒服务共用开发额度')
   return {
     mode,
     engine,
@@ -66,7 +60,6 @@ function options() {
     count,
     model: v.model,
     state: v.state || defaultState,
-    ...parsed,
     workers: Math.min(count, number('workers', 2, 16)),
     limits: {
       first: number('startup-ms', limits.first),
@@ -78,81 +71,33 @@ function options() {
 
 async function main() {
   const opts = options()
-  mkdirSync(resolve(opts.out, '..'), { recursive: true })
-  // Never overwrite a previous experiment, including a partial one.
-  mkdirSync(opts.out, { mode: 0o700 })
-  let seeds, quota
-  if (opts.mode === 'paired') seeds = pokerSeeds()
-  else {
-    const ledger = openQuota(opts.state, opts.model)
-    try {
-      const batch = ledger.reserve(opts.count)
-      quota = batch.quota
-      seeds = pokerSeeds(true).slice(batch.offset, batch.offset + opts.count)
-      console.error('开发额度剩余', quota.remaining, '局')
-    } finally {
-      ledger.close()
-    }
+  opts.onProgress = (done, total) => {
+    if (done % 100 === 0) console.error(done + ' / ' + total)
   }
-  const started = performance.now()
-  const rows = new Array(seeds.length)
-  let cursor = 0,
-    completed = 0
-  async function worker() {
-    let engine
-    try {
-      while (cursor < rows.length) {
-        const i = cursor++
-        engine ??= engineAt(opts.engine)
-        rows[i] = await game(engine, seeds[i], () => start(opts.command, opts.agent), opts.limits)
-        if (['engine_error', 'client_error', 'timeout'].includes(rows[i].row.status)) {
-          engine.stop()
-          engine = undefined
-        }
-        completed++
-        if (completed % 100 === 0) console.error(completed + ' / ' + rows.length)
-      }
-    } finally {
-      engine?.stop()
-    }
-  }
-  await Promise.all(Array.from({ length: opts.workers }, worker))
-  const games = rows.map((x) => x.row)
-  const distribution = {}
-  for (const g of games) distribution[g.status] = (distribution[g.status] ?? 0) + 1
-  const summary = summarizePoker({ games })
-  const report = {
-    taskVersion: POKER_TASK_VERSION,
-    mode: opts.mode,
-    quota,
-    strategy: opts.name,
-    engine: POKER_ENGINE,
-    workers: opts.workers,
-    limitsMs: opts.limits,
-    elapsedMs: Math.round(performance.now() - started),
-    decisionMs: Math.round(rows.reduce((n, x) => n + x.decisionMs, 0)),
-    summary,
-    distribution,
-    games,
-    diagnostics: rows.flatMap((x) => (x.diagnostic ? [x.diagnostic] : [])).slice(0, 10),
-  }
-  function write(file, data) {
-    writeFileSync(join(opts.out, file), JSON.stringify(data, null, 2) + '\n', {
-      mode: 0o600,
-      flag: 'wx',
+  let report
+  if (opts.mode === 'paired') {
+    const { withFormalSubmission } = await import('../../packages/engine/local/poker-formal.ts')
+    report = await withFormalSubmission(
+      { submissionDir: opts.agent, outDir: dirname(opts.out) },
+      (player) => runBatch(opts, player),
+    )
+  } else {
+    const { name, command } = parseManifest(read(join(opts.agent, 'agent.json')))
+    report = await runBatch(opts, {
+      name,
+      withPolicy: (run) => run(() => start(command, opts.agent)),
     })
   }
-  write('report.json', report)
+  const { distribution, summary, games } = report
   console.log(
-    JSON.stringify({ mode: opts.mode, distribution, summary, elapsedMs: report.elapsedMs }, null, 2),
+    JSON.stringify(
+      { mode: opts.mode, distribution, summary, elapsedMs: report.elapsedMs },
+      null,
+      2,
+    ),
   )
-  if (opts.mode === 'paired' && !distribution.engine_error && !distribution.client_error) {
-    write(
-      'results.json',
-      parsePoker({ version: 1, suite: POKER_SUITE, engine: POKER_ENGINE, strategy: opts.name, games }),
-    )
+  if (opts.mode === 'paired' && !distribution.engine_error && !distribution.client_error)
     console.log('网站导入文件已生成于', join(opts.out, 'results.json'))
-  }
   if (summary.completed !== games.length) {
     console.error('存在异常对局，请检查本地 report.json。')
     process.exitCode = 1

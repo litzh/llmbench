@@ -3,7 +3,7 @@
   "include": [
     ".astro/types.d.ts",
     "src/**/*",
-    "arena-admin/*.tsx",
+    "bench-console/**/*.tsx",
     "tests/**/*.ts",
     "playwright.config.ts"
   ],

@@ -26,6 +26,17 @@ const zip = (files: Record<string, Uint8Array>) =>
   zipSync(files, { mtime: new Date(2000, 0, 1), level: 6 })
 const demo = zip({ 'agent.json': kit['examples/agent.json'], 'main.mjs': kit['examples/main.mjs'] })
 
+export function withCheckedPlayer<T>(
+  ctx: Pick<Context, 'dir' | 'mode' | 'signal'>,
+  bytes: Buffer,
+  run: (submission: Submission) => Promise<T>,
+) {
+  return withSubmission(ctx, bytes, demo, async (submission) => {
+    await submission.check(kit)
+    return run(submission)
+  })
+}
+
 // Both delivery methods share the objective and quota guidance, but use different clients.
 const standalone = strFromU8(kit['prompt.md'])
 const start = standalone.indexOf('\n### 开始前')

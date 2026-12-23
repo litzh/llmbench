@@ -44,7 +44,7 @@ function submissionFixture(t: TestContext) {
   const { info } = compileSwitchRun(folder, out)
   const dir = join(folder, 'runs', 'trial')
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'run.yaml'), 'map_set: v2\n')
+  writeFileSync(join(dir, 'run.yaml'), 'map_set: v1\n')
   const miss = { status: 'unsolved', points: 0, elapsedMs: 300 }
   const ok = { status: 'ok', points: 100, elapsedMs: 200 }
   const results = {
@@ -53,12 +53,12 @@ function submissionFixture(t: TestContext) {
     timeoutMs: 30000,
     solvers: [{ id: 'trial', pool: 'public' }],
     maps: [
-      ...Object.keys(info.mapSets.v2.public).map((id, i) => ({
+      ...Object.keys(info.mapSets['v1'].public).map((id, i) => ({
         id,
         pool: 'public',
         games: [i < 12 ? ok : miss],
       })),
-      ...Array.from({ length: info.mapSets.v2.privateCount }, (_, i) => ({
+      ...Array.from({ length: info.mapSets['v1'].privateCount }, (_, i) => ({
         id: 'map-' + String(i + 1).padStart(3, '0'),
         pool: 'private',
         games: [miss],
@@ -94,10 +94,9 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
   )
   const deck = developmentDeck(folder)
   assert.equal(deck.length, 15)
-  assert.equal(info.mapSets.v2.privateCount, 10)
-  assert.deepEqual(info.mapSets['v2-1'], { public: info.mapSets.v2.public, privateCount: 12 })
+  assert.equal(info.mapSets['v1'].privateCount, 12)
   assert.deepEqual(
-    info.mapSets.v2.public,
+    info.mapSets['v1'].public,
     Object.fromEntries(info.examples.map((m) => [m.id, m.mapId])),
   )
   for (const card of deck) {
@@ -109,7 +108,7 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
   }
   const files = unzipSync(readFileSync(join(out, 'task.zip')))
   const task = strFromU8(files['TASK.md'])
-  assert.match(task, /SwitchRun v2/)
+  assert.match(task, /SwitchRun 通用求解器/)
   assert.match(task, /15 张公开图/)
   assert.match(task, /开发期间不可见的保密图/)
   assert.deepEqual(
@@ -132,7 +131,7 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
     assert.doesNotMatch(strFromU8(file), /do-not-publish/)
   }
   const results = parseResults(read(out, 'results.json'))
-  assert.equal(info.baselineMapSet, 'v2-1')
+  assert.equal(info.baselineMapSet, 'v1')
   assert.deepEqual(
     results.maps.filter((m) => m.pool === 'public').map((m) => m.id),
     deck.map((m) => m.id),
@@ -156,14 +155,14 @@ test('静态发布区分求解器包与制图包，只收录公开图和已登�
   )
   const hidden = standings(results, 'private')
   assert.equal(hidden.length, 3)
-  assert.ok(hidden.every((r) => r.total === info.mapSets['v2-1'].privateCount))
+  assert.ok(hidden.every((r) => r.total === info.mapSets['v1'].privateCount))
 })
 
 test('正式提交从脱敏逐局数据分组计分，空解计零，不允许混入其他程序或私有材料', (t) => {
   const { dir, file, load, info } = submissionFixture(t)
   const { results, summary } = load()
-  assert.equal(summary.mapSet, 'v2')
-  const count = info.mapSets.v2.privateCount
+  assert.equal(summary.mapSet, 'v1')
+  const count = info.mapSets['v1'].privateCount
   assert.deepEqual(summary.private, { solved: 0, total: count, score: 0 })
   assert.deepEqual(summary.public, { solved: 12, total: 15, score: 80 })
   assert.deepEqual(results, read(file))
@@ -245,7 +244,7 @@ test('公开回放必须绑定当前地图、规则版本、通关判定和速�
   game.status = 'ok'
   game.points = 100
   writeFileSync(file, JSON.stringify(results))
-  info.mapSets.v2.public[id] = '0000000000000000'
+  info.mapSets['v1'].public[id] = '0000000000000000'
   assert.throws(load, /回放地图/)
   if (process.platform !== 'win32') {
     rmSync(path)
@@ -260,10 +259,8 @@ test('正式成绩绑定冻结评测集，独立于开发库变化，拒绝未�
   assert.equal(load().summary.public.total, 15)
   const run = join(dir, 'run.yaml')
   const original = readFileSync(run, 'utf8')
-  writeFileSync(run, original.replace('map_set: v2', 'map_set: v1'))
+  writeFileSync(run, original.replace('map_set: v1', 'map_set: v99'))
   assert.throws(load, /未登记/)
-  writeFileSync(run, 'map_set: v2-1\n')
-  assert.throws(load, /保密地图数量应为 12/)
   writeFileSync(run, original)
   const { results } = load()
   for (const key of ['maps', 'solvers']) {
@@ -364,32 +361,12 @@ test('内置基准只接受三个内置求解器和指定评测集的完整脱�
     assert.throws(publish, /地图|脱敏|内置求解器/)
   }
   writeFileSync(path, JSON.stringify(original))
-  writeFileSync(config, 'map_set: v2\n')
-  assert.throws(publish, /保密地图数量应为 10/)
   writeFileSync(config, 'map_set: unknown\n')
   assert.throws(publish, /未登记/)
   rmSync(config)
-  assert.throws(publish, /公开地图/)
-  const maps = original.maps.filter((m) => m.pool === 'public')
-  writeFileSync(path, JSON.stringify({ ...original, maps }))
-  assert.equal(publish().info.baselineMapSet, undefined)
+  assert.throws(publish, /baselines\.yaml/)
   rmSync(path)
   assert.equal(publish().info.published, false)
-})
-
-test('保留历史单图提交，独立用原地图复验', () => {
-  for (const [id, example, frames] of [
-    ['gemini-helium-high-antigravity-cli', 'dusk-corridor', 3584],
-    ['kimi-k3.1-pro-high-pi', 'switchback-clocktower', 1194],
-  ] as const) {
-    const map = read(src, 'examples', example, 'map.json')
-    const author = read(src, 'examples', example, 'author.json')
-    const proof = read(src, 'archive', 'single-map', id, 'solution.json')
-    assert.notDeepEqual(proof.moves, author.moves)
-    const result = judge(compile(map), proof)
-    assert.equal(result.valid, true)
-    assert.equal(result.frames, frames)
-  }
 })
 
 test('公开库验证证明和编号，禁止同布局改名重复添加', (t) => {

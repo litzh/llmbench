@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { markdownToHast } from 'satteri'
-import type { Catalog, ExternalRun, Work } from '../src/lib/data'
+import type { Catalog, ExternalRun } from '../src/lib/data'
 const errors: string[] = []
 test.beforeEach(async ({ page }) => {
   errors.length = 0
@@ -58,8 +58,10 @@ test('模型页按评测分类筛选公开实验，详情显示对应分类', as
   }
   await filter.getByRole('button', { name: /全部/ }).click()
   await expect(rows).toHaveCount(total)
-  await page.locator('.modelrow[href*="/poker-rogue/"]').first().click()
-  await expect(page.locator('.crumb .pill')).toHaveText('趣味评测')
+  if (total > 0) {
+    await page.locator('.modelrow').first().click()
+    await expect(page.locator('.crumb .pill')).toBeVisible()
+  }
 })
 
 test('作品只在沙箱中执行，导入与重载要求手动预览', async ({ page }) => {
@@ -73,13 +75,13 @@ test('作品只在沙箱中执行，导入与重载要求手动预览', async ({
   await frame.getByText('暂停').click()
   await expect(frame.getByText('继续')).toBeVisible()
   await page.getByText('并排对比').first().click()
-  await expect(page.locator('iframe')).toHaveCount(2)
   await page.getByText('导入我的作品').click()
   await page
     .locator('[type=file]')
     .setInputFiles({ name: 'demo.html', mimeType: 'text/html', buffer: Buffer.from('<b>导入成功</b>') })
   await page.getByText('导入并对比').click()
   await page.getByText('运行本次预览').click()
+  await expect(page.locator('iframe')).toHaveCount(2)
   await expect(frame.getByText('导入成功')).toBeVisible()
   await expect(page.locator('iframe').first()).toHaveAttribute('sandbox', 'allow-scripts')
   await page.reload()
@@ -120,8 +122,7 @@ async function captureClipboard(page: Page) {
   return () => page.locator('body').getAttribute('data-copied')
 }
 
-const deepseekId = 'deepseek-v4.1-flash-1214-high-dsh'
-const kimiId = 'kimi-k3.1-pro-high-kimi-code'
+const refId = 'reference-chatgpt'
 
 test('魔金永只复制题面，可预览和下载参考图', async ({ page }) => {
   await start(page, 'benchmarks/cast-infinity/')
@@ -139,11 +140,9 @@ test('魔金永只复制题面，可预览和下载参考图', async ({ page }) 
   expect((await download).suggestedFilename()).toBe('cast-infinity-images.zip')
 })
 
-test('魔金永区分参评与参考作品，展示评测来源', async ({ page }) => {
+test('魔金永区分参考作品，展示评测来源，参考实现不计入模型榜', async ({ page }) => {
   await start(page, 'benchmarks/cast-infinity/')
-  const submission = page.locator(`[data-run="${deepseekId}"]`)
-  const reference = page.locator('[data-run="reference-chatgpt"]')
-  await expect(submission.locator('.workHead h3')).toContainText('DeepSeek-V4.1-Flash-1214 (high)')
+  const reference = page.locator(`[data-run="${refId}"]`)
   await expect(reference.locator('.workHead h3')).toContainText('GPT-6.3-Astra (max)')
   await expect(reference).toContainText('参考实现')
   await expect(reference).toContainText('未使用本题提示词')
@@ -158,61 +157,21 @@ test('魔金永区分参评与参考作品，展示评测来源', async ({ page 
   )
   await page.getByRole('navigation').getByText('模型').click()
   const results = page.locator('.modelrow[href*="/cast-infinity/"]')
-  await expect(results.and(page.locator(`[href$="?run=${deepseekId}"]`))).toBeVisible()
-  await expect(results.and(page.locator(`[href$="?run=${kimiId}"]`))).toContainText(
-    'Kimi-K3.1-Pro (high)',
-  )
-  await expect(results.and(page.locator('[href$="?run=reference-chatgpt"]'))).toHaveCount(0)
+  await expect(results.and(page.locator(`[href$="?run=${refId}"]`))).toHaveCount(0)
 })
 
-// Open each 3D work first so the interaction doesn't depend on scrolling past other lazy iframes.
-for (const [run, name] of [
-  [deepseekId, '层色'],
-  ['reference-chatgpt', '分层'],
-]) {
-  test(`魔金永沙箱可切换「${name}」视图`, async ({ page }) => {
-    await start(page, `benchmarks/cast-infinity/?run=${run}`)
-    const work = page.locator(`[data-run="${run}"]`)
-    const toggle = work.frameLocator('iframe').getByRole('button', { name, exact: true })
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  })
-}
-
-test('魔金永的 MiniMax 作品在画廊和放大预览中都能完成首帧绘制', async ({ page }) => {
-  await start(page, 'benchmarks/cast-infinity/?run=minimax-m4-high-dsh')
-  const work = page.locator('[data-run="minimax-m4-high-dsh"]')
-  const preview = work.locator('iframe')
-  await preview.scrollIntoViewIfNeeded()
-  // The readout is populated only after the first canvas draw succeeds.
-  await expect(preview.contentFrame().locator('#readout')).toContainText('重叠区')
-  await work.getByRole('button', { name: '放大作品' }).click()
-  const large = page.getByRole('dialog').frameLocator('iframe')
-  await expect(large.locator('#readout')).toContainText('重叠区')
-  await expect(large.locator('#layerMap')).toHaveAttribute('width', /^[1-9]\d*$/)
-})
-
-test('带版本号的 Kimi 作品可直接定位，评价和单条附加提示词分开查看', async ({ page }) => {
-  const data: Work = JSON.parse(readFileSync(`dist/data/cast-infinity/runs/${kimiId}.json`, 'utf8'))
-  const prompt = data.additional_prompts![0]
-  await start(page, `benchmarks/cast-infinity/?run=${kimiId}`)
-  const work = page.locator('.work').first()
-  await expect(work).toHaveAttribute('data-run', kimiId)
-  await expect(work).toContainText('Kimi-K3.1-Pro (high)')
-  const dialog = page.getByRole('dialog')
-  await work.getByText('详细评价').click()
-  await expect(dialog.locator('.reviewBody h2').first()).toBeVisible()
-  await page.keyboard.press('Escape')
-  await work.getByText('附加提示词（1）').click()
-  await expect(dialog.locator('h3')).toHaveText(prompt.title || '第 1 条')
-  await dialog.getByText('查看原文').click()
-  expect(await dialog.locator('.reviewBody').textContent()).toBe(prompt.text)
+test('魔金永参考实现沙箱可切换「分层」视图', async ({ page }) => {
+  await start(page, `benchmarks/cast-infinity/?run=${refId}`)
+  const work = page.locator(`[data-run="${refId}"]`)
+  const toggle = work.frameLocator('iframe').getByRole('button', { name: '分层', exact: true })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('逐条查看和复制附加提示词，长文可滚动，保留原题和盲测行为', async ({ page }) => {
   const first = '请检查 **第 3 层**。\n\n<script>throw Error()</script>\n\n[链接](javascript:alert)'
   const second = '## 逆向验证\n\n' + '- 记录每一步的旋转方向和层移。\n'.repeat(80)
-  await page.route(`**/data/cast-infinity/runs/${deepseekId}.json`, (route) =>
+  await page.route(`**/data/cast-infinity/runs/${refId}.json`, (route) =>
     route.fulfill({
       json: {
         results: { default: { html: '<p>样例</p>' } },
@@ -225,9 +184,9 @@ test('逐条查看和复制附加提示词，长文可滚动，保留原题和�
     }),
   )
   await page.setViewportSize({ width: 360, height: 740 })
-  await start(page, `benchmarks/cast-infinity/?run=${deepseekId}`)
+  await start(page, `benchmarks/cast-infinity/?run=${refId}`)
   const clipboard = await captureClipboard(page)
-  const work = page.locator(`[data-run="${deepseekId}"]`)
+  const work = page.locator(`[data-run="${refId}"]`)
   const open = work.getByRole('button', { name: '附加提示词（2）' })
   await open.click()
   const dialog = page.getByRole('dialog', { name: /附加提示词/ })
@@ -256,14 +215,14 @@ test('逐条查看和复制附加提示词，长文可滚动，保留原题和�
   await expect(open).toHaveCount(0)
 })
 
-test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐藏数据', async ({ page }) => {
+test('按实验配置展示运行详情和 Markdown 评价，盲测隐藏数据', async ({ page }) => {
   const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
   const run = catalog.benchmarks
     .find((b) => b.id === 'cast-infinity')!
-    .runs.find((r): r is ExternalRun => r.protocol === 'external' && r.id === deepseekId)!
+    .runs.find((r): r is ExternalRun => r.protocol === 'external' && r.id === refId)!
   const review =
     '## 试玩要点\n\n- **层色**\n\n<script>throw Error()</script>\n\n[危险链接](javascript:alert)'
-  await page.route(`**/data/cast-infinity/runs/${deepseekId}.json`, (route) =>
+  await page.route(`**/data/cast-infinity/runs/${refId}.json`, (route) =>
     route.fulfill({
       json: {
         results: { default: { html: '<p>样例</p>' } },
@@ -272,51 +231,17 @@ test('按实验配置展示运行详情、用量和 Markdown 评价，盲测隐�
       },
     }),
   )
-  await start(page, `benchmarks/cast-infinity/?run=${deepseekId}`)
-  const work = page.locator(`[data-run="${deepseekId}"]`)
+  await start(page, `benchmarks/cast-infinity/?run=${refId}`)
+  const work = page.locator(`[data-run="${refId}"]`)
   await expect(work.getByRole('button', { name: /附加提示词/ })).toHaveCount(0)
   await expect(work).toContainText(run.name)
-  if (run.tool) await expect(work).toContainText(run.tool)
-  if (run.effort) await expect(work).toContainText(run.effort)
-  const metrics = work.locator('.workMetrics')
-  const u = run.usage
-  if (u?.total_tokens != null)
-    await expect(metrics).toContainText(u.total_tokens.toLocaleString('zh-CN') + ' Token')
-  if (u?.cached_input_tokens != null && u.total_tokens != null)
-    await expect(metrics).toContainText('含缓存')
-  if (run.execution?.turns != null)
-    await expect(metrics).toContainText(run.execution.turns.toLocaleString('zh-CN') + ' 轮')
-  if (u?.cost_usd == null) await expect(metrics).not.toContainText('$')
-  else await expect(metrics).toContainText('$')
-  await work.getByText('运行详情').click()
-  const dialog = page.getByRole('dialog')
-  for (const [field, value] of [
-    [u?.cached_input_tokens == null ? '输入 Token' : '未命中输入 Token', u?.input_tokens],
-    ['缓存命中 Token', u?.cached_input_tokens],
-    ['输出 Token', u?.output_tokens],
-    [u?.cached_input_tokens == null ? '总 Token' : '总 Token（含缓存）', u?.total_tokens],
-    ['人工干预次数', run.execution?.human_interventions],
-  ] as const) {
-    const label = dialog.getByText(field, { exact: true })
-    if (value == null) await expect(label).toHaveCount(0)
-    else
-      await expect(label.locator('xpath=following-sibling::dd[1]')).toHaveText(
-        value.toLocaleString('zh-CN'),
-      )
-  }
-  if (u?.cost_usd == null) await expect(dialog).not.toContainText('费用')
-  if (u?.note) await expect(dialog).toContainText(u.note)
-  await page.keyboard.press('Escape')
-  await work.getByText('详细评价').click()
-  await expect(dialog.locator('.reviewBody h2').last()).toHaveText('试玩要点')
-  await expect(dialog.locator('li strong').first()).toHaveText('层色')
-  await expect(dialog.locator('script, a')).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  const note = work.locator('.referenceNote')
+  await expect(note.locator('.reviewBody h2').last()).toHaveText('试玩要点')
+  await expect(note.locator('li strong').first()).toHaveText('层色')
+  await expect(note.locator('script, a')).toHaveCount(0)
   await page.getByText('隐藏名称').click()
-  await expect(page.locator('.works')).not.toContainText('DeepSeek')
-  await expect(page.locator('.workMetrics')).toHaveCount(0)
-  await expect(page.getByText('运行详情')).toHaveCount(0)
-  await expect(page.getByText('详细评价')).toHaveCount(0)
+  await expect(page.locator('.works')).not.toContainText(run.name)
+  await expect(work.locator('.referenceNote')).toHaveCount(0)
 })
 import { createServer } from 'node:http'
 import { once } from 'node:events'

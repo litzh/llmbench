@@ -1,10 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { once } from 'node:events'
+import { parse } from 'yaml'
+import { listRegisteredModels, registerModel, scaffoldBenchmark } from '../../cli/publish.ts'
+import { evidenceZip } from './evidence.ts'
 import { Store, type Session } from './store.ts'
 import { Problem, type Payload, type Project, type Mode } from './types.ts'
 
-const adminUI = new URL('../../../site/arena-admin/dist/', import.meta.url)
+const adminUI = new URL('../../../site/bench-console/dist/', import.meta.url)
 function json(res: ServerResponse, value: unknown, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
   res.end(JSON.stringify(value))
@@ -32,8 +36,9 @@ async function body(req: IncomingMessage, maxBytes = 4 * 1024 * 1024) {
   }
   return Buffer.concat(chunks)
 }
-async function object(req: IncomingMessage) {
-  const value = await body(req, 4096)
+async function object(req: IncomingMessage, maxBytes = 256 * 1024) {
+  const value = await body(req, maxBytes)
+  if (!value.length) return {}
   try {
     const parsed = JSON.parse(value.toString())
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error()
@@ -74,6 +79,25 @@ curl -fsS "$BASE/submission"
 
 完成后报告测试编号、摘要和已知局限，勿透露任务链接。也可去掉 /s/凭据 前缀，改用 Authorization: Bearer 凭据。
 `
+}
+function listBenchmarks(repo: string) {
+  const dir = join(repo, 'content/benchmarks')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((id) => !id.startsWith('.') && existsSync(join(dir, id, 'benchmark.yaml')))
+    .sort()
+    .map((id) => {
+      const spec = parse(readFileSync(join(dir, id, 'benchmark.yaml'), 'utf8')) as {
+        id: string
+        title: string
+        topic: string
+        category: string
+        execution: string
+        scoring: string
+        output?: string
+      }
+      return spec
+    })
 }
 async function route(req: IncomingMessage, res: ServerResponse, db: Store, origin: string) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -118,21 +142,46 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
     if (get && path === '/admin/projects')
       return json(res, {
         mode: db.mode,
-        projects: db.projects.map(({ id, title, options, filename }) => ({
-          id,
-          title,
-          options,
-          filename,
-        })),
+        projects: db.projects
+          .filter((p) => p.id !== 'judge')
+          .map(({ id, title, options, filename }) => ({
+            id,
+            title,
+            options,
+            filename,
+          })),
       })
+    if (path === '/admin/models') {
+      if (get) return json(res, listRegisteredModels(db.repo))
+      const { id, name } = await object(req)
+      return json(res, registerModel({ id, name }, db.repo), 201)
+    }
+    if (path === '/admin/benchmarks') {
+      if (get) return json(res, listBenchmarks(db.repo))
+      const payload = await object(req)
+      const created = await scaffoldBenchmark({
+        id: payload.id,
+        title: payload.title,
+        description: payload.description,
+        topic: payload.topic,
+        category: payload.category,
+        kind: payload.kind,
+        repoRoot: db.repo,
+      })
+      return json(res, created, 201)
+    }
     if (path === '/admin/sessions') {
       if (get)
         return json(
           res,
           db.sessions.map((s) => db.view(s, origin)),
         )
-      const { name, project, option } = await object(req)
-      return json(res, db.view(db.create(name, project, option), origin), 201)
+      const { name, project, option, model, tool, effort, benchmark } = await object(req)
+      return json(
+        res,
+        db.view(db.create(name, project, option, { model, tool, effort, benchmark }), origin),
+        201,
+      )
     }
     const target = path.match(/^\/admin\/sessions\/([a-f0-9]{24})(\/.*)$/)
     if (!target) throw missing()
@@ -143,6 +192,47 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
       db.close(s)
       return json(res, db.view(s, origin))
     }
+    if (post && path === '/metadata') {
+      const payload = await object(req)
+      db.updateMetadata(s, payload)
+      return json(res, db.view(s, origin))
+    }
+    if (post && path === '/upload') {
+      const raw = await body(req, 4 * 1024 * 1024)
+      const report = db.test(s, raw, url.searchParams)
+      await db.queue
+      if (report.status !== 'completed' || !report.eligible)
+        throw new Problem(report.error ?? '提交未通过测试', 422)
+      if (url.searchParams.get('freeze') === '1') {
+        db.submit(s, report.testId)
+      }
+      return json(res, db.view(s, origin), 201)
+    }
+    if (post && path === '/evaluate') {
+      const ev = await db.evaluate(s)
+      return json(res, { evaluation: ev, session: db.view(s, origin) }, 202)
+    }
+    if (post && path === '/judge') {
+      const payload = await object(req)
+      const judge = db.createJudgeSession(s, {
+        name: payload.name,
+        model: payload.model,
+        tool: payload.tool,
+        effort: payload.effort,
+      })
+      return json(res, db.view(judge, origin), 201)
+    }
+    if (post && path === '/publish') {
+      const payload = await object(req, 1024 * 1024)
+      const result = await db.publishSession(s, payload)
+      return json(res, { published: result, session: db.view(s, origin) }, 201)
+    }
+    if (get && path === '/evidence.zip' && s.meta.project === 'judge')
+      return send(res, {
+        body: evidenceZip(db.context(s).dir, s.meta.binding?.evidenceSha256),
+        type: 'application/zip',
+        filename: 'evidence.zip',
+      })
     if (get && path === '/archive')
       return send(res, {
         body: db.archive(s),
@@ -225,14 +315,20 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
   return send(res, reply)
 }
 
-export async function serve(root: string, port: number, projects?: Project[], mode?: Mode) {
+export async function serve(
+  root: string,
+  port: number,
+  projects?: Project[],
+  mode?: Mode,
+  repo?: string,
+) {
   let db: Store
   let origin: string
   const server = createServer({ requestTimeout: 15000 }, (req, res) => {
     route(req, res, db, origin).catch((e) => {
       if (e instanceof Problem) return json(res, { error: e.message }, e.status)
       console.error(e)
-      json(res, { error: '服务内部错误' }, 500)
+      json(res, { error: e instanceof Error ? e.message : '服务内部错误' }, 500)
     })
   })
   server.listen(port, '127.0.0.1')
@@ -241,7 +337,7 @@ export async function serve(root: string, port: number, projects?: Project[], mo
     const address = server.address()
     if (!address || typeof address === 'string') throw Error('本地服务启动失败')
     origin = 'http://127.0.0.1:' + address.port
-    db = new Store(root, projects, mode)
+    db = new Store(root, projects, mode, repo)
   } catch (e) {
     server.close()
     throw e

@@ -1,4 +1,4 @@
-# SwitchRun v2 通用求解器
+# SwitchRun 通用求解器
 
 请在当前任务目录独立编写一个 TypeScript 求解器。给定一张地图和时间预算，程序需要自行模拟游戏，找出一段能通关的按键。唯一提交文件为 `submission/solver.ts`。
 
