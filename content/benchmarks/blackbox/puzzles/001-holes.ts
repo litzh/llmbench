@@ -2,6 +2,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 
 export default definePuzzle<number>({
   title: '奇怪的数字',
+  tags: ['public', 'structure'],
   kind: 'number',
   level: 1,
   group: 'tool',

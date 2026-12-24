@@ -6,6 +6,7 @@ const moves = { U: [0, 1], D: [0, -1], L: [-1, 0], R: [1, 0] } as const
 
 export default definePuzzle<string>({
   title: '方格纸',
+  tags: ['public', 'structure'],
   kind: 'json',
   level: 4,
   group: 'featured',

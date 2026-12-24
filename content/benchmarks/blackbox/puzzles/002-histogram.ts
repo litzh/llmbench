@@ -2,6 +2,7 @@ import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbo
 
 export default definePuzzle<number[]>({
   title: '数字机器',
+  tags: ['public', 'structure'],
   kind: 'list',
   level: 2,
   limit: 12,

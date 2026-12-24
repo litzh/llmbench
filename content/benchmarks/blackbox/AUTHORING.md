@@ -52,6 +52,7 @@
 | --- | --- |
 | `title`、`description` | 简短中文标题和题面。明确输入范围、顺序、符号、输出类型。样例由框架附加。 |
 | `group` | 可选。普通题省略，`featured` 还会加入精选题组，`tool` 用于至少查询一次、批量时单独计分的工具测试。 |
+| `tags` | 可选。不重复的小写短横线标签数组（如 `['public']`、`['auto-generate']`），用于页面筛选和按标签批量测试。中文展示名统一维护在 `packages/engine/blackbox/puzzles.ts` 的 `puzzleTagLabels` 中，未登记时回退显示原标识。 |
 | `level`、`limit` | 1～5 的整数难度，1～60 的整数查询额度。重复查询也消耗额度。 |
 | `kind`、`schema` | 选择下表的编辑器，用 Zod 描述合法输入。工具参数从 schema 生成，避免强制类型转换、默认值和 transform。对象用 `z.strictObject`。 |
 | `initial` | 进入试玩时的合法初始输入。 |

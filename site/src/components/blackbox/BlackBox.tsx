@@ -13,7 +13,12 @@ import {
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import type { BoxRecord, Library } from '../../lib/local'
-import { hint, puzzleScopes } from '../../../../packages/engine/blackbox/puzzles.ts'
+import {
+  hint,
+  puzzleScopes,
+  puzzleTags,
+  tagLabel,
+} from '../../../../packages/engine/blackbox/puzzles.ts'
 import {
   gradeAnswers,
   snapshot,
@@ -46,10 +51,12 @@ const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
   ids: group.map((q) => q.id),
   requests: group.reduce((n, q) => n + q.limit + 1, 0),
 }))
+const allTags = puzzleTags(puzzles)
 
 export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const { localLabels, modelLabel } = useModelLabels()
   const [selected, select] = useState(puzzles[0].id)
+  const [tag, setTag] = useState('')
   const [games, gamesSet] = useState<Record<string, Play>>({})
   const [record, view] = useState<BoxRecord>()
   const target = useRef<string | null>(null)
@@ -71,6 +78,11 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     view(r)
     notify('')
     select(r?.ids[0] ?? puzzles[0].id)
+  }
+  function pickTag(next: string) {
+    setTag(next)
+    const filtered = next ? puzzles.filter((q) => q.tags.includes(next)) : puzzles
+    if (filtered.length && !filtered.some((q) => q.id === selected)) select(filtered[0].id)
   }
   useModelTestLink(true, () => {
     if (!handle.current) open('setup')
@@ -98,7 +110,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       window.removeEventListener('beforeunload', guard)
     }
   }, [running])
-  const list = record?.questions ?? puzzles
+  const list = record?.questions ?? (tag ? puzzles.filter((q) => q.tags.includes(tag)) : puzzles)
   const p = list.find((q) => q.id === selected) ?? list[0]
   const play = 'evaluate' in p ? (games[p.id] ?? newPlay(p)) : undefined
   const setPlay = (v: Play) => gamesSet((prev) => ({ ...prev, [p.id]: v }))
@@ -246,6 +258,29 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               <h3>{record ? '测试题目' : '例题'}</h3>
               <small>{list.length} 题</small>
             </div>
+            {!record && allTags.length > 0 && (
+              <div className="bx-tags" role="group" aria-label="按标签筛选">
+                <button
+                  type="button"
+                  disabled={running}
+                  aria-pressed={tag === ''}
+                  onClick={() => pickTag('')}
+                >
+                  全部 {puzzles.length}
+                </button>
+                {allTags.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={running}
+                    aria-pressed={tag === t.id}
+                    onClick={() => pickTag(t.id)}
+                  >
+                    {t.label} {t.count}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="bx-list">
               {list.map((q) => {
                 const tried = record?.trials.find((t) => t.id === q.id)
@@ -352,6 +387,11 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                 {p.id}　{p.title}
               </h2>
               <span className="pill">{p.group === 'tool' ? '工具测试' : '难度 ' + p.level}</span>
+              {(p.tags ?? []).map((t) => (
+                <span className="pill" key={t}>
+                  {tagLabel(t)}
+                </span>
+              ))}
               <span className="pill teal">{record ? modelLabel(record) : '手动试玩'}</span>
             </div>
             <p>{p.description}</p>
@@ -386,7 +426,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                   p={p}
                   play={play}
                   set={setPlay}
-                  next={() => select(puzzles[(puzzles.indexOf(p) + 1) % puzzles.length].id)}
+                  next={() => select(list[(list.findIndex((q) => q.id === p.id) + 1) % list.length].id)}
                 />
               )
             )}
@@ -395,7 +435,13 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       </div>
       {!record && <div className="bx-hint">{hint}</div>}
       {modal === 'setup' && (
-        <ModelTest b={b} initialScope={p.id} close={() => open('')} run={run} scopes={scopes} />
+        <ModelTest
+          b={b}
+          initialScope={!record && tag ? 'tag:' + tag : p.id}
+          close={() => open('')}
+          run={run}
+          scopes={scopes}
+        />
       )}
       {modal === 'prompt' && (
         <Dialog kind="wide" title="题面与提示词" close={() => open('')}>

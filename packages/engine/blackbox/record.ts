@@ -14,6 +14,7 @@ const question = z.strictObject({
   title: z.string().min(1),
   description: z.string(),
   group: z.enum(['tool', 'featured']).optional(),
+  tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(40)).optional(),
   level: z.int().min(1).max(5),
   limit: z.int().min(1).max(60),
   examples: z.array(example).min(1),
@@ -80,8 +81,19 @@ export type SavedTrial = z.infer<typeof trial>
 export type SavedQuestion = z.infer<typeof question>
 
 export function snapshot(p: Puzzle, timeout: number): SavedQuestion {
-  const { id, title, description, group, level, limit, examples, rule } = p
-  return { id, title, description, group, level, limit, examples, rule, prompt: prompt(p, timeout) }
+  const { id, title, description, group, tags, level, limit, examples, rule } = p
+  return {
+    id,
+    title,
+    description,
+    group,
+    ...(tags.length ? { tags: [...tags] } : {}),
+    level,
+    limit,
+    examples,
+    rule,
+    prompt: prompt(p, timeout),
+  }
 }
 
 export function gradeAnswers(p: Puzzle, state: Session, answers: unknown[]) {

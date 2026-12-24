@@ -20,14 +20,36 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
   await expect(page.locator('.bx-list button > span')).toHaveText(
     questions.map((q: { id: string }) => q.id),
   )
-  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(total + 2)
+  const tagIds = [...new Set(questions.flatMap((q: { tags?: string[] }) => q.tags ?? []))]
+  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(total + 2 + tagIds.length)
   await expect(page.getByLabel('测试范围').locator('option[value="featured"]')).toHaveText(
     '精选题组 · 10 题',
+  )
+  await expect(page.getByLabel('测试范围').locator('option[value="tag:public"]')).toHaveText(
+    '公开 · 16 题',
+  )
+  await expect(page.getByLabel('测试范围').locator('option[value="tag:auto-generate"]')).toHaveText(
+    '自动生成 · 8 题',
+  )
+  await expect(page.getByLabel('测试范围').locator('option[value="tag:variant"]')).toHaveText(
+    '规则变体 · 4 题',
+  )
+  await expect(page.getByLabel('测试范围').locator('option[value="tag:process"]')).toHaveText(
+    '过程模拟 · 12 题',
   )
   await expect(page.getByLabel('测试范围').locator('option[value="all"]')).toHaveText(
     '全部例题 · ' + total + ' 题',
   )
   await button(page, '关闭').click()
+  const filter = page.getByRole('group', { name: '按标签筛选' })
+  await filter.getByRole('button', { name: '规则变体 4' }).click()
+  await expect(page.locator('.bx-list button > span')).toHaveText(['20', '22', '23', '24'])
+  await expect(page.locator('.bx-heading')).toContainText('规则变体')
+  await button(page, '模型测试').click()
+  await expect(page.getByLabel('测试范围')).toHaveValue('tag:variant')
+  await button(page, '关闭').click()
+  await filter.getByRole('button', { name: '全部 ' + total }).click()
+  await expect(page.locator('.bx-list button')).toHaveCount(total)
   await button(page, '题面与提示词').click()
   await expect(page.getByRole('dialog')).toContainText('大概率是错误的')
 })

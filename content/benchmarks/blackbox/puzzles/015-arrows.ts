@@ -4,6 +4,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 // LR 一步就能离开，RL 并不会无限循环。向两端加箭头可区分固定反弹和逐格翻转。
 export default definePuzzle<string>({
   title: '左右之间',
+  tags: ['public', 'process'],
   kind: 'json',
   level: 5,
   group: 'featured',

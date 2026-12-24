@@ -4,6 +4,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 // 1101010 与 1011100 都需要交换 9 次，轮数却分别为 4 和 5。
 export default definePuzzle<string>({
   title: '黑白序列',
+  tags: ['public', 'process'],
   kind: 'json',
   level: 4,
   group: 'featured',

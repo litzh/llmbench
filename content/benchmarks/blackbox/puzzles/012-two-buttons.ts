@@ -4,6 +4,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 // 难度 4，15 次可比较短串并验证多次翻面。只反转横向顺序而忽略层序会算错 AA。
 export default definePuzzle<string>({
   title: '两个按钮',
+  tags: ['public', 'process'],
   kind: 'json',
   level: 4,
   group: 'featured',

@@ -4,6 +4,7 @@ import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbo
 // 难度 5，用 12 次查询区分按大小排序、累计求和与按位置轮流处理，再验证并列情况。
 export default definePuzzle<number[]>({
   title: '第二组数字',
+  tags: ['public', 'process'],
   kind: 'list',
   level: 5,
   group: 'featured',

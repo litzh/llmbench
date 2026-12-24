@@ -4,6 +4,7 @@ import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbo
 // [3,3,1,1] 与 [3,1,3,1] 的每层方块数相同，第二层的段数却不同。
 export default definePuzzle<number[]>({
   title: '第三组数字',
+  tags: ['public', 'structure'],
   kind: 'list',
   level: 3,
   limit: 10,

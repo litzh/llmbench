@@ -49,6 +49,7 @@ export interface Question {
   ability?: string
   variant?: string
   modality?: string
+  tags?: string[]
 }
 export interface Key {
   answer: string

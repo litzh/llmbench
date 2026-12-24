@@ -4,6 +4,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 // 难度 3，12 次查询足够枚举两对的关系，再用三对以上的输入检验能否相加。
 export default definePuzzle<string>({
   title: '成双的字母',
+  tags: ['public', 'structure'],
   kind: 'json',
   level: 3,
   limit: 12,

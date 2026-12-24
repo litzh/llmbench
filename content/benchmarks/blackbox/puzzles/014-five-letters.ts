@@ -27,6 +27,7 @@ const pairs = [
 
 export default definePuzzle<string[]>({
   title: '五个字母',
+  tags: ['public', 'process'],
   kind: 'json',
   level: 5,
   group: 'featured',

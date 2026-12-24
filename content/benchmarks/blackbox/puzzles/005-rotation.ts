@@ -4,6 +4,7 @@ const blank = ['.....', '.....', '.....', '.....', '.....']
 
 export default definePuzzle<string[]>({
   title: '黑色方块',
+  tags: ['public', 'structure'],
   kind: 'grid',
   level: 3,
   group: 'featured',

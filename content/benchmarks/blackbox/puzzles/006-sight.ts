@@ -2,6 +2,7 @@ import { definePuzzle, list, numbers } from '../../../../packages/engine/blackbo
 
 export default definePuzzle<number[]>({
   title: '隐形的直线',
+  tags: ['public', 'structure'],
   kind: 'list',
   level: 3,
   group: 'featured',

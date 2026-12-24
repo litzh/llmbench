@@ -11,7 +11,28 @@
   padding: 10px;
 }
 .bx-nav > .row {
-  padding: 8px 10px 14px;
+  padding: 8px 10px 10px;
+}
+.bx-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 12px;
+}
+.bx-tags button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.bx-tags button[aria-pressed='true'] {
+  background: var(--tag);
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 600;
 }
 .bx-list {
   display: grid;

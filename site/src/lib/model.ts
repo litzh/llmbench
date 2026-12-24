@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { puzzleTagLabels, tagLabel } from '../../../packages/engine/blackbox/puzzles.ts'
 import type { Catalog } from './data'
 import type { Local } from './local'
 
@@ -39,10 +40,18 @@ export function createModelLabels({
     }
     if (record.kind === 'blackbox' && record.questions?.length) {
       const count = record.questions.length
+      const tagNames = new Set([
+        ...Object.values(puzzleTagLabels),
+        ...record.questions.flatMap((q) => (q.tags ?? []).map(tagLabel)),
+      ])
       const scopes =
         count === 1
           ? [record.questions[0].title]
-          : ['全部例题 · ' + count + ' 题', '精选题组 · ' + count + ' 题']
+          : [
+              '全部例题 · ' + count + ' 题',
+              '精选题组 · ' + count + ' 题',
+              ...[...tagNames].map((label) => label + ' · ' + count + ' 题'),
+            ]
       for (const scope of scopes)
         if (record.name === record.model + ' · ' + scope)
           return { title: modelLabel(record) + ' · ' + scope }

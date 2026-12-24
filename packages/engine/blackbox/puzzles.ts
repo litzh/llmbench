@@ -13,6 +13,7 @@ type Random = (max: number) => number
 interface Definition<T extends Value> {
   title: string
   group?: 'tool' | 'featured'
+  tags?: string[]
   kind: keyof typeof editors
   level: number
   limit: number
@@ -33,6 +34,20 @@ export function definePuzzle<T extends Value>(def: Definition<T>) {
   return (id: string) => define(id, def)
 }
 
+const tagPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const puzzleTagLabels: Record<string, string> = {
+  public: '公开',
+  'auto-generate': '自动生成',
+  variant: '规则变体',
+  process: '过程模拟',
+  structure: '结构规律',
+  optimization: '极值策略',
+  algebra: '代数运算',
+}
+export function tagLabel(tag: string) {
+  return puzzleTagLabels[tag] ?? tag
+}
+
 function define<T extends Value>(id: string, def: Definition<T>) {
   const {
     schema,
@@ -44,12 +59,19 @@ function define<T extends Value>(id: string, def: Definition<T>) {
     checks = [],
     features,
     generate,
+    tags = [],
     ...meta
   } = def
   const { title, kind, level, limit, description, rule } = meta
   ensure(
     [title, description, rule].every((s) => typeof s === 'string' && s.trim()),
     '请填写标题、题面和规律',
+  )
+  ensure(
+    Array.isArray(tags) &&
+      tags.every((t) => typeof t === 'string' && t.length <= 40 && tagPattern.test(t)) &&
+      new Set(tags).size === tags.length,
+    'tags 须为不重复的小写短横线标识',
   )
   ensure(Object.hasOwn(editors, kind), '未知的编辑器类型')
   ensure(Number.isInteger(level) && level >= 1 && level <= 5, '难度必须是 1～5 的整数')
@@ -125,6 +147,7 @@ function define<T extends Value>(id: string, def: Definition<T>) {
   return {
     id,
     ...meta,
+    tags: [...tags],
     parameters,
     evaluate,
     randomInput: (): Value => validate(generate((max) => Math.floor(Math.random() * max))),
@@ -166,13 +189,34 @@ const editors = {
 
 export type Puzzle = ReturnType<typeof define>
 
+export function puzzleTags(puzzles: { tags?: readonly string[] }[]) {
+  const counts = new Map<string, number>()
+  for (const p of puzzles) {
+    for (const tag of p.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  }
+  const order = Object.keys(puzzleTagLabels)
+  return [...counts.entries()]
+    .sort(([a], [b]) => {
+      const ia = order.indexOf(a),
+        ib = order.indexOf(b)
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? order.length : ia) - (ib === -1 ? order.length : ib)
+      return 0
+    })
+    .map(([id, count]) => ({ id, label: tagLabel(id), count }))
+}
+
 export function puzzleScopes(puzzles: Puzzle[]) {
   const featured = puzzles.filter((p) => p.group === 'featured')
+  const tags = puzzleTags(puzzles).map(({ id, label }) => {
+    const group = puzzles.filter((p) => p.tags.includes(id))
+    return { id: 'tag:' + id, title: label + ' · ' + group.length + ' 题', puzzles: group }
+  })
   return [
     { id: 'all', title: '全部例题 · ' + puzzles.length + ' 题', puzzles },
     ...(featured.length
       ? [{ id: 'featured', title: '精选题组 · ' + featured.length + ' 题', puzzles: featured }]
       : []),
+    ...tags,
     ...puzzles.map((p) => ({
       id: p.id,
       title: p.id + ' · ' + p.title + (p.group === 'tool' ? '（工具测试）' : ''),
@@ -218,6 +262,7 @@ export function blackboxBank(puzzles: Puzzle[]): Bank {
       type: p.kind,
       prompt: question(p),
       difficulty: String(p.level),
+      ...(p.tags.length ? { tags: [...p.tags] } : {}),
     })),
     keys: Object.fromEntries(
       puzzles.map((p) => [

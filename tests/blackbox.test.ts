@@ -20,6 +20,8 @@ import {
   z,
   hint,
   puzzleScopes,
+  puzzleTags,
+  tagLabel,
   registerPuzzles,
 } from '../packages/engine/blackbox/puzzles.ts'
 import {
@@ -208,6 +210,20 @@ test('首题验证工具往返，精选题组按难度 3、4、5 分配 2、5、
     [3, 3, 4, 4, 4, 4, 4, 5, 5, 5],
   )
   assert.ok(!core.includes(tool))
+  assert.deepEqual(puzzleTags(allPuzzles), [
+    { id: 'public', label: '公开', count: 16 },
+    { id: 'auto-generate', label: '自动生成', count: 8 },
+    { id: 'variant', label: '规则变体', count: 4 },
+    { id: 'process', label: '过程模拟', count: 12 },
+    { id: 'structure', label: '结构规律', count: 9 },
+    { id: 'optimization', label: '极值策略', count: 2 },
+    { id: 'algebra', label: '代数运算', count: 1 },
+  ])
+  assert.equal(tagLabel('unknown-tag'), 'unknown-tag')
+  assert.equal(scope.find((s) => s.id === 'tag:public')?.puzzles.length, 16)
+  assert.equal(scope.find((s) => s.id === 'tag:auto-generate')?.puzzles.length, 8)
+  assert.equal(scope.find((s) => s.id === 'tag:variant')?.puzzles.length, 4)
+  assert.equal(scope.find((s) => s.id === 'tag:process')?.puzzles.length, 12)
 })
 test('新题的区分用例与输入边界', () => {
   const cases: [string, unknown[], unknown[], unknown[]][] = [
@@ -253,6 +269,60 @@ test('新题的区分用例与输入边界', () => {
       ['ABCBA', 'ABACB', 'ABACADA', 'D'.repeat(12)],
       [3, 4, 4, 1],
       ['ABCDE', 'A'.repeat(13)],
+    ],
+    [
+      '四个按键',
+      ['AAAD', 'AAADA', 'AAABD', 'B'],
+      [[1, 2, 3, 4], [1, 2, 3, 4, 4], [3, 1, 2, 5], []],
+      ['ABCDE', 'A'.repeat(13)],
+    ],
+    [
+      '三字母串',
+      ['ABC', 'ABCAB', 'BAB', 'BA'],
+      ['CC', 'CBB', 'A', 'BA'],
+      ['ABCD', 'A'.repeat(13)],
+    ],
+    [
+      '字母棋盘',
+      [
+        ['..A..', '.....', '.....', '.....', '.....'],
+        ['...AB', '.A..B', '.....', '.A.A.', '.....'],
+      ],
+      [
+        ['..B..', '.....', '.....', '.....', '.....'],
+        ['.....', '.B...', '.....', '.B...', '.....'],
+      ],
+      [Array(4).fill('.....'), Array(5).fill('..#..')],
+    ],
+    [
+      '成对字母',
+      [['AB', 'CD'], ['AB', 'AB'], ['AB', 'BC', 'AC']],
+      [9, 3, 7],
+      [['AA'], ['AF'], Array(13).fill('AB')],
+    ],
+    [
+      '七个数字',
+      [[1, 2], [2, 1], [1, 2, 2], [0, 4]],
+      [[1, 3], [2, 0], [1, 3, 1], [0, 1]],
+      [[7], [-1], Array(11).fill(0)],
+    ],
+    [
+      '第四组数字',
+      [[1, 3, 1], [2, 2], [3, 1, 2], [2, 1, 2]],
+      [[1, 5, 3], [4, 3], [6, 2, 4], [5, 2, 4]],
+      [[0], [10], Array(9).fill(1)],
+    ],
+    [
+      '字母配对',
+      [['AB'], ['AB', 'BC'], ['BA', 'BC'], ['AB', 'BC', 'BD']],
+      [1, 3, 2, 5],
+      [['AA'], ['AF'], Array(13).fill('AB')],
+    ],
+    [
+      '方向序列',
+      ['LLL', 'RL', 'RRL', 'RRRLLL'],
+      [[1, 2, 2], [3, 3], [2, 3, 3], [8, 5, 6, 6, 5, 8]],
+      ['RLX', 'L'.repeat(13)],
     ],
   ]
   for (const [title, inputs, outputs, invalid] of cases) {

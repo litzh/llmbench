@@ -8,6 +8,7 @@ const greedy = ['##...', '#....', '..#..', blank, blank]
 
 export default definePuzzle<string[]>({
   title: '散落的棋子',
+  tags: ['public', 'optimization'],
   kind: 'grid',
   level: 4,
   group: 'featured',

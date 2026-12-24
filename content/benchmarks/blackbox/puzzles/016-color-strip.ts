@@ -4,6 +4,7 @@ import { definePuzzle, z } from '../../../../packages/engine/blackbox/puzzles.ts
 // ABCBA 和 ABACB 的字母频数和连续段数相同，后者需要多涂一次。
 export default definePuzzle<string>({
   title: '彩色纸带',
+  tags: ['public', 'optimization'],
   kind: 'json',
   level: 5,
   limit: 15,

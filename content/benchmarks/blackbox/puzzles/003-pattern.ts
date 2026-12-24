@@ -10,6 +10,7 @@ import {
 
 export default definePuzzle<Tiles>({
   title: '图案发生器',
+  tags: ['public', 'structure'],
   kind: 'tiles',
   level: 2,
   limit: 10,
