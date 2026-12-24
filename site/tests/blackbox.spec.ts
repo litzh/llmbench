@@ -356,6 +356,7 @@ test('拒绝导入与当前题库版本不一致或缺少版本的黑盒记录',
     puzzleSetVersion: undefined,
   }
   await page.goto('lab/')
+  await page.locator('astro-island:not([ssr])').waitFor()
   await upload(unversioned)
   await expect(page.getByText(/导入失败，黑盒记录缺少版本号/)).toBeVisible()
   await expect(page.locator('.record')).toHaveCount(0)
