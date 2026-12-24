@@ -132,6 +132,7 @@ export function renderPuzzleTs(
   puzzle: VerifiedForgePuzzle,
   opts: {
     author: PuzzleAuthor
+    reimpl: { matched: number; total: number }
     title?: string
     rule?: string
     level?: number
@@ -150,10 +151,14 @@ export function renderPuzzleTs(
       : puzzle.examples.slice(0, 3).map((e) => [e.input, e.output] as [Value, Value])
 
   const indent = (src: string) => src.trim().replaceAll('\r\n', '\n')
+  const { matched, total } = opts.reimpl
+  const status = opts.author.selfTest
+    ? '新上下文自测已冻结，结果见 author.selfTest。'
+    : '待自测。请在运行前审核完整源码。'
 
   return [
     '// @ts-nocheck',
-    '// BlackBox 工坊生成。盲写复现用例全部一致，自测结果见 author.selfTest。',
+    `// BlackBox 工坊生成。盲写复现 ${matched}/${total}。${status}`,
     "import { definePuzzle, editorInput, forgeFeatures } from '../../../../packages/engine/blackbox/puzzles.ts'",
     '',
     indent(puzzle.validate),

@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { zipSync } from 'fflate'
 import { loadBlackbox } from '../../cli/blackbox.ts'
 import { withBuildLock } from '../../cli/build.ts'
 import { canonical } from '../types.ts'
@@ -837,7 +838,8 @@ function loadForgeState(
       return existing
     }
   }
-  const initial: ForgeReviewState = {
+  // A read-only preview or download must not create or replace a review record.
+  return {
     submissionSha256: sha,
     items: Object.fromEntries(
       batch.map((p) => [
@@ -850,8 +852,6 @@ function loadForgeState(
     ),
     admitted: [],
   }
-  saveJson(path, initial)
-  return initial
 }
 
 function latestChildResults<T extends { slug: string }>(
@@ -1150,7 +1150,7 @@ export function createForgeSelftestSession(
   }
 }
 
-interface AdmissionOptions {
+interface SourceOptions {
   slugs: string[]
   model?: string
   tool?: string
@@ -1158,91 +1158,113 @@ interface AdmissionOptions {
   date?: string
 }
 
-// Both endpoints regenerate the exact source from trusted session data. A preview
-// never writes a puzzle file or imports code supplied by a contestant.
-function prepareAdmission(db: Store, parent: Session, opts: AdmissionOptions) {
+// Export, preview and admission use the same frozen data and filename allocation.
+// Only admission writes files or imports the generated code, under the build lock.
+function prepareSources(db: Store, parent: Session, opts: SourceOptions) {
   const batch = loadVerifiedBatch(db, parent)
   const state = loadForgeState(db, parent, batch)
-  if (!Array.isArray(opts.slugs) || !opts.slugs.length) throw new Problem('请选择要收录的题目')
+  if (!Array.isArray(opts.slugs) || !opts.slugs.length) throw new Problem('请至少选择一道题')
+  for (const field of [opts.model, opts.tool, opts.effort, opts.date])
+    if (field !== undefined && typeof field !== 'string') throw new Problem('出题信息须为文本')
   const model = opts.model?.trim() || parent.meta.model
   if (!model || model.length > 120) throw new Problem('请填写 1～120 个字符的出题模型名称')
-  const date = opts.date?.trim() || new Date().toISOString().slice(0, 10)
+  const tool = opts.tool?.trim() || parent.meta.tool
+  const effort = opts.effort?.trim() || parent.meta.effort
+  if (tool && tool.length > 80) throw new Problem('出题工具名称不能超过 80 个字符')
+  if (effort && effort.length > 40) throw new Problem('推理强度不能超过 40 个字符')
+  const date = opts.date?.trim() || parent.final!.submittedAt.slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Problem('日期格式须为 YYYY-MM-DD')
   const { reimpl, selftest } = verification(db, parent, state)
+  const puzzlesDir = join(db.repo, 'content/benchmarks/blackbox/puzzles')
+  const files = existsSync(puzzlesDir)
+    ? readdirSync(puzzlesDir).filter((f) => /^\d{3,}-.*\.ts$/.test(f))
+    : []
+  let nextNum = files.reduce((max, f) => Math.max(max, parseInt(f, 10)), 0)
   const sources = candidates(batch, state, opts.slugs).map((p) => {
     const { slug } = p
     const rev = state.items[slug]
     const comparison = reimpl.bySlug[slug]
     if (!comparison?.frozen || !comparison.exact)
       throw new Problem(slug + ' 须先冻结当前版本完全一致的盲写复现结果', 409)
-    const st = selftest.bySlug[slug]
-    if (!st?.frozen) throw new Problem(slug + ' 须在盲写复现后完成并冻结新上下文自测', 409)
+    if (files.some((f) => f.replace(/^\d+-/, '') === slug + '.ts'))
+      throw new Problem('题目短名已存在：' + slug, 409)
+    nextNum += 1
+    if (!Number.isSafeInteger(nextNum)) throw new Problem('无法分配有效的题号', 409)
+    const number = String(nextNum)
+    const st = selftest.bySlug[slug]?.frozen ? selftest.bySlug[slug] : undefined
     const author: PuzzleAuthor = {
       model,
       date,
-      tool: opts.tool?.trim() || parent.meta.tool,
-      effort: opts.effort?.trim() || parent.meta.effort,
-      selfTest: { solved: st.solved, queries: st.queries, passed: st.codePassed },
+      tool,
+      effort,
+      selfTest: st && { solved: st.solved, queries: st.queries, passed: st.codePassed },
     }
     const source = renderPuzzleTs(p, {
       author,
+      reimpl: comparison,
       title: rev.title,
       rule: rev.rule,
       level: rev.level,
-      limit: rev.limit ?? st.suggestedLimit,
+      limit: rev.limit ?? st?.suggestedLimit ?? p.limit,
       tags: rev.tags,
     })
     return {
       slug,
+      id: number.padStart(2, '0'),
+      file: number.padStart(3, '0') + '-' + slug + '.ts',
       title: rev.title ?? p.title,
       fingerprint: rev.approvedFingerprint!,
       reimplSessionId: comparison.sessionId,
-      selftestSessionId: st.sessionId,
+      selftestSessionId: st?.sessionId,
       source,
       sourceSha256: digest(source),
     }
   })
   if (new Set(sources.map((s) => s.title)).size !== sources.length)
-    throw new Problem('收录题目标题不能重复')
-  return { state, sources }
+    throw new Problem('所选题目标题不能重复')
+  return { state, sources, puzzlesDir }
 }
 
-export function previewForgePuzzles(db: Store, parent: Session, opts: AdmissionOptions) {
+export function exportForgePuzzles(db: Store, parent: Session, opts: SourceOptions) {
+  if (parent.publishing) throw new Problem('正在收录该批黑盒题目，请稍后导出', 409)
+  const { sources } = prepareSources(db, parent, opts)
+  return zipSync(Object.fromEntries(sources.map(({ file, source }) => [file, Buffer.from(source)])))
+}
+
+function prepareAdmission(db: Store, parent: Session, opts: SourceOptions) {
+  const { state, sources, puzzlesDir } = prepareSources(db, parent, opts)
+  const ready = sources.map((item) => {
+    if (!item.selftestSessionId)
+      throw new Problem(item.slug + ' 须在盲写复现后完成并冻结新上下文自测', 409)
+    return { ...item, selftestSessionId: item.selftestSessionId }
+  })
+  return { state, sources: ready, puzzlesDir }
+}
+
+export function previewForgePuzzles(db: Store, parent: Session, opts: SourceOptions) {
   return prepareAdmission(db, parent, opts).sources
 }
 
 export async function admitForgePuzzles(
   db: Store,
   parent: Session,
-  opts: AdmissionOptions & { reviewedSources?: Record<string, string> },
+  opts: SourceOptions & { reviewedSources?: Record<string, string> },
 ) {
   try {
     return await withBuildLock(db.repo, async (rebuild) => {
-      const { state, sources } = prepareAdmission(db, parent, opts)
+      const { state, sources, puzzlesDir } = prepareAdmission(db, parent, opts)
       for (const item of sources) {
         if (opts.reviewedSources?.[item.slug] !== item.sourceSha256)
           throw new Problem(item.slug + ' 的源码尚未审核或已变更，请逐题重新核对完整源码', 409)
       }
 
-      const puzzlesDir = join(db.repo, 'content/benchmarks/blackbox/puzzles')
       mkdirSync(puzzlesDir, { recursive: true })
-      const files = readdirSync(puzzlesDir).filter((f) => /^\d{3,}-.*\.ts$/.test(f))
-      let nextNum = files.reduce((max, f) => Math.max(max, parseInt(f, 10)), 0)
       const admitted: ForgeAdmittedRecord[] = []
       let rebuilt = false
       try {
         for (const { source, ...record } of sources) {
-          if (files.some((f) => f.replace(/^\d+-/, '') === record.slug + '.ts'))
-            throw new Problem('题目短名已存在：' + record.slug, 409)
-          const number = String(++nextNum)
-          const file = number.padStart(3, '0') + '-' + record.slug + '.ts'
-          writeFileSync(join(puzzlesDir, file), source, { flag: 'wx' })
-          admitted.push({
-            ...record,
-            file,
-            id: number.padStart(2, '0'),
-            admittedAt: new Date().toISOString(),
-          })
+          writeFileSync(join(puzzlesDir, record.file), source, { flag: 'wx' })
+          admitted.push({ ...record, admittedAt: new Date().toISOString() })
         }
         const catalog = await loadBlackbox(puzzlesDir)
         const local = db.projects.some((p) => p.id === 'blackbox')

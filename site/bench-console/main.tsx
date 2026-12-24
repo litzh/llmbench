@@ -458,8 +458,8 @@ function Result({ s, r }: { s: SessionView; r: RaceReport }) {
 
 const readReport = (r: Response): Promise<Report> => r.json()
 const readQuota = (r: Response): Promise<{ quota?: { remaining: number } }> => r.json()
-async function download(path: string, filename: string) {
-  const data = await (await request(path)).blob()
+async function download(path: string, filename: string, payload?: object) {
+  const data = await (await request(path, payload)).blob()
   const a = document.createElement('a')
   a.href = URL.createObjectURL(data)
   a.download = filename
@@ -2041,6 +2041,7 @@ function Console({
                   refresh={refresh}
                   notify={notify}
                   adminRequest={adminRequest}
+                  download={download}
                 />
               )}
 

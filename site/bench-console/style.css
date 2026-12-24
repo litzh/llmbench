@@ -1015,10 +1015,17 @@
 
 /* BlackBox Forge review & pipeline panel */
 .forge-panel {
+  --line: var(--edge);
+  --soft: var(--base);
   padding: 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 20px;
+}
+.forge-panel .am-hint {
+  color: var(--sub);
+  font-size: 13px;
 }
 .forge-head {
   display: flex;
@@ -1241,6 +1248,51 @@
 .forge-admit-grid {
   display: grid;
   gap: 8px;
+}
+.forge-sources {
+  scroll-margin-top: 20px;
+}
+.forge-sources .forge-checkbox {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  column-gap: 12px;
+  accent-color: var(--mint);
+}
+.forge-sources .forge-checkbox:hover {
+  background: var(--base);
+}
+.forge-sources .forge-checkbox:has(input:checked) {
+  background: color-mix(in srgb, var(--mint) 6%, var(--panel));
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--edge));
+}
+.forge-sources code {
+  margin-left: 6px;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  font-size: 12px;
+}
+.forge-status {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.forge-sources .pending,
+.forge-sources .forge-check.warn {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+}
+@media (max-width: 720px) {
+  .forge-sources .forge-checkbox {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .forge-sources .forge-checkbox span:first-of-type {
+    grid-column: 2 / -1;
+  }
+  .forge-status {
+    grid-column: 2;
+  }
 }
 .forge-checkbox {
   display: flex;

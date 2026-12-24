@@ -243,6 +243,13 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
     if (post && path === '/forge/preview') {
       return json(res, db.previewForgePuzzles(s, await object(req)))
     }
+    if (post && path === '/forge/export') {
+      return send(res, {
+        body: db.exportForgePuzzles(s, await object(req)),
+        type: 'application/zip',
+        filename: 'blackbox-puzzles-' + s.meta.id + '.zip',
+      })
+    }
     if (post && path === '/forge/admit') {
       const payload = await object(req)
       const result = await db.admitForgePuzzles(s, payload)

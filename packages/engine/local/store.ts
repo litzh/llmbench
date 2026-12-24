@@ -34,6 +34,7 @@ import {
   admitForgePuzzles,
   createForgeReimplSession,
   createForgeSelftestSession,
+  exportForgePuzzles,
   forgeDashboard,
   previewForgePuzzles,
   saveForgeReview,
@@ -548,6 +549,10 @@ export class Store {
 
   previewForgePuzzles(target: Session, payload: Parameters<typeof previewForgePuzzles>[2]) {
     return previewForgePuzzles(this, target, payload)
+  }
+
+  exportForgePuzzles(target: Session, payload: Parameters<typeof exportForgePuzzles>[2]) {
+    return exportForgePuzzles(this, target, payload)
   }
 
   createForgeReimplSession(target: Session, opts: Parameters<typeof createForgeReimplSession>[2]) {

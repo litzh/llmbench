@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { unzipSync } from 'fflate'
 import { parse } from 'yaml'
 import { scaffoldBenchmark } from '../packages/cli/publish.ts'
 import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
-import { blackboxAuthor } from '../packages/engine/local/blackbox-forge.ts'
+import { blackboxAuthor, blackboxReimpl } from '../packages/engine/local/blackbox-forge.ts'
 import { createHtmlProject } from '../packages/engine/local/html.ts'
 import { judgeProject } from '../packages/engine/local/judge.ts'
 import { serve } from '../packages/engine/local/server.ts'
@@ -193,6 +194,71 @@ test(
     await page.getByRole('button', { name: '收起表单' }).click()
     await poll('low')
     assert.equal(await calls.count(), 0)
+  },
+)
+
+test(
+  'BlackBox 工坊可按选择下载待自测源码，导出不写入题库',
+  { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 30000 },
+  async (t) => {
+    const { chromium } = await import('@playwright/test')
+    const repo = mkdtempSync(join(tmpdir(), 'llmbench-forge-export-'))
+    const app = await serve(join(repo, 'runs'), 0, [blackboxAuthor, blackboxReimpl], 'local', repo)
+    t.after(async () => {
+      await app.close()
+      rmSync(repo, { recursive: true, force: true })
+    })
+    const session = app.db.create('出题批次', 'blackbox-author', 'batch-3', { model: 'Author' })
+    const batch = forgeExampleBatch()
+    batch.push({ ...batch[0], slug: 'second-puzzle', title: '第二题' })
+    const submit = async (target: typeof session, input: object) => {
+      const report = app.db.test(target, JSON.stringify(input), new URLSearchParams())
+      await app.db.queue
+      assert.equal(report.status, 'completed', report.error)
+      app.db.submit(target, report.testId)
+    }
+    await submit(session, batch)
+    app.db.saveForgeReview(session, {
+      items: batch.map(({ slug }) => ({ slug, decision: 'approved' })),
+    })
+    const reimpl = app.db.createForgeReimplSession(session, { name: '复现批次' })
+    await submit(reimpl, Object.fromEntries(batch.map((p) => [p.slug, p.solve])))
+
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_BIN,
+      chromiumSandbox: true,
+    })
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    await page.goto(app.origin)
+    await page.getByRole('button', { name: /出题批次/ }).click()
+    await page.getByRole('button', { name: '选择导出题目' }).click()
+    const panel = page.getByRole('region', { name: '选择题目源码' })
+    const download = panel.getByRole('button', { name: '导出题目 TS' })
+    const files = async () => {
+      const saved = page.waitForEvent('download')
+      await download.click()
+      const zip = await saved
+      assert.equal(zip.suggestedFilename(), 'blackbox-puzzles-' + session.meta.id + '.zip')
+      return unzipSync(readFileSync(await zip.path()))
+    }
+    assert.ok(await download.isDisabled())
+    await panel.getByRole('button', { name: '全选' }).click()
+    await panel.getByText(/已选题目中有 2 道待自测/).waitFor()
+    const both = await files()
+    assert.deepEqual(Object.keys(both), ['001-mirror-steps.ts', '002-second-puzzle.ts'])
+    await panel.getByRole('checkbox', { name: /mirror-steps/ }).uncheck()
+    const one = await files()
+    assert.deepEqual(Object.keys(one), ['001-second-puzzle.ts'])
+    assert.deepEqual(one['001-second-puzzle.ts'], both['002-second-puzzle.ts'])
+    const source = Buffer.from(one['001-second-puzzle.ts']).toString()
+    assert.match(source, /待自测/)
+    assert.match(source, /limit: 12,/)
+    assert.doesNotMatch(source, /selfTest/)
+    assert.equal(existsSync(join(repo, 'content/benchmarks/blackbox/puzzles')), false)
+    assert.deepEqual(app.db.forgeDashboard(session, app.origin).admitted, [])
   },
 )
 

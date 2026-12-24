@@ -9,8 +9,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
+import { unzipSync } from 'fflate'
 import { loadBlackbox } from '../packages/cli/blackbox.ts'
 import { root as repoRoot, withBuildLock } from '../packages/cli/build.ts'
 import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
@@ -109,6 +110,21 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       })
     const slug = 'mirror-steps'
     const selection = { slugs: [slug], model: 'gemini-2.5-pro', date: '2026-12-24' }
+    const nextId = Number(before.puzzles.at(-1)!.id) + 1
+    const generatedFile = join(folder, String(nextId).padStart(3, '0') + '-' + slug + '.ts')
+    const reviewFile = join(app.db.root, authorSession.id, 'forge-review.json')
+    const exported = async () => {
+      const res = await forge('export', selection)
+      assert.equal(res.status, 200)
+      assert.equal(res.headers.get('content-type'), 'application/zip')
+      assert.equal(
+        res.headers.get('content-disposition'),
+        'attachment; filename="blackbox-puzzles-' + authorSession.id + '.zip"',
+      )
+      const files = unzipSync(new Uint8Array(await res.arrayBuffer()))
+      assert.deepEqual(Object.keys(files), [basename(generatedFile)])
+      return Buffer.from(files[basename(generatedFile)]).toString()
+    }
 
     const guide = await (await fetch(authorBase + '/guide')).text()
     assert.match(guide, /盲写复现/)
@@ -161,6 +177,16 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(dash1.puzzles[0].slug, 'mirror-steps')
     assert.equal(dash1.puzzles[0].review.decision, 'pending')
     assert.ok(dash1.puzzles[0].metrics.uniqueOutputs >= 3)
+    const unauthorized = await fetch(
+      app.origin + '/admin/sessions/' + authorSession.id + '/forge/export',
+      {
+        method: 'POST',
+        body: JSON.stringify(selection),
+      },
+    )
+    assert.equal(unauthorized.status, 401)
+    assert.equal((await forge('export', selection)).status, 409)
+    assert.equal(existsSync(reviewFile), false)
     assert.equal((await forge('reimpl', selection)).status, 409)
     assert.equal((await forge('selftest', selection)).status, 409)
 
@@ -179,6 +205,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       }),
     })
     assert.equal(revRes.status, 200)
+    assert.equal((await forge('export', selection)).status, 409)
     assert.equal((await forge('selftest', selection)).status, 409)
     assert.equal((await forge('admit', selection)).status, 409)
     assert.equal((await forge('reimpl', { slugs: [slug, slug] })).status, 400)
@@ -222,6 +249,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       method: 'POST',
       body: JSON.stringify({ testId: buggyTest.testId }),
     })
+    assert.equal((await forge('export', selection)).status, 409)
     assert.equal((await forge('selftest', selection)).status, 409)
     assert.equal((await forge('preview', selection)).status, 409)
 
@@ -243,11 +271,40 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(exactResults[0].exact, true)
     assert.ok(exactResults[0].total >= 100)
     assert.equal(exactResults[0].matched, exactResults[0].total)
+    assert.equal((await forge('export', selection)).status, 409)
     assert.equal((await forge('selftest', selection)).status, 409)
     await fetch(reimplBase + '/submit', {
       method: 'POST',
       body: JSON.stringify({ testId: exactTest.testId }),
     })
+
+    // A frozen match allows a read-only draft, never a shortcut to admission.
+    const reviewBefore = readFileSync(reviewFile)
+    const draft = await exported()
+    assert.ok(draft.includes('盲写复现 ' + exactResults[0].total + '/' + exactResults[0].total))
+    assert.match(draft, /待自测/)
+    assert.doesNotMatch(draft, /selfTest/)
+    assert.match(draft, /"model":"gemini-2.5-pro"/)
+    assert.match(draft, /limit: 11,/)
+    assert.match(draft, /tags: \["auto-generate","process","variant"\]/)
+    assert.equal((await forge('export', { slugs: [] })).status, 400)
+    assert.equal((await forge('export', { slugs: [slug, slug] })).status, 400)
+    assert.equal((await forge('export', { ...selection, tool: 'x'.repeat(81) })).status, 400)
+    assert.equal((await forge('preview', selection)).status, 409)
+    assert.equal((await forge('admit', selection)).status, 409)
+    assert.deepEqual(readFileSync(reviewFile), reviewBefore)
+    assert.equal(existsSync(generatedFile), false)
+    // Simulate copying the trusted example into the puzzle directory by hand.
+    writeFileSync(generatedFile, draft, { flag: 'wx' })
+    const manual = (await loadBlackbox(folder)).puzzles.at(-1)!
+    assert.equal(manual.file, basename(generatedFile))
+    assert.equal(manual.title, batch[0].title)
+    assert.equal(manual.limit, 11)
+    assert.equal(manual.author?.model, selection.model)
+    assert.equal(manual.author?.selfTest, undefined)
+    assert.equal((await forge('export', selection)).status, 409)
+    assert.equal(readFileSync(generatedFile, 'utf8'), draft)
+    rmSync(generatedFile)
 
     // 4. Step 4: Unlimited-query new-context self-test child session
     const selfCreate = await fetch(
@@ -329,6 +386,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     const selfReport = await pollDone(selfBase, selfTestQueued.testId)
     assert.equal(selfReport.status, 'completed', selfReport.error)
     assert.equal(selfReport.eligible, true)
+    assert.equal(await exported(), draft)
     assert.equal((await forge('preview', selection)).status, 409)
     await fetch(selfBase + '/submit', {
       method: 'POST',
@@ -360,7 +418,9 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     }
     const edit = (patch: object) => forge('review', { items: [{ slug, ...patch }] })
     const prior = await preview()
-    assert.match(prior.source, /"solved":true/)
+    assert.equal(prior.file, basename(generatedFile))
+    assert.equal(await exported(), prior.source)
+    assert.match(prior.source, /"selfTest":\{"solved":true,"queries":3,"passed":64\}/)
     // Editing the rule after both freezes invalidates all three earlier approvals.
     const newRule = batch[0].rule + '相等元素不计入。'
     const revised = (await (await edit({ rule: newRule })).json()).puzzles[0]
@@ -368,6 +428,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(revised.reimpl, null)
     assert.equal(revised.selftest, null)
     assert.equal((await edit({ decision: 'approved' })).status, 200)
+    assert.equal((await forge('export', selection)).status, 409)
     assert.equal((await forge('selftest', selection)).status, 409)
     assert.equal((await forge('preview', selection)).status, 409)
     const freeze = async (base: string, payload: object) => {
@@ -383,6 +444,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     }
     const revisedReimpl = await (await forge('reimpl', selection)).json()
     await freeze(revisedReimpl.taskUrl.replace(/\/task$/, ''), { [slug]: batch[0].solve })
+    assert.doesNotMatch(await exported(), /selfTest/)
     assert.equal((await forge('preview', selection)).status, 409)
     // An unsolved self-test can still be frozen. Publish that actual result.
     const revisedTest = await (await forge('selftest', selection)).json()
@@ -392,6 +454,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       [slug]: { answers: [0, 0, 0, 0], rule: '未解出', solution: 'function solve(){return 0}' },
     })
     const first = await preview()
+    assert.equal(await exported(), first.source)
     assert.match(first.source, /function solve/)
     assert.match(first.source, /"solved":false/)
     assert.equal(
@@ -402,8 +465,6 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal((await forge('admit', selection)).status, 409)
     const request = { ...selection, reviewedSources: { [slug]: first.sourceSha256 } }
     assert.equal((await forge('admit', { ...request, model: 'changed' })).status, 409)
-    const nextId = Number(before.puzzles.at(-1)!.id) + 1
-    const generatedFile = join(folder, String(nextId).padStart(3, '0') + '-' + slug + '.ts')
     assert.equal(existsSync(generatedFile), false)
 
     await withBuildLock(fakeRepo, async () => {
@@ -420,6 +481,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal((await edit({ limit: 12 })).status, 200)
     assert.equal((await forge('admit', request)).status, 409)
     const source = await preview()
+    assert.equal(await exported(), source.source)
     assert.notEqual(first.sourceSha256, source.sourceSha256)
     assert.equal(existsSync(generatedFile), false)
     const parent = app.db.sessions.find((s) => s.meta.id === authorSession.id)!
@@ -434,6 +496,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(admitted[0].selftestSessionId, revisedTest.id)
     assert.equal(admitted[0].reimplSessionId, revisedReimpl.id)
     assert.equal(readFileSync(generatedFile, 'utf8'), source.source)
+    assert.equal((await forge('export', selection)).status, 409)
     assert.equal((await edit({ limit: 5 })).status, 409)
 
     // The real catalog plus the admitted puzzle must agree with the browser build.
