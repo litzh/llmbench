@@ -46,6 +46,7 @@ import { number, clock } from '../src/components/arena/model'
 import type { Race } from '../src/components/arena/Stage'
 import type { Report, SessionView, RaceReport } from '../../packages/engine/local/store'
 import { strudelSuite } from '../../packages/engine/strudel/results'
+import { selftestInstructions } from '../../packages/engine/blackbox/selftest'
 import { arenas } from '../../packages/engine/switchrun/duel/maps'
 import BlackBoxForgePanel from './BlackBoxForgePanel'
 import '../src/components/arena/arena.css'
@@ -185,7 +186,7 @@ function buildTaskPrompt(s: SessionView) {
       : s.project === 'blackbox-reimpl'
         ? '请严格根据 /specs 中的自然语言描述与公开样例，独立编写每道题的纯 JS 函数 solve(x)，提交 solutions.json 完成 /check、/test 和 /submit。请不要编造未在描述中出现的隐藏规则。'
         : s.project === 'blackbox-selftest'
-          ? '请在全新上下文中探索 /questions 里的黑盒题。每道题最多查询 60 次，请尽量用最少的有效查询找出完整简洁的规律，完成领卷、/check、/test 和 /submit。'
+          ? '请在全新上下文中独立探索 /questions 里的黑盒题。\n' + selftestInstructions
           : '请按任务规则完成「' +
             s.title +
             '」，自行获取材料、检查、测试并提交符合条件的版本。' +

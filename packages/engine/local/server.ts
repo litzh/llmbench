@@ -52,6 +52,10 @@ const unauthorized = () => new Problem('凭据无效或已关闭', 401)
 function guide(db: Store, s: Session, p: Project, origin: string) {
   const ctx = db.context(s, origin + '/s/' + s.meta.token)
   if (p.id === 'arena') return p.task(ctx)
+  const submissionGuide =
+    p.id === 'blackbox-selftest'
+      ? '先用 /check 核对格式。确认所有题已领卷、答案无误后再调用 /test 一次。轮询到 completed 且 eligible 为 true 就用该 testId 冻结，即使有题未解出也请保留真实成绩。判卷后不能改答，基础设施故障仅可重试完全相同的文件。'
+      : '每次测试后先轮询至 completed 或 failed，再发起下一次。/check 用于检查格式或协议，不会冻结提交。选定状态为 completed 且 eligible 为 true 的版本后，用它的 testId 提交一次。'
   return `# LLMBench · ${p.title}
 
 请独立完成本会话的任务。专用链接含凭据，勿分享、写入代码或发往外部。无需项目仓库。请在空目录操作，先设置以下变量。
@@ -64,7 +68,7 @@ ${p.task(ctx)}
 
 ## 获取结果与最终提交
 
-POST /test 接受文件原文，成功入队返回 202 和 testId。每次测试后先轮询至 completed 或 failed，再发起下一次。/check 用于检查格式或协议，不会冻结提交。选定状态为 completed 且 eligible 为 true 的版本后，用它的 testId 提交一次。提交后会话只读。以下命令中的 TEST_ID 和 FILE 替换为实际值。
+POST /test 接受文件原文，成功入队返回 202 和 testId。${submissionGuide}提交后会话只读。以下命令中的 TEST_ID 和 FILE 替换为实际值。
 
 \`\`\`sh
 curl -fsS "$BASE/status"

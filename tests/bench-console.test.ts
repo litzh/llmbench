@@ -7,7 +7,11 @@ import { unzipSync } from 'fflate'
 import { parse } from 'yaml'
 import { scaffoldBenchmark } from '../packages/cli/publish.ts'
 import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
-import { blackboxAuthor, blackboxReimpl } from '../packages/engine/local/blackbox-forge.ts'
+import {
+  blackboxAuthor,
+  blackboxReimpl,
+  blackboxSelftest,
+} from '../packages/engine/local/blackbox-forge.ts'
 import { createHtmlProject } from '../packages/engine/local/html.ts'
 import { judgeProject } from '../packages/engine/local/judge.ts'
 import { serve } from '../packages/engine/local/server.ts'
@@ -198,12 +202,18 @@ test(
 )
 
 test(
-  'BlackBox 工坊可按选择下载待自测源码，导出不写入题库',
+  'BlackBox 工坊可按选题导出、独立重测和确认建议额度，导出不写入题库',
   { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 30000 },
   async (t) => {
     const { chromium } = await import('@playwright/test')
     const repo = mkdtempSync(join(tmpdir(), 'llmbench-forge-export-'))
-    const app = await serve(join(repo, 'runs'), 0, [blackboxAuthor, blackboxReimpl], 'local', repo)
+    const app = await serve(
+      join(repo, 'runs'),
+      0,
+      [blackboxAuthor, blackboxReimpl, blackboxSelftest],
+      'local',
+      repo,
+    )
     t.after(async () => {
       await app.close()
       rmSync(repo, { recursive: true, force: true })
@@ -231,11 +241,18 @@ test(
     t.after(() => browser.close())
     const page = await browser.newPage()
     page.setDefaultTimeout(8000)
-    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    await page.addInitScript((key) => {
+      sessionStorage.setItem('bench-console', key)
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text: string) => sessionStorage.setItem('copied', text) },
+      })
+    }, app.db.admin)
     await page.goto(app.origin)
     await page.getByRole('button', { name: /出题批次/ }).click()
-    await page.getByRole('button', { name: '选择导出题目' }).click()
-    const panel = page.getByRole('region', { name: '选择题目源码' })
+    await page.getByRole('button', { name: '选择自测与导出题目' }).click()
+    const panel = page.getByRole('region', { name: '选择自测与导出题目' })
+    const start = panel.getByRole('button', { name: /创建新上下文自测会话/ })
+    assert.ok(await start.isDisabled())
     const download = panel.getByRole('button', { name: '导出题目 TS' })
     const files = async () => {
       const saved = page.waitForEvent('download')
@@ -257,6 +274,67 @@ test(
     assert.match(source, /待自测/)
     assert.match(source, /limit: 12,/)
     assert.doesNotMatch(source, /selfTest/)
+
+    await start.click()
+    const back = page.getByRole('button', { name: '返回出题会话' })
+    await back.waitFor()
+    await page.getByRole('button', { name: '复制发题提示词' }).click()
+    const prompt = await page.evaluate(() => sessionStorage.getItem('copied')!)
+    assert.ok(prompt.includes('至少查询 3 个') && prompt.includes('一次性判卷'))
+    assert.ok(!prompt.includes('最少的'))
+    const base = prompt.split('\n').at(-1)!.slice(0, -5)
+    const child = app.db.sessions[0]
+    assert.equal(child.meta.project, 'blackbox-selftest')
+    const spec = JSON.parse(
+      readFileSync(join(app.db.root, child.meta.id, 'selftest-spec.json'), 'utf8'),
+    )
+    assert.deepEqual(
+      spec.map((s: { slug: string }) => s.slug),
+      ['second-puzzle'],
+    )
+    const [puzzle] = spec
+    for (const { input, output } of puzzle.reserve.slice(0, 3)) {
+      const response = await fetch(base + '/query', {
+        method: 'POST',
+        body: JSON.stringify({ id: puzzle.slug, input, prediction: output }),
+      })
+      assert.equal(response.status, 200)
+    }
+    assert.equal(
+      (await fetch(base + '/paper', { method: 'POST', body: JSON.stringify({ id: puzzle.slug }) }))
+        .status,
+      200,
+    )
+    await submit(child, {
+      [puzzle.slug]: {
+        answers: puzzle.tests.map((t: { output: unknown }) => t.output),
+        rule: batch[1].rule,
+        solution: batch[1].solve,
+      },
+    })
+    await back.click()
+    await panel.getByText(/验证 3 · 命中 3/).waitFor()
+    await panel.getByRole('checkbox', { name: /second-puzzle/ }).check()
+    const selectedSource = async () =>
+      Buffer.from((await files())['001-second-puzzle.ts']).toString()
+    assert.match(await selectedSource(), /limit: 12,/)
+    await panel.getByRole('button', { name: /采用建议额度 10 次/ }).click()
+    await panel.getByText('当前额度 10 次').waitFor()
+    assert.match(await selectedSource(), /limit: 10,/)
+    await panel.getByText(/自测历史/).click()
+    await panel.getByText(/当前采用 第二题/).waitFor()
+    await start.click()
+    await back.waitFor()
+    const next = app.db.sessions[0]
+    assert.notEqual(next.meta.id, child.meta.id)
+    const status = await (await fetch(app.origin + '/s/' + next.meta.token + '/status')).json()
+    assert.equal(status.puzzles.length, 1)
+    assert.equal(status.puzzles[0].used, 0)
+    assert.equal(status.puzzles[0].sealed, false)
+    const dash = app.db.forgeDashboard(session, app.origin)
+    assert.equal(dash.selftestSessions.length, 2)
+    assert.equal(dash.puzzles[0].selftest, null)
+    assert.equal(dash.puzzles[1].selftest?.sessionId, child.meta.id)
     assert.equal(existsSync(join(repo, 'content/benchmarks/blackbox/puzzles')), false)
     assert.deepEqual(app.db.forgeDashboard(session, app.origin).admitted, [])
   },

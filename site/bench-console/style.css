@@ -1252,6 +1252,30 @@
 .forge-sources {
   scroll-margin-top: 20px;
 }
+.forge-sources .forge-children {
+  margin-top: 10px;
+}
+.forge-selection:has(.forge-calibration) {
+  background: var(--soft);
+  border-radius: 8px;
+}
+.forge-calibration {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.forge-calibration b {
+  color: var(--mint);
+}
+.forge-calibration button {
+  padding: 6px 10px;
+}
 .forge-sources .forge-checkbox {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1268,11 +1292,15 @@
   background: color-mix(in srgb, var(--mint) 6%, var(--panel));
   border-color: color-mix(in srgb, var(--mint) 40%, var(--edge));
 }
-.forge-sources code {
+.forge-sources code,
+.forge-sources small {
   margin-left: 6px;
   overflow-wrap: anywhere;
   color: var(--sub);
   font-size: 12px;
+}
+.forge-sources small {
+  white-space: nowrap;
 }
 .forge-status {
   color: var(--mint);

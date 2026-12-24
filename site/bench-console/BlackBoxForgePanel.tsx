@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { SessionView } from '../../packages/engine/local/store'
+import { MAX_SELFTEST_QUERIES, MIN_SELFTEST_INPUTS } from '../../packages/engine/blackbox/selftest'
 import type {
   forgeDashboard,
   previewForgePuzzles,
@@ -100,6 +101,7 @@ export default function BlackBoxForgePanel({
   async function saveReview(
     slug: string,
     patch: {
+      applyLimitFrom?: string
       decision?: 'pending' | 'approved' | 'rejected'
       title?: string
       rule?: string
@@ -116,7 +118,7 @@ export default function BlackBoxForgePanel({
       })
       const next = (await res.json()) as Dashboard
       setData(next)
-      setSelectedSources((prev) => ({ ...prev, [slug]: false }))
+      if (!patch.applyLimitFrom) setSelectedSources((prev) => ({ ...prev, [slug]: false }))
       if (patch.rule !== undefined || patch.title !== undefined) {
         setEditing((prev) => {
           const copy = { ...prev }
@@ -124,9 +126,12 @@ export default function BlackBoxForgePanel({
           return copy
         })
       }
-      notify(`已更新 ${slug} 审核状态`)
+      notify(
+        patch.applyLimitFrom ? '已采用建议额度，请重新核对待收录源码' : `已更新 ${slug} 审核状态`,
+      )
     } catch (e) {
       setError((e as Error).message)
+      notify((e as Error).message)
     } finally {
       setBusy('')
     }
@@ -139,6 +144,7 @@ export default function BlackBoxForgePanel({
       const model = (kind === 'reimpl' ? reimplModel : selftestModel).trim() || s.model
       const res = await adminRequest(`/sessions/${s.id}/forge/${kind}`, {
         ...(model ? { model } : {}),
+        ...(kind === 'selftest' ? { slugs: selected.map((p) => p.slug) } : {}),
       })
       const child = (await res.json()) as SessionView
       refresh((n) => n + 1)
@@ -147,6 +153,7 @@ export default function BlackBoxForgePanel({
       openSession(child.id)
     } catch (e) {
       setError((e as Error).message)
+      notify((e as Error).message)
     } finally {
       setBusy('')
     }
@@ -240,8 +247,14 @@ export default function BlackBoxForgePanel({
         </div>
         <div className="forge-card-actions">
           {verified.length > 0 && (
-            <button className="am-secondary" onClick={() => sourcePanel.current?.focus()}>
-              <Code2 /> 选择导出题目
+            <button
+              className="am-secondary"
+              onClick={() => {
+                sourcePanel.current?.focus()
+                sourcePanel.current?.scrollIntoView({ block: 'start' })
+              }}
+            >
+              <FlaskConical /> 选择自测与导出题目
             </button>
           )}
           <button className="am-secondary" onClick={() => void load()} disabled={loading || !!busy}>
@@ -468,7 +481,7 @@ export default function BlackBoxForgePanel({
                         <span>
                           新上下文自测：{p.selftest.solved ? '通过' : '未通过'} · 查询{' '}
                           {p.selftest.queries} 次 · 试题 {p.selftest.answersPassed}/4 · 隐藏{' '}
-                          {p.selftest.codePassed}/64 · 建议额度 {p.selftest.suggestedLimit}
+                          {p.selftest.codePassed}/64
                           {p.selftest.frozen ? ' · 已冻结' : ' · 尚未冻结'}
                         </span>
                       </div>
@@ -541,140 +554,206 @@ export default function BlackBoxForgePanel({
         )}
       </div>
 
-      {/* Step 4: 新上下文自测 */}
-      <div className="forge-section">
-        <h4>第 4 步：新上下文自测（评估难度与额度）</h4>
-        <p className="am-hint">
-          仅包含盲写结果完全一致且已冻结的题目。每题最多查询 60
-          次。自测未解出也可冻结，收录时保留实际成绩。
-        </p>
-        <div className="forge-inline-form">
-          <input
-            value={selftestModel}
-            placeholder="自测模型名称（默认同出题模型）"
-            onChange={(e) => setSelftestModel(e.target.value)}
-          />
-          <button
-            className="am-primary"
-            disabled={!!busy || changed || verified.length === 0}
-            onClick={() => void spawnChild('selftest')}
-          >
-            创建新上下文自测会话（{verified.length} 题）
-          </button>
-        </div>
-        {data.selftestSessions.length > 0 && (
-          <div className="forge-children">
-            {data.selftestSessions.map((c) => (
-              <div key={c.id} className="forge-child-row">
-                <span>
-                  <b>{c.name}</b> · {c.model || '未填模型'} ·{' '}
-                  {c.summary || (c.frozen ? '已冻结' : '待提交')}
-                </span>
-                <div className="forge-card-actions">
-                  {c.taskUrl && (
-                    <button className="am-secondary" onClick={() => void copyUrl(c.taskUrl!)}>
-                      <Clipboard /> 复制链接
-                    </button>
-                  )}
-                  <button className="am-secondary" onClick={() => openSession(c.id)}>
-                    <ExternalLink /> 打开会话
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <section
+        className="forge-section forge-sources"
+        ref={sourcePanel}
+        tabIndex={-1}
+        aria-label="选择自测与导出题目"
+      >
+        {verified.length ? (
+          <>
+            <div className="forge-card-head">
+              <h4>
+                第 4 步 · 新上下文自测 · 已选 {selected.length} / {verified.length} 题
+              </h4>
+              <button
+                className="am-secondary"
+                disabled={!!busy}
+                onClick={() =>
+                  setSelectedSources(
+                    selected.length === verified.length
+                      ? {}
+                      : Object.fromEntries(verified.map((p) => [p.slug, true])),
+                  )
+                }
+              >
+                {selected.length === verified.length ? '取消全选' : '全选'}
+              </button>
+            </div>
 
-      {verified.length > 0 && (
-        <section
-          className="forge-section forge-sources"
-          ref={sourcePanel}
-          tabIndex={-1}
-          aria-label="选择题目源码"
-        >
-          <div className="forge-card-head">
-            <h4>
-              题目源码 · 已选 {selected.length} / {verified.length} 题
-            </h4>
-            <button
-              className="am-secondary"
-              disabled={!!busy}
-              onClick={() =>
-                setSelectedSources(
-                  selected.length === verified.length
-                    ? {}
-                    : Object.fromEntries(verified.map((p) => [p.slug, true])),
-                )
-              }
-            >
-              {selected.length === verified.length ? '取消全选' : '全选'}
-            </button>
-          </div>
-          <p className="am-hint">
-            盲写复现一致并冻结后即可导出。ZIP 每题一个 TS
-            文件，按当前题库接续编号。导出不占用题号，也不会写入题库。手动添加前请逐题审核源码并核对编号。
-          </p>
-          <div className="forge-admit-grid">
-            {verified.map((p) => (
-              <label key={p.slug} className="forge-checkbox">
-                <input
-                  type="checkbox"
-                  disabled={!!busy}
-                  checked={selectedSources[p.slug] === true}
-                  onChange={(e) => {
-                    const checked = e.target.checked
-                    setSelectedSources((prev) => ({ ...prev, [p.slug]: checked }))
-                  }}
-                />
-                <span>
-                  <b>{p.title}</b> <code>{p.slug}</code>
-                </span>
-                <span className="forge-status">
-                  盲写 {p.reimpl?.matched}/{p.reimpl?.total}
-                </span>
-                <span className={p.selftest?.frozen ? 'forge-tag' : 'forge-tag pending'}>
-                  {p.selftest?.frozen
-                    ? `自测${p.selftest.solved ? '通过' : '未解出'} · 查询 ${p.selftest.queries} 次`
-                    : '待自测'}
-                </span>
-              </label>
-            ))}
-          </div>
-          <div className="forge-inline-form">
-            <input
-              aria-label="出题模型名称"
-              disabled={!!busy}
-              value={authorModel}
-              placeholder="出题 AI 模型名称（必填，如 gemini-2.5-pro）"
-              onChange={(e) => setAuthorModel(e.target.value)}
-            />
-            <input
-              aria-label="出题日期"
-              type="date"
-              disabled={!!busy}
-              value={authorDate}
-              onChange={(e) => setAuthorDate(e.target.value)}
-            />
-            <button
-              className="am-primary"
-              disabled={!canExport}
-              onClick={() => void processSelected('export')}
-            >
-              <Download /> {busy === 'export' ? '正在打包…' : '导出题目 TS'}
-            </button>
-          </div>
-          {changed && <p className="am-hint">请先保存或取消正在编辑的题目。</p>}
-          {(!authorModel.trim() || !authorDate) && (
-            <p className="am-hint">请填写出题模型名称和日期。</p>
-          )}
-          {pending > 0 && (
-            <p className="forge-check warn">
-              已选题目中有 {pending} 道待自测，将使用当前额度。自测冻结后重新导出即可附上真实成绩。
+            <p className="am-hint">
+              每题至少查询 {MIN_SELFTEST_INPUTS} 个不同的非样例输入，上限 {MAX_SELFTEST_QUERIES}{' '}
+              次。每次创建独立会话，逐题采用最近冻结的成绩，未冻结的重测不影响已有结果。
             </p>
-          )}
-        </section>
-      )}
+            {verified.some((p) => p.selftest?.frozen && !p.selftest.stats) && (
+              <p className="forge-check warn">
+                旧版自测未记录有效新输入，已保留原成绩和额度。重新自测并冻结后可校准额度。
+              </p>
+            )}
+            <div className="forge-admit-grid">
+              {verified.map((p) => {
+                const result = p.selftest
+                const stats = result?.stats
+                return (
+                  <div className="forge-selection" key={p.slug}>
+                    <label className="forge-checkbox">
+                      <input
+                        type="checkbox"
+                        disabled={!!busy}
+                        checked={selectedSources[p.slug] === true}
+                        onChange={(e) => {
+                          const checked = e.target.checked
+                          setSelectedSources((prev) => ({ ...prev, [p.slug]: checked }))
+                        }}
+                      />
+                      <span>
+                        <b>{p.title}</b> <code>{p.slug}</code>
+                        {!stats && <small>额度 {p.limit} 次</small>}
+                      </span>
+                      <span className="forge-status">
+                        盲写 {p.reimpl?.matched}/{p.reimpl?.total}
+                      </span>
+                      <span className={result?.frozen ? 'forge-tag' : 'forge-tag pending'}>
+                        {result?.frozen
+                          ? `${stats ? '自测' : '旧版自测'}${result.solved ? '通过' : '未解出'} · 查询 ${result.queries} 次`
+                          : '待自测'}
+                      </span>
+                    </label>
+                    {result?.frozen && stats && (
+                      <div className="forge-calibration">
+                        <div>
+                          <strong>当前额度 {p.limit} 次</strong>
+                          <span>
+                            {' '}
+                            · 新输入 {stats.distinct} · 探索 {stats.exploration} · 验证{' '}
+                            {stats.verification} · 命中 {stats.matched}
+                          </span>
+                          <p>
+                            {result.suggestedLimit && <b>建议 {result.suggestedLimit} 次 · </b>}
+                            {result.limitReason}
+                          </p>
+                        </div>
+                        {result.suggestedLimit && result.suggestedLimit !== p.limit && (
+                          <button
+                            className="am-secondary"
+                            disabled={!!busy || changed || loading}
+                            aria-label={
+                              '为' + p.title + '采用建议额度 ' + result.suggestedLimit + ' 次'
+                            }
+                            onClick={() =>
+                              void saveReview(p.slug, { applyLimitFrom: result.sessionId })
+                            }
+                          >
+                            <Check />
+                            采用建议额度
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="forge-inline-form">
+              <input
+                aria-label="自测模型名称"
+                value={selftestModel}
+                disabled={!!busy}
+                placeholder="自测模型名称（默认同出题模型）"
+                onChange={(e) => setSelftestModel(e.target.value)}
+              />
+              <button
+                className="am-primary"
+                disabled={!!busy || loading || changed || !selected.length}
+                onClick={() => void spawnChild('selftest')}
+              >
+                <FlaskConical /> 创建新上下文自测会话（{selected.length} 题）
+              </button>
+            </div>
+          </>
+        ) : (
+          <h4>第 4 步 · 新上下文自测</h4>
+        )}
+        {!verified.length && (
+          <p className="am-hint">仅可选择盲写复现完全一致并已冻结、尚未收录的题目。</p>
+        )}
+        {data.selftestSessions.length > 0 && (
+          <details className="forge-details">
+            <summary>自测历史（{data.selftestSessions.length}）</summary>
+            <div className="forge-children">
+              {data.selftestSessions.map((c) => (
+                <div key={c.id} className="forge-child-row">
+                  <div>
+                    <b>{c.name}</b> · {c.model || '未填模型'} ·{' '}
+                    {c.summary || (c.frozen ? '已冻结' : '待提交')}
+                    <p className="am-hint">
+                      {c.submittedAt ? '冻结于 ' : '创建于 '}
+                      {new Date(c.submittedAt ?? c.createdAt).toLocaleString()} ·{' '}
+                      {c.currentTitles.length
+                        ? '当前采用 ' + c.currentTitles.join('、')
+                        : c.frozen
+                          ? '历史成绩'
+                          : '未冻结'}
+                    </p>
+                  </div>
+                  <div className="forge-card-actions">
+                    {c.taskUrl && (
+                      <button className="am-secondary" onClick={() => void copyUrl(c.taskUrl!)}>
+                        <Clipboard /> 复制链接
+                      </button>
+                    )}
+                    <button className="am-secondary" onClick={() => openSession(c.id)}>
+                      <ExternalLink /> 打开会话
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+        {verified.length > 0 && (
+          <>
+            <h4>导出所选题目源码</h4>
+            <p className="am-hint">
+              每题一个 TS
+              文件，按当前题库接续编号。建议额度需人工采用才会写入。导出不占用题号、不写入题库，手动添加前请逐题审核源码并核对编号。
+            </p>
+            <div className="forge-inline-form">
+              <input
+                aria-label="出题模型名称"
+                disabled={!!busy}
+                value={authorModel}
+                placeholder="出题 AI 模型名称（必填，如 gemini-2.5-pro）"
+                onChange={(e) => setAuthorModel(e.target.value)}
+              />
+              <input
+                aria-label="出题日期"
+                type="date"
+                disabled={!!busy}
+                value={authorDate}
+                onChange={(e) => setAuthorDate(e.target.value)}
+              />
+              <button
+                className="am-primary"
+                disabled={!canExport}
+                onClick={() => void processSelected('export')}
+              >
+                <Download /> {busy === 'export' ? '正在打包…' : '导出题目 TS'}
+              </button>
+            </div>
+            {changed && <p className="am-hint">请先保存或取消正在编辑的题目。</p>}
+            {(!authorModel.trim() || !authorDate) && (
+              <p className="am-hint">请填写出题模型名称和日期。</p>
+            )}
+            {pending > 0 && (
+              <p className="forge-check warn">
+                已选题目中有 {pending}{' '}
+                道待自测，将使用当前额度。自测冻结后重新导出即可附上真实成绩。
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="forge-section">
         <h4>第 5 步：人工审核完整源码，确认收录</h4>

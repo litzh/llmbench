@@ -29,9 +29,13 @@ import {
 } from '../blackbox/forge.ts'
 import { correct, decode, issueExamples } from '../blackbox/protocol.ts'
 import {
+  MAX_SELFTEST_QUERIES,
+  MIN_SELFTEST_INPUTS,
+  selftestInstructions,
+} from '../blackbox/selftest.ts'
+import {
   editors,
   forgeFeatures,
-  hint,
   isSameAuthor,
   puzzleTagLabels,
   type Example,
@@ -48,7 +52,6 @@ import { gradeProgram } from './blackbox-judge.ts'
 import type { Session, Store } from './store.ts'
 import { Problem, type Context, type Job, type Project } from './types.ts'
 
-const MAX_SELFTEST_QUERIES = 60
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
 export interface ForgeReviewItem {
@@ -98,11 +101,13 @@ export interface SelftestItemResult {
   reimplSessionId: string
   title: string
   queries: number
+  stats?: ReturnType<typeof selftestStats>
   answersPassed: number
   codePassed: number
   codeError?: string
   solved: boolean
-  suggestedLimit: number
+  suggestedLimit?: number
+  limitReason?: string
   rule?: string
 }
 
@@ -133,11 +138,13 @@ interface SelftestSpecItem {
   solve: string
 }
 
+type SelftestQuery = Example & { matched?: boolean }
+
 interface SelftestSessionState {
   trials: Record<
     string,
     {
-      log: Example[]
+      log: SelftestQuery[]
       sealed: boolean
       paper?: { tests: Example[]; hidden: Example[] }
     }
@@ -540,7 +547,7 @@ curl -sS --data-binary @solutions.json "$BASE/test"
 }
 
 // ---------------------------------------------------------------------------
-// Step 4: Unlimited-Query New-Context Self-Test (blackbox-selftest)
+// Step 4: New-context self-test (blackbox-selftest)
 // ---------------------------------------------------------------------------
 
 function openSelftest(ctx: Context) {
@@ -565,8 +572,7 @@ function selftestPrompt(spec: SelftestSpecItem) {
       ({ input, output }) => 'F(' + JSON.stringify(input) + ') = ' + JSON.stringify(output),
     ),
     '',
-    hint,
-    `【难度自测说明】本题最多查询 ${MAX_SELFTEST_QUERIES} 次，请尽量用最少的有效查询找出完整、简洁的规律。`,
+    selftestInstructions,
   ].join('\n')
 }
 
@@ -577,9 +583,39 @@ function issueSelftestPaper(spec: SelftestSpecItem, log: Example[]) {
   )
 }
 
-function suggestedLimitFor(queries: number, solved: boolean) {
-  if (!solved) return 15
-  return Math.max(10, Math.min(20, Math.ceil(queries * 1.5)))
+function selftestStats(spec: SelftestSpecItem, log: SelftestQuery[]) {
+  const inputs = new Set(spec.examples.map((e) => canonical(e.input)))
+  const initial = inputs.size
+  let verification = 0
+  let matched = 0
+  for (const entry of log) {
+    inputs.add(canonical(entry.input))
+    if (entry.matched !== undefined) verification++
+    if (entry.matched) matched++
+  }
+  return {
+    distinct: inputs.size - initial,
+    exploration: log.length - verification,
+    verification,
+    matched,
+  }
+}
+
+function requireSelftestInputs(spec: SelftestSpecItem, log: SelftestQuery[]) {
+  const { distinct } = selftestStats(spec, log)
+  if (distinct < MIN_SELFTEST_INPUTS)
+    throw new Problem(
+      `${spec.title} 已查询 ${distinct} 个不同的新输入，还需 ${MIN_SELFTEST_INPUTS - distinct} 个。请用 /query 验证，重复输入和公开样例不计入。`,
+      409,
+    )
+}
+
+function limitAdvice(queries: number, solved: boolean) {
+  if (!solved) return { limitReason: '未解出，保留当前额度，请人工复核' }
+  return {
+    suggestedLimit: Math.max(10, Math.min(20, Math.ceil(queries * 1.5))),
+    limitReason: `总查询 ${queries} 次 × 1.5，向上取整后限制在 10～20 次`,
+  }
 }
 
 export const blackboxSelftest: Project = {
@@ -589,25 +625,32 @@ export const blackboxSelftest: Project = {
   task(ctx) {
     const { specs } = openSelftest(ctx)
     const first = specs[0]?.slug ?? 'slug'
-    return `请在新上下文中独立探索以下 ${specs.length} 道黑盒题的规律并作答。**每题最多查询 ${MAX_SELFTEST_QUERIES} 次，请尽量用最少的针对性实验找出完整、简洁的规律**，以此评估题目难度并校准合理查询额度。
+    return `请在全新上下文中独立探索以下 ${specs.length} 道黑盒题的规律并作答。
+${selftestInstructions}
+
+探索时提交 id 和 input。验证时另加 prediction，类型与预测输出一致，检查响应的 matched 和实际 output。
+每次成功查询消耗一次额度。可用 /status 核对每题进度，stats.distinct 为有效新输入数。下列 ... 需替换为实际 JSON 值。
 
 \`\`\`sh
 curl -fsS "$BASE/questions" -o questions.json
-# 用例探测（请尽量少查）：
+# 探索
 curl -sS -d '{"id":"${first}","input":...}' "$BASE/query"
-# 确认规律后领取 4 道正式试题（领卷后关闭本题查询）：
+# 验证预测
+curl -sS -d '{"id":"${first}","input":...,"prediction":...}' "$BASE/query"
+# 充分验证后，单独领取本题的 4 个正式输入
 curl -sS -d '{"id":"${first}"}' "$BASE/paper"
 # 全部领卷并整理 answers.json（以每题 slug 为键，含 answers、rule、solution）：
 curl -sS --data-binary @answers.json "$BASE/check"
 curl -sS --data-binary @answers.json "$BASE/test"
 \`\`\`
 
-每题提交对象格式为 \`{"answers":[4个预测输出],"rule":"一句话规律","solution":"function solve(x) { ... }"}\`。请勿提前泄露或跳过领卷。`
+每题提交对象格式为 \`{"answers":[4个预测输出],"rule":"一句话规律","solution":"function solve(x) { ... }"}\`。四项预测和程序的 64 个隐藏复测都正确才算解出。正式卷和隐藏复测都排除已查询输入。`
   },
   status(ctx) {
     const { specs, state } = openSelftest(ctx)
     return {
       unlimited: false,
+      minDistinctInputs: MIN_SELFTEST_INPUTS,
       maxQueries: MAX_SELFTEST_QUERIES,
       locked: !!state.locked,
       scored: !!state.scored,
@@ -617,6 +660,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
           id: s.slug,
           title: s.title,
           used: t.log.length,
+          stats: selftestStats(s, t.log),
           sealed: t.sealed,
           tests: t.paper?.tests.map((e) => e.input),
         }
@@ -629,8 +673,9 @@ curl -sS --data-binary @answers.json "$BASE/test"
       return {
         body: {
           unlimited: false,
+          minDistinctInputs: MIN_SELFTEST_INPUTS,
           maxQueries: MAX_SELFTEST_QUERIES,
-          hint,
+          hint: selftestInstructions,
           puzzles: specs.map((s) => {
             const t = state.trials[s.slug]
             return {
@@ -642,6 +687,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
               examples: s.examples,
               prompt: selftestPrompt(s),
               used: t.log.length,
+              stats: selftestStats(s, t.log),
               sealed: t.sealed,
               tests: t.paper?.tests.map((e) => e.input),
             }
@@ -666,25 +712,38 @@ curl -sS --data-binary @answers.json "$BASE/test"
       const parsedIn = inputSchema.safeParse(body.input)
       if (!parsedIn.success || canonical(parsedIn.data) !== canonical(body.input))
         throw new Problem('输入不符合题目格式：' + spec.description)
+      // Leave room for the remaining required inputs even after many repeats.
+      const key = canonical(parsedIn.data)
+      const fresh = ![...spec.examples, ...trial.log].some((e) => canonical(e.input) === key)
+      const needed = MIN_SELFTEST_INPUTS - selftestStats(spec, trial.log).distinct
+      if (!fresh && MAX_SELFTEST_QUERIES - trial.log.length <= needed)
+        throw new Problem(`剩余额度需用于 ${needed} 个不同的新输入，请更换输入`, 409)
       const res = await queryForgePuzzleInSandbox(ctx, {
         validate: spec.validate,
         solve: spec.solve,
         input: parsedIn.data,
       })
       if (!res.ok) throw new Problem(res.detail ?? '输入不符合题目格式：' + spec.description)
-      trial.log.push({ input: parsedIn.data, output: res.output })
+      const matched = Object.hasOwn(body, 'prediction')
+        ? correct(body.prediction, res.output)
+        : undefined
+      trial.log.push({ input: parsedIn.data, output: res.output, matched })
       save()
       return {
         body: {
           id: slug,
           input: parsedIn.data,
           output: res.output,
+          matched,
+          fresh,
           used: trial.log.length,
+          stats: selftestStats(spec, trial.log),
         },
       }
     }
 
     if (!trial.sealed) {
+      requireSelftestInputs(spec, trial.log)
       trial.sealed = true
       trial.paper = issueSelftestPaper(spec, trial.log)
       save()
@@ -720,6 +779,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
       throw new Problem('请以全部题目 slug 为键一次提交答卷')
     const unsealed = specs.filter((s) => !state.trials[s.slug].sealed).map((s) => s.slug)
     if (unsealed.length) throw new Problem('请先领卷后再交卷：' + unsealed.join(', '), 409)
+    for (const spec of specs) requireSelftestInputs(spec, state.trials[spec.slug].log)
     const decoded = specs.map((s) => {
       try {
         return decode(
@@ -748,28 +808,35 @@ curl -sS --data-binary @answers.json "$BASE/test"
       ctx.progress(i, specs.length, `复测 ${s.slug} (${i + 1}/${specs.length})`)
       const code = await gradeProgram(ctx, sub.solution, paper.hidden)
       const solved = answersPassed === 4 && code.passed === paper.hidden.length && !code.error
-      const suggestedLimit = suggestedLimitFor(trial.log.length, solved)
+      const stats = selftestStats(s, trial.log)
+      const advice = limitAdvice(trial.log.length, solved)
       results.push({
         slug: s.slug,
         fingerprint: s.fingerprint,
         reimplSessionId: s.reimplSessionId,
         title: s.title,
         queries: trial.log.length,
+        stats,
         answersPassed,
         codePassed: code.passed,
         ...(code.error ? { codeError: code.error } : {}),
         solved,
-        suggestedLimit,
+        ...advice,
         rule: sub.rule,
       })
       rows.push({
         slug: s.slug,
         标题: s.title,
         查询次数: trial.log.length,
+        有效新输入: stats.distinct,
+        探索: stats.exploration,
+        验证: stats.verification,
+        预测命中: stats.matched,
         试题: `${answersPassed}/4`,
         隐藏复测: `${code.passed}/${paper.hidden.length}`,
         结论: solved ? '通过' : '未通过',
-        建议额度: suggestedLimit,
+        建议额度: advice.suggestedLimit ?? '人工复核',
+        依据: advice.limitReason,
       })
       ctx.progress(i + 1, specs.length)
     }
@@ -866,8 +933,12 @@ function latestChildResults<T extends { slug: string }>(
   )
   const bySlug: Record<string, T & { sessionId: string; model?: string; frozen: boolean }> =
     Object.create(null)
-  // Sessions are sorted newest-first, so walk oldest-to-newest so latest overwrites per slug.
-  for (const child of [...children].reverse()) {
+  const ordered = [...children].reverse()
+  // Pending reports are only a fallback. A later freeze wins for each puzzle,
+  // even if that session was created earlier or the new attempt scored lower.
+  if (project === 'blackbox-selftest')
+    ordered.sort((a, b) => (a.final?.submittedAt ?? '').localeCompare(b.final?.submittedAt ?? ''))
+  for (const child of ordered) {
     const report = child.final
       ? child.reports.find((r) => r.testId === child.final!.testId)
       : child.reports.find((r) => r.status === 'completed')
@@ -913,6 +984,14 @@ function verification(db: Store, parent: Session, state: ForgeReviewState) {
       )
     },
   )
+  // Earlier runs did not require any fresh inputs. Retain their scores for
+  // history, but never recommend their automatic quota.
+  for (const result of Object.values(selftest.bySlug)) {
+    if (!result.stats) {
+      delete result.suggestedLimit
+      result.limitReason = '旧版自测未记录有效新输入，请重新自测后再校准额度'
+    }
+  }
   return { reimpl, selftest }
 }
 
@@ -964,7 +1043,13 @@ export function forgeDashboard(db: Store, parent: Session, origin: string) {
       }
     }),
     reimplSessions: reimpl.children.map(childSummary),
-    selftestSessions: selftest.children.map(childSummary),
+    selftestSessions: selftest.children.map((child) => ({
+      ...childSummary(child),
+      submittedAt: child.final?.submittedAt,
+      currentTitles: Object.values(selftest.bySlug)
+        .filter((result) => result.frozen && result.sessionId === child.meta.id)
+        .map((result) => result.title),
+    })),
     admitted: state.admitted,
   }
 }
@@ -975,6 +1060,7 @@ export function saveForgeReview(
   payload: {
     items: Array<{
       slug: string
+      applyLimitFrom?: string
       decision?: 'pending' | 'approved' | 'rejected'
       note?: string
       title?: string
@@ -1022,6 +1108,19 @@ export function saveForgeReview(
       if (!Number.isInteger(lim) || lim < 1 || lim > 60)
         throw new Problem('查询额度须为 1～60 的整数')
       cur.limit = lim
+    }
+    if (patch.applyLimitFrom !== undefined) {
+      if (Object.keys(patch).some((key) => key !== 'slug' && key !== 'applyLimitFrom'))
+        throw new Problem('请单独确认建议额度')
+      const result = verification(db, parent, state).selftest.bySlug[patch.slug]
+      if (
+        !result?.frozen ||
+        !result.solved ||
+        result.sessionId !== patch.applyLimitFrom ||
+        !result.suggestedLimit
+      )
+        throw new Problem('当前没有可采用的已冻结建议，或自测结果已更新，请刷新状态', 409)
+      cur.limit = result.suggestedLimit
     }
     if (patch.tags !== undefined) {
       const tags = forgePuzzleSchema.shape.tags.safeParse(patch.tags)
@@ -1205,7 +1304,7 @@ function prepareSources(db: Store, parent: Session, opts: SourceOptions) {
       title: rev.title,
       rule: rev.rule,
       level: rev.level,
-      limit: rev.limit ?? st?.suggestedLimit ?? p.limit,
+      limit: rev.limit ?? p.limit,
       tags: rev.tags,
     })
     return {

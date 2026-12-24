@@ -50,6 +50,55 @@ test('isSameAuthor 忽略厂商前缀与大小写差异', () => {
   assert.equal(isSameAuthor(undefined, 'gpt-5'), false)
 })
 
+test('自测按内容去重，最后的额度足以补齐最低查询数', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'llmbench-selftest-inputs-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const ctx = {
+    dir,
+    base: '',
+    mode: 'local' as const,
+    option: '',
+    signal: new AbortController().signal,
+  }
+  const sample = { input: { a: 1, b: 2 }, output: 3 }
+  const spec = {
+    slug: 'pair',
+    title: '一对数字',
+    kind: 'json',
+    examples: [sample],
+    validate: 'function validate(x) { return Number.isInteger(x.a) && Number.isInteger(x.b) }',
+    solve: 'function solve(x) { return x.a + x.b }',
+    tests: [4, 5, 6, 7].map((a) => ({ input: { a, b: 1 }, output: a + 1 })),
+    hidden: [],
+    reserve: [],
+  }
+  writeFileSync(join(dir, 'selftest-spec.json'), JSON.stringify([spec]))
+  const log = Array(57).fill(sample)
+  writeFileSync(
+    join(dir, 'selftest-state.json'),
+    JSON.stringify({ trials: { pair: { log, sealed: false } } }),
+  )
+  const call = (input?: object) =>
+    blackboxSelftest.route!(
+      ctx,
+      'POST',
+      input ? '/query' : '/paper',
+      new URLSearchParams(),
+      Buffer.from(JSON.stringify({ id: 'pair', input })),
+    )
+  await assert.rejects(call({ b: 2, a: 1 }), /剩余额度/)
+  await assert.rejects(call({ a: 3 }), /输入/)
+  await call({ a: 3, b: 1 })
+  await assert.rejects(call({ b: 1, a: 3 }), /剩余额度/)
+  await call({ a: 2, b: 1 })
+  await assert.rejects(call(), /还需 1 个/)
+  await call({ a: 1, b: 1 })
+  await assert.rejects(call({ a: 0, b: 1 }), /上限/)
+  const paper = (await call())!.body
+  assert.deepEqual(paper, { id: 'pair', used: 60, tests: spec.tests.map((t) => t.input) })
+  assert.deepEqual((await call())!.body, paper)
+})
+
 test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → 盲写复现 → 新上下文自测 → 收录落盘', async () => {
   const work = mkdtempSync(join(tmpdir(), 'llmbench-forge-'))
   const fakeRepo = join(work, 'repo')
@@ -306,7 +355,12 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(readFileSync(generatedFile, 'utf8'), draft)
     rmSync(generatedFile)
 
-    // 4. Step 4: Unlimited-query new-context self-test child session
+    // 4. Each independent self-test needs at least three new inputs per puzzle.
+    const post = (base: string, path: string, payload: object) =>
+      fetch(base + path, { method: 'POST', body: JSON.stringify(payload) })
+    const query = (base: string, input: unknown, prediction?: unknown) =>
+      post(base, '/query', { id: slug, input, prediction })
+    const getPaper = (base: string) => post(base, '/paper', { id: slug })
     const selfCreate = await fetch(
       `${app.origin}/admin/sessions/${authorSession.id}/forge/selftest`,
       {
@@ -325,21 +379,41 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
 
     const qs = (await (await fetch(selfBase + '/questions')).json()) as {
       unlimited: boolean
+      minDistinctInputs: number
       maxQueries: number
       puzzles: Record<string, unknown>[]
     }
     assert.equal(qs.unlimited, false)
+    assert.equal(qs.minDistinctInputs, 3)
     assert.equal(qs.maxQueries, 60)
     assert.equal('rule' in qs.puzzles[0], false)
     assert.equal('solve' in qs.puzzles[0], false)
 
+    const task = await (await fetch(selfSession.taskUrl)).text()
+    for (const prompt of [task, String(qs.puzzles[0].prompt)]) {
+      assert.match(prompt, /至少查询 3 个/)
+      assert.match(prompt, /不影响得分/)
+      assert.match(prompt, /一次性判卷/)
+      assert.match(prompt, /prediction/)
+      assert.doesNotMatch(prompt, /尽量少查|最少的|再发起下一次/)
+    }
+    assert.equal((await getPaper(selfBase)).status, 409)
+    assert.equal((await query(selfBase, 'invalid')).status, 400)
     // Include an official test, a hidden test and a reserve to check both pools.
-    for (const inp of [spec.hidden[0].input, spec.reserve[0].input, [4, 2, 5, 1]]) {
-      const qRes = await fetch(selfBase + '/query', {
-        method: 'POST',
-        body: JSON.stringify({ id: 'mirror-steps', input: inp }),
-      })
-      assert.equal(qRes.status, 200)
+    const explore = await (await query(selfBase, spec.hidden[0].input)).json()
+    assert.equal(explore.fresh, true)
+    assert.equal(explore.matched, undefined)
+    const miss = await (await query(selfBase, spec.reserve[0].input, [])).json()
+    assert.equal(miss.matched, false)
+    assert.equal((await getPaper(selfBase)).status, 409)
+    const hit = await (await query(selfBase, spec.tests[0].input, spec.tests[0].output)).json()
+    assert.equal(hit.matched, true)
+    const stats = { distinct: 3, exploration: 1, verification: 2, matched: 1 }
+    assert.deepEqual(hit.stats, stats)
+    for (const path of ['/status', '/questions']) {
+      const view = await (await fetch(selfBase + path)).json()
+      assert.deepEqual(view.puzzles[0].stats, stats)
+      assert.equal(view.puzzles[0].sealed, false)
     }
 
     const paperRes = await fetch(selfBase + '/paper', {
@@ -350,6 +424,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     const paper = (await paperRes.json()) as { used: number; tests: number[][] }
     assert.equal(paper.used, 3)
     assert.equal(paper.tests.length, 4)
+    assert.equal((await query(selfBase, [1, 2])).status, 409)
     const state = JSON.parse(readFileSync(join(selfDir, 'selftest-state.json'), 'utf8'))
     const issued = state.trials[slug].paper
     const inputs = new Set([...issued.tests, ...issued.hidden].map((e) => JSON.stringify(e.input)))
@@ -386,6 +461,13 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     const selfReport = await pollDone(selfBase, selfTestQueued.testId)
     assert.equal(selfReport.status, 'completed', selfReport.error)
     assert.equal(selfReport.eligible, true)
+    const wrong = {
+      [slug]: { answers: [0, 0, 0, 0], rule: '未解出', solution: 'function solve(){return 0}' },
+    }
+    const rejected = await (await post(selfBase, '/test', wrong)).json()
+    assert.match((await pollDone(selfBase, rejected.testId)).error!, /不能更换答案/)
+    const edit = (patch: object) => forge('review', { items: [{ slug, ...patch }] })
+    assert.equal((await edit({ applyLimitFrom: selfSession.id })).status, 409)
     assert.equal(await exported(), draft)
     assert.equal((await forge('preview', selection)).status, 409)
     await fetch(selfBase + '/submit', {
@@ -402,13 +484,23 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       puzzles: {
         slug: string
         reimpl: { exact: boolean } | null
-        selftest: { solved: boolean; queries: number; codePassed: number } | null
+        selftest: {
+          solved: boolean
+          queries: number
+          codePassed: number
+          stats: typeof stats
+          suggestedLimit: number
+          limitReason: string
+        } | null
       }[]
     }
     assert.equal(dash2.puzzles[0].reimpl?.exact, true)
     assert.equal(dash2.puzzles[0].selftest?.solved, true)
     assert.equal(dash2.puzzles[0].selftest?.queries, 3)
     assert.equal(dash2.puzzles[0].selftest?.codePassed, 64)
+    assert.deepEqual(dash2.puzzles[0].selftest?.stats, stats)
+    assert.equal(dash2.puzzles[0].selftest?.suggestedLimit, 10)
+    assert.match(dash2.puzzles[0].selftest!.limitReason, /3 次 × 1.5/)
 
     const preview = async () => {
       const res = await forge('preview', selection)
@@ -416,11 +508,68 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       const [item] = await res.json()
       return item
     }
-    const edit = (patch: object) => forge('review', { items: [{ slug, ...patch }] })
     const prior = await preview()
     assert.equal(prior.file, basename(generatedFile))
     assert.equal(await exported(), prior.source)
     assert.match(prior.source, /"selfTest":\{"solved":true,"queries":3,"passed":64\}/)
+    assert.match(prior.source, /limit: 11,/)
+    assert.equal((await edit({ applyLimitFrom: selfSession.id })).status, 200)
+    assert.match(await exported(), /limit: 10,/)
+
+    // Two independent retests, frozen in reverse order. An unfinished retest
+    // cannot mask a frozen score, and the last freeze wins even if unsolved.
+    const startRetest = async () => {
+      const res = await forge('selftest', selection)
+      assert.equal(res.status, 201)
+      const child = await res.json()
+      return { base: child.taskUrl.replace(/\/task$/, ''), id: child.id }
+    }
+    const earlier = await startRetest()
+    const later = await startRetest()
+    const retest = async (base: string, solve: boolean) => {
+      assert.equal((await getPaper(base)).status, 409)
+      const sample = await (await query(base, spec.examples[0].input)).json()
+      assert.equal(sample.fresh, false)
+      const first = spec.hidden[0].input
+      await query(base, first)
+      const duplicate = await (await query(base, first)).json()
+      assert.equal(duplicate.fresh, false)
+      assert.equal(duplicate.used, 3)
+      assert.equal(duplicate.stats.distinct, 1)
+      assert.equal((await getPaper(base)).status, 409)
+      await query(base, spec.hidden[1].input)
+      await query(base, spec.hidden[2].input)
+      const retestPaper = await (await getPaper(base)).json()
+      const input = solve
+        ? { [slug]: { ...answersPayload[slug], answers: retestPaper.tests.map(solveLocal) } }
+        : wrong
+      const { testId } = await (await post(base, '/test', input)).json()
+      assert.equal((await pollDone(base, testId)).status, 'completed')
+      return testId
+    }
+    const laterId = await retest(later.base, true)
+    assert.equal((await preview()).selftestSessionId, selfSession.id)
+    assert.equal((await post(later.base, '/submit', { testId: laterId })).status, 201)
+    assert.equal((await preview()).selftestSessionId, later.id)
+    assert.equal((await edit({ applyLimitFrom: selfSession.id })).status, 409)
+    const earlierId = await retest(earlier.base, false)
+    assert.equal((await preview()).selftestSessionId, later.id)
+    assert.equal((await post(earlier.base, '/submit', { testId: earlierId })).status, 201)
+    assert.equal((await preview()).selftestSessionId, earlier.id)
+    const dashboard = app.db.forgeDashboard(
+      app.db.sessions.find((s) => s.meta.id === authorSession.id)!,
+      app.origin,
+    )
+    assert.equal(dashboard.selftestSessions.length, 3)
+    assert.deepEqual(dashboard.selftestSessions.find((s) => s.id === earlier.id)?.currentTitles, [
+      batch[0].title,
+    ])
+    const latest = dashboard.puzzles[0].selftest!
+    assert.equal(latest.solved, false)
+    assert.equal(latest.suggestedLimit, undefined)
+    assert.match(latest.limitReason!, /人工复核/)
+    assert.equal((await edit({ applyLimitFrom: earlier.id })).status, 409)
+    assert.match(await exported(), /limit: 10,/)
     // Editing the rule after both freezes invalidates all three earlier approvals.
     const newRule = batch[0].rule + '相等元素不计入。'
     const revised = (await (await edit({ rule: newRule })).json()).puzzles[0]
@@ -449,10 +598,10 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     // An unsolved self-test can still be frozen. Publish that actual result.
     const revisedTest = await (await forge('selftest', selection)).json()
     const revisedBase = revisedTest.taskUrl.replace(/\/task$/, '')
-    await fetch(revisedBase + '/paper', { method: 'POST', body: JSON.stringify({ id: slug }) })
-    await freeze(revisedBase, {
-      [slug]: { answers: [0, 0, 0, 0], rule: '未解出', solution: 'function solve(){return 0}' },
-    })
+    for (const { input } of spec.hidden.slice(0, 3))
+      assert.equal((await query(revisedBase, input)).status, 200)
+    assert.equal((await getPaper(revisedBase)).status, 200)
+    await freeze(revisedBase, wrong)
     const first = await preview()
     assert.equal(await exported(), first.source)
     assert.match(first.source, /function solve/)
@@ -510,7 +659,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     assert.equal(created.title, '对称步数')
     assert.equal(created.author?.model, 'gemini-2.5-pro')
     assert.equal(created.rule, newRule)
-    assert.equal(created.author?.selfTest?.queries, 0)
+    assert.equal(created.author?.selfTest?.queries, 3)
     assert.equal(created.author?.selfTest?.solved, false)
     assert.deepEqual(created.tags, ['auto-generate', 'process', 'variant'])
     for (const tag of created.tags) {
