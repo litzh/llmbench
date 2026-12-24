@@ -1,9 +1,9 @@
-import * as core from '@strudel/core'
-import { mini, m } from '@strudel/mini'
+import { parseStrudel } from './expression.ts'
+import { tokenizer } from 'acorn'
 import { ensure } from '../types.ts'
 
 export const STRUDEL_SAMPLE_RATE = 22050
-export const STRUDEL_PROTOCOL = 'strudel-ear-1'
+export const STRUDEL_PROTOCOL = 'strudel-ear-2'
 
 export interface StrudelSoundSpec {
   id: string
@@ -59,9 +59,25 @@ export interface StrudelTrackSpec {
 
 // Strip line/block comments and normalize whitespace when counting effective code budget.
 export function stripStrudelComments(code: string) {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:])\/\/.*$/gm, '$1')
+  if (!code.includes('//') && !code.includes('/*')) return code
+  let offset = 0
+  let stripped = ''
+  const tokens = tokenizer(code, {
+    ecmaVersion: 2024,
+    onComment(_block, _text, start, end) {
+      stripped += code.slice(offset, start)
+      offset = end
+    },
+  })
+  try {
+    while (tokens.getToken().type.label !== 'eof') {
+      // Only lexical comments count. Mini notation may contain slash characters.
+    }
+  } catch {
+    // The live editor also requests metrics for incomplete expressions.
+    return code
+  }
+  return stripped + code.slice(offset)
 }
 
 export function codeMetrics(code: string) {
@@ -108,73 +124,8 @@ export function validateStrudelCode(
     metrics.lines <= limits.maxLines,
     `有效代码行数为 ${metrics.lines}，超出本题上限 ${limits.maxLines}`,
   )
+  parseStrudel(code)
   return metrics
-}
-
-// Fast pure-Node syntax & event sanity check (consumes 0 render credits!)
-core.setStringParser(mini)
-const dslScope: Record<string, unknown> = { ...core, mini, m }
-const allowedArgNames = Object.keys(dslScope).filter((k) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k))
-const allowedArgValues = allowedArgNames.map((k) => dslScope[k])
-
-export function checkStrudelSyntax(code: string, durationSec: number, defaultCps: number) {
-  let effectiveCps = defaultCps
-  const setcps = (c: number) => {
-    const n = Number(c)
-    ensure(Number.isFinite(n) && n >= 0.1 && n <= 4, 'setcps 范围须在 0.1～4 之间')
-    effectiveCps = n
-  }
-  const setcpm = (c: number) => setcps(Number(c) / 60)
-
-  // Allow either a pure expression (e.g. stack(...)) or setcps/setcpm statements followed by a pattern expression.
-  const trimmed = stripStrudelComments(code).trim()
-  const lines = trimmed.split(/\r?\n/)
-  const headerLines: string[] = []
-  let exprStart = 0
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i].trim()
-    if (!l) {
-      exprStart = i + 1
-      continue
-    }
-    if (/^(?:setcps|setcpm)\s*\([^)]*\)\s*;?$/.test(l)) {
-      headerLines.push(l)
-      exprStart = i + 1
-    } else {
-      break
-    }
-  }
-  const exprBody = lines.slice(exprStart).join('\n').trim()
-  ensure(exprBody.length > 0, '代码必须包含返回的 Strudel Pattern 表达式')
-
-  let pattern: unknown
-  try {
-    const wrapped = `"use strict";\n${headerLines.join('\n')}\nreturn (\n${exprBody}\n);`
-    const fn = new Function(...allowedArgNames, 'setcps', 'setcpm', wrapped)
-    pattern = fn(...allowedArgValues, setcps, setcpm)
-  } catch (e) {
-    throw new Error('Strudel 语法或执行错误：' + ((e as Error).message || String(e)))
-  }
-
-  ensure(
-    !!pattern && typeof (pattern as { queryArc?: unknown }).queryArc === 'function',
-    '代码最终必须返回一个 Strudel Pattern 对象（如 stack(...) / note(...) / s(...)）',
-  )
-
-  const totalCycles = durationSec * effectiveCps
-  let haps: { hasOnset: () => boolean }[]
-  try {
-    haps = (pattern as { queryArc: (a: number, b: number) => { hasOnset: () => boolean }[] }).queryArc(
-      0,
-      totalCycles,
-    )
-  } catch (e) {
-    throw new Error('Pattern 调度展开失败：' + ((e as Error).message || String(e)))
-  }
-  const onsets = haps.filter((h) => h.hasOnset()).length
-  ensure(onsets > 0, '在曲目时长内未产生任何有效音符或打击事件')
-  ensure(onsets <= 2000, `事件密度过高（${onsets} 次，上限 2000），请检查 fast/倍速参数`)
-  return { effectiveCps, events: onsets }
 }
 
 export function soundsGuideMarkdown() {
@@ -195,7 +146,7 @@ export function soundsGuideMarkdown() {
 
 本评测运行在**完全离线**的 Strudel 引擎中（采样率 ${STRUDEL_SAMPLE_RATE} Hz，立体声 16-bit PCM WAV）。所有曲目均只使用下方列出的内置音色与标准效果器，禁止加载外部 URL 或采样包。
 
-你可以下载每个音色的 1 秒标准干声参考：\`GET $BASE/sounds/<音色名>.wav\`（例如 \`$BASE/sounds/bd.wav\`、\`$BASE/sounds/epiano.wav\`）。
+你可以下载每个音色的 1.5 秒标准干声参考：\`GET $BASE/sounds/<音色名>.wav\`（例如 \`$BASE/sounds/bd.wav\`、\`$BASE/sounds/epiano.wav\`）。
 
 ${sections.join('\n\n')}
 

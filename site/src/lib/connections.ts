@@ -1,4 +1,10 @@
-import { endpoint, ensure, optionsSchema, type Options } from '../../../packages/engine/types.ts'
+import {
+  endpoint,
+  ensure,
+  optionsSchema,
+  validateGeminiModel,
+  type Options,
+} from '../../../packages/engine/types.ts'
 
 export const profileStorage = 'llmbench-connections-v1'
 
@@ -68,7 +74,9 @@ export function connection(
   try {
     url = endpoint(base, options.api)
   } catch {
-    throw new Error('请填写有效的 HTTPS 服务地址，本机可用 HTTP。地址不能包含凭据、查询参数或片段。')
+    throw new Error(
+      '请填写有效的 HTTPS 服务地址，本机可用 HTTP。地址不能包含凭据、查询参数或片段。',
+    )
   }
   ensure(
     !requireKey || key || ['localhost', '[::1]', '127.0.0.1'].includes(new URL(url).hostname),
@@ -83,5 +91,6 @@ export function connection(
   ensure(options.thinking !== 'disabled' || !options.effort.trim(), '关闭思考时请清空思考档位')
   const parsed = optionsSchema.safeParse(options)
   ensure(parsed.success, '请检查模型 ID、思考档位和数值参数')
+  if (parsed.data.api === 'gemini') validateGeminiModel(new URL(url).pathname, parsed.data.model)
   return { base: base.trim(), url, key, options: parsed.data }
 }

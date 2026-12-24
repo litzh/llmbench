@@ -20,6 +20,8 @@ import {
   scaffoldBenchmark,
   suggestRunId,
 } from './publish.ts'
+import { readStrudelReport } from './strudel-ear.ts'
+import { providerKey } from './credentials.ts'
 import { runId } from './run.ts'
 import {
   apiProtocolSchema,
@@ -141,7 +143,13 @@ async function main() {
   }
   if (cmd === 'publish') {
     ensure(target && f.model, '用法：npm run bench -- publish <benchmark> --model <模型> [选项]')
-    const id = runId.parse(f.id ?? suggestRunId({ model: f.model, effort: f.effort, tool: f.tool }))
+    const scope =
+      target === 'strudel-ear' && f.results && !f.id
+        ? readStrudelReport(resolve(f.results)).suite.id
+        : undefined
+    const id = runId.parse(
+      f.id ?? suggestRunId({ model: f.model, effort: f.effort, tool: f.tool, scope }),
+    )
     let resultsPath = f.results
     let replaysPath = f.replays
     let replaysDir = f.replays
@@ -294,7 +302,13 @@ async function main() {
       f.case ? f.case.split(',') : suite.ids,
       optionsSchema.parse({
         api,
-        model: f.model ?? process.env.OPENAI_MODEL,
+        model:
+          f.model ??
+          (api === 'gemini'
+            ? process.env.GEMINI_MODEL
+            : api === 'anthropic'
+              ? process.env.ANTHROPIC_MODEL
+              : process.env.OPENAI_MODEL),
         effort: f['reasoning-effort'],
         thinking: f.thinking,
         protocol: f.protocol,
@@ -314,28 +328,9 @@ async function main() {
     ))
   const file = resume ? resolve(target) : resolve(f.out ?? join(root, 'runs', r.id + '.json'))
   ensure(resume || !existsSync(file), '文件已存在')
-  console.log(endpoint(base, r.config.api), r.config, r.ids.length, '题', file)
+  console.log(endpoint(base, r.config.api, r.config.model), r.config, r.ids.length, '题', file)
   if (f['dry-run']) return
-  const key =
-    (r.config.api === 'gemini'
-      ? (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)
-      : r.config.api === 'anthropic'
-        ? process.env.ANTHROPIC_API_KEY
-        : undefined) ??
-    process.env.OPENAI_API_KEY ??
-    ''
-  const keyHint =
-    r.config.api === 'gemini'
-      ? '请设置 GEMINI_API_KEY（或 GOOGLE_API_KEY）'
-      : r.config.api === 'anthropic'
-        ? '请设置 ANTHROPIC_API_KEY'
-        : '请设置 OPENAI_API_KEY'
-  ensure(
-    key ||
-      new URL(base).hostname === 'localhost' ||
-      ['127.0.0.1', '[::1]'].includes(new URL(base).hostname),
-    keyHint,
-  )
+  const key = providerKey(r.config.api, base, process.env)
   ensure(!key || !JSON.stringify(r).includes(key), '实验参数不能包含密钥')
   mkdirSync(dirname(file), { recursive: true })
   const lock = file + '.lock'

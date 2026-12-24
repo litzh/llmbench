@@ -20,6 +20,7 @@ import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
 import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
+import { strudelSuite } from '../engine/strudel/results.ts'
 import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { loadBlackbox } from './blackbox.ts'
@@ -322,7 +323,8 @@ async function compile(
       )
       .map((q) => q.id)
     ensure(ids.length, '空题组 ' + key)
-    suites.push({ id: key, title: filter.title, ids, hash: await sha(ids) })
+    const title = strudel ? strudelSuite(ids).title : filter.title
+    suites.push({ id: key, title, ids, hash: await sha(ids) })
   }
   ensure(suites.length, '请至少定义一个题组')
   write(join(out, 'questions.json'), bank.questions)
@@ -366,6 +368,9 @@ async function compile(
       runs.push({ ...meta, suite: 'all', protocol: 'external', switchrun: summary })
     } else if (strudel) {
       const detail = compileStrudelRun(path, out, key)
+      const suite = strudelSuite(detail.tracks.map((t) => t.id))
+      if (!suites.some((s) => s.id === suite.id))
+        suites.push({ ...suite, hash: await sha(suite.ids) })
       write(dest, {
         ...detail,
         review,
@@ -374,7 +379,7 @@ async function compile(
           ? compilePrompts(path, additional_prompts)
           : undefined,
       })
-      runs.push({ ...meta, suite: 'all', protocol: 'external', strudelEar: detail.summary })
+      runs.push({ ...meta, suite: suite.id, protocol: 'external', strudelEar: detail.summary })
     } else if (poker) {
       const stats = compilePokerResults(path, out, key)
       const strategy = existsText(join(path, 'strategy.md'))
@@ -428,6 +433,7 @@ async function compile(
       runs.push({ ...meta, ...metadata(r, bank) })
     }
   }
+  if (strudel) suites.sort((a, b) => b.ids.length - a.ids.length || a.id.localeCompare(b.id))
   const cover = existsSync(join(folder, 'cover.svg'))
   if (cover) copyFileSync(join(folder, 'cover.svg'), join(out, 'cover.svg'))
   console.log(

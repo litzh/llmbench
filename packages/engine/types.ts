@@ -195,7 +195,7 @@ export async function sha(value: unknown) {
 export async function bankHash(benchmark: string, dataset: string, bank: Bank) {
   return sha({ benchmark, dataset, bank })
 }
-export function endpoint(raw: string, api: ApiProtocol = 'openai-chat') {
+export function endpoint(raw: string, api: ApiProtocol = 'openai-chat', model?: string) {
   const url = new URL(raw.trim())
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
   ensure(
@@ -226,14 +226,25 @@ export function endpoint(raw: string, api: ApiProtocol = 'openai-chat') {
   } else if (api === 'gemini') {
     if (url.hostname === 'generativelanguage.googleapis.com' && root) url.pathname = '/v1beta'
     url.pathname = url.pathname.replace(/:(?:stream)?generateContent$/i, '')
+    if (model !== undefined) validateGeminiModel(url.pathname, model)
   }
   return url.href
+}
+export function validateGeminiModel(path: string, model: string) {
+  const id = model.trim().replace(/^models\//, '')
+  ensure(id && !id.includes('/') && !['.', '..'].includes(id), '请填写有效的 Gemini 模型 ID')
+  const fixed = path.match(/\/models\/([^/]+)$/i)
+  ensure(
+    !fixed || decodeURIComponent(fixed[1]) === id,
+    'Gemini 服务地址中的模型与模型 ID 不一致，请修改模型或使用基础地址',
+  )
+  return id
 }
 export function requestUrl(normalized: string, api: ApiProtocol, model: string, stream: boolean) {
   if (api !== 'gemini') return normalized
   const url = new URL(normalized)
   const path = url.pathname.replace(/\/+$/, '')
-  const cleanModel = model.trim().replace(/^models\//, '')
+  const cleanModel = validateGeminiModel(path, model)
   const action = stream ? ':streamGenerateContent' : ':generateContent'
   if (/\/models\/[^/]+$/i.test(path)) {
     url.pathname = path + action

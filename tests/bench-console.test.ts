@@ -8,6 +8,8 @@ import { scaffoldBenchmark } from '../packages/cli/publish.ts'
 import { createHtmlProject } from '../packages/engine/local/html.ts'
 import { judgeProject } from '../packages/engine/local/judge.ts'
 import { serve } from '../packages/engine/local/server.ts'
+import { closeStrudelRenderer, strudelEarProject } from '../packages/engine/local/strudel.ts'
+import { STRUDEL_TEST_TRACKS } from '../packages/engine/strudel/tracks.ts'
 
 // Build the console first (npm run console:build -w site). All data is generated in a throwaway repo.
 test(
@@ -140,5 +142,56 @@ test(
     assert.equal(await text.inputValue(), '')
     await page.setViewportSize({ width: 375, height: 840 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 375))
+  },
+)
+
+test(
+  '控制台可自选听音曲目，冻结后只显示评分和收录步骤',
+  { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 45000 },
+  async (t) => {
+    const { chromium } = await import('@playwright/test')
+    const repo = mkdtempSync(join(tmpdir(), 'llmbench-audio-console-'))
+    const app = await serve(join(repo, 'runs'), 0, [strudelEarProject], 'local', repo)
+    t.after(async () => {
+      await app.close()
+      await closeStrudelRenderer()
+      rmSync(repo, { recursive: true, force: true })
+    })
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_BIN,
+      chromiumSandbox: true,
+    })
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(12000)
+    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    await page.goto(app.origin)
+    await page.getByLabel('测试范围').selectOption('custom')
+    const tracks = page.getByRole('group', { name: '选择考核曲目' })
+    await tracks.getByLabel(/track-03/).check()
+    await tracks.getByLabel(/track-01/).check()
+    await page.getByPlaceholder('选择或输入模型 ID').fill('Audio-Model')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('创建会话').click()
+    await button('复制发题提示词').waitFor()
+    const s = app.db.sessions[0]
+    assert.equal(s.meta.option, 'track-01-track-03')
+    const submitted = JSON.stringify({
+      'track-03': STRUDEL_TEST_TRACKS[2].referenceCode,
+      'track-01': STRUDEL_TEST_TRACKS[0].referenceCode,
+    })
+    const report = app.db.test(s, submitted, new URLSearchParams())
+    await app.db.queue
+    app.db.submit(s, report.testId)
+    await button('开始评分').waitFor()
+    assert.equal(await button('创建盲评任务').count(), 0)
+    assert.ok(await button('展开收录表单').isDisabled())
+    await button('开始评分').click()
+    await page
+      .locator('.lm-eval-box.completed')
+      .getByText(/2 首 · 综合 100 分/)
+      .waitFor()
+    await button('展开收录表单').click()
+    assert.equal(await page.getByLabel('实验目录 ID').inputValue(), 'audio-model-track-01-track-03')
   },
 )

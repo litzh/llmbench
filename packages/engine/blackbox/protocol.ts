@@ -20,11 +20,14 @@ export function fresh(): Session {
 type Action = { name: 'query'; input: unknown } | { name: 'get_tests' }
 
 // Preserve every untouched slot. Break ties by the seeded reserve order, never by query order.
-function issue(p: Puzzle, log: Example[]) {
+export function issueExamples(
+  p: Pick<Puzzle, 'tests' | 'hidden' | 'reserve' | 'features'>,
+  log: Example[],
+) {
   const seen = new Set(log.map((t) => canonical(t.input)))
   const reserve = p.reserve.filter((t) => !seen.has(canonical(t.input)))
-  function select(original: Example): Value {
-    if (!seen.has(canonical(original.input))) return original.input
+  function select(original: Example): Example {
+    if (!seen.has(canonical(original.input))) return original
     const target = p.features(original)
     let best = -1,
       distance = Infinity
@@ -36,9 +39,14 @@ function issue(p: Puzzle, log: Example[]) {
       }
     }
     ensure(best >= 0, '可用的备用用例不足')
-    return reserve.splice(best, 1)[0].input
+    return reserve.splice(best, 1)[0]
   }
   return { tests: p.tests.map(select), hidden: p.hidden.map(select) }
+}
+
+function issue(p: Puzzle, log: Example[]) {
+  const { tests, hidden } = issueExamples(p, log)
+  return { tests: tests.map((t) => t.input), hidden: hidden.map((t) => t.input) }
 }
 
 // Old records used a fixed paper. New records store the issued inputs, never trust saved outputs.
@@ -53,10 +61,7 @@ export function needsQuery(p: Puzzle, state: Session) {
 }
 export function advance(p: Puzzle, session: Session, action: Action): Session {
   ensure(!session.sealed && session.log.length < p.limit, '试卷已领取，工具已关闭')
-  ensure(
-    action.name === 'query' || !needsQuery(p, session),
-    '工具测试题请先查询至少一次再领卷',
-  )
+  ensure(action.name === 'query' || !needsQuery(p, session), '工具测试题请先查询至少一次再领卷')
   const log = action.name === 'query' ? [...session.log, p.evaluate(action.input)] : session.log
   if (action.name === 'get_tests' || log.length === p.limit)
     return { log, sealed: true, paper: issue(p, log) }
@@ -87,12 +92,7 @@ function definitions(p: Puzzle, state: Session): ToolDefinition[] {
     {
       name: 'query',
       description: '输入一个合法值，获取 F 的输出。额度用尽后同时领取试卷。',
-      parameters: {
-        type: 'object',
-        properties: { input: p.parameters },
-        required: ['input'],
-        additionalProperties: false,
-      },
+      parameters: p.queryParameters,
     },
     ...(needsQuery(p, state) ? [] : [getTests]),
   ]

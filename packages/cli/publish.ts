@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { withBuildLock, root as defaultRoot } from './build.ts'
 import { parseRun, runId, type Execution, type JudgeMeta, type RecordedUsage } from './run.ts'
+import { readStrudelReport } from './strudel-ear.ts'
 import { archiveSolver } from './switchrun-archive.ts'
 import { ensure, slug } from '../engine/types.ts'
 export { evaluatePoker, pickPokerHighlightSeeds } from '../engine/local/poker-formal.ts'
@@ -78,9 +79,14 @@ export function resolveModel(
   throw new Error(`未在 content/models/ 中找到模型 ${value}（可传 --register-model 自动注册）`)
 }
 
-export function suggestRunId(opts: { model: string; effort?: string; tool?: string }) {
+export function suggestRunId(opts: {
+  model: string
+  effort?: string
+  tool?: string
+  scope?: string
+}) {
   return runId.parse(
-    [opts.model, opts.effort, opts.tool]
+    [opts.model, opts.effort, opts.tool, opts.scope]
       .filter(Boolean)
       .join('-')
       .toLowerCase()
@@ -282,15 +288,21 @@ export async function publishRun(opts: PublishOptions) {
       } else if (spec.scoring === 'strudel-ear') {
         ensure(
           opts.resultsPath && existsSync(opts.resultsPath),
-          '听音复现收录需要提供 results.json',
+          '听音复现收录需要提供正式评分文件 scores.json',
         )
         copyFileSync(opts.resultsPath, join(stage, 'results.json'))
-        if (opts.replaysDir && existsSync(opts.replaysDir)) {
-          const wavs = readdirSync(opts.replaysDir).filter((f) => f.endsWith('.wav'))
-          if (wavs.length) {
-            mkdirSync(join(stage, 'audio'), { recursive: true })
-            for (const f of wavs) copyFileSync(join(opts.replaysDir, f), join(stage, 'audio', f))
-          }
+        const audio = opts.replaysDir ?? join(dirname(opts.resultsPath), 'audio')
+        ensure(
+          existsSync(audio),
+          '听音复现需要评分文件同级的 audio 目录，或通过 --replays 指定目录',
+        )
+        const { suite } = readStrudelReport(join(stage, 'results.json'))
+        mkdirSync(join(stage, 'audio'), { recursive: true })
+        for (const id of suite.ids) {
+          const name = id + '.wav'
+          const path = join(audio, name)
+          ensure(existsSync(path) && lstatSync(path).isFile(), '听音复现缺少正式渲染的音频 ' + name)
+          copyFileSync(path, join(stage, 'audio', name))
         }
       } else if (spec.scoring === 'mrbench' || spec.scoring === 'exact') {
         ensure(

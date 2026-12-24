@@ -1,23 +1,25 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   STRUDEL_PROTOCOL,
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
-  checkStrudelSyntax,
   soundsGuideMarkdown,
   validateStrudelCode,
   type StrudelTrackSpec,
 } from '../strudel/dsl.ts'
-import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '../strudel/tracks.ts'
+import type { checkStrudelSyntax } from '../strudel/pattern.ts'
+import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '../strudel/tracks.ts'
+import { strudelSuite, summarizeStrudelRun } from '../strudel/results.ts'
 import { parseWav, scoreAudio, waveformPeaks } from '../strudel/score.ts'
 import { createStrudelRenderer, type StrudelRenderer } from './strudel-renderer.ts'
 import { Problem, type Context, type Job, type Project } from './types.ts'
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 const refAudioDir = join(repoRoot, 'content/benchmarks/strudel-ear/audio')
-const drySoundCacheDir = join(repoRoot, '.generated/strudel-sounds')
+const drySoundCacheDir = join(repoRoot, '.generated/strudel-sounds', STRUDEL_PROTOCOL)
 
 interface StrudelSessionState {
   renders: Record<string, number>
@@ -33,9 +35,7 @@ function openState(ctx: Context, tracks: StrudelTrackSpec[]) {
   const state: StrudelSessionState = existsSync(path)
     ? (JSON.parse(readFileSync(path, 'utf8')) as StrudelSessionState)
     : {
-        renders: Object.fromEntries(
-          [STRUDEL_DEMO_TRACK, ...tracks].map((t) => [t.id, 0]),
-        ),
+        renders: Object.fromEntries([STRUDEL_DEMO_TRACK, ...tracks].map((t) => [t.id, 0])),
       }
   const save = () => saveJson(path, state)
   if (!existsSync(path)) save()
@@ -43,7 +43,11 @@ function openState(ctx: Context, tracks: StrudelTrackSpec[]) {
 }
 
 const scopes = [
-  { id: 'all', title: `全部正式曲目 · ${STRUDEL_TEST_TRACKS.length} 首（Lv.1～Lv.5）`, tracks: STRUDEL_TEST_TRACKS },
+  {
+    id: 'all',
+    title: `全部正式曲目 · ${STRUDEL_TEST_TRACKS.length} 首（Lv.1～Lv.5）`,
+    tracks: STRUDEL_TEST_TRACKS,
+  },
   ...STRUDEL_TEST_TRACKS.map((t) => ({
     id: t.id,
     title: `${t.id} · ${t.title}（Lv.${t.level} · 限 ${t.renderLimit} 次渲染）`,
@@ -51,10 +55,47 @@ const scopes = [
   })),
 ]
 
+function resolveScope(option: string) {
+  const preset = scopes.find((s) => s.id === (option || 'all'))
+  if (preset) return preset
+  const ids = option.split(/-(?=track-)/)
+  const tracks = STRUDEL_TEST_TRACKS.filter((t) => ids.includes(t.id))
+  if (tracks.length) {
+    const suite = strudelSuite(tracks.map((t) => t.id))
+    if (suite.id === option) return { ...suite, tracks }
+  }
+  throw new Problem('未知听音复现曲目范围')
+}
+
 function selectedTracks(ctx: Context) {
-  const scope = scopes.find((s) => s.id === (ctx.option || 'all'))
-  if (!scope) throw new Problem('未知听音复现曲目范围')
-  return scope.tracks
+  return resolveScope(ctx.option).tracks
+}
+
+// Mini notation may expand a small expression into a large schedule. Limit the
+// lifetime and heap of the disposable worker independently of the HTTP server.
+async function checkPattern(ctx: Context, track: StrudelTrackSpec, code: string) {
+  ctx.signal.throwIfAborted()
+  const worker = new Worker(new URL('./strudel-check.worker.ts', import.meta.url), {
+    workerData: { code, durationSec: track.durationSec, cps: track.cps },
+    resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 8 },
+    env: {},
+    execArgv: [],
+    stdout: true,
+    stderr: true,
+  })
+  const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(4000)])
+  try {
+    return await new Promise<ReturnType<typeof checkStrudelSyntax>>((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Error('模式展开已取消或超时')), { once: true })
+      worker.once('error', () => reject(Error('模式展开失败或超出内存上限')))
+      worker.once('exit', () => reject(Error('模式展开意外中断')))
+      worker.once('message', (result) =>
+        result.error ? reject(Error(result.error)) : resolve(result),
+      )
+    })
+  } finally {
+    await worker.terminate()
+  }
 }
 
 function parseObject(data: Buffer): Record<string, unknown> {
@@ -65,24 +106,33 @@ function parseObject(data: Buffer): Record<string, unknown> {
   throw new Problem('请求体须为 JSON 对象')
 }
 
-function validateSubmissionMap(tracks: StrudelTrackSpec[], obj: Record<string, unknown>) {
+async function validateSubmissionMap(
+  ctx: Context,
+  tracks: StrudelTrackSpec[],
+  obj: Record<string, unknown>,
+) {
   const missing = tracks.filter((t) => typeof obj[t.id] !== 'string' || !String(obj[t.id]).trim())
   if (missing.length) {
-    throw new Problem('请提交全部选定曲目的 Strudel 代码，缺少：' + missing.map((t) => t.id).join(', '), 422)
+    throw new Problem(
+      '请提交全部选定曲目的 Strudel 代码，缺少：' + missing.map((t) => t.id).join(', '),
+      422,
+    )
   }
   const extra = Object.keys(obj).filter((k) => !tracks.some((t) => t.id === k))
   if (extra.length) throw new Problem('包含不在本次评测范围内的曲目：' + extra.join(', '), 422)
 
-  return tracks.map((t) => {
+  const checked = []
+  for (const t of tracks) {
     const code = String(obj[t.id])
     try {
       const metrics = validateStrudelCode(code, { maxChars: t.maxChars, maxLines: t.maxLines })
-      const syntax = checkStrudelSyntax(code, t.durationSec, t.cps)
-      return { track: t, code, metrics, syntax }
+      const syntax = await checkPattern(ctx, t, code)
+      checked.push({ track: t, code, metrics, syntax })
     } catch (e) {
       throw new Problem(`${t.id} (${t.title}) 校验失败：${(e as Error).message}`, 422)
     }
-  })
+  }
+  return checked
 }
 
 let sharedRenderer: Promise<StrudelRenderer> | null = null
@@ -125,7 +175,8 @@ async function getDrySoundWav(soundId: string) {
 export const strudelEarProject: Project = {
   id: 'strudel-ear',
   title: '听音复现 · Strudel Ear',
-  filename: 'submission.json',
+  filename: 'patterns.json',
+  optionTitle: (option) => resolveScope(option).title,
   options: scopes.map(({ id, title }) => ({ id, title })),
   task(ctx) {
     const tracks = selectedTracks(ctx)
@@ -150,12 +201,13 @@ curl -sS -d '{"track":"${first.id}","code":"..."}' "$BASE/check"
 # 4. 调用离线 Strudel REPL 渲染（消耗该曲 1 次渲染额度，直接返回立体声 WAV）：
 curl -sS -D render-headers.txt -d '{"track":"${first.id}","code":"..."}' "$BASE/render" -o attempt.wav
 
-# 5. 全部曲目完成后，整理 submission.json（以曲目 ID 为键、Strudel 代码字符串为值）：
-curl -sS --data-binary @submission.json "$BASE/check"
-curl -sS --data-binary @submission.json "$BASE/test"
+# 5. 全部曲目完成后，整理 patterns.json（以曲目 ID 为键、Strudel 代码字符串为值）：
+curl -sS --data-binary @patterns.json "$BASE/check"
+curl -sS --data-binary @patterns.json "$BASE/test"
 \`\`\`
 
 重要提醒：
+- /test 仅检查整套提交能否展开，不生成音频或评分。选择检查通过的版本调用 /submit 冻结，之后由组织者评分。
 - 仅使用 \`SOUNDS.md\` 中列出的离线内置音色与效果器，禁止手写循环、外链采样或底层 Web Audio API。
 - \`/render\` 只返回渲染后的 WAV，不泄露官方得分；请结合本地波形/频谱分析定位音高、节奏、滤波与平衡差异，在有限渲染次数内高效迭代。`
   },
@@ -238,14 +290,17 @@ curl -sS --data-binary @submission.json "$BASE/test"
       if (!track) throw new Problem('未知曲目 ID：' + trackId)
       const used = state.renders[track.id] ?? 0
       if (used >= track.renderLimit) {
-        throw new Problem(`${track.id} 已用完 ${track.renderLimit} 次渲染额度，请整理最终代码提交`, 409)
+        throw new Problem(
+          `${track.id} 已用完 ${track.renderLimit} 次渲染额度，请整理最终代码提交`,
+          409,
+        )
       }
       // Validate code before burning a render credit!
       let metrics
       let syntax
       try {
         metrics = validateStrudelCode(code, { maxChars: track.maxChars, maxLines: track.maxLines })
-        syntax = checkStrudelSyntax(code, track.durationSec, track.cps)
+        syntax = await checkPattern(ctx, track, code)
       } catch (e) {
         throw new Problem((e as Error).message, 422)
       }
@@ -307,7 +362,7 @@ curl -sS --data-binary @submission.json "$BASE/test"
           maxChars: track.maxChars,
           maxLines: track.maxLines,
         })
-        const syntax = checkStrudelSyntax(obj.code, track.durationSec, track.cps)
+        const syntax = await checkPattern(ctx, track, obj.code)
         return {
           ok: true,
           track: track.id,
@@ -320,7 +375,7 @@ curl -sS --data-binary @submission.json "$BASE/test"
         throw new Problem((e as Error).message, 422)
       }
     }
-    const validated = validateSubmissionMap(tracks, obj)
+    const validated = await validateSubmissionMap(ctx, tracks, obj)
     return {
       ok: true,
       count: validated.length,
@@ -332,98 +387,77 @@ curl -sS --data-binary @submission.json "$BASE/test"
       })),
     }
   },
-  async test(ctx: Job, data) {
+  async test(ctx, data) {
     const tracks = selectedTracks(ctx)
-    const { state } = openState(ctx, tracks)
-    const obj = parseObject(data)
-    const validated = validateSubmissionMap(tracks, obj)
-    const renderer = await getRenderer()
-
-    const audioOutDir = join(ctx.work, 'audio')
-    mkdirSync(audioOutDir, { recursive: true })
-    const results: {
-      id: string
-      title: string
-      code: string
-      effectiveChars: number
-      lines: number
-      rendersUsed: number
-      score: ReturnType<typeof scoreAudio>
-      peaks: number[]
-    }[] = []
-    const rows: Record<string, string | number>[] = []
-    ctx.progress(0, validated.length, '正在离线渲染并计算 4 维声学还原度')
-
-    for (let i = 0; i < validated.length; i++) {
-      const { track, code, metrics } = validated[i]
-      ctx.progress(i, validated.length, `渲染评分 ${track.id} · ${track.title}`)
-      const refWavPath = join(refAudioDir, `${track.id}.wav`)
-      if (!existsSync(refWavPath)) throw new Problem('缺少参考音频：' + track.id, 500)
-      const refWav = readFileSync(refWavPath)
-
-      const rendered = await renderer.render({
-        code,
-        durationSec: track.durationSec,
-        cps: track.cps,
-        sampleRate: STRUDEL_SAMPLE_RATE,
-      })
-      const wavName = `${track.id}.wav`
-      writeFileSync(join(audioOutDir, wavName), rendered.wav)
-      const sc = scoreAudio(refWav, rendered.wav)
-      const peaks = waveformPeaks(parseWav(rendered.wav), 96)
-      const rendersUsed = state.renders[track.id] ?? 0
-      results.push({
-        id: track.id,
-        title: track.title,
-        code,
-        effectiveChars: metrics.effectiveChars,
-        lines: metrics.lines,
-        rendersUsed,
-        score: sc,
-        peaks,
-      })
-      rows.push({
-        曲目: `${track.id} · ${track.title}`,
-        总分: sc.total,
-        音高: sc.pitch,
-        节奏: sc.rhythm,
-        音色: sc.timbre,
-        平衡: sc.balance,
-        字符: `${metrics.effectiveChars}/${track.maxChars}`,
-        渲染: `${rendersUsed}/${track.renderLimit}`,
-      })
-      ctx.progress(i + 1, validated.length)
-    }
-
-    const avg = (pick: (r: (typeof results)[number]) => number) =>
-      Number((results.reduce((a, r) => a + pick(r), 0) / Math.max(1, results.length)).toFixed(1))
-
-    const summary = {
-      protocol: STRUDEL_PROTOCOL,
-      total: avg((r) => r.score.total),
-      pitch: avg((r) => r.score.pitch),
-      rhythm: avg((r) => r.score.rhythm),
-      timbre: avg((r) => r.score.timbre),
-      balance: avg((r) => r.score.balance),
-      tracksScored: results.length,
-      totalTracks: STRUDEL_TEST_TRACKS.length,
-      totalRenders: results.reduce((a, r) => a + r.rendersUsed, 0),
-      avgChars: avg((r) => r.effectiveChars),
-    }
-
-    const payload = {
-      protocol: STRUDEL_PROTOCOL,
-      summary,
-      tracks: results,
-    }
-    saveJson(join(ctx.work, 'results.json'), payload)
-    const fullSet = tracks.length === STRUDEL_TEST_TRACKS.length
+    const checked = await validateSubmissionMap(ctx, tracks, parseObject(data))
     return {
       eligible: true,
-      summary: `听音复现综合还原度 ${summary.total} 分（音高 ${summary.pitch} · 节奏 ${summary.rhythm} · 音色 ${summary.timbre} · 平衡 ${summary.balance} · 共用 ${summary.totalRenders} 次渲染）${fullSet ? '' : '（单曲试跑）'}`,
-      rows,
-      details: payload,
-      artifacts: ['results.json', ...results.map((r) => `audio/${r.id}.wav`)],
+      summary: checked.length + ' 首曲目检查通过，冻结后由组织者评分',
+      rows: checked.map(({ track, metrics, syntax }) => ({
+        曲目: track.title,
+        字符: metrics.effectiveChars,
+        行数: metrics.lines,
+        事件: syntax.events,
+      })),
     }
   },
+}
+
+// Called only by the organizer on the verified, frozen payload.
+export async function evaluateStrudel(ctx: Job, data: Buffer) {
+  const tracks = selectedTracks(ctx)
+  const { state } = openState(ctx, tracks)
+  const validated = await validateSubmissionMap(ctx, tracks, parseObject(data))
+  const renderer = await getRenderer()
+
+  const audioOutDir = join(ctx.work, 'audio')
+  mkdirSync(audioOutDir, { recursive: true })
+  const results: {
+    id: string
+    title: string
+    code: string
+    effectiveChars: number
+    lines: number
+    rendersUsed: number
+    score: ReturnType<typeof scoreAudio>
+    peaks: number[]
+  }[] = []
+  ctx.progress(0, validated.length, '正在离线渲染并计算 4 维声学还原度')
+
+  for (let i = 0; i < validated.length; i++) {
+    ctx.signal.throwIfAborted()
+    const { track, code, metrics } = validated[i]
+    ctx.progress(i, validated.length, `渲染评分 ${track.id} · ${track.title}`)
+    const refWavPath = join(refAudioDir, `${track.id}.wav`)
+    if (!existsSync(refWavPath)) throw new Problem('缺少参考音频：' + track.id, 500)
+    const refWav = readFileSync(refWavPath)
+
+    const rendered = await renderer.render({
+      code,
+      durationSec: track.durationSec,
+      cps: track.cps,
+      sampleRate: STRUDEL_SAMPLE_RATE,
+    })
+    const wavName = `${track.id}.wav`
+    writeFileSync(join(audioOutDir, wavName), rendered.wav)
+    const sc = scoreAudio(refWav, rendered.wav)
+    const peaks = waveformPeaks(parseWav(rendered.wav), 96)
+    const rendersUsed = state.renders[track.id] ?? 0
+    results.push({
+      id: track.id,
+      title: track.title,
+      code,
+      effectiveChars: metrics.effectiveChars,
+      lines: metrics.lines,
+      rendersUsed,
+      score: sc,
+      peaks,
+    })
+    ctx.progress(i + 1, validated.length)
+  }
+
+  const summary = summarizeStrudelRun(results, STRUDEL_TEST_TRACKS.length, STRUDEL_PROTOCOL)
+  const resultsPath = join(ctx.work, 'scores.json')
+  saveJson(resultsPath, { protocol: STRUDEL_PROTOCOL, summary, tracks: results })
+  return { resultsPath, replaysDir: audioOutDir, summary }
 }

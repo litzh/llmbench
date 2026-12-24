@@ -240,6 +240,9 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
       const child = db.createForgeSelftestSession(s, payload)
       return json(res, db.view(child, origin), 201)
     }
+    if (post && path === '/forge/preview') {
+      return json(res, db.previewForgePuzzles(s, await object(req)))
+    }
     if (post && path === '/forge/admit') {
       const payload = await object(req)
       const result = await db.admitForgePuzzles(s, payload)

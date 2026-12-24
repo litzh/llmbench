@@ -15,7 +15,9 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
   await page.getByRole('dialog').getByText('BlackBox 黑盒解谜').click()
   await expect(page.getByRole('dialog', { name: '模型测试' })).toBeVisible()
   await expect(page.getByLabel('测试范围')).toHaveValue('01')
-  const questions = await (await page.request.get('data/blackbox/questions.json')).json()
+  const questions: { id: string; tags?: string[] }[] = await (
+    await page.request.get('data/blackbox/questions.json')
+  ).json()
   const total = questions.length
   await expect(page.locator('.bx-list button > span')).toHaveText(
     questions.map((q: { id: string }) => q.id),
@@ -25,25 +27,25 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
   await expect(page.getByLabel('测试范围').locator('option[value="featured"]')).toHaveText(
     '精选题组 · 10 题',
   )
-  await expect(page.getByLabel('测试范围').locator('option[value="tag:public"]')).toHaveText(
-    '公开 · 16 题',
-  )
-  await expect(page.getByLabel('测试范围').locator('option[value="tag:auto-generate"]')).toHaveText(
-    '自动生成 · 8 题',
-  )
-  await expect(page.getByLabel('测试范围').locator('option[value="tag:variant"]')).toHaveText(
-    '规则变体 · 4 题',
-  )
-  await expect(page.getByLabel('测试范围').locator('option[value="tag:process"]')).toHaveText(
-    '过程模拟 · 12 题',
-  )
+  const group = (tag: string) => questions.filter((q) => q.tags?.includes(tag))
+  for (const [id, label] of Object.entries({
+    public: '公开',
+    'auto-generate': '自动生成',
+    variant: '规则变体',
+    process: '过程模拟',
+  })) {
+    await expect(page.getByLabel('测试范围').locator(`option[value="tag:${id}"]`)).toHaveText(
+      `${label} · ${group(id).length} 题`,
+    )
+  }
   await expect(page.getByLabel('测试范围').locator('option[value="all"]')).toHaveText(
     '全部例题 · ' + total + ' 题',
   )
   await button(page, '关闭').click()
   const filter = page.getByRole('group', { name: '按标签筛选' })
-  await filter.getByRole('button', { name: '规则变体 4' }).click()
-  await expect(page.locator('.bx-list button > span')).toHaveText(['20', '22', '23', '24'])
+  const variants = group('variant')
+  await filter.getByRole('button', { name: '规则变体 ' + variants.length }).click()
+  await expect(page.locator('.bx-list button > span')).toHaveText(variants.map((q) => q.id))
   await expect(page.locator('.bx-heading')).toContainText('规则变体')
   await button(page, '模型测试').click()
   await expect(page.getByLabel('测试范围')).toHaveValue('tag:variant')

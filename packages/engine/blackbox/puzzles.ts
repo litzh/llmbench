@@ -207,12 +207,16 @@ function define<T extends Value>(id: string, def: Definition<T>) {
   }
   const parameters = z.toJSONSchema(schema, { target: 'draft-7' })
   delete parameters.$schema
+  // Generate the whole tool schema so recursive JSON references resolve from its root.
+  const queryParameters = z.toJSONSchema(z.strictObject({ input: schema }), { target: 'draft-7' })
+  delete queryParameters.$schema
   return {
     id,
     ...meta,
     tags: [...tags],
     ...(author ? { author } : {}),
     parameters,
+    queryParameters,
     evaluate,
     randomInput: (): Value => validate(generate((max) => Math.floor(Math.random() * max))),
     examples,
@@ -252,6 +256,16 @@ export const editors = {
 } as const
 export type EditorKind = keyof typeof editors
 export const editorInput = <K extends EditorKind>(kind: K) => editors[kind][0]
+
+// Forge uses the same replacement metric during calibration and after admission.
+export function forgeFeatures(input: Value, output: Value) {
+  const dimensions = (value: Value) => {
+    const text = JSON.stringify(value)
+    const numbers = (text.match(/-?\d+/g) ?? []).map(Number)
+    return [text.length, numbers.length, numbers.reduce((sum, n) => sum + n, 0)]
+  }
+  return [...dimensions(input), ...dimensions(output)]
+}
 
 export type Puzzle = ReturnType<typeof define>
 

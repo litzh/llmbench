@@ -10,13 +10,7 @@ import {
   Trophy,
   Volume2,
 } from 'lucide-react'
-import {
-  assets,
-  runData,
-  type Benchmark,
-  type ExternalRun,
-  type ReviewData,
-} from '../../lib/data'
+import { assets, runData, type Benchmark } from '../../lib/data'
 import type {
   StrudelEarData,
   StrudelRunDetail,
@@ -31,9 +25,8 @@ import {
 } from '../../../../packages/engine/strudel/score.ts'
 import LocalGuide from '../LocalGuide'
 import { BenchmarkCrumb, Intro } from '../ui'
+import { checkedRunDetail, strudelBoards } from './boards'
 import './strudel-ear.css'
-
-type PublishedStrudelDetail = StrudelRunDetail & ReviewData
 
 function Waveform({ peaks, accent = false }: { peaks: number[]; accent?: boolean }) {
   return (
@@ -69,19 +62,11 @@ function ScoreBars({ score }: { score: AcousticScore }) {
 }
 
 export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEarData }) {
-  const publishedRuns = useMemo(
-    () =>
-      b.runs
-        .filter((r): r is ExternalRun => r.protocol === 'external' && !!r.strudelEar)
-        .sort((a, c) => (c.strudelEar?.total ?? 0) - (a.strudelEar?.total ?? 0)),
-    [b.runs],
-  )
-  const [tab, setTab] = useState<'studio' | 'runs' | 'sounds'>(
-    publishedRuns.length ? 'runs' : 'studio',
-  )
+  const boards = useMemo(() => strudelBoards(b), [b])
+  const publishedCount = boards.reduce((count, board) => count + board.rows.length, 0)
+  const [tab, setTab] = useState<'studio' | 'runs' | 'sounds'>(publishedCount ? 'runs' : 'studio')
   const [trackId, setTrackId] = useState(info.tracks[0].id)
-  const track: StrudelTrackInfo =
-    info.tracks.find((t) => t.id === trackId) ?? info.tracks[0]
+  const track: StrudelTrackInfo = info.tracks.find((t) => t.id === trackId) ?? info.tracks[0]
 
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -110,37 +95,41 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
   const soundAudioRef = useRef<HTMLAudioElement | null>(null)
 
   // Published run inspection state
-  const [selectedRunId, setSelectedRunId] = useState(publishedRuns[0]?.id ?? '')
-  const [runDetail, setRunDetail] = useState<PublishedStrudelDetail | null>(null)
-  const [runLoading, setRunLoading] = useState(false)
+  const [selectedRunId, setSelectedRunId] = useState('')
+  const board = boards.find((group) => group.rows.some((r) => r.id === selectedRunId)) ?? boards[0]
+  const activeRun = board?.rows.find((r) => r.id === selectedRunId) ?? board?.rows[0]
+  const [loaded, setLoaded] = useState<{ id: string; detail?: StrudelRunDetail }>()
+  const runDetail = loaded?.id === activeRun?.id ? loaded?.detail : undefined
+
+  function selectRun(id: string) {
+    setSelectedRunId(id)
+    const url = new URL(location.href)
+    url.searchParams.set('run', id)
+    history.replaceState(history.state, '', url)
+  }
 
   useEffect(() => {
+    setSelectedRunId(new URLSearchParams(location.search).get('run') ?? '')
     return () => {
       for (const u of createdUrls.current) URL.revokeObjectURL(u)
     }
   }, [])
 
   useEffect(() => {
-    if (!selectedRunId) {
-      setRunDetail(null)
-      return
-    }
+    if (!activeRun) return
     let alive = true
-    setRunLoading(true)
-    runData<PublishedStrudelDetail>(b, selectedRunId)
-      .then((d) => {
-        if (alive) setRunDetail(d)
+    const id = activeRun.id
+    runData<StrudelRunDetail>(b, id)
+      .then((data) => {
+        if (alive) setLoaded({ id, detail: checkedRunDetail(activeRun, data) })
       })
       .catch(() => {
-        if (alive) setRunDetail(null)
-      })
-      .finally(() => {
-        if (alive) setRunLoading(false)
+        if (alive) setLoaded({ id })
       })
     return () => {
       alive = false
     }
-  }, [b, selectedRunId])
+  }, [b, activeRun])
 
   const myResult = mine[track.id]
   const targetUrl = assets(b, track.audioFile)
@@ -253,7 +242,7 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
             onClick={() => setTab('runs')}
           >
             <Trophy />
-            模型榜单 ({publishedRuns.length})
+            模型榜单 ({publishedCount})
           </button>
           <button
             role="tab"
@@ -376,18 +365,28 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
                 spellCheck={false}
                 value={code}
                 aria-label="Strudel 代码编辑器"
-                onChange={(e) =>
-                  setDrafts((prev) => ({ ...prev, [track.id]: e.target.value }))
-                }
+                onChange={(e) => setDrafts((prev) => ({ ...prev, [track.id]: e.target.value }))}
               />
               <div className="se-editor-actions">
-                <button className="primary" disabled={rendering} onClick={() => void renderAndScore()}>
+                <button
+                  className="primary"
+                  disabled={rendering || !!previewingSound}
+                  onClick={() => void renderAndScore()}
+                >
                   {rendering ? <LoaderCircle className="se-spin" /> : <Play />}
                   {rendering ? '正在离线渲染与打分…' : '离线渲染并计算 4 维得分'}
                 </button>
-                {myResult && <small>渲染耗时 {myResult.ms} ms · 对齐偏移 {myResult.score.lagMs} ms</small>}
+                {myResult && (
+                  <small>
+                    渲染耗时 {myResult.ms} ms · 对齐偏移 {myResult.score.lagMs} ms
+                  </small>
+                )}
               </div>
-              {renderError && <p className="se-error" role="alert">{renderError}</p>}
+              {renderError && (
+                <p className="se-error" role="alert">
+                  {renderError}
+                </p>
+              )}
               {myResult && <ScoreBars score={myResult.score} />}
             </div>
           </section>
@@ -396,19 +395,40 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
 
       {tab === 'runs' && (
         <section className="panel se-runs">
-          {publishedRuns.length === 0 ? (
+          {!board ? (
             <div className="se-empty">
               <Trophy />
               <h3>暂无已收录的模型成绩</h3>
               <p>
                 启动本地控制台（<code>npm run bench:serve</code>）并新建「听音复现 · Strudel
-                Ear」会话，完成 5 首正式曲目评测后即可一键收录到此榜单与 A/B 试听区。
+                Ear」会话。冻结所选曲目的提交后，点击「开始评分」，完成评分后即可收录。每组曲目单独排名。
               </p>
             </div>
           ) : (
             <>
+              <div className="se-board-header">
+                <label>
+                  考核曲目
+                  <select
+                    value={board.id}
+                    onChange={(e) => {
+                      const next = boards.find((group) => group.id === e.target.value)
+                      if (next) selectRun(next.rows[0].id)
+                    }}
+                  >
+                    {boards.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.title}（{group.rows.length} 项）
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small className="se-muted">
+                  只比较考核曲目相同的成绩。总分为所选 {board.ids.length} 首曲目的平均分。
+                </small>
+              </div>
               <div className="se-table-wrap">
-                <table className="se-table">
+                <table className="se-table" aria-label={board.title + '成绩榜'}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -424,26 +444,35 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
                     </tr>
                   </thead>
                   <tbody>
-                    {publishedRuns.map((r, idx) => (
+                    {board.rows.map((r, idx) => (
                       <tr
                         key={r.id}
-                        className={r.id === selectedRunId ? 'active' : ''}
-                        onClick={() => setSelectedRunId(r.id)}
+                        className={r.id === activeRun.id ? 'active' : ''}
+                        onClick={() => selectRun(r.id)}
                       >
                         <td>{idx + 1}</td>
                         <td>
-                          <b>{r.name}</b>
-                          {r.effort && <small> ({r.effort})</small>}
+                          <button
+                            className="se-run-link"
+                            aria-pressed={r.id === activeRun.id}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              selectRun(r.id)
+                            }}
+                          >
+                            {r.name}
+                          </button>
+                          {r.tool && <small className="sub">{r.tool}</small>}
                         </td>
                         <td>
-                          <b>{r.strudelEar!.total.toFixed(1)}</b>
+                          <b>{r.strudelEar.total.toFixed(1)}</b>
                         </td>
-                        <td>{r.strudelEar!.pitch.toFixed(1)}</td>
-                        <td>{r.strudelEar!.rhythm.toFixed(1)}</td>
-                        <td>{r.strudelEar!.timbre.toFixed(1)}</td>
-                        <td>{r.strudelEar!.balance.toFixed(1)}</td>
-                        <td>{r.strudelEar!.totalRenders}</td>
-                        <td>{r.strudelEar!.avgChars}</td>
+                        <td>{r.strudelEar.pitch.toFixed(1)}</td>
+                        <td>{r.strudelEar.rhythm.toFixed(1)}</td>
+                        <td>{r.strudelEar.timbre.toFixed(1)}</td>
+                        <td>{r.strudelEar.balance.toFixed(1)}</td>
+                        <td>{r.strudelEar.totalRenders}</td>
+                        <td>{r.strudelEar.avgChars}</td>
                         <td>{r.date}</td>
                       </tr>
                     ))}
@@ -451,10 +480,14 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
                 </table>
               </div>
 
-              {runLoading && <p className="se-muted">正在加载逐曲对比详情…</p>}
+              {loaded?.id !== activeRun.id ? (
+                <p className="se-muted">正在加载逐曲对比详情…</p>
+              ) : (
+                !runDetail && <p role="alert">无法读取或核对逐曲成绩，请刷新页面重试。</p>
+              )}
               {runDetail && (
                 <div className="se-run-tracks">
-                  <h3>逐曲 A/B 对比试听与代码</h3>
+                  <h3>{activeRun.name} · 逐曲 A/B 对比试听与代码</h3>
                   {runDetail.tracks.map((tr) => {
                     const refTrack = info.tracks.find((t) => t.id === tr.id)
                     return (
@@ -474,7 +507,11 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
                           {refTrack && (
                             <div>
                               <small>A · 目标原曲</small>
-                              <audio controls src={assets(b, refTrack.audioFile)} className="se-audio" />
+                              <audio
+                                controls
+                                src={assets(b, refTrack.audioFile)}
+                                className="se-audio"
+                              />
                             </div>
                           )}
                           {tr.audioFile && (
@@ -512,7 +549,7 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
                       <b>{s.label}</b>
                     </div>
                     <button
-                      disabled={previewingSound === s.id}
+                      disabled={rendering || !!previewingSound}
                       onClick={() => void playSoundSample(s.id, s.previewCode)}
                     >
                       {previewingSound === s.id ? <LoaderCircle className="se-spin" /> : <Play />}

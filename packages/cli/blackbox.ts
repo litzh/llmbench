@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -16,9 +17,16 @@ export async function loadBlackbox(
   folder = resolve(import.meta.dirname, '../../content/benchmarks/blackbox/puzzles'),
 ) {
   const modules: Record<string, unknown> = {}
+  const sources = new Map<string, string>()
   for (const file of readdirSync(folder).sort()) {
     if (!file.startsWith('.') && file.endsWith('.ts')) {
-      modules[file] = (await import(pathToFileURL(join(folder, file)).href)).default
+      const path = join(folder, file)
+      const source = readFileSync(path, 'utf8')
+      sources.set(file, source.replaceAll('\r\n', '\n'))
+      // Retrying a rolled-back admission can reuse the same path in this process.
+      const url = pathToFileURL(path)
+      url.searchParams.set('version', createHash('sha256').update(source).digest('hex'))
+      modules[file] = (await import(url.href)).default
     }
   }
   const puzzles = registerPuzzles(modules)
@@ -31,7 +39,7 @@ export async function loadBlackbox(
       p.file + ' · 两次生成结果不一致，请检查随机性',
     )
     // Include the solver itself, even when edits leave the finite set of examples unchanged.
-    const source = readFileSync(join(folder, p.file), 'utf8').replaceAll('\r\n', '\n')
+    const source = sources.get(p.file)!
     puzzleHashes[p.id] = await sha({ source, data })
   }
   return { puzzles, puzzleHashes, bank: blackboxBank(puzzles) }

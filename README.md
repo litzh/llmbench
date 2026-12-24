@@ -17,7 +17,7 @@ npm run dev
 
 ## 用一条链接给 AI 发题
 
-仅组织者需要本仓库、Node.js 24、npm 和 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
+仅组织者需要本仓库、Node.js 24、npm 和 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
 
 ```sh
 npm ci --ignore-scripts
@@ -30,7 +30,7 @@ npm run bench:serve
 **参测 AI 和裁判 AI 各用一个仓库外的独立空目录**，只需能访问组织者的本机服务。不要把管理密钥、其他会话链接或项目目录提供给 AI。
 
 1. **发题与冻结**。创建会话，保存参评模型、工具和档位。AI 通过专属链接获取题面、规则和材料，调用接口检查、测试并冻结提交。HTML 也可以直接在控制台上传。
-2. **复测与取证**。在原会话中启动 SwitchRun 27 图或 Poker Rogue 1,000 局正式复测。HTML 作品可采集截图、控制台和页面报错。缺少运行证据时只能做静态评审。
+2. **复测与取证**。在原会话中启动 SwitchRun 27 图或 Poker Rogue 1,000 局正式复测。Strudel 在冻结后点击「开始评分」，完成后可直接收录。HTML 作品可采集截图、控制台和页面报错。缺少运行证据时只能做静态评审。
 3. **独立盲评**。填写裁判模型，创建裁判会话。先下载证据包检查匿名性，再将裁判的专属提示词交给另一个 AI。评分细则、证据和提交格式都可以通过裁判链接获取。
 4. **收录**。返回原会话，核对测试信息和用量，选择裁判、按需编辑评语，确认收录。控制台写入 `content/`、归档 SwitchRun 求解器并重建站点数据。组织者仍需自行复核和发布 Git 变更。
 
@@ -38,7 +38,15 @@ SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与
 
 详见[项目差异、隔离范围、正式复测和 API](packages/engine/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
 
+## Strudel Ear 听音复现
+
+[听音复现](http://127.0.0.1:4321/llmbench/benchmarks/strudel-ear/)支持试听、离线试玩和逐曲对比。控制台可选择单曲、自选多曲或全套。曲目集合相同的成绩进入同一榜单，顺序不影响分组。正式评分和归档流程见[本地控制台](packages/engine/local/README.md#听音复现)和[评分规则](content/benchmarks/strudel-ear/README.md)。
+
+在 [tracks.ts](packages/engine/strudel/tracks.ts) 维护参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
+
 ## BlackBox 黑盒解谜
+
+[出题工坊](packages/engine/local/README.md#blackbox-工坊收录)要求依次冻结候选题、人工初审、冻结一致的盲写复现、在新上下文中完成并冻结自测、逐题复核源码并确认收录。自测未解出的题可保留真实结果收录。
 
 打开[手动试玩](http://127.0.0.1:4321/llmbench/benchmarks/blackbox/)可以直接输入数字或绘制图案。点击「调用 F」查看结果，领取试卷后提交 4 个预测。切换例题保留当前页面的试玩进度，刷新后重置。
 
@@ -74,7 +82,7 @@ npm run bench -- inspect mrbench --suite sample
 npm run bench -- run mrbench --model example-model --suite sample --dry-run
 ```
 
-真实运行前由当前终端或密钥管理器提供对应密钥环境变量（`OPENAI_API_KEY`、`GEMINI_API_KEY` / `GOOGLE_API_KEY` 或 `ANTHROPIC_API_KEY`），可用 `--api openai-chat|openai-responses|gemini|anthropic` 切换接口协议，并用 `--base-url`（或 `OPENAI_BASE_URL` / `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL`）指定地址。API Key 不接受命令行参数。只有回环服务允许不提供密钥。
+真实运行前由当前终端或密钥管理器提供对应密钥环境变量（`OPENAI_API_KEY`、`GEMINI_API_KEY` / `GOOGLE_API_KEY` 或 `ANTHROPIC_API_KEY`），可用 `--api openai-chat|openai-responses|gemini|anthropic` 切换接口协议，并用 `--base-url`（或 `OPENAI_BASE_URL` / `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL`）指定地址。API Key 不接受命令行参数。未传 `--model` 时，模型 ID 按协议从 `OPENAI_MODEL`、`GEMINI_MODEL` 或 `ANTHROPIC_MODEL` 读取。CLI 只读取所选协议的专用密钥，只有回环服务允许不提供密钥。Gemini 完整地址中的模型名必须与实验模型 ID 一致。
 
 ```sh
 npm run bench -- run mrbench --model example-model --suite sample \

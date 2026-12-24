@@ -3,6 +3,8 @@
   "include": [
     ".astro/types.d.ts",
     "src/**/*",
+    "../packages/engine/strudel/strudel-vendor.d.ts",
+    "../packages/engine/strudel/harness-entry.ts",
     "bench-console/**/*.tsx",
     "tests/**/*.ts",
     "playwright.config.ts"

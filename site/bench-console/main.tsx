@@ -45,6 +45,7 @@ import { Viewer } from '../src/components/arena/Arena'
 import { number, clock } from '../src/components/arena/model'
 import type { Race } from '../src/components/arena/Stage'
 import type { Report, SessionView, RaceReport } from '../../packages/engine/local/store'
+import { strudelSuite } from '../../packages/engine/strudel/results'
 import { arenas } from '../../packages/engine/switchrun/duel/maps'
 import BlackBoxForgePanel from './BlackBoxForgePanel'
 import '../src/components/arena/arena.css'
@@ -69,11 +70,11 @@ const hints: Record<string, string> = {
   html: '单文件 HTML 作品（如「魔金永」）。支持 AI 提交或直接上传文件，冻结后可取证、盲评与收录。',
   blackbox: '用有限次数查询函数。领卷后停止查询，整组只判卷一次。',
   'blackbox-author':
-    'AI 批量出题（建议 10 题），经沙箱校验、人工初审描述、盲写复现对拍与新上下文自测后收录到 BlackBox。',
+    'AI 批量出题（建议 10 题），经沙箱校验、人工初审、盲写复现、新上下文自测和逐题源码复核后收录。',
   'blackbox-reimpl': '遮住原代码，仅凭人工审核后的自然语言描述盲写 solve(x)，自动百例对拍一致性。',
-  'blackbox-selftest': '在新上下文中不限次探索候选题（要求尽量少查），评估难度并校准查询额度。',
+  'blackbox-selftest': '在新上下文中自测候选题，每题最多查询 60 次，冻结后可查看结果和建议额度。',
   'strudel-ear':
-    '根据目标音频编写 Strudel 代码复现原曲，严格限制代码有效长度与每曲离线 REPL 渲染次数。',
+    '选择考核曲目后发题，按曲目限制试听次数。冻结后由组织者评分，相同曲目组合进入同一榜单。',
   mrbench: '下载题图，整组一次性交卷。与在线 API 成绩分开记录。',
   judge: 'LLM-as-Judge 盲评会话。裁判 AI 读取脱敏后的证据包并提交结构化评语。',
 }
@@ -123,8 +124,8 @@ function state(s: SessionView) {
 const version = (s: SessionView, r: Report) =>
   'V' + number(s.reports.length - s.reports.findIndex((x) => x.testId === r.testId))
 
-function suggestId(model?: string, effort?: string, tool?: string) {
-  return [model, effort, tool]
+function suggestId(model?: string, effort?: string, tool?: string, scope?: string) {
+  return [model, effort, tool, scope]
     .filter(Boolean)
     .join('-')
     .toLowerCase()
@@ -184,7 +185,7 @@ function buildTaskPrompt(s: SessionView) {
       : s.project === 'blackbox-reimpl'
         ? '请严格根据 /specs 中的自然语言描述与公开样例，独立编写每道题的纯 JS 函数 solve(x)，提交 solutions.json 完成 /check、/test 和 /submit。请不要编造未在描述中出现的隐藏规则。'
         : s.project === 'blackbox-selftest'
-          ? '请在全新上下文中探索 /questions 里的黑盒题。本题组不限制查询次数，但请尽量用最少的有效查询找出完整简洁的规律，完成领卷、/check、/test 和 /submit。'
+          ? '请在全新上下文中探索 /questions 里的黑盒题。每道题最多查询 60 次，请尽量用最少的有效查询找出完整简洁的规律，完成领卷、/check、/test 和 /submit。'
           : '请按任务规则完成「' +
             s.title +
             '」，自行获取材料、检查、测试并提交符合条件的版本。' +
@@ -995,7 +996,8 @@ function WorkflowPanel({
   const frozenJudges = s.judges.filter((j) => !j.stale && j.frozen && j.verdict)
   const [pubOpen, setPubOpen] = useState(false)
   const [customId, setCustomId] = useState<string>()
-  const pubId = customId ?? s.published?.id ?? suggestId(s.model, s.effort, s.tool)
+  const audio = s.project === 'strudel-ear'
+  const pubId = customId ?? s.published?.id ?? suggestId(s.model, s.effort, s.tool, audio ? s.option : undefined)
   const [pubDate, setPubDate] = useState(
     (s.final?.submittedAt ?? new Date().toISOString()).slice(0, 10),
   )
@@ -1010,7 +1012,7 @@ function WorkflowPanel({
   const [pubOverwrite, setPubOverwrite] = useState(false)
   const [pubBusy, setPubBusy] = useState(false)
 
-  const needsFormal = s.project === 'switchrun' || s.project === 'poker-rogue'
+  const needsFormal = audio || s.project === 'switchrun' || s.project === 'poker-rogue'
   const evalDone = s.evaluation?.status === 'completed'
   const evaluating = evalBusy || s.evaluation?.status === 'running'
   const canProceed = !!s.model && !evaluating && (!needsFormal || evalDone)
@@ -1101,9 +1103,11 @@ function WorkflowPanel({
       <div className="lm-stage">
         <div className="am-line">
           <div>
-            <b>1. {s.project === 'html' ? '运行态取证（可选）' : '正式复测（收录前必做）'}</b>
+            <b>1. {s.project === 'html' ? '运行态取证（可选）' : audio ? '听音复现评分' : '正式复测（收录前必做）'}</b>
             <p className="lm-sub">
-              {s.project === 'switchrun'
+              {audio
+                ? '按冻结的代码离线渲染并计算四维得分，按选定曲目分榜。评分完成后可下载归档试听。'
+                : s.project === 'switchrun'
                 ? '在保密 + 公开共 27 张正式地图上评测并生成回放。'
                 : s.project === 'poker-rogue'
                   ? '在 1,000 局正式种子上对照测试并自动抽取代表性回放。'
@@ -1122,7 +1126,7 @@ function WorkflowPanel({
                 ? '重新执行'
                 : s.project === 'html'
                   ? '采集运行态'
-                  : '开始正式复测'}
+                  : audio ? '开始评分' : '开始正式复测'}
           </button>
         </div>
         {s.evaluation && (
@@ -1140,7 +1144,7 @@ function WorkflowPanel({
       </div>
 
       {/* Stage 2: LLM-as-Judge Blind Review */}
-      <div className="lm-stage">
+      {!audio && <div className="lm-stage">
         <div className="am-line">
           <div>
             <b>2. LLM-as-Judge 盲评裁判</b>
@@ -1244,13 +1248,14 @@ function WorkflowPanel({
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Stage 3: One-Click Publish */}
       <div className="lm-stage">
         <div className="am-line">
           <div>
-            <b>3. 一键收录到站点</b>
+            <b>{audio ? 2 : 3}. 一键收录到站点</b>
+            {audio && !s.model && <p className="lm-hint">请先在上方填写并保存参评模型。</p>}
             <p className="lm-sub">
               自动写入 <code>content/benchmarks/{s.benchmark}/runs/</code>，校验并重建站点数据。
             </p>
@@ -1677,6 +1682,7 @@ function Console({
     const id = new URLSearchParams(location.search).get('option')
     return project?.options?.find((o) => o.id === id)?.id ?? ''
   })
+  const [customTracks, setCustomTracks] = useState<string[]>([])
   function chooseProject(id: string) {
     choose(id)
     setOption('')
@@ -1704,11 +1710,14 @@ function Console({
       const displayName =
         name.trim() || [model.trim(), effort.trim(), tool.trim()].filter(Boolean).join(' · ')
       if (!displayName) throw Error('请填写会话名称或选择模型')
+      const scope = project.id === 'strudel-ear' && option === 'custom'
+        ? strudelSuite(customTracks).id
+        : option
       const created = await (
         await request('', {
           name: displayName,
           project: project.id,
-          option,
+          option: scope,
           model: model.trim() || undefined,
           tool: tool.trim() || undefined,
           effort: effort.trim() || undefined,
@@ -1810,8 +1819,29 @@ function Console({
                           {p.title}
                         </option>
                       ))}
+                      {project.id === 'strudel-ear' && <option value="custom">自选曲目组合</option>}
                     </select>
                   </label>
+                )}
+                {project.id === 'strudel-ear' && option === 'custom' && (
+                  <div className="lm-track-scope" role="group" aria-label="选择考核曲目">
+                    {project.options?.filter((p) => p.id !== 'all').map((p) => (
+                      <label className="lm-check" key={p.id}>
+                        <input
+                          type="checkbox"
+                          checked={customTracks.includes(p.id)}
+                          onChange={(e) => {
+                            const checked = e.target.checked
+                            setCustomTracks((prev) =>
+                              checked ? [...prev, p.id] : prev.filter((id) => id !== p.id),
+                            )
+                          }}
+                        />
+                        {p.title}
+                      </label>
+                    ))}
+                    <small>{customTracks.length ? strudelSuite(customTracks).title : '请至少选择一首曲目'}</small>
+                  </div>
                 )}
                 <label>
                   参评模型（可选，便于自动收录）

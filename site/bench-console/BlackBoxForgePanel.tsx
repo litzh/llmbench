@@ -13,7 +13,10 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { SessionView } from '../../packages/engine/local/store'
-import type { forgeDashboard } from '../../packages/engine/local/blackbox-forge'
+import type {
+  forgeDashboard,
+  previewForgePuzzles,
+} from '../../packages/engine/local/blackbox-forge'
 
 type Dashboard = ReturnType<typeof forgeDashboard>
 type ForgePuzzleView = Dashboard['puzzles'][number]
@@ -41,10 +44,17 @@ export default function BlackBoxForgePanel({
     Record<string, { title: string; rule: string; level: number; limit: number; tags: string }>
   >({})
   const [selectedAdmit, setSelectedAdmit] = useState<Record<string, boolean>>({})
+  const [preview, setPreview] = useState<ReturnType<typeof previewForgePuzzles>>([])
+  const [reviewedSources, setReviewedSources] = useState<Record<string, string>>({})
   const [authorModel, setAuthorModel] = useState(s.model ?? '')
   const [authorDate, setAuthorDate] = useState(new Date().toISOString().slice(0, 10))
   const [reimplModel, setReimplModel] = useState(s.model ?? '')
   const [selftestModel, setSelftestModel] = useState(s.model ?? '')
+
+  useEffect(() => {
+    setPreview([])
+    setReviewedSources({})
+  }, [data, authorModel, authorDate, selectedAdmit, editing])
 
   useEffect(() => {
     setAuthorModel((prev) => prev || s.model || '')
@@ -59,15 +69,6 @@ export default function BlackBoxForgePanel({
       const res = await adminRequest(`/sessions/${s.id}/forge`)
       const next = (await res.json()) as Dashboard
       setData(next)
-      setSelectedAdmit((prev) => {
-        const out = { ...prev }
-        for (const p of next.puzzles) {
-          if (!(p.slug in out) && p.review.decision === 'approved' && !p.admitted) {
-            out[p.slug] = p.reimpl ? p.reimpl.exact : true
-          }
-        }
-        return out
-      })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -111,11 +112,7 @@ export default function BlackBoxForgePanel({
       })
       const next = (await res.json()) as Dashboard
       setData(next)
-      if (patch.decision === 'approved') {
-        setSelectedAdmit((prev) => ({ ...prev, [slug]: true }))
-      } else if (patch.decision === 'rejected') {
-        setSelectedAdmit((prev) => ({ ...prev, [slug]: false }))
-      }
+      setSelectedAdmit((prev) => ({ ...prev, [slug]: false }))
       if (patch.rule !== undefined || patch.title !== undefined) {
         setEditing((prev) => {
           const copy = { ...prev }
@@ -151,27 +148,31 @@ export default function BlackBoxForgePanel({
     }
   }
 
-  async function admitSelected() {
+  async function admitSelected(action: 'preview' | 'admit') {
     if (!data) return
-    const slugs = data.puzzles
-      .filter((p) => p.review.decision === 'approved' && !p.admitted && selectedAdmit[p.slug])
-      .map((p) => p.slug)
+    const slugs = admitCandidates.filter((p) => selectedAdmit[p.slug]).map((p) => p.slug)
     if (!slugs.length) {
-      setError('请先勾选至少一道已通过初审且未收录的题目')
+      setError('请先勾选至少一道完成复现和自测的题目')
       return
     }
     if (!authorModel.trim()) {
       setError('请填写出题模型名称，收录题目必须标明出题 AI')
       return
     }
-    setBusy('admit')
+    setBusy(action)
     setError('')
     try {
-      const res = await adminRequest(`/sessions/${s.id}/forge/admit`, {
+      const res = await adminRequest(`/sessions/${s.id}/forge/${action}`, {
         slugs,
         model: authorModel.trim(),
         date: authorDate,
+        ...(action === 'admit' ? { reviewedSources } : {}),
       })
+      if (action === 'preview') {
+        setReviewedSources({})
+        setPreview(await res.json())
+        return
+      }
       const result = (await res.json()) as {
         admitted: { id: string; file: string; title: string }[]
         forge: Dashboard
@@ -182,6 +183,8 @@ export default function BlackBoxForgePanel({
         `已收录 ${result.admitted.length} 道题到 BlackBox（${result.admitted.map((a) => a.file).join('、')}）`,
       )
     } catch (e) {
+      setPreview([])
+      setReviewedSources({})
       setError((e as Error).message)
     } finally {
       setBusy('')
@@ -209,13 +212,11 @@ export default function BlackBoxForgePanel({
     )
   }
 
-  const approvedCount = data.puzzles.filter((p) => p.review.decision === 'approved').length
-  const reimplExactCount = data.puzzles.filter((p) => p.reimpl?.exact).length
-  const selftestSolvedCount = data.puzzles.filter((p) => p.selftest?.solved).length
+  const approved = data.puzzles.filter((p) => p.review.decision === 'approved' && !p.admitted)
+  const verified = approved.filter((p) => p.reimpl?.exact && p.reimpl.frozen)
+  const admitCandidates = verified.filter((p) => p.selftest?.frozen)
+  const changed = Object.keys(editing).length > 0
   const admittedCount = data.admitted.length
-  const admitCandidates = data.puzzles.filter(
-    (p) => p.review.decision === 'approved' && !p.admitted,
-  )
 
   return (
     <section className="panel forge-panel">
@@ -226,11 +227,12 @@ export default function BlackBoxForgePanel({
             BlackBox 工坊 · 审题与收录流水线
           </h3>
           <p className="am-hint">
-            共提交 {data.puzzles.length} 题 · 描述通过 {approvedCount} 题 · 盲写一致{' '}
-            {reimplExactCount} 题 · 自测通过 {selftestSolvedCount} 题 · 已收录 {admittedCount} 题
+            共提交 {data.puzzles.length} 题 · 待收录中初审通过 {approved.length} 题 · 盲写一致并冻结{' '}
+            {verified.length} 题 · 可审核源码 {admitCandidates.length} 题 · 已收录 {admittedCount}{' '}
+            题
           </p>
         </div>
-        <button className="am-secondary" onClick={() => void load()} disabled={loading}>
+        <button className="am-secondary" onClick={() => void load()} disabled={loading || !!busy}>
           <RefreshCw />
           刷新状态
         </button>
@@ -241,6 +243,9 @@ export default function BlackBoxForgePanel({
       {/* Step 2: 人工初审文字描述 */}
       <div className="forge-section">
         <h4>第 2 步：人工初审自然语言描述（硬性复杂度关卡）</h4>
+        <p className="am-hint">
+          修改标题或规律后，请重新初审、盲写复现和自测。初审只核对文字，收录前还需单独审核完整源码。
+        </p>
         <div className="forge-list">
           {data.puzzles.map((p) => {
             const draft = editing[p.slug]
@@ -276,7 +281,7 @@ export default function BlackBoxForgePanel({
                           className={
                             p.review.decision === 'approved' ? 'am-primary' : 'am-secondary'
                           }
-                          disabled={busy === 'review:' + p.slug}
+                          disabled={!!busy || !!draft}
                           onClick={() => void saveReview(p.slug, { decision: 'approved' })}
                         >
                           <Check />
@@ -284,14 +289,18 @@ export default function BlackBoxForgePanel({
                         </button>
                         <button
                           className="am-secondary"
-                          disabled={busy === 'review:' + p.slug}
+                          disabled={!!busy || !!draft}
                           onClick={() => void saveReview(p.slug, { decision: 'rejected' })}
                         >
                           <X />
                           淘汰
                         </button>
                         {!draft && (
-                          <button className="am-secondary" onClick={() => startEdit(p)}>
+                          <button
+                            className="am-secondary"
+                            disabled={!!busy}
+                            onClick={() => startEdit(p)}
+                          >
                             编辑文案/参数
                           </button>
                         )}
@@ -380,7 +389,7 @@ export default function BlackBoxForgePanel({
                     <div className="forge-card-actions">
                       <button
                         className="am-primary"
-                        disabled={busy === 'review:' + p.slug}
+                        disabled={!!busy}
                         onClick={() =>
                           void saveReview(p.slug, {
                             title: draft.title,
@@ -432,6 +441,7 @@ export default function BlackBoxForgePanel({
                         {p.reimpl.exact ? <CheckCircle2 /> : <XCircle />}
                         <span>
                           盲写复现：{p.reimpl.matched}/{p.reimpl.total}
+                          {p.reimpl.frozen ? ' · 已冻结' : ' · 尚未冻结'}
                           {p.reimpl.exact
                             ? '（100% 一致）'
                             : p.reimpl.error
@@ -447,6 +457,7 @@ export default function BlackBoxForgePanel({
                           新上下文自测：{p.selftest.solved ? '通过' : '未通过'} · 查询{' '}
                           {p.selftest.queries} 次 · 试题 {p.selftest.answersPassed}/4 · 隐藏{' '}
                           {p.selftest.codePassed}/64 · 建议额度 {p.selftest.suggestedLimit}
+                          {p.selftest.frozen ? ' · 已冻结' : ' · 尚未冻结'}
                         </span>
                       </div>
                     )}
@@ -464,13 +475,7 @@ export default function BlackBoxForgePanel({
                   <summary>
                     <Code2 /> 查看公开样例与源码（{p.examples.length} 样例 · 4 试题）
                   </summary>
-                  <pre>
-                    {JSON.stringify(
-                      { examples: p.examples, tests: p.tests },
-                      null,
-                      2,
-                    )}
-                  </pre>
+                  <pre>{JSON.stringify({ examples: p.examples, tests: p.tests }, null, 2)}</pre>
                   <pre>{[p.validate, '', p.generate, '', p.solve].join('\n')}</pre>
                 </details>
               </article>
@@ -494,10 +499,10 @@ export default function BlackBoxForgePanel({
           />
           <button
             className="am-primary"
-            disabled={busy === 'reimpl' || approvedCount === 0}
+            disabled={!!busy || changed || approved.length === 0}
             onClick={() => void spawnChild('reimpl')}
           >
-            创建盲写复现会话（{approvedCount} 题）
+            创建盲写复现会话（{approved.length} 题）
           </button>
         </div>
         {data.reimplSessions.length > 0 && (
@@ -526,9 +531,10 @@ export default function BlackBoxForgePanel({
 
       {/* Step 4: 新上下文自测 */}
       <div className="forge-section">
-        <h4>第 4 步：新上下文不限次答题自测（评估难度与额度）</h4>
+        <h4>第 4 步：新上下文自测（评估难度与额度）</h4>
         <p className="am-hint">
-          在全新上下文中用同一 AI 独立探索这批黑盒题，不限制查询次数但要求尽量少查，自动记录查询次数与通过情况。
+          仅包含盲写结果完全一致且已冻结的题目。每题最多查询 60
+          次。自测未解出也可冻结，收录时保留实际成绩。
         </p>
         <div className="forge-inline-form">
           <input
@@ -538,10 +544,10 @@ export default function BlackBoxForgePanel({
           />
           <button
             className="am-primary"
-            disabled={busy === 'selftest' || approvedCount === 0}
+            disabled={!!busy || changed || verified.length === 0}
             onClick={() => void spawnChild('selftest')}
           >
-            创建新上下文自测会话（{reimplExactCount || approvedCount} 题）
+            创建新上下文自测会话（{verified.length} 题）
           </button>
         </div>
         {data.selftestSessions.length > 0 && (
@@ -568,9 +574,8 @@ export default function BlackBoxForgePanel({
         )}
       </div>
 
-      {/* Step 5: 一键收录到 BlackBox */}
       <div className="forge-section">
-        <h4>第 5 步：收录到 BlackBox 题库（标明出题模型，浏览器直接可测）</h4>
+        <h4>第 5 步：人工审核完整源码，确认收录</h4>
         {admitCandidates.length > 0 ? (
           <>
             <div className="forge-admit-grid">
@@ -578,6 +583,7 @@ export default function BlackBoxForgePanel({
                 <label key={p.slug} className="forge-checkbox">
                   <input
                     type="checkbox"
+                    disabled={!!busy}
                     checked={!!selectedAdmit[p.slug]}
                     onChange={(e) =>
                       setSelectedAdmit((prev) => ({ ...prev, [p.slug]: e.target.checked }))
@@ -595,30 +601,81 @@ export default function BlackBoxForgePanel({
             </div>
             <div className="forge-inline-form">
               <input
+                disabled={!!busy}
                 value={authorModel}
                 placeholder="出题 AI 模型名称（必填，如 gemini-2.5-pro）"
                 onChange={(e) => setAuthorModel(e.target.value)}
               />
               <input
                 type="date"
+                disabled={!!busy}
                 value={authorDate}
                 onChange={(e) => setAuthorDate(e.target.value)}
               />
               <button
                 className="am-primary"
-                disabled={busy === 'admit'}
-                onClick={() => void admitSelected()}
+                disabled={!!busy || changed || !admitCandidates.some((p) => selectedAdmit[p.slug])}
+                onClick={() => void admitSelected('preview')}
               >
-                <Rocket />
-                {busy === 'admit' ? '正在校验并收录…' : '收录选中题目到 BlackBox'}
+                <Code2 />
+                预览待收录源码
               </button>
             </div>
+            {changed && <p className="am-hint">请先保存或取消正在编辑的题目。</p>}
+            {preview.length > 0 && (
+              <>
+                <p className="forge-check warn">
+                  收录后，以下源码将在本地
+                  Node.js、构建环境和访客浏览器中直接执行，拥有相应环境的权限。 QuickJS
+                  中的用例通过不能保证源码安全。请逐题检查完整文件，确认来源可信、没有额外操作后再勾选。
+                </p>
+                {preview.map((item) => (
+                  <article key={item.slug} className="forge-card forge-details">
+                    <b>
+                      {item.title} ({item.slug})
+                    </b>
+                    <pre tabIndex={0} aria-label={item.slug + ' 完整源码'}>
+                      {item.source}
+                    </pre>
+                    <small>
+                      SHA-256 <code>{item.sourceSha256}</code>
+                    </small>
+                    <label className="forge-checkbox">
+                      <input
+                        type="checkbox"
+                        disabled={!!busy}
+                        checked={reviewedSources[item.slug] === item.sourceSha256}
+                        onChange={(event) => {
+                          const value = event.target.checked ? item.sourceSha256 : ''
+                          setReviewedSources((prev) => ({ ...prev, [item.slug]: value }))
+                        }}
+                      />
+                      我已审核《{item.title}》的完整源码，信任并允许此版本在上述环境执行
+                    </label>
+                  </article>
+                ))}
+                <button
+                  className="am-primary"
+                  disabled={
+                    !!busy ||
+                    changed ||
+                    preview.some((p) => reviewedSources[p.slug] !== p.sourceSha256)
+                  }
+                  onClick={() => void admitSelected('admit')}
+                >
+                  <Rocket />
+                  {busy === 'admit'
+                    ? '正在校验并收录…'
+                    : '确认收录已审核的 ' + preview.length + ' 道题'}
+                </button>
+              </>
+            )}
           </>
         ) : (
           <p className="am-hint">
-            {admittedCount > 0
-              ? `本批通过的题目已全部收录（共 ${admittedCount} 题）。重新运行 dev/build 后即可在 BlackBox 页面直接测试。`
-              : '请先在第 2 步审核通过至少一道题目。'}
+            {admittedCount === data.puzzles.length
+              ? '本批题目已全部收录。重新构建站点后即可在 BlackBox 页面直接测试。'
+              : '请先完成初审、冻结完全一致的盲写复现，再完成并冻结自测。'}
           </p>
         )}
         {data.admitted.length > 0 && (

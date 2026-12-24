@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import { evaluatePoker, evaluateSwitchRun } from '../../cli/publish.ts'
 import { parsePoker, summarizePoker } from '../poker.ts'
 import { inspectHtmlRuntime } from './html.ts'
+import { evaluateStrudel } from './strudel.ts'
 import type { Session, Store } from './store.ts'
 import { Problem } from './types.ts'
 
@@ -44,7 +45,7 @@ export function replayFiles(record: FormalEval) {
   if (!record.replaysDir) return []
   const dir = record.replaysDir
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => f.endsWith('.json') || f.endsWith('.wav'))
     .sort()
     .map((f) => join(dir, f))
 }
@@ -67,7 +68,7 @@ export function verifiedEvaluation(session: Session) {
   const ev = session.meta.evaluation
   if (ev?.status === 'running') throw new Problem('请等待本次复测或取证完成', 409)
   if (
-    ['switchrun', 'poker-rogue'].includes(session.meta.project) &&
+    ['switchrun', 'poker-rogue', 'strudel-ear'].includes(session.meta.project) &&
     (ev?.status !== 'completed' || !ev.resultsPath)
   )
     throw new Problem('请先完成正式复测，再创建盲评或收录', 409)
@@ -82,7 +83,7 @@ export function startEvaluation(db: Store, s: Session) {
   if (s.meta.evaluation?.status === 'running' || s.publishing)
     throw new Problem('复测或收录正在进行中', 409)
   const project = s.meta.project
-  if (!['switchrun', 'poker-rogue', 'html'].includes(project))
+  if (!['switchrun', 'poker-rogue', 'html', 'strudel-ear'].includes(project))
     throw new Problem('该项目无需额外正式复测')
   const id = randomUUID()
   const sessionDir = join(db.root, s.meta.id)
@@ -144,6 +145,23 @@ export function startEvaluation(db: Store, s: Session) {
             { quota?: { used: number } } | undefined
           record.developmentGames = quota?.quota?.used
           record.summary = `正式复测完成 · 通关 ${stats.wins}/${stats.count} · 平均底注 ${stats.meanAnte?.toFixed(2) ?? '—'}`
+        } else if (project === 'strudel-ear') {
+          const result = await evaluateStrudel(
+            {
+              ...db.context(s),
+              signal,
+              work: dir,
+              progress(done, total) {
+                signal.throwIfAborted()
+                record.summary = `正在渲染评分 ${done}/${total}`
+              },
+            },
+            submitted.bytes,
+          )
+          record.resultsPath = result.resultsPath
+          record.replaysDir = result.replaysDir
+          const sc = result.summary
+          record.summary = `${sc.tracksScored} 首 · 综合 ${sc.total} 分 · 音高 ${sc.pitch} · 节奏 ${sc.rhythm} · 音色 ${sc.timbre} · 平衡 ${sc.balance} · 试听 ${sc.totalRenders} 次`
         } else {
           const report = await inspectHtmlRuntime(submitted.path, dir)
           record.runtimeReport = report

@@ -32,7 +32,7 @@ export async function createRun(
       suite,
       ids,
       suiteHash: await sha(ids),
-      endpointHash: await sha(endpoint(base, parsed.api)),
+      endpointHash: await sha(endpoint(base, parsed.api, parsed.model)),
       config: parsed,
       state: 'paused',
       predictions: [],
@@ -67,7 +67,7 @@ const delay = (ms: number, signal: AbortSignal) =>
 export async function runExperiment(input: Experiment, b: Dataset, questions: Question[], host: Host) {
   const run = await verify(input, b)
   ensure(run.state !== 'completed', '该实验已完成')
-  const url = endpoint(host.base, run.config.api)
+  const url = endpoint(host.base, run.config.api, run.config.model)
   ensure(run.endpointHash === (await sha(url)), '服务地址与原实验不符')
   const o = run.config,
     cp = o.protocol === 'checkpoint'

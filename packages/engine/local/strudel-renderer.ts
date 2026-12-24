@@ -1,4 +1,3 @@
-import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -16,6 +15,9 @@ let buildPromise: Promise<string> | null = null
 async function ensureHarnessBundle() {
   const sourcePaths = [
     harnessEntry,
+    ...['pattern.worker', 'pattern', 'dsl', 'expression', '../types'].map((name) =>
+      fileURLToPath(new URL('../strudel/' + name + '.ts', import.meta.url)),
+    ),
     fileURLToPath(new URL('../strudel/browser-engine.ts', import.meta.url)),
     fileURLToPath(new URL('../strudel/score.ts', import.meta.url)),
   ]
@@ -51,7 +53,8 @@ async function ensureHarnessBundle() {
 }
 
 function findChromeExecutable() {
-  if (process.env.CHROMIUM_BIN && existsSync(process.env.CHROMIUM_BIN)) return process.env.CHROMIUM_BIN
+  if (process.env.CHROMIUM_BIN && existsSync(process.env.CHROMIUM_BIN))
+    return process.env.CHROMIUM_BIN
   for (const candidate of [
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
@@ -85,85 +88,56 @@ export async function createStrudelRenderer(): Promise<StrudelRenderer> {
   const bundle = await ensureHarnessBundle()
   const html =
     '<!doctype html><meta charset="utf-8"><script>window.process={env:{}};</script><script type="module" src="/harness.js"></script>'
-  const server = createServer((req, res) => {
-    if (req.url === '/harness.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' })
-      res.end(bundle)
-      return
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    res.end(html)
-  })
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
-  const addr = server.address()
-  if (!addr || typeof addr === 'string') {
-    server.close()
-    throw new Error('Strudel 离线渲染服务启动失败')
-  }
-  const origin = `http://127.0.0.1:${addr.port}`
-
+  const origin = 'https://strudel.invalid'
   const req = createRequire(join(repoRoot, 'site/package.json'))
-  const { chromium } = req('playwright') as {
-    chromium: {
-      launch: (opts: Record<string, unknown>) => Promise<{
-        newPage: () => Promise<{
-          route: (p: string, fn: (r: { request: () => { url: () => string }; continue: () => Promise<void>; abort: () => Promise<void> }) => Promise<void>) => Promise<void>
-          goto: (u: string, opts?: Record<string, unknown>) => Promise<unknown>
-          waitForFunction: (fn: () => unknown, arg: unknown, opts?: Record<string, unknown>) => Promise<unknown>
-          evaluate: <T, A>(fn: (a: A) => T | Promise<T>, arg: A) => Promise<T>
-          close: () => Promise<void>
-        }>
-        close: () => Promise<void>
-      }>
-    }
-  }
+  const { chromium } = req('playwright') as typeof import('playwright')
   const executablePath = findChromeExecutable()
   const browser = await chromium.launch({
     ...(executablePath ? { executablePath } : {}),
     headless: true,
-    args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
+    chromiumSandbox: true,
+    args: ['--autoplay-policy=no-user-gesture-required'],
   })
 
   return {
     async render(opts) {
-      const page = await browser.newPage()
-      await page.route('**/*', (route) => {
-        if (route.request().url().startsWith(origin)) return route.continue()
-        return route.abort()
-      })
+      const page = await browser.newPage({ serviceWorkers: 'block' })
+      let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        await page.goto(origin + '/', { timeout: opts.timeoutMs ?? 15000 })
-        await page.waitForFunction(() => (window as { __ready?: boolean }).__ready === true, null, {
-          timeout: opts.timeoutMs ?? 15000,
+        await page.route('**/*', (route) => {
+          const url = route.request().url()
+          if (url === origin + '/') return route.fulfill({ contentType: 'text/html', body: html })
+          if (url === origin + '/harness.js')
+            return route.fulfill({ contentType: 'application/javascript', body: bundle })
+          return route.abort()
         })
-        const res = await page.evaluate(
-          (arg) =>
-            (
-              window as unknown as {
-                __renderStrudel: (a: typeof arg) => Promise<{
-                  ms: number
-                  scheduled: number
-                  wavBase64: string
-                }>
-              }
-            ).__renderStrudel(arg),
-          {
+        const timeout = opts.timeoutMs ?? 15000
+        const render = async () => {
+          await page.goto(origin + '/', { timeout })
+          await page.waitForFunction(() => window.__ready === true, null, { timeout })
+          return page.evaluate((arg) => window.__renderStrudel!(arg), {
             code: opts.code,
             durationSec: opts.durationSec,
             cps: opts.cps,
             sampleRate: opts.sampleRate ?? STRUDEL_SAMPLE_RATE,
-          },
-        )
+          })
+        }
+        const res = await Promise.race([
+          render(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(Error('Strudel 渲染超时')), timeout)
+          }),
+        ])
         const wav = Buffer.from(res.wavBase64, 'base64')
         const stats = audioStats(parseWav(wav))
         return { ms: res.ms, scheduled: res.scheduled, wav, stats }
       } finally {
+        clearTimeout(timer)
         await page.close()
       }
     },
     async close() {
       await browser.close()
-      server.close()
     },
   }
 }

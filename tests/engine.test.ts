@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import { generate } from '../packages/generator/index.ts'
+import { providerKey } from '../packages/cli/credentials.ts'
 import {
   shape,
   mirror,
@@ -491,6 +492,26 @@ test('已经恢复的实验不能切换目的地或更换图片', async () => {
     }),
     /题图摘要/,
   )
+})
+
+test('CLI 密钥按服务商隔离，回环地址允许缺省', () => {
+  const env = { OPENAI_API_KEY: 'openai-only' }
+  assert.throws(() => providerKey('gemini', base, env), /GEMINI_API_KEY/)
+  assert.throws(() => providerKey('anthropic', base, env), /ANTHROPIC_API_KEY/)
+  assert.equal(providerKey('gemini', 'http://localhost:1234', env), '')
+  assert.equal(providerKey('openai-responses', base, env), 'openai-only')
+  assert.equal(providerKey('anthropic', base, { ...env, ANTHROPIC_API_KEY: 'a' }), 'a')
+  assert.equal(providerKey('gemini', base, { ...env, GOOGLE_API_KEY: 'g' }), 'g')
+  assert.equal(providerKey('gemini', base, { GOOGLE_API_KEY: 'g', GEMINI_API_KEY: 'm' }), 'm')
+})
+
+test('Gemini 完整地址必须与记录模型一致，创建实验和实际请求都检查', async () => {
+  const full = base + '/models/demo:generateContent'
+  const config = optionsSchema.parse({ api: 'gemini', model: 'other' })
+  await assert.rejects(createRun(b, 'all', ['one'], config, full), /模型 ID 不一致/)
+  const normalized = endpoint(full, 'gemini', 'models/demo')
+  assert.equal(requestUrl(normalized, 'gemini', 'demo', false), full)
+  assert.throws(() => requestUrl(normalized, 'gemini', 'other', true), /模型 ID 不一致/)
 })
 
 test('多协议地址规范化与 Gemini 流式路径生成', () => {

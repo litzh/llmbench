@@ -63,6 +63,11 @@ function participation(b: Benchmark) {
   return models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')
 }
 
+function resultTitle(b: Benchmark, suite: string) {
+  const title = b.strudelEar && b.suites.find((s) => s.id === suite)?.title
+  return title ? b.title + ' · ' + title : b.title
+}
+
 function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
   const ext = b.execution === 'external'
   const example = query && b.switchrun?.examples.find((e) => e.name.toLowerCase().includes(query))
@@ -254,7 +259,7 @@ function Home({ list }: { list: Benchmark[] }) {
                 <time>{r.date.slice(5).replace('-', ' 月 ')} 日</time>
                 <span className="updateType">{protocolName[r.protocol]}</span>
                 <strong>
-                  {r.name} · {b.title}
+                  {r.name} · {resultTitle(b, r.suite)}
                 </strong>
                 <small className="push">{runResult(r, false, b)}</small>
                 <ChevronRight />
@@ -303,7 +308,7 @@ function Models({ list }: { list: Benchmark[] }) {
               <b>{r.name}</b>
               {r.tool && <small className="sub">{r.tool}</small>}
               <small className="sub">
-                {b.title} · {r.date}
+                {resultTitle(b, r.suite)} · {r.date}
               </small>
             </div>
             <span>

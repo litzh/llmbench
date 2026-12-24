@@ -1,16 +1,34 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import {
   STRUDEL_PROTOCOL,
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
-  checkStrudelSyntax,
   validateStrudelCode,
 } from '../engine/strudel/dsl.ts'
-import { STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '../engine/strudel/tracks.ts'
-import { audioStats, parseWav, waveformPeaks, type AcousticScore } from '../engine/strudel/score.ts'
+import { checkStrudelSyntax } from '../engine/strudel/pattern.ts'
+import {
+  STRUDEL_DEMO_TRACK,
+  STRUDEL_TEST_TRACKS,
+  STRUDEL_TRACKS,
+} from '../engine/strudel/tracks.ts'
+import {
+  audioStats,
+  parseWav,
+  scoreAudio,
+  waveformPeaks,
+  type AcousticScore,
+} from '../engine/strudel/score.ts'
+import {
+  strudelSuite,
+  summarizeStrudelRun,
+  type StrudelRunSummary,
+} from '../engine/strudel/results.ts'
 import { ensure, type Bank } from '../engine/types.ts'
+
+export type { StrudelRunSummary }
 
 export interface StrudelTrackInfo {
   id: string
@@ -42,19 +60,6 @@ export interface StrudelTrackResult {
   score: AcousticScore
   audioFile?: string
   peaks?: number[]
-}
-
-export interface StrudelRunSummary {
-  protocol: string
-  total: number
-  pitch: number
-  rhythm: number
-  timbre: number
-  balance: number
-  tracksScored: number
-  totalTracks: number
-  totalRenders: number
-  avgChars: number
 }
 
 export interface StrudelRunDetail {
@@ -108,7 +113,26 @@ const runResultsSchema = z.strictObject({
   tracks: z.array(trackResultSchema).min(1),
 })
 
-export function compileStrudelEar(folder: string, out: string): {
+export function readStrudelReport(file: string) {
+  const report = runResultsSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
+  return { report, suite: strudelSuite(report.tracks.map((tr) => tr.id)) }
+}
+
+function trackAudio(bytes: Buffer, track: { id: string; durationSec: number }) {
+  const wav = parseWav(bytes)
+  ensure(
+    wav.sampleRate === STRUDEL_SAMPLE_RATE &&
+      wav.channels === 2 &&
+      wav.frames === Math.ceil(track.durationSec * STRUDEL_SAMPLE_RATE),
+    `${track.id} 音频须为 ${STRUDEL_SAMPLE_RATE} Hz 立体声且与目标时长一致`,
+  )
+  return wav
+}
+
+export function compileStrudelEar(
+  folder: string,
+  out: string,
+): {
   bank: Bank
   info: StrudelEarData
 } {
@@ -116,6 +140,7 @@ export function compileStrudelEar(folder: string, out: string): {
   const audioOutDir = join(out, 'audio')
   mkdirSync(audioOutDir, { recursive: true })
 
+  const audioHashes = new Map<string, string>()
   const tracks: StrudelTrackInfo[] = STRUDEL_TRACKS.map((t) => {
     validateStrudelCode(t.referenceCode, { maxChars: t.maxChars, maxLines: t.maxLines })
     checkStrudelSyntax(t.referenceCode, t.durationSec, t.cps)
@@ -124,11 +149,11 @@ export function compileStrudelEar(folder: string, out: string): {
     const srcWav = join(audioSrcDir, wavName)
     ensure(existsSync(srcWav), `缺少预渲染参考音频 ${srcWav}，请先运行 npm run strudel:render-refs`)
     const bytes = readFileSync(srcWav)
-    const parsed = parseWav(bytes)
-    ensure(parsed.sampleRate === STRUDEL_SAMPLE_RATE, `${wavName} 采样率须为 ${STRUDEL_SAMPLE_RATE}`)
+    const parsed = trackAudio(bytes, t)
+    audioHashes.set(t.id, createHash('sha256').update(bytes).digest('hex'))
     const stats = audioStats(parsed)
     ensure(!stats.silent, `${wavName} 不可为静音`)
-    copyFileSync(srcWav, join(audioOutDir, wavName))
+    writeFileSync(join(audioOutDir, wavName), bytes)
 
     return {
       id: t.id,
@@ -156,12 +181,14 @@ export function compileStrudelEar(folder: string, out: string): {
       id: t.id,
       title: t.title,
       type: 'strudel',
+      protocol: STRUDEL_PROTOCOL,
+      audioHash: audioHashes.get(t.id),
+      demoAudioHash: audioHashes.get(STRUDEL_DEMO_TRACK.id),
       difficulty: String(t.level),
-      prompt: `${t.description}\n考察重点：${t.focus}\n时长：${t.durationSec}s，渲染上限：${t.renderLimit} 次，有效字符上限：${t.maxChars}。`,
+      prompt: `${t.description}\n考察重点：${t.focus}\n时长：${t.durationSec}s，渲染上限：${t.renderLimit} 次，有效字符上限：${t.maxChars}，有效行数上限：${t.maxLines}。`,
     })),
-    keys: Object.fromEntries(
-      STRUDEL_TEST_TRACKS.map((t) => [t.id, { answer: t.referenceCode }]),
-    ),
+    // A submission is judged against the target audio, never by matching source code.
+    keys: {},
   }
 
   return {
@@ -180,28 +207,38 @@ export function compileStrudelRun(
   outDir: string,
   runKey: string,
 ): StrudelRunDetail {
-  const raw = JSON.parse(readFileSync(join(runPath, 'results.json'), 'utf8'))
-  const parsed = runResultsSchema.parse(raw)
+  const { report: parsed, suite } = readStrudelReport(join(runPath, 'results.json'))
   const audioInDir = join(runPath, 'audio')
   const audioOutDir = join(outDir, 'runs', runKey, 'audio')
-  const tracks: StrudelTrackResult[] = parsed.tracks.map((tr) => {
-    const srcWav = join(audioInDir, `${tr.id}.wav`)
-    let audioFile: string | undefined
-    let peaks = tr.peaks
-    if (existsSync(srcWav)) {
-      mkdirSync(audioOutDir, { recursive: true })
-      copyFileSync(srcWav, join(audioOutDir, `${tr.id}.wav`))
-      audioFile = `runs/${runKey}/audio/${tr.id}.wav`
-      if (!peaks) peaks = waveformPeaks(parseWav(readFileSync(srcWav)), 96)
-    }
+  mkdirSync(audioOutDir, { recursive: true })
+  // Derive the public report from the canonical tracks and audio. Ignore supplied
+  // scores, waveform, file names and summary even when they are well-formed.
+  const tracks: StrudelTrackResult[] = suite.ids.map((id) => {
+    const track = STRUDEL_TEST_TRACKS.find((t) => t.id === id)!
+    const { code, rendersUsed } = parsed.tracks.find((tr) => tr.id === id)!
+    ensure(rendersUsed <= track.renderLimit, `${id} 超出渲染额度`)
+    const { effectiveChars, lines } = validateStrudelCode(code, track)
+    const name = `${id}.wav`
+    const source = join(audioInDir, name)
+    ensure(existsSync(source), `缺少听音复现渲染音频 audio/${name}`)
+    const bytes = readFileSync(source)
+    const wav = trackAudio(bytes, track)
+    const score = scoreAudio(readFileSync(join(outDir, 'audio', name)), bytes)
+    writeFileSync(join(audioOutDir, name), bytes)
     return {
-      ...tr,
-      ...(audioFile ? { audioFile } : {}),
-      ...(peaks ? { peaks } : {}),
+      id,
+      title: track.title,
+      code,
+      effectiveChars,
+      lines,
+      rendersUsed,
+      score,
+      audioFile: `runs/${runKey}/audio/${name}`,
+      peaks: waveformPeaks(wav, 96),
     }
   })
   return {
-    summary: parsed.summary,
+    summary: summarizeStrudelRun(tracks, STRUDEL_TEST_TRACKS.length, STRUDEL_PROTOCOL),
     tracks,
   }
 }

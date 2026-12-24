@@ -1249,3 +1249,25 @@
   font-size: 13px;
   cursor: pointer;
 }
+.forge-card.forge-details pre {
+  max-height: 55vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+.forge-card.forge-details small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 8px 0 12px;
+}
+
+.lm-track-scope {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.lm-track-scope small {
+  color: var(--mint);
+}

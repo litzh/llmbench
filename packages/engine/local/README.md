@@ -2,7 +2,7 @@
 
 ## 快速开始
 
-组织者首次使用需 Node.js 24、npm 和 Docker。Poker 回放需要 uv 和 Python 3.10+。HTML 截图可用本机 Chrome 或运行 `npx playwright install chromium` 安装浏览器。macOS 可以先启动 Colima。以下命令在仓库根目录执行。
+组织者首次使用需 Node.js 24、npm 和 Docker。Poker 回放需要 uv 和 Python 3.10+。HTML 截图和 Strudel 渲染可用本机 Chrome 或运行 `npx playwright install chromium` 安装浏览器。macOS 可以先启动 Colima。以下命令在仓库根目录执行。
 
 ```sh
 npm ci --ignore-scripts
@@ -24,12 +24,31 @@ npm run bench:serve
 | Poker Rogue | `/kit`、`/guide`、`/rules`、`/catalog`。ZIP 根目录有 `agent.json` 和离线可运行的完整项目 | 每个会话开发额度 1,000 局。冻结后可在控制台一键跑 1,000 局正式对照、盲评与收录 |
 | HTML 交互作品 | `/prompt`、`/images`、`/images/:file`。上传单文件 `artifact.html`（≤ 3 MiB），也支持在控制台直接上传冻结 | 冻结后可一键采集无头浏览器截图与报错，发起盲评裁判并收录到站点 |
 | BlackBox | `/questions`、`/query`、`/paper`、`/example`。提交每题的四个预测、规则和 JS 函数 | 领卷后关闭该题查询，整组只判一次。额外 64 个隐藏输入验证程序 |
-| BlackBox 工坊 · AI 出题 | `/guide`、`/catalog`、`/example`。提交 1～12 题的 `puzzles.json`（含自然语言 `rule` 与纯 JS `validate/generate/solve`） | 冻结后在控制台依次完成：人工初审文字描述 → 盲写复现百例对拍 → 新上下文不限次自测 → 一键收录到 BlackBox 题库（标明出题模型） |
-| 听音复现 · Strudel Ear | `/sounds`、`/sounds/:id.wav`、`/tracks`、`/tracks/:id/audio`、`/check`、`/render`。提交各曲目 Strudel 代码的 `submission.json` | 严格限制代码有效长度与每曲离线 REPL 渲染次数。冻结后可直接从控制台一键收录到站点（附 4 维声学得分与渲染音频） |
+| BlackBox 工坊 · AI 出题 | `/guide`、`/catalog`、`/example`。提交 1～12 题的 `puzzles.json`（含自然语言 `rule` 与纯 JS `validate/generate/solve`） | 冻结后依次完成人工初审、盲写复现、新上下文自测，再由组织者审核源码并确认收录 |
+| 听音复现 · Strudel Ear | `/sounds`、`/sounds/:id.wav`、`/tracks`、`/tracks/:id/audio`、`/check`、`/render`。以 `patterns.json` 提交每首曲目的 Strudel 代码 | 检查通过后冻结，组织者点击「开始评分」，完成后可收录及下载正式音频 |
 | MRBench | `/kit` 包含所选图片、题目与空白答卷，也可经 `/questions` 逐张获取图片 | 只接收答案 JSON，整组一次性交卷，使用原判分器。支持精选、心理旋转专项、Quick PNG 或单题 |
 | LLM-as-Judge 盲评 | `/rubric`、`/evidence`、`/files/:file`。提交结构化 `verdict.json` | 下载 `/evidence.zip`，按固定维度打分并冻结。组织者检查匿名性后发题，在原会话选择裁判并收录 |
 
 BlackBox 和 MRBench 的 Agent 测试允许 AI 操作外部工具，单独记录，不并入原有在线 API 实验。两者的 `/check` 只验格式，`/test` 会锁定答卷。
+
+### 听音复现
+
+1. 创建单曲、组合或全套会话。示范曲不计分。组合按曲库顺序归一化，同一批曲目共用一个榜单。
+2. 下载目标音频及 1.5 秒干声。每次成功调用 `POST /render` 消耗对应曲目一次额度。`/check` 支持单曲或整份提交，`/test` 要求包含全部选定曲目。两者只做校验与模式展开，不提供渲染音频或评分。
+3. 对检查通过的版本调用 `/submit`。组织者点击「开始评分」后，系统核对冻结摘要，在无头 Chromium 中合成并计算四维得分。收录和导出时再次核对评分文件与渲染音频的摘要。
+4. 归档根目录保留 `patterns.json`、冻结元数据 `submission.json` 和检查报告 `results.json`。评分完成后增加 `formal/scores.json` 和 `formal/audio/*.wav`。可在控制台收录，也可将归档解压后用以下命令导入可信结果。音频目录默认与评分文件同级，可用 `--replays` 指定其他目录。
+
+```sh
+npm run bench -- publish strudel-ear --model MODEL_ID --results /path/to/formal/scores.json
+```
+
+本机需安装 Chrome 或 Playwright Chromium，可用 `CHROMIUM_BIN` 指定路径。提交只支持音乐表达式，模式展开使用限时工作线程。控制台为线程设置独立的 V8 堆上限。渲染页面只加载本地打包的脚本，禁用外部请求。
+
+### BlackBox 工坊收录
+
+初审通过后，盲写复现必须所有用例一致且已冻结，才能发起新上下文自测。每题最多查询 60 次，正式卷和隐藏复测都排除已查询输入。自测未解出也可以冻结和收录，题库保留实际结果。修改标题、规律、题面或实现后须重新审核和验证。只调整额度、难度和标签可沿用验证结果。
+
+**在控制台逐题审核完整源码。** 工坊在 QuickJS 中校验候选题。收录后，规则文件会在本机 Node.js、构建流程及访客浏览器中直接执行，拥有相应环境的权限。仅在确认代码可信后勾选并收录。管理接口先用 `POST /admin/sessions/:id/forge/preview` 获取待收录文件，随后向同路径下的 `/forge/admit` 传入相同选项及 `reviewedSources`，逐题将 slug 映射到已审核的 `sourceSha256`。文件内容变更后必须重新审核。收录会重建数据，静态站点发布前仍需重新构建页面。
 
 ### 从冻结到收录
 
@@ -80,7 +99,7 @@ TMPDIR="$PWD/runs" npm run switchrun:match -- --docker \
 - `GET/POST /admin/models`：列出或注册模型到 `content/models/`
 - `GET/POST /admin/benchmarks`：列出评测或创建评测脚手架
 - `POST /admin/sessions/:id/upload[?freeze=1]`：直接上传提交文件（如 HTML 作品）并可选立即冻结
-- `POST /admin/sessions/:id/evaluate`：触发 SwitchRun 27 图正式复测、Poker Rogue 1,000 局正式对照或 HTML 运行态截图取证
+- `POST /admin/sessions/:id/evaluate`：触发 SwitchRun 27 图正式复测、Poker Rogue 1,000 局正式对照、Strudel 听音复现评分或 HTML 运行态截图取证
 - `POST /admin/sessions/:id/judge`：基于脱敏证据包创建 LLM-as-Judge 盲评会话
 - `GET /admin/sessions/:id/evidence.zip` 下载指定裁判的匿名证据包。
 - `POST /admin/sessions/:id/publish` 收录并重建站点数据。指定 `judgeSessionId` 关联本次已冻结的裁判，传 `null` 或省略则不关联。

@@ -17,8 +17,14 @@ import { selectionVersion } from '../blackbox/version.ts'
 import { gradeProgram } from './blackbox-judge.ts'
 import { Problem, type Context, type Project } from './types.ts'
 
-const { puzzles, puzzleHashes } = await loadBlackbox()
-const scopes = puzzleScopes(puzzles)
+const catalog = await loadBlackbox()
+let puzzleHashes = catalog.puzzleHashes
+let scopes = puzzleScopes(catalog.puzzles)
+export function updateBlackboxCatalog(next: typeof catalog) {
+  scopes = puzzleScopes(next.puzzles)
+  puzzleHashes = next.puzzleHashes
+  blackbox.options = scopes.map(({ id, title }) => ({ id, title }))
+}
 const protocol = 'blackbox-agent-1'
 
 interface State {
@@ -35,14 +41,16 @@ function selected(ctx: Context) {
 }
 
 function open(ctx: Context) {
-  const list = selected(ctx)
+  const current = selected(ctx)
   const path = join(ctx.dir, 'blackbox.json')
   const state: State = existsSync(path)
     ? JSON.parse(readFileSync(path, 'utf8'))
     : {
-        versions: Object.fromEntries(list.map((p) => [p.id, puzzleHashes[p.id]])),
-        trials: Object.fromEntries(list.map((p) => [p.id, fresh()])),
+        versions: Object.fromEntries(current.map((p) => [p.id, puzzleHashes[p.id]])),
+        trials: Object.fromEntries(current.map((p) => [p.id, fresh()])),
       }
+  // A newly admitted puzzle must not change a test already in progress.
+  const list = current.filter((p) => Object.hasOwn(state.versions, p.id))
   if (
     Object.keys(state.versions).length !== list.length ||
     list.some((p) => state.versions[p.id] !== puzzleHashes[p.id])

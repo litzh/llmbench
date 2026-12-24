@@ -24,6 +24,7 @@ export type Project = {
   filename: string // name used to archive submitted request body
   uploadName?: (data: Buffer) => string
   options?: { id: string; title: string }[]
+  optionTitle?: (option: string) => string // Validate and name a custom combination.
   task: (ctx: Context) => string
   route?: (
     ctx: Context,

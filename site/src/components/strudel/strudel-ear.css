@@ -239,6 +239,34 @@
   padding: 22px;
   display: grid;
   gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.se-board-header,
+.se-board-header label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.se-board-header {
+  justify-content: space-between;
+}
+.se-board-header label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.se-board-header select {
+  text-overflow: ellipsis;
+}
+.se-run-link {
+  font-weight: 600;
+  background: none;
+  padding: 2px 0;
+  border: 0;
+}
+.se-run-link[aria-pressed='true'] {
+  color: var(--accent);
 }
 .se-empty {
   text-align: center;
@@ -271,6 +299,7 @@
 }
 .se-run-tracks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .se-run-card {
@@ -278,6 +307,7 @@
   border-radius: 12px;
   padding: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   background: var(--soft);
 }
@@ -290,7 +320,7 @@
 }
 .se-ab-players {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 12px;
 }
 .se-ab-players small {

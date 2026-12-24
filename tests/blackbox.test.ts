@@ -210,20 +210,16 @@ test('首题验证工具往返，精选题组按难度 3、4、5 分配 2、5、
     [3, 3, 4, 4, 4, 4, 4, 5, 5, 5],
   )
   assert.ok(!core.includes(tool))
-  assert.deepEqual(puzzleTags(allPuzzles), [
-    { id: 'public', label: '公开', count: 16 },
-    { id: 'auto-generate', label: '自动生成', count: 8 },
-    { id: 'variant', label: '规则变体', count: 4 },
-    { id: 'process', label: '过程模拟', count: 12 },
-    { id: 'structure', label: '结构规律', count: 9 },
-    { id: 'optimization', label: '极值策略', count: 2 },
-    { id: 'algebra', label: '代数运算', count: 1 },
-  ])
+  const tags = new Set(allPuzzles.flatMap((p) => p.tags))
+  assert.deepEqual(new Set(puzzleTags(allPuzzles).map((t) => t.id)), tags)
+  for (const { id, count } of puzzleTags(allPuzzles)) {
+    const tagged = allPuzzles.filter((p) => p.tags.includes(id))
+    assert.equal(count, tagged.length)
+    assert.deepEqual(scope.find((s) => s.id === 'tag:' + id)?.puzzles, tagged)
+  }
+  assert.equal(tagLabel('auto-generate'), '自动生成')
+  assert.equal(tagLabel('public'), '公开')
   assert.equal(tagLabel('unknown-tag'), 'unknown-tag')
-  assert.equal(scope.find((s) => s.id === 'tag:public')?.puzzles.length, 16)
-  assert.equal(scope.find((s) => s.id === 'tag:auto-generate')?.puzzles.length, 8)
-  assert.equal(scope.find((s) => s.id === 'tag:variant')?.puzzles.length, 4)
-  assert.equal(scope.find((s) => s.id === 'tag:process')?.puzzles.length, 12)
 })
 test('新题的区分用例与输入边界', () => {
   const cases: [string, unknown[], unknown[], unknown[]][] = [

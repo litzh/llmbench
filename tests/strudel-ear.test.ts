@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { root as repoRoot } from '../packages/cli/build.ts'
 import {
   STRUDEL_SAMPLE_RATE,
-  checkStrudelSyntax,
+  STRUDEL_SOUNDS,
+  stripStrudelComments,
   validateStrudelCode,
 } from '../packages/engine/strudel/dsl.ts'
+import { checkStrudelSyntax } from '../packages/engine/strudel/pattern.ts'
 import { STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '../packages/engine/strudel/tracks.ts'
 import {
   audioStats,
@@ -17,6 +27,9 @@ import {
   scoreAudio,
 } from '../packages/engine/strudel/score.ts'
 import { closeStrudelRenderer, strudelEarProject } from '../packages/engine/local/strudel.ts'
+import { unzipSync } from 'fflate'
+import { frozenPayload } from '../packages/engine/local/evaluation.ts'
+import { createStrudelRenderer } from '../packages/engine/local/strudel-renderer.ts'
 import { serve } from '../packages/engine/local/server.ts'
 
 const refAudioDir = join(repoRoot, 'content/benchmarks/strudel-ear/audio')
@@ -48,11 +61,19 @@ test('validateStrudelCode 拒绝超长、循环、外链采样和底层 Web Audi
     /禁止手写循环/,
   )
   assert.throws(
-    () => validateStrudelCode('samples("https://evil.test/map.json"); s("bd")', { maxChars: 200, maxLines: 10 }),
+    () =>
+      validateStrudelCode('samples("https://evil.test/map.json"); s("bd")', {
+        maxChars: 200,
+        maxLines: 10,
+      }),
     /禁止加载外部采样包/,
   )
   assert.throws(
-    () => validateStrudelCode('new OfflineAudioContext(2, 100, 22050)', { maxChars: 200, maxLines: 10 }),
+    () =>
+      validateStrudelCode('new OfflineAudioContext(2, 100, 22050)', {
+        maxChars: 200,
+        maxLines: 10,
+      }),
     /禁止直接调用底层 Web Audio/,
   )
   assert.throws(
@@ -97,14 +118,75 @@ test('4 维声学评分区分度：自比 100 分，静音 0 分，白噪声与�
   assert.ok(diffScore.total < 35, `不相关曲目分数过高: ${diffScore.total}`)
 })
 
-test('本地控制台 strudel-ear 接口：曲目清单、音频下载、音色说明书与免费静态检查', async () => {
+const chromeAvailable =
+  existsSync('/usr/bin/google-chrome') ||
+  existsSync('/usr/bin/chromium') ||
+  !!process.env.CHROMIUM_BIN
+
+test('仅解析音乐表达式和受支持的模式变换', () => {
+  const limits = { maxChars: 200, maxLines: 10 }
+  for (const code of [
+    'unknownMusic("bd")',
+    's("bd").foo()',
+    's("bd").gain = 1',
+    's("bd"); s("hh")',
+  ]) {
+    assert.throws(() => validateStrudelCode(code, limits), code)
+  }
+  for (const sound of STRUDEL_SOUNDS)
+    assert.ok(checkStrudelSyntax(sound.previewCode, 1.5, 0.5).events > 0)
+  assert.throws(() => checkStrudelSyntax('s("unknown")', 8, 1), /内置音色/)
+  assert.equal(stripStrudelComments('s("bd//2")/* note */.gain(0.5)// end'), 's("bd//2").gain(0.5)')
+  const code = 'setcpm(120/4); s("bd").every(2, x => x.fast(2))'
+  validateStrudelCode(code, limits)
+  assert.equal(checkStrudelSyntax(code, 8, 1).effectiveCps, 0.5)
+})
+
+test('两首使用混响的参考曲连续渲染均为满分', { skip: !chromeAvailable }, async () => {
+  const renderer = await createStrudelRenderer()
+  try {
+    for (const t of STRUDEL_TEST_TRACKS.filter((t) => ['track-02', 'track-05'].includes(t.id))) {
+      const target = readFileSync(join(refAudioDir, t.id + '.wav'))
+      for (let i = 0; i < 2; i++) {
+        const { wav } = await renderer.render({
+          code: t.referenceCode,
+          durationSec: t.durationSec,
+          cps: t.cps,
+        })
+        assert.equal(scoreAudio(target, wav).total, 100, t.id)
+      }
+    }
+  } finally {
+    await renderer.close()
+  }
+})
+
+test('听音复现会话按选曲检查，冻结后才能评分和收录', async () => {
   const work = mkdtempSync(join(tmpdir(), 'llmbench-strudel-'))
-  const app = await serve(work, 0, [strudelEarProject], 'local', repoRoot)
+  const repo = join(work, 'repo')
+  const folder = 'content/benchmarks/strudel-ear'
+  cpSync(join(repoRoot, folder), join(repo, folder), {
+    recursive: true,
+    filter: (path) => !path.endsWith('/runs'),
+  })
+  mkdirSync(join(repo, 'content/topics'), { recursive: true })
+  writeFileSync(join(repo, 'content/topics/audio.yaml'), 'name: 音频\n')
+  mkdirSync(join(repo, 'content/models'), { recursive: true })
+  writeFileSync(join(repo, 'content/models/test-model.yaml'), 'name: Test Model\n')
+  const app = await serve(join(work, 'sessions'), 0, [strudelEarProject], 'local', repo)
   const adminHeaders = {
     Authorization: 'Bearer ' + app.db.admin,
     'Content-Type': 'application/json',
   }
   try {
+    const combo = app.db.create('组合', 'strudel-ear', 'track-01-track-03')
+    assert.deepEqual(
+      (strudelEarProject.status!(app.db.context(combo)) as { tracks: { id: string }[] }).tracks.map(
+        (t) => t.id,
+      ),
+      ['track-01', 'track-03'],
+    )
+    assert.throws(() => app.db.create('错误', 'strudel-ear', 'track-01-track-99'), /范围/)
     const createRes = await fetch(app.origin + '/admin/sessions', {
       method: 'POST',
       headers: adminHeaders,
@@ -158,11 +240,6 @@ test('本地控制台 strudel-ear 接口：曲目清单、音频下载、音色�
     }
     assert.equal(afterStatus.tracks[0].rendersUsed, 0)
 
-    // Optional Chromium end-to-end /render + /test check when Chrome is installed locally
-    const chromeAvailable =
-      existsSync('/usr/bin/google-chrome') ||
-      existsSync('/usr/bin/chromium') ||
-      !!process.env.CHROMIUM_BIN
     if (chromeAvailable) {
       const renderRes = await fetch(base + '/render?format=json', {
         method: 'POST',
@@ -172,26 +249,59 @@ test('本地控制台 strudel-ear 接口：曲目清单、音频下载、音色�
         }),
       })
       assert.equal(renderRes.status, 200)
-      const renderData = (await renderRes.json()) as { used: number; remaining: number; wavBase64: string }
+      const renderData = (await renderRes.json()) as {
+        used: number
+        remaining: number
+        wavBase64: string
+      }
       assert.equal(renderData.used, 1)
       assert.equal(renderData.remaining, STRUDEL_TEST_TRACKS[0].renderLimit - 1)
       assert.ok(renderData.wavBase64.length > 1000)
+    }
 
-      const testRes = await fetch(base + '/test', {
-        method: 'POST',
-        body: JSON.stringify({ 'track-01': STRUDEL_TEST_TRACKS[0].referenceCode }),
-      })
-      assert.equal(testRes.status, 202)
-      const { testId } = (await testRes.json()) as { testId: string }
-      let report: { status: string; eligible: boolean; details?: { summary: { total: number } } } | undefined
-      for (let i = 0; i < 120; i++) {
-        report = (await (await fetch(`${base}/results/${testId}`)).json()) as typeof report
-        if (report?.status === 'completed' || report?.status === 'failed') break
-        await new Promise((r) => setTimeout(r, 100))
-      }
-      assert.equal(report?.status, 'completed')
-      assert.equal(report?.eligible, true)
-      assert.equal(report?.details?.summary.total, 100)
+    const s = app.db.sessions[0]
+    const body = JSON.stringify({ 'track-01': STRUDEL_TEST_TRACKS[0].referenceCode })
+    const testRes = await fetch(base + '/test', { method: 'POST', body })
+    assert.equal(testRes.status, 202)
+    const { testId } = (await testRes.json()) as { testId: string }
+    await app.db.queue
+    const report = await (await fetch(base + '/results/' + testId)).json()
+    assert.equal(report.status, 'completed', report.error)
+    assert.equal(report.eligible, true)
+    assert.equal(report.details, undefined)
+    assert.equal(report.artifacts, undefined)
+    assert.equal(report.points, undefined)
+    const status = await (await fetch(base + '/status')).json()
+    assert.equal(status.tracks[0].rendersUsed, chromeAvailable ? 1 : 0)
+    await assert.rejects(app.db.evaluate(s), /先冻结/)
+    const submit = await fetch(base + '/submit', {
+      method: 'POST',
+      body: JSON.stringify({ testId }),
+    })
+    assert.equal(submit.status, 201)
+    assert.equal(frozenPayload(app.db, s).bytes.toString(), body)
+    const zip = unzipSync(app.db.archive(s))
+    assert.equal(Buffer.from(zip['patterns.json']).toString(), body)
+    assert.equal(zip['formal/scores.json'], undefined)
+    assert.equal((await fetch(base + '/test', { method: 'POST', body })).status, 409)
+    await assert.rejects(app.db.publishSession(s), /请先完成正式复测/)
+    if (chromeAvailable) {
+      await app.db.evaluate(s)
+      await app.db.queue
+      const ev = s.meta.evaluation!
+      assert.equal(ev.status, 'completed', ev.error)
+      const archive = unzipSync(app.db.archive(s))
+      assert.equal(
+        JSON.parse(Buffer.from(archive['formal/scores.json']).toString()).summary.total,
+        100,
+      )
+      assert.ok(archive['formal/audio/track-01.wav'].length > 1000)
+      const published = await app.db.publishSession(s)
+      assert.match(published.record.id, /track-01/)
+      const catalog = JSON.parse(readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8'))
+      assert.equal(catalog.benchmarks[0].runs[0].suite, 'track-01')
+      writeFileSync(join(ev.replaysDir!, 'track-01.wav'), 'changed')
+      await assert.rejects(app.db.publishSession(s), /摘要不符/)
     }
   } finally {
     await closeStrudelRenderer()

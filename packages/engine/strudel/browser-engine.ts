@@ -1,5 +1,3 @@
-import * as core from '@strudel/core'
-import { mini, m } from '@strudel/mini'
 import {
   registerSynthSounds,
   registerZZFXSounds,
@@ -14,7 +12,8 @@ import {
 } from 'superdough'
 import { encodeWavFromChannels } from './score.ts'
 
-core.setStringParser(mini)
+import PatternWorker from './pattern.worker.ts?worker&inline'
+import type { expandStrudel, PatternInput } from './pattern.ts'
 
 function deterministicNoiseBuffer(ctx: BaseAudioContext, dur: number, seed: number) {
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
@@ -46,9 +45,71 @@ function freqFromHap(value: Record<string, unknown>, fallback = 261.63) {
   return fallback
 }
 
+// SuperDough normally generates random impulse responses. Keep a seeded stereo
+// response per room size and per context, without changing global randomness.
+function installOfflineReverb(ctx: OfflineAudioContext) {
+  const rooms = new Map<number, AudioBuffer>()
+  Object.assign(ctx, {
+    createReverb(size = 2) {
+      const seconds = Math.min(8, Math.max(0.1, Number(size)))
+      if (!Number.isFinite(seconds)) throw Error('无效的 roomsize')
+      if (!rooms.has(seconds)) {
+        const frames = Math.round(ctx.sampleRate * seconds)
+        const ir = ctx.createBuffer(2, frames, ctx.sampleRate)
+        for (let ch = 0; ch < 2; ch++) {
+          const samples = ir.getChannelData(ch)
+          let seed = 0x157ac + ch
+          let low = 0
+          for (let i = 0; i < frames; i++) {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+            const noise = seed / 2147483648 - 1
+            const t = i / frames
+            low += (noise - low) * (1 - t * 0.85)
+            samples[i] = low * Math.min(1, i / (ctx.sampleRate * 0.03)) * Math.exp(-6.91 * t)
+          }
+        }
+        rooms.set(seconds, ir)
+      }
+      const node = ctx.createConvolver()
+      node.buffer = rooms.get(seconds)!
+      return node
+    },
+  })
+}
+
 // Curated deterministic offline drum + melodic instrument bank.
 // Shared identically between headless Chromium judge and interactive browser player!
 export function registerCuratedOfflineSounds() {
+  // The stock supersaw worklet also randomizes each voice's starting phase.
+  registerSound(
+    'supersaw',
+    (t: number, value: Record<string, unknown>, onended: () => void) => {
+      const ctx: OfflineAudioContext = getAudioContext()
+      const hz = freqFromHap(value)
+      const end = t + Math.max(0.02, Number(value.duration ?? 0.25))
+      const env = ctx.createGain()
+      env.gain.setValueAtTime(0, t)
+      env.gain.linearRampToValueAtTime(0.35, t + 0.005)
+      env.gain.linearRampToValueAtTime(0.24, Math.min(t + 0.05, end))
+      env.gain.setValueAtTime(0.24, end)
+      env.gain.linearRampToValueAtTime(0, end + 0.02)
+      const voices = [-1, -0.45, 0, 0.45, 1].map((offset, i) => {
+        const osc = ctx.createOscillator()
+        osc.type = 'sawtooth'
+        osc.frequency.value = hz
+        osc.detune.value = offset * Number(value.detune ?? 0.18) * 100
+        const pan = ctx.createStereoPanner()
+        pan.pan.value = offset * 0.6
+        osc.connect(pan).connect(env)
+        osc.start(t + i * 0.00037)
+        osc.stop(end + 0.021)
+        return osc
+      })
+      onceEnded(voices[0], onended)
+      return { node: env, stop: (time: number) => voices.forEach((osc) => osc.stop(time)) }
+    },
+    { type: 'synth' },
+  )
   // --- Drums ---
   registerSound(
     'bd',
@@ -435,9 +496,23 @@ export function registerCuratedOfflineSounds() {
   )
 }
 
-const dslScope: Record<string, unknown> = { ...core, mini, m }
-const allowedArgNames = Object.keys(dslScope).filter((k) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k))
-const allowedArgValues = allowedArgNames.map((k) => dslScope[k])
+async function schedule(input: PatternInput) {
+  const worker = new PatternWorker()
+  const timeout = 4000
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await new Promise<ReturnType<typeof expandStrudel>>((resolve, reject) => {
+      timer = setTimeout(() => reject(Error('Strudel 模式展开超时')), timeout)
+      worker.onmessage = ({ data }: MessageEvent) =>
+        data.error ? reject(Error(data.error)) : resolve(data)
+      worker.onerror = () => reject(Error('无法展开 Strudel 模式'))
+      worker.postMessage(input)
+    })
+  } finally {
+    clearTimeout(timer)
+    worker.terminate()
+  }
+}
 
 export interface RenderResult {
   ms: number
@@ -458,90 +533,33 @@ export async function renderStrudelOffline(opts: {
   const t0 = performance.now()
   const sampleRate = opts.sampleRate ?? 22050
   const durationSec = opts.durationSec
-  let effectiveCps = opts.cps
-
-  const stripped = opts.code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:])\/\/.*$/gm, '$1')
-    .trim()
-  const lines = stripped.split(/\r?\n/)
-  const headerLines: string[] = []
-  let exprStart = 0
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i].trim()
-    if (!l) {
-      exprStart = i + 1
-      continue
-    }
-    if (/^(?:setcps|setcpm)\s*\([^)]*\)\s*;?$/.test(l)) {
-      headerLines.push(l)
-      exprStart = i + 1
-    } else {
-      break
-    }
-  }
-  const exprBody = lines.slice(exprStart).join('\n').trim()
-  const fn = new Function(
-    ...allowedArgNames,
-    'setcps',
-    'setcpm',
-    `"use strict";\n${headerLines.join('\n')}\nreturn (\n${exprBody}\n);`,
-  )
-  const pattern = fn(
-    ...allowedArgValues,
-    (c: number) => {
-      effectiveCps = Number(c)
-    },
-    (c: number) => {
-      effectiveCps = Number(c) / 60
-    },
-  ) as {
-    queryArc?: (
-      a: number,
-      b: number,
-    ) => {
-      hasOnset: () => boolean
-      part: { begin: { valueOf: () => number } }
-      duration: { valueOf: () => number }
-      whole?: { begin: { valueOf: () => number } }
-      ensureObjectValue: () => void
-      value: Record<string, unknown>
-    }[]
-  }
-  if (!pattern || typeof pattern.queryArc !== 'function') {
-    throw new Error('代码必须返回一个 Strudel Pattern 对象')
-  }
+  const { effectiveCps, events } = await schedule(opts)
 
   const totalSamples = Math.ceil(durationSec * sampleRate)
   resetGlobalEffects()
   setSuperdoughAudioController(null)
   const ctx = new OfflineAudioContext(2, totalSamples, sampleRate)
+  installOfflineReverb(ctx)
+  let rendered: AudioBuffer
   setAudioContext(ctx)
-  registerSynthSounds()
-  registerZZFXSounds()
-  registerCuratedOfflineSounds()
-  await initAudio({ maxPolyphony: 128 })
+  try {
+    registerSynthSounds()
+    registerZZFXSounds()
+    registerCuratedOfflineSounds()
+    await initAudio({ maxPolyphony: 128 })
 
-  const totalCycles = durationSec * effectiveCps
-  const haps = pattern.queryArc(0, totalCycles)
-  let scheduled = 0
-  for (const hap of haps) {
-    if (!hap.hasOnset()) continue
-    const t = hap.part.begin.valueOf() / effectiveCps
-    if (t < 0 || t >= durationSec) continue
-    const dur = Math.max(0.01, hap.duration.valueOf() / effectiveCps)
-    hap.ensureObjectValue()
-    await superdough(hap.value, t, dur, effectiveCps, hap.whole?.begin.valueOf())
-    scheduled++
+    for (const event of events)
+      await superdough(event.value, event.time, event.duration, effectiveCps, event.cycle)
+
+    rendered = await ctx.startRendering()
+  } finally {
+    setAudioContext(null)
+    setSuperdoughAudioController(null)
+    resetGlobalEffects()
   }
-
-  const rendered = await ctx.startRendering()
   const L = rendered.getChannelData(0)
   const R = rendered.getChannelData(1)
   const wav = encodeWavFromChannels(L, R, sampleRate)
-  setAudioContext(null)
-  setSuperdoughAudioController(null)
-  resetGlobalEffects()
 
   let peak = 0
   let sq = 0
@@ -554,7 +572,7 @@ export async function renderStrudelOffline(opts: {
   }
   return {
     ms: Math.round(performance.now() - t0),
-    scheduled,
+    scheduled: events.length,
     sampleRate,
     durationSec,
     peak,

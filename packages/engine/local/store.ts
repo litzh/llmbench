@@ -8,14 +8,20 @@ import {
   writeFileSync,
   lstatSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { root as repoRoot } from '../../cli/build.ts'
 import { zipSync } from 'fflate'
 import { replay, type Match } from '../switchrun/duel/battle.ts'
 import type { Arena } from '../switchrun/duel/maps.ts'
 import { recordedUsage, type Execution, type RecordedUsage } from '../../cli/run.ts'
 import { arenaProject, type ArenaScore } from './arena.ts'
-import { benchmarkForSession, startEvaluation, type FormalEval } from './evaluation.ts'
+import {
+  benchmarkForSession,
+  replayFiles,
+  startEvaluation,
+  verifiedEvaluation,
+  type FormalEval,
+} from './evaluation.ts'
 import type { JudgeBinding } from './evidence.ts'
 import {
   assertCurrentJudge,
@@ -29,6 +35,7 @@ import {
   createForgeReimplSession,
   createForgeSelftestSession,
   forgeDashboard,
+  previewForgePuzzles,
   saveForgeReview,
 } from './blackbox-forge.ts'
 export type { FormalEval } from './evaluation.ts'
@@ -203,7 +210,10 @@ export class Store {
       throw new Problem('请填写 1～80 个字符的会话名')
     const p = this.project(project)
     if (project === 'judge' && !extra.binding) throw new Problem('请从已冻结的参测会话创建盲评')
-    if ((project === 'blackbox-reimpl' || project === 'blackbox-selftest') && !extra.targetSessionId)
+    if (
+      (project === 'blackbox-reimpl' || project === 'blackbox-selftest') &&
+      !extra.targetSessionId
+    )
       throw new Problem('请从已冻结的 BlackBox 出题会话创建验证子会话')
     if (
       project !== 'judge' &&
@@ -211,7 +221,8 @@ export class Store {
       extra.benchmark !== (project === 'html' ? option || p.options?.[0]?.id : project)
     )
       throw new Problem('评测与任务不一致')
-    if (typeof option !== 'string' || (option && !p.options?.some((o) => o.id === option)))
+    if (typeof option !== 'string') throw new Problem('无效的测试范围')
+    if (option && !p.options?.some((o) => o.id === option) && !p.optionTitle?.(option))
       throw new Problem('无效的测试范围')
     const clean = (v?: string) =>
       typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined
@@ -276,7 +287,7 @@ export class Store {
       ...info,
       title: p.title,
       benchmark: benchmarkForSession(s),
-      range: p.options?.find((o) => o.id === info.option)?.title,
+      range: p.options?.find((o) => o.id === info.option)?.title ?? p.optionTitle?.(info.option),
       mode: this.mode,
       taskUrl: info.closedAt ? null : origin + '/s/' + token + '/task',
       busy: !!s.busy || !!s.publishing,
@@ -535,10 +546,11 @@ export class Store {
     return saveForgeReview(this, target, payload)
   }
 
-  createForgeReimplSession(
-    target: Session,
-    opts: Parameters<typeof createForgeReimplSession>[2],
-  ) {
+  previewForgePuzzles(target: Session, payload: Parameters<typeof previewForgePuzzles>[2]) {
+    return previewForgePuzzles(this, target, payload)
+  }
+
+  createForgeReimplSession(target: Session, opts: Parameters<typeof createForgeReimplSession>[2]) {
     return createForgeReimplSession(this, target, opts)
   }
 
@@ -549,10 +561,7 @@ export class Store {
     return createForgeSelftestSession(this, target, opts)
   }
 
-  async admitForgePuzzles(
-    target: Session,
-    opts: Parameters<typeof admitForgePuzzles>[2],
-  ) {
+  async admitForgePuzzles(target: Session, opts: Parameters<typeof admitForgePuzzles>[2]) {
     if (target.publishing) throw new Problem('正在收录该批黑盒题目', 409)
     target.publishing = true
     try {
@@ -589,6 +598,12 @@ export class Store {
       files['replays/' + file] = readFileSync(join(this.dir(s, r), file))
     }
     for (const file of r.artifacts ?? []) files['files/' + file] = this.artifact(s, r, file)
+    if (s.meta.project === 'strudel-ear' && s.meta.evaluation?.status === 'completed') {
+      const ev = verifiedEvaluation(s)!
+      files['formal/scores.json'] = readFileSync(ev.resultsPath!)
+      for (const path of replayFiles(ev))
+        files['formal/audio/' + basename(path)] = readFileSync(path)
+    }
     return zipSync(files)
   }
 }
