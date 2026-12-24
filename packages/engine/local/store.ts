@@ -24,6 +24,13 @@ import {
   staleJudge,
 } from './judge-session.ts'
 import { publishSession } from './session-publish.ts'
+import {
+  admitForgePuzzles,
+  createForgeReimplSession,
+  createForgeSelftestSession,
+  forgeDashboard,
+  saveForgeReview,
+} from './blackbox-forge.ts'
 export type { FormalEval } from './evaluation.ts'
 import { Problem, type Mode, type Project, type Outcome, type Context } from './types.ts'
 
@@ -196,6 +203,8 @@ export class Store {
       throw new Problem('请填写 1～80 个字符的会话名')
     const p = this.project(project)
     if (project === 'judge' && !extra.binding) throw new Problem('请从已冻结的参测会话创建盲评')
+    if ((project === 'blackbox-reimpl' || project === 'blackbox-selftest') && !extra.targetSessionId)
+      throw new Problem('请从已冻结的 BlackBox 出题会话创建验证子会话')
     if (
       project !== 'judge' &&
       extra.benchmark &&
@@ -516,6 +525,41 @@ export class Store {
 
   createJudgeSession(target: Session, opts: Parameters<typeof createJudgeSession>[2]) {
     return createJudgeSession(this, target, opts)
+  }
+
+  forgeDashboard(target: Session, origin: string) {
+    return forgeDashboard(this, target, origin)
+  }
+
+  saveForgeReview(target: Session, payload: Parameters<typeof saveForgeReview>[2]) {
+    return saveForgeReview(this, target, payload)
+  }
+
+  createForgeReimplSession(
+    target: Session,
+    opts: Parameters<typeof createForgeReimplSession>[2],
+  ) {
+    return createForgeReimplSession(this, target, opts)
+  }
+
+  createForgeSelftestSession(
+    target: Session,
+    opts: Parameters<typeof createForgeSelftestSession>[2],
+  ) {
+    return createForgeSelftestSession(this, target, opts)
+  }
+
+  async admitForgePuzzles(
+    target: Session,
+    opts: Parameters<typeof admitForgePuzzles>[2],
+  ) {
+    if (target.publishing) throw new Problem('正在收录该批黑盒题目', 409)
+    target.publishing = true
+    try {
+      return await admitForgePuzzles(this, target, opts)
+    } finally {
+      target.publishing = false
+    }
   }
 
   async publishSession(s: Session, opts: PublishSessionOptions = {}) {

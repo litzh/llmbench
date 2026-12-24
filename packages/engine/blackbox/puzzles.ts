@@ -10,10 +10,34 @@ const hiddenSize = 64
 export const hint =
   '这个黑盒遵循一个非常简洁、统一的规律。如果你不确定自己发现的规律是否正确，那么它大概率是错误的。'
 type Random = (max: number) => number
+export interface PuzzleAuthor {
+  model: string
+  date?: string
+  tool?: string
+  effort?: string
+  selfTest?: {
+    solved: boolean
+    queries: number
+    passed?: number
+  }
+}
+
+function normalizeModel(name: string) {
+  const s = name.trim().toLowerCase()
+  const slash = s.lastIndexOf('/')
+  return (slash >= 0 ? s.slice(slash + 1) : s).replace(/[\s_]+/g, '-')
+}
+
+export function isSameAuthor(authorModel: string | undefined, targetModel: string | undefined) {
+  if (!authorModel?.trim() || !targetModel?.trim()) return false
+  return normalizeModel(authorModel) === normalizeModel(targetModel)
+}
+
 interface Definition<T extends Value> {
   title: string
   group?: 'tool' | 'featured'
   tags?: string[]
+  author?: PuzzleAuthor
   kind: keyof typeof editors
   level: number
   limit: number
@@ -48,6 +72,43 @@ export function tagLabel(tag: string) {
   return puzzleTagLabels[tag] ?? tag
 }
 
+function validateAuthor(author: PuzzleAuthor | undefined): PuzzleAuthor | undefined {
+  if (!author) return undefined
+  ensure(typeof author.model === 'string' && author.model.trim().length > 0 && author.model.trim().length <= 120, 'author.model 不能为空')
+  if (author.date !== undefined)
+    ensure(/^\d{4}-\d{2}-\d{2}$/.test(author.date), 'author.date 须为 YYYY-MM-DD')
+  if (author.tool !== undefined)
+    ensure(typeof author.tool === 'string' && author.tool.trim().length <= 80, 'author.tool 格式无效')
+  if (author.effort !== undefined)
+    ensure(typeof author.effort === 'string' && author.effort.trim().length <= 40, 'author.effort 格式无效')
+  if (author.selfTest !== undefined) {
+    const st = author.selfTest
+    ensure(
+      typeof st.solved === 'boolean' &&
+        Number.isInteger(st.queries) &&
+        st.queries >= 0 &&
+        st.queries <= 200 &&
+        (st.passed === undefined || (Number.isInteger(st.passed) && st.passed >= 0 && st.passed <= 64)),
+      'author.selfTest 格式无效',
+    )
+  }
+  return {
+    model: author.model.trim(),
+    ...(author.date ? { date: author.date } : {}),
+    ...(author.tool?.trim() ? { tool: author.tool.trim() } : {}),
+    ...(author.effort?.trim() ? { effort: author.effort.trim() } : {}),
+    ...(author.selfTest
+      ? {
+          selfTest: {
+            solved: author.selfTest.solved,
+            queries: author.selfTest.queries,
+            ...(author.selfTest.passed !== undefined ? { passed: author.selfTest.passed } : {}),
+          },
+        }
+      : {}),
+  }
+}
+
 function define<T extends Value>(id: string, def: Definition<T>) {
   const {
     schema,
@@ -60,8 +121,10 @@ function define<T extends Value>(id: string, def: Definition<T>) {
     features,
     generate,
     tags = [],
+    author: rawAuthor,
     ...meta
   } = def
+  const author = validateAuthor(rawAuthor)
   const { title, kind, level, limit, description, rule } = meta
   ensure(
     [title, description, rule].every((s) => typeof s === 'string' && s.trim()),
@@ -148,6 +211,7 @@ function define<T extends Value>(id: string, def: Definition<T>) {
     id,
     ...meta,
     tags: [...tags],
+    ...(author ? { author } : {}),
     parameters,
     evaluate,
     randomInput: (): Value => validate(generate((max) => Math.floor(Math.random() * max))),
@@ -178,7 +242,7 @@ const sequence = z
   .min(1)
   .refine((xs) => xs.join(',').length <= 150)
 const jsonValue = z.json().refine((v) => JSON.stringify(v).length <= 2048)
-const editors = {
+export const editors = {
   json: [jsonValue, jsonValue],
   number: [integer, integer],
   digits: [digitString, digitString],
@@ -186,6 +250,8 @@ const editors = {
   grid: [board(5), integer],
   tiles: [z.strictObject({ a: board(2), b: board(2) }), board(4)],
 } as const
+export type EditorKind = keyof typeof editors
+export const editorInput = <K extends EditorKind>(kind: K) => editors[kind][0]
 
 export type Puzzle = ReturnType<typeof define>
 
@@ -263,6 +329,7 @@ export function blackboxBank(puzzles: Puzzle[]): Bank {
       prompt: question(p),
       difficulty: String(p.level),
       ...(p.tags.length ? { tags: [...p.tags] } : {}),
+      ...(p.author ? { author: p.author } : {}),
     })),
     keys: Object.fromEntries(
       puzzles.map((p) => [

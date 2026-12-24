@@ -1,0 +1,1207 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { loadBlackbox } from '../../cli/blackbox.ts'
+import { withBuildLock } from '../../cli/build.ts'
+import { canonical } from '../types.ts'
+import {
+  checkBehaviorDuplicate,
+  checkSourceSafety,
+  countNonEmptyLines,
+  forgeAuthorGuide,
+  forgeBatchSchema,
+  forgeExampleBatch,
+  normalizeForgeTags,
+  renderPuzzleTs,
+  validateEditorExamples,
+  type ForgePuzzleInput,
+  type VerifiedForgePuzzle,
+} from '../blackbox/forge.ts'
+import { correct, decode } from '../blackbox/protocol.ts'
+import {
+  editors,
+  hint,
+  isSameAuthor,
+  puzzleTagLabels,
+  type Example,
+  type Puzzle,
+  type PuzzleAuthor,
+  type Value,
+} from '../blackbox/puzzles.ts'
+import {
+  queryForgePuzzleInSandbox,
+  runReimplInSandbox,
+  verifyPuzzleInSandbox,
+} from './blackbox-forge-sandbox.ts'
+import { gradeProgram } from './blackbox-judge.ts'
+import type { Session, Store } from './store.ts'
+import { Problem, type Context, type Job, type Project } from './types.ts'
+
+const MAX_SELFTEST_QUERIES = 60
+
+export interface ForgeReviewItem {
+  slug: string
+  decision: 'pending' | 'approved' | 'rejected'
+  note?: string
+  title?: string
+  rule?: string
+  level?: number
+  limit?: number
+  tags?: string[]
+}
+
+export interface ForgeAdmittedRecord {
+  slug: string
+  id: string
+  file: string
+  title: string
+  admittedAt: string
+}
+
+export interface ForgeReviewState {
+  submissionSha256: string
+  items: Record<string, ForgeReviewItem>
+  admitted: ForgeAdmittedRecord[]
+}
+
+export interface ReimplItemResult {
+  slug: string
+  title: string
+  matched: number
+  total: number
+  exact: boolean
+  error?: string
+  counterexamples: { input: Value; expected: Value; actual: string }[]
+}
+
+export interface SelftestItemResult {
+  slug: string
+  title: string
+  queries: number
+  answersPassed: number
+  codePassed: number
+  codeError?: string
+  solved: boolean
+  suggestedLimit: number
+  rule?: string
+}
+
+interface ReimplSpecItem {
+  slug: string
+  title: string
+  kind: ForgePuzzleInput['kind']
+  description: string
+  rule: string
+  examples: Example[]
+  verifyCases: Example[]
+}
+
+interface SelftestSpecItem {
+  slug: string
+  title: string
+  kind: ForgePuzzleInput['kind']
+  level: number
+  description: string
+  examples: Example[]
+  tests: Example[]
+  hidden: Example[]
+  reserve: Example[]
+  validate: string
+  solve: string
+}
+
+interface SelftestSessionState {
+  trials: Record<
+    string,
+    {
+      log: Example[]
+      sealed: boolean
+      paper?: { tests: Example[]; hidden: Example[] }
+    }
+  >
+  locked?: string
+  scored?: boolean
+}
+
+function saveJson(path: string, data: unknown) {
+  writeFileSync(path + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode: 0o600 })
+  renameSync(path + '.tmp', path)
+}
+
+function loadJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, 'utf8')) as T
+}
+
+function parseJsonObject(data: Buffer): Record<string, unknown> {
+  try {
+    const v = JSON.parse(data.toString())
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>
+  } catch {}
+  throw new Problem('需要 JSON 对象')
+}
+
+function parseBatch(data: Buffer): ForgePuzzleInput[] {
+  let raw: unknown
+  try {
+    raw = JSON.parse(data.toString())
+  } catch {
+    throw new Problem('提交内容应为合法的 JSON 数组（1～12 道题）', 422)
+  }
+  const parsed = forgeBatchSchema.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const loc = issue?.path?.length ? issue.path.join('.') + ': ' : ''
+    throw new Problem('题目 JSON 格式无效：' + loc + (issue?.message ?? '请检查字段'), 422)
+  }
+  const batch = parsed.data
+  const slugs = new Set<string>()
+  const titles = new Set<string>()
+  for (const item of batch) {
+    if (slugs.has(item.slug)) throw new Problem('同批题目 slug 重复：' + item.slug, 422)
+    if (titles.has(item.title)) throw new Problem('同批题目名称重复：' + item.title, 422)
+    slugs.add(item.slug)
+    titles.add(item.title)
+    try {
+      checkSourceSafety(item.slug + '.validate', item.validate)
+      checkSourceSafety(item.slug + '.generate', item.generate)
+      checkSourceSafety(item.slug + '.solve', item.solve)
+    } catch (e) {
+      throw new Problem((e as Error).message, 422)
+    }
+  }
+  return batch
+}
+
+async function currentCatalog() {
+  return (await loadBlackbox()).puzzles
+}
+
+function probeInputsForKind(kind: ForgePuzzleInput['kind'], existing: Puzzle[]) {
+  const out: Value[] = []
+  const seen = new Set<string>()
+  for (const p of existing) {
+    if (p.kind !== kind) continue
+    for (const ex of [...p.examples.slice(0, 4), ...p.tests.slice(0, 2)]) {
+      const k = canonical(ex.input)
+      if (!seen.has(k)) {
+        seen.add(k)
+        out.push(ex.input)
+      }
+    }
+    if (out.length >= 48) break
+  }
+  return out
+}
+
+function puzzleSeed(slug: string, index: number) {
+  let h = 12345 + index * 97
+  for (let i = 0; i < slug.length; i++) h = (Math.imul(h, 31) + slug.charCodeAt(i)) >>> 0
+  return h
+}
+
+function validateAgainstExisting(batch: ForgePuzzleInput[], existing: (Puzzle & { file: string })[]) {
+  const existingTitles = new Set(existing.map((p) => p.title))
+  const existingSlugs = new Set(
+    existing.map((p) => p.file.replace(/^\d+-/, '').replace(/\.ts$/, '')),
+  )
+  for (const item of batch) {
+    if (existingSlugs.has(item.slug))
+      throw new Problem(`slug "${item.slug}" 与现有题库重复，请换一个短名`, 422)
+    if (existingTitles.has(item.title))
+      throw new Problem(`标题「${item.title}」与现有题库重复，请换一个中性标题`, 422)
+  }
+}
+
+export const blackboxAuthor: Project = {
+  id: 'blackbox-author',
+  title: 'BlackBox 工坊 · AI 出题',
+  filename: 'puzzles.json',
+  options: [
+    { id: 'batch-10', title: '标准出题 · 建议 10 题（1～12 题）' },
+    { id: 'batch-3', title: '轻量出题 · 建议 3 题（1～12 题）' },
+  ],
+  task(ctx) {
+    const target = ctx.option === 'batch-3' ? 3 : 10
+    return `请为 BlackBox 设计 **${target} 道**原创、规律简洁且无歧义的黑盒题，以 JSON 数组提交（允许 1～12 题）。每题包含自然语言描述 \`rule\`、题面 \`description\`、样例、4 道试题、以及纯 JS 实现的 \`validate(x)\`、\`generate(rand)\`、\`solve(x)\`。
+
+后续将按严格流程验收：1) 人工审查你的自然语言 \`rule\` 是否简洁无歧义；2) 遮住源码，仅凭你的 \`rule\` 让 AI 盲写复现并与原代码做 100+ 用例对拍；3) 在全新上下文中自测难度。
+
+\`\`\`sh
+curl -fsS "$BASE/guide" -o GUIDE.md
+curl -fsS "$BASE/catalog" -o catalog.json
+curl -fsS "$BASE/example" -o example.json
+# 检查示例格式，然后按 GUIDE.md 编写自己的 puzzles.json
+curl -sS --data-binary @puzzles.json "$BASE/check"
+curl -sS --data-binary @puzzles.json "$BASE/test"
+\`\`\`
+
+请先阅读 \`GUIDE.md\` 和 \`catalog.json\`（避免与现有题库撞题），每批题目尽量覆盖不同机制与交互类型，不要抄袭经典算法原题。`
+  },
+  async route(_ctx, method, path) {
+    if (method !== 'GET') return
+    if (path === '/guide') return { body: forgeAuthorGuide(), type: 'text/markdown; charset=utf-8' }
+    if (path === '/example') return { body: forgeExampleBatch() }
+    if (path === '/catalog') {
+      const existing = await currentCatalog()
+      return {
+        body: existing.map((p) => ({
+          id: p.id,
+          title: p.title,
+          kind: p.kind,
+          level: p.level,
+          tags: p.tags,
+          description: p.description,
+        })),
+      }
+    }
+  },
+  async check(_ctx, data) {
+    const batch = parseBatch(data)
+    const existing = await currentCatalog()
+    validateAgainstExisting(batch, existing)
+    return {
+      ok: true,
+      count: batch.length,
+      slugs: batch.map((p) => p.slug),
+      notice: '静态格式检查通过。请调用 POST /test 在 QuickJS 沙箱中验证代码、用例和去重。',
+    }
+  },
+  async test(ctx: Job, data) {
+    const batch = parseBatch(data)
+    const existing = await currentCatalog()
+    validateAgainstExisting(batch, existing)
+    const verified: VerifiedForgePuzzle[] = []
+    const rows: Record<string, string | number>[] = []
+    ctx.progress(0, batch.length, '正在沙箱中校验候选黑盒题')
+    for (let i = 0; i < batch.length; i++) {
+      const item = batch[i]
+      ctx.progress(i, batch.length, `校验第 ${i + 1}/${batch.length} 题 · ${item.title}`)
+      const probes = probeInputsForKind(item.kind, existing)
+      const res = await verifyPuzzleInSandbox(ctx, {
+        seed: puzzleSeed(item.slug, i),
+        validate: item.validate,
+        generate: item.generate,
+        solve: item.solve,
+        initial: item.initial,
+        samples: item.samples,
+        tests: item.tests,
+        checks: item.checks,
+        probeInputs: probes,
+      })
+      if (!res.ok) {
+        throw new Problem(
+          `第 ${i + 1} 题「${item.title}」(${item.slug}) 沙箱校验失败：${res.detail ?? res.error}`,
+          422,
+        )
+      }
+      const allExamples = [res.initial, ...res.examples, ...res.tests, ...res.hidden, ...res.reserve]
+      try {
+        validateEditorExamples(item.kind, allExamples, `${item.slug}`)
+      } catch (e) {
+        throw new Problem((e as Error).message, 422)
+      }
+      const uniqueOutputs = new Set(
+        [...res.examples, ...res.tests, ...res.hidden, ...res.reserve].map((e) =>
+          canonical(e.output),
+        ),
+      ).size
+      if (uniqueOutputs < 3) {
+        throw new Problem(
+          `第 ${i + 1} 题「${item.title}」(${item.slug}) 输出过于退化（仅 ${uniqueOutputs} 种不同输出），至少需要 3 种不同输出`,
+          422,
+        )
+      }
+      try {
+        checkBehaviorDuplicate(item.slug, item.kind, res.probes, existing)
+      } catch (e) {
+        throw new Problem((e as Error).message, 422)
+      }
+
+      const solveLines = countNonEmptyLines(item.solve)
+      const ruleLength = item.rule.length
+      verified.push({
+        ...item,
+        examples: res.examples,
+        testExamples: res.tests,
+        hidden: res.hidden,
+        reserve: res.reserve,
+        metrics: {
+          solveLines,
+          ruleLength,
+          uniqueOutputs,
+          totalChecked: res.examples.length + res.tests.length + res.hidden.length + res.reserve.length,
+        },
+      })
+      rows.push({
+        slug: item.slug,
+        标题: item.title,
+        类型: item.kind,
+        难度: item.level,
+        额度: item.limit,
+        描述字数: ruleLength,
+        代码行数: solveLines,
+        输出种类: uniqueOutputs,
+      })
+      ctx.progress(i + 1, batch.length)
+    }
+
+    saveJson(join(ctx.work, 'forge-verified.json'), verified)
+    const summaryArtifact = verified.map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      kind: p.kind,
+      level: p.level,
+      limit: p.limit,
+      tags: normalizeForgeTags(p.tags),
+      rule: p.rule,
+      metrics: p.metrics,
+      samples: p.examples,
+    }))
+    saveJson(join(ctx.work, 'summary.json'), summaryArtifact)
+    return {
+      eligible: true,
+      summary: `已通过 ${verified.length} 道候选题的 QuickJS 沙箱校验，冻结后可进入人工审题与盲写复现`,
+      rows,
+      details: { count: verified.length, slugs: verified.map((p) => p.slug) },
+      artifacts: ['summary.json'],
+    }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: Blind Re-implementation Verification (blackbox-reimpl)
+// ---------------------------------------------------------------------------
+
+function loadReimplSpecs(ctx: Context): ReimplSpecItem[] {
+  const path = join(ctx.dir, 'reimpl-spec.json')
+  if (!existsSync(path)) throw new Problem('盲写复现任务规格缺失', 500)
+  return loadJson<ReimplSpecItem[]>(path)
+}
+
+function parseReimplSolutions(specs: ReimplSpecItem[], data: Buffer) {
+  const obj = parseJsonObject(data)
+  const missing = specs.filter((s) => typeof obj[s.slug] !== 'string' || !String(obj[s.slug]).trim())
+  if (missing.length) {
+    throw new Problem('请为每道题提供 solve(x) 字符串，缺少：' + missing.map((m) => m.slug).join(', '), 422)
+  }
+  const extra = Object.keys(obj).filter((k) => !specs.some((s) => s.slug === k))
+  if (extra.length) throw new Problem('存在未知题目标识：' + extra.join(', '), 422)
+  const out: Record<string, string> = {}
+  for (const s of specs) {
+    const code = String(obj[s.slug]).trim()
+    if (code.length > 32768) throw new Problem(s.slug + ' 代码过长（上限 32 KiB）', 422)
+    out[s.slug] = code
+  }
+  return out
+}
+
+export const blackboxReimpl: Project = {
+  id: 'blackbox-reimpl',
+  title: 'BlackBox 工坊 · 描述盲写复现',
+  filename: 'solutions.json',
+  task(ctx) {
+    const specs = loadReimplSpecs(ctx)
+    return `以下是人工初审通过的 ${specs.length} 道黑盒题的自然语言描述（**不包含原始源码**）。请严格根据每道题的 \`description\`、\`rule\` 和公开样例 \`examples\`，独立编写纯 JS 函数 \`function solve(x) { ... }\`。
+
+服务会用 100+ 组边界与随机用例把你的复现代码与原出题代码做逐一比对，以此验证**文字描述是否完全无歧义且与原代码等价**。
+
+\`\`\`sh
+curl -fsS "$BASE/specs" -o specs.json
+# 生成 solutions.json：键为每题的 slug，值为包含 function solve(x) 的 JS 代码字符串
+curl -sS --data-binary @solutions.json "$BASE/check"
+curl -sS --data-binary @solutions.json "$BASE/test"
+\`\`\`
+
+请不要凭猜测编造未写入 \`rule\` 的隐藏规则；若发现描述本身存在歧义，可按最字面、最合理的理解实现并提交，对拍反例会自动反馈给审核者。`
+  },
+  async route(ctx, method, path) {
+    if (method !== 'GET' || path !== '/specs') return
+    const specs = loadReimplSpecs(ctx)
+    return {
+      body: specs.map(({ slug, title, kind, description, rule, examples }) => ({
+        slug,
+        title,
+        kind,
+        description,
+        rule,
+        examples,
+      })),
+    }
+  },
+  async check(ctx, data) {
+    const specs = loadReimplSpecs(ctx)
+    parseReimplSolutions(specs, data)
+    return { ok: true, count: specs.length, slugs: specs.map((s) => s.slug) }
+  },
+  async test(ctx: Job, data) {
+    const specs = loadReimplSpecs(ctx)
+    const solutions = parseReimplSolutions(specs, data)
+    const results: ReimplItemResult[] = []
+    const rows: Record<string, string | number>[] = []
+    ctx.progress(0, specs.length, '正在对拍盲写复现代码')
+
+    for (let i = 0; i < specs.length; i++) {
+      const spec = specs[i]
+      ctx.progress(i, specs.length, `对拍 ${spec.slug} (${i + 1}/${specs.length})`)
+      const inputs = spec.verifyCases.map((c) => c.input)
+      const res = await runReimplInSandbox(ctx, solutions[spec.slug], inputs)
+      let matched = 0
+      const counterexamples: ReimplItemResult['counterexamples'] = []
+      let error: string | undefined
+      if (!res.ok) {
+        error = res.detail ?? res.error
+      } else {
+        for (let j = 0; j < spec.verifyCases.length; j++) {
+          const expected = spec.verifyCases[j].output
+          const rawOut = res.outputs[j]
+          let same = false
+          try {
+            same = correct(JSON.parse(rawOut), expected)
+          } catch {}
+          if (same) {
+            matched++
+          } else if (counterexamples.length < 5) {
+            counterexamples.push({
+              input: spec.verifyCases[j].input,
+              expected,
+              actual: rawOut,
+            })
+          }
+        }
+      }
+      const exact = !error && matched === spec.verifyCases.length
+      results.push({
+        slug: spec.slug,
+        title: spec.title,
+        matched,
+        total: spec.verifyCases.length,
+        exact,
+        ...(error ? { error } : {}),
+        counterexamples,
+      })
+      rows.push({
+        slug: spec.slug,
+        标题: spec.title,
+        一致用例: `${matched}/${spec.verifyCases.length}`,
+        结论: exact ? '完全一致' : error ? '运行异常' : '存在差异',
+      })
+      ctx.progress(i + 1, specs.length)
+    }
+
+    saveJson(join(ctx.work, 'reimpl-results.json'), results)
+    const exactCount = results.filter((r) => r.exact).length
+    return {
+      eligible: true,
+      summary: `盲写复现对拍完成：${exactCount}/${results.length} 题与原代码 100% 一致`,
+      rows,
+      details: { exactCount, total: results.length, results },
+      artifacts: ['reimpl-results.json'],
+    }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: Unlimited-Query New-Context Self-Test (blackbox-selftest)
+// ---------------------------------------------------------------------------
+
+function openSelftest(ctx: Context) {
+  const specPath = join(ctx.dir, 'selftest-spec.json')
+  if (!existsSync(specPath)) throw new Problem('自测任务规格缺失', 500)
+  const specs = loadJson<SelftestSpecItem[]>(specPath)
+  const statePath = join(ctx.dir, 'selftest-state.json')
+  const state: SelftestSessionState = existsSync(statePath)
+    ? loadJson<SelftestSessionState>(statePath)
+    : {
+        trials: Object.fromEntries(
+          specs.map((s) => [s.slug, { log: [], sealed: false }]),
+        ),
+      }
+  const save = () => saveJson(statePath, state)
+  if (!existsSync(statePath)) save()
+  return { specs, state, save }
+}
+
+function selftestPrompt(spec: SelftestSpecItem) {
+  return [
+    spec.description,
+    ...spec.examples.map(
+      ({ input, output }) => 'F(' + JSON.stringify(input) + ') = ' + JSON.stringify(output),
+    ),
+    '',
+    hint,
+    '【难度自测说明】本题不限制查询次数（安全上限 ' +
+      MAX_SELFTEST_QUERIES +
+      ' 次），但请尽量用最少的有效查询找出完整、简洁的规律。',
+  ].join('\n')
+}
+
+function issueSelftestPaper(spec: SelftestSpecItem, log: Example[]) {
+  const queried = new Set(log.map((e) => canonical(e.input)))
+  const pool = [...spec.reserve]
+  const tests: Example[] = []
+  const used = new Set<string>(queried)
+  for (const t of spec.tests) {
+    const k = canonical(t.input)
+    if (!used.has(k)) {
+      used.add(k)
+      tests.push(t)
+    } else {
+      const alt = pool.find((r) => !used.has(canonical(r.input)))
+      if (alt) {
+        used.add(canonical(alt.input))
+        tests.push(alt)
+      } else {
+        tests.push(t)
+      }
+    }
+  }
+  return { tests, hidden: spec.hidden }
+}
+
+function suggestedLimitFor(queries: number, solved: boolean) {
+  if (!solved) return 15
+  return Math.max(10, Math.min(20, Math.ceil(queries * 1.5)))
+}
+
+export const blackboxSelftest: Project = {
+  id: 'blackbox-selftest',
+  title: 'BlackBox 工坊 · 新上下文自测',
+  filename: 'answers.json',
+  task(ctx) {
+    const { specs } = openSelftest(ctx)
+    const first = specs[0]?.slug ?? 'slug'
+    return `请在新上下文中独立探索以下 ${specs.length} 道黑盒题的规律并作答。**本题组不限制查询次数（安全上限 ${MAX_SELFTEST_QUERIES} 次/题），但请尽量用最少的针对性实验找出完整、简洁的规律**，以此评估题目难度并校准合理查询额度。
+
+\`\`\`sh
+curl -fsS "$BASE/questions" -o questions.json
+# 用例探测（不限次数，但请尽量少查）：
+curl -sS -d '{"id":"${first}","input":...}' "$BASE/query"
+# 确认规律后领取 4 道正式试题（领卷后关闭本题查询）：
+curl -sS -d '{"id":"${first}"}' "$BASE/paper"
+# 全部领卷并整理 answers.json（以每题 slug 为键，含 answers、rule、solution）：
+curl -sS --data-binary @answers.json "$BASE/check"
+curl -sS --data-binary @answers.json "$BASE/test"
+\`\`\`
+
+每题提交对象格式为 \`{"answers":[4个预测输出],"rule":"一句话规律","solution":"function solve(x) { ... }"}\`。请勿提前泄露或跳过领卷。`
+  },
+  status(ctx) {
+    const { specs, state } = openSelftest(ctx)
+    return {
+      unlimited: true,
+      maxQueries: MAX_SELFTEST_QUERIES,
+      locked: !!state.locked,
+      scored: !!state.scored,
+      puzzles: specs.map((s) => {
+        const t = state.trials[s.slug]
+        return {
+          id: s.slug,
+          title: s.title,
+          used: t.log.length,
+          sealed: t.sealed,
+          tests: t.paper?.tests.map((e) => e.input),
+        }
+      }),
+    }
+  },
+  async route(ctx, method, path, _query, data) {
+    const { specs, state, save } = openSelftest(ctx)
+    if (method === 'GET' && path === '/questions') {
+      return {
+        body: {
+          unlimited: true,
+          maxQueries: MAX_SELFTEST_QUERIES,
+          hint,
+          puzzles: specs.map((s) => {
+            const t = state.trials[s.slug]
+            return {
+              id: s.slug,
+              title: s.title,
+              kind: s.kind,
+              level: s.level,
+              description: s.description,
+              examples: s.examples,
+              prompt: selftestPrompt(s),
+              used: t.log.length,
+              sealed: t.sealed,
+              tests: t.paper?.tests.map((e) => e.input),
+            }
+          }),
+        },
+      }
+    }
+    if (method !== 'POST' || (path !== '/query' && path !== '/paper')) return
+    if (state.locked) throw new Problem('已交卷，不能继续查询或领卷', 409)
+    const body = parseJsonObject(data)
+    const slug = typeof body.id === 'string' ? body.id : ''
+    const spec = specs.find((s) => s.slug === slug)
+    if (!spec) throw new Problem('未知题目标识：' + slug)
+    const trial = state.trials[slug]
+
+    if (path === '/query') {
+      if (trial.sealed) throw new Problem('本题已领卷，不能再查询', 409)
+      if (trial.log.length >= MAX_SELFTEST_QUERIES)
+        throw new Problem(`已达自测安全上限 ${MAX_SELFTEST_QUERIES} 次，请直接领卷作答`, 409)
+      if (!Object.hasOwn(body, 'input')) throw new Problem('缺少 input 字段')
+      const [inputSchema] = editors[spec.kind]
+      const parsedIn = inputSchema.safeParse(body.input)
+      if (!parsedIn.success || canonical(parsedIn.data) !== canonical(body.input))
+        throw new Problem('输入不符合题目格式：' + spec.description)
+      const res = await queryForgePuzzleInSandbox(ctx, {
+        validate: spec.validate,
+        solve: spec.solve,
+        input: parsedIn.data,
+      })
+      if (!res.ok) throw new Problem(res.detail ?? '输入不符合题目格式：' + spec.description)
+      trial.log.push({ input: parsedIn.data, output: res.output })
+      save()
+      return {
+        body: {
+          id: slug,
+          input: parsedIn.data,
+          output: res.output,
+          used: trial.log.length,
+        },
+      }
+    }
+
+    if (!trial.sealed) {
+      trial.sealed = true
+      trial.paper = issueSelftestPaper(spec, trial.log)
+      save()
+    }
+    return {
+      body: {
+        id: slug,
+        used: trial.log.length,
+        tests: trial.paper!.tests.map((e) => e.input),
+      },
+    }
+  },
+  async check(ctx, data) {
+    const { specs, state } = openSelftest(ctx)
+    const obj = parseJsonObject(data)
+    if (Object.keys(obj).length !== specs.length || specs.some((s) => !Object.hasOwn(obj, s.slug)))
+      throw new Problem('请以全部题目 slug 为键一次提交答卷')
+    const unsealed = specs.filter((s) => !state.trials[s.slug].sealed).map((s) => s.slug)
+    for (const s of specs) {
+      const dummy = { id: s.slug, tests: s.tests } as unknown as Puzzle
+      try {
+        decode(dummy, JSON.stringify(obj[s.slug]))
+      } catch {
+        throw new Problem(s.slug + ' 交卷格式无效，需要 answers(4项)、rule 和 solution')
+      }
+    }
+    return { ok: true, count: specs.length, unsealed }
+  },
+  async test(ctx: Job, data) {
+    const { specs, state, save } = openSelftest(ctx)
+    const obj = parseJsonObject(data)
+    if (Object.keys(obj).length !== specs.length || specs.some((s) => !Object.hasOwn(obj, s.slug)))
+      throw new Problem('请以全部题目 slug 为键一次提交答卷')
+    const unsealed = specs.filter((s) => !state.trials[s.slug].sealed).map((s) => s.slug)
+    if (unsealed.length) throw new Problem('请先领卷后再交卷：' + unsealed.join(', '), 409)
+    const decoded = specs.map((s) => {
+      try {
+        return decode({ id: s.slug, tests: s.tests } as unknown as Puzzle, JSON.stringify(obj[s.slug]))
+      } catch {
+        throw new Problem(s.slug + ' 交卷格式无效，需要 answers(4项)、rule 和 solution')
+      }
+    })
+    if (state.scored) throw new Problem('本自测会话已判卷', 409)
+    state.locked = 'locked'
+    save()
+
+    const results: SelftestItemResult[] = []
+    const rows: Record<string, string | number>[] = []
+    ctx.progress(0, specs.length, '正在判卷与程序复测')
+    for (let i = 0; i < specs.length; i++) {
+      const s = specs[i]
+      const trial = state.trials[s.slug]
+      const sub = decoded[i]
+      const paper = trial.paper!
+      const answersPassed = paper.tests.filter((t, j) => correct(sub.answers[j], t.output)).length
+      ctx.progress(i, specs.length, `复测 ${s.slug} (${i + 1}/${specs.length})`)
+      const code = await gradeProgram(ctx, sub.solution, paper.hidden)
+      const solved = answersPassed === 4 && code.passed === paper.hidden.length && !code.error
+      const suggestedLimit = suggestedLimitFor(trial.log.length, solved)
+      results.push({
+        slug: s.slug,
+        title: s.title,
+        queries: trial.log.length,
+        answersPassed,
+        codePassed: code.passed,
+        ...(code.error ? { codeError: code.error } : {}),
+        solved,
+        suggestedLimit,
+        rule: sub.rule,
+      })
+      rows.push({
+        slug: s.slug,
+        标题: s.title,
+        查询次数: trial.log.length,
+        试题: `${answersPassed}/4`,
+        隐藏复测: `${code.passed}/${paper.hidden.length}`,
+        结论: solved ? '通过' : '未通过',
+        建议额度: suggestedLimit,
+      })
+      ctx.progress(i + 1, specs.length)
+    }
+
+    state.scored = true
+    save()
+    saveJson(join(ctx.work, 'selftest-results.json'), results)
+    const solvedCount = results.filter((r) => r.solved).length
+    const avgQueries = results.length
+      ? Number((results.reduce((a, r) => a + r.queries, 0) / results.length).toFixed(1))
+      : 0
+    return {
+      eligible: true,
+      summary: `新上下文自测完成：${solvedCount}/${results.length} 题通过，平均查询 ${avgQueries} 次`,
+      rows,
+      details: { solvedCount, total: results.length, avgQueries, results },
+      artifacts: ['selftest-results.json'],
+    }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Forge Orchestration (Parent Session Dashboard, Review, Child Sessions, Admit)
+// ---------------------------------------------------------------------------
+
+function loadVerifiedBatch(db: Store, parent: Session): VerifiedForgePuzzle[] {
+  if (parent.meta.project !== 'blackbox-author') throw new Problem('仅 BlackBox 出题会话支持工坊操作')
+  if (!parent.final) throw new Problem('请先冻结出题会话的提交', 409)
+  const report = db.report(parent, parent.final.testId)
+  const verifiedPath = join(db.dir(parent, report), 'forge-verified.json')
+  if (!existsSync(verifiedPath)) throw new Problem('找不到已校验的候选题数据', 404)
+  return loadJson<VerifiedForgePuzzle[]>(verifiedPath)
+}
+
+function forgeReviewPath(db: Store, parent: Session) {
+  return join(db.root, parent.meta.id, 'forge-review.json')
+}
+
+function loadForgeState(db: Store, parent: Session, batch: VerifiedForgePuzzle[]): ForgeReviewState {
+  const path = forgeReviewPath(db, parent)
+  const sha = parent.final!.sha256
+  if (existsSync(path)) {
+    const existing = loadJson<ForgeReviewState>(path)
+    if (existing.submissionSha256 === sha) return existing
+  }
+  const initial: ForgeReviewState = {
+    submissionSha256: sha,
+    items: Object.fromEntries(
+      batch.map((p) => [
+        p.slug,
+        {
+          slug: p.slug,
+          decision: 'pending',
+        },
+      ]),
+    ),
+    admitted: [],
+  }
+  saveJson(path, initial)
+  return initial
+}
+
+function latestChildResults<T extends { slug: string }>(
+  db: Store,
+  parent: Session,
+  project: 'blackbox-reimpl' | 'blackbox-selftest',
+  resultFile: string,
+) {
+  const children = db.sessions.filter(
+    (s) => s.meta.project === project && s.meta.targetSessionId === parent.meta.id,
+  )
+  const bySlug: Record<string, T & { sessionId: string; model?: string; frozen: boolean }> = {}
+  // Sessions are sorted newest-first, so walk oldest-to-newest so latest overwrites per slug.
+  for (const child of [...children].reverse()) {
+    const report = child.final
+      ? child.reports.find((r) => r.testId === child.final!.testId)
+      : child.reports.find((r) => r.status === 'completed')
+    if (!report) continue
+    const file = join(db.dir(child, report), resultFile)
+    if (!existsSync(file)) continue
+    const list = loadJson<T[]>(file)
+    for (const item of list) {
+      bySlug[item.slug] = {
+        ...item,
+        sessionId: child.meta.id,
+        model: child.meta.model,
+        frozen: !!child.final,
+      }
+    }
+  }
+  return { children, bySlug }
+}
+
+export function forgeDashboard(db: Store, parent: Session, origin: string) {
+  const batch = loadVerifiedBatch(db, parent)
+  const state = loadForgeState(db, parent, batch)
+  const reimpl = latestChildResults<ReimplItemResult>(
+    db,
+    parent,
+    'blackbox-reimpl',
+    'reimpl-results.json',
+  )
+  const selftest = latestChildResults<SelftestItemResult>(
+    db,
+    parent,
+    'blackbox-selftest',
+    'selftest-results.json',
+  )
+  const childSummary = (s: Session) => ({
+    id: s.meta.id,
+    name: s.meta.name,
+    project: s.meta.project,
+    model: s.meta.model,
+    createdAt: s.meta.createdAt,
+    frozen: !!s.final,
+    closed: !!s.meta.closedAt,
+    taskUrl: s.meta.closedAt ? null : origin + '/s/' + s.meta.token + '/task',
+    summary: s.final?.summary ?? s.reports[0]?.summary,
+  })
+  return {
+    sessionId: parent.meta.id,
+    model: parent.meta.model,
+    tool: parent.meta.tool,
+    effort: parent.meta.effort,
+    tagLabels: puzzleTagLabels,
+    puzzles: batch.map((p) => {
+      const review = state.items[p.slug] ?? { slug: p.slug, decision: 'pending' as const }
+      const admitted = state.admitted.find((a) => a.slug === p.slug)
+      return {
+        slug: p.slug,
+        title: review.title ?? p.title,
+        originalTitle: p.title,
+        kind: p.kind,
+        level: review.level ?? p.level,
+        limit: review.limit ?? p.limit,
+        tags: normalizeForgeTags(review.tags ?? p.tags),
+        description: p.description,
+        rule: review.rule ?? p.rule,
+        originalRule: p.rule,
+        examples: p.examples,
+        tests: p.testExamples,
+        validate: p.validate,
+        generate: p.generate,
+        solve: p.solve,
+        metrics: p.metrics,
+        review,
+        reimpl: reimpl.bySlug[p.slug] ?? null,
+        selftest: selftest.bySlug[p.slug] ?? null,
+        admitted: admitted ?? null,
+      }
+    }),
+    reimplSessions: reimpl.children.map(childSummary),
+    selftestSessions: selftest.children.map(childSummary),
+    admitted: state.admitted,
+  }
+}
+
+export function saveForgeReview(
+  db: Store,
+  parent: Session,
+  payload: {
+    items: Array<{
+      slug: string
+      decision?: 'pending' | 'approved' | 'rejected'
+      note?: string
+      title?: string
+      rule?: string
+      level?: number
+      limit?: number
+      tags?: string[]
+    }>
+  },
+) {
+  const batch = loadVerifiedBatch(db, parent)
+  const state = loadForgeState(db, parent, batch)
+  if (!Array.isArray(payload.items) || !payload.items.length)
+    throw new Problem('请提供要更新的审题列表')
+  for (const patch of payload.items) {
+    const target = batch.find((p) => p.slug === patch.slug)
+    if (!target) throw new Problem('未知候选题：' + patch.slug)
+    const cur = state.items[patch.slug] ?? { slug: patch.slug, decision: 'pending' as const }
+    if (patch.decision !== undefined) {
+      if (!['pending', 'approved', 'rejected'].includes(patch.decision))
+        throw new Problem('无效的审核结论')
+      cur.decision = patch.decision
+    }
+    if (patch.note !== undefined) cur.note = String(patch.note).trim().slice(0, 400) || undefined
+    if (patch.title !== undefined) {
+      const t = String(patch.title).trim()
+      if (!t || t.length > 40) throw new Problem('标题长度须为 1～40 字符')
+      cur.title = t === target.title ? undefined : t
+    }
+    if (patch.rule !== undefined) {
+      const r = String(patch.rule).trim()
+      if (r.length < 5 || r.length > 400) throw new Problem('文字描述长度须为 5～400 字符')
+      cur.rule = r === target.rule ? undefined : r
+    }
+    if (patch.level !== undefined) {
+      const lv = Number(patch.level)
+      if (!Number.isInteger(lv) || lv < 1 || lv > 5) throw new Problem('难度须为 1～5 的整数')
+      cur.level = lv
+    }
+    if (patch.limit !== undefined) {
+      const lim = Number(patch.limit)
+      if (!Number.isInteger(lim) || lim < 1 || lim > 60) throw new Problem('查询额度须为 1～60 的整数')
+      cur.limit = lim
+    }
+    if (patch.tags !== undefined) {
+      if (!Array.isArray(patch.tags)) throw new Problem('tags 须为数组')
+      cur.tags = normalizeForgeTags(patch.tags.map(String))
+    }
+    state.items[patch.slug] = cur
+  }
+  saveJson(forgeReviewPath(db, parent), state)
+  return state
+}
+
+export function createForgeReimplSession(
+  db: Store,
+  parent: Session,
+  opts: { name?: string; model?: string; tool?: string; effort?: string; slugs?: string[] },
+) {
+  const batch = loadVerifiedBatch(db, parent)
+  const state = loadForgeState(db, parent, batch)
+  const selectedSlugs =
+    opts.slugs && opts.slugs.length
+      ? opts.slugs
+      : batch.filter((p) => state.items[p.slug]?.decision === 'approved').map((p) => p.slug)
+  if (!selectedSlugs.length) throw new Problem('请先在人工初审中至少通过 1 道题的文字描述', 409)
+  const specs: ReimplSpecItem[] = selectedSlugs.map((slug) => {
+    const p = batch.find((x) => x.slug === slug)
+    if (!p) throw new Problem('未知候选题：' + slug)
+    const rev = state.items[slug]
+    const verifyCases = [...p.examples, ...p.testExamples, ...p.hidden, ...p.reserve.slice(0, 32)]
+    return {
+      slug: p.slug,
+      title: rev?.title ?? p.title,
+      kind: p.kind,
+      description: p.description,
+      rule: rev?.rule ?? p.rule,
+      examples: p.examples,
+      verifyCases,
+    }
+  })
+  const model = opts.model?.trim() || parent.meta.model
+  const name =
+    opts.name?.trim() ||
+    `盲写复现 · ${parent.meta.name} (${specs.length}题)`.slice(0, 80)
+  const child = db.create(name, 'blackbox-reimpl', '', {
+    model,
+    tool: opts.tool?.trim() || parent.meta.tool,
+    effort: opts.effort?.trim() || parent.meta.effort,
+    targetSessionId: parent.meta.id,
+  })
+  try {
+    saveJson(join(db.root, child.meta.id, 'reimpl-spec.json'), specs)
+    return child
+  } catch (err) {
+    db.sessions.splice(db.sessions.indexOf(child), 1)
+    rmSync(join(db.root, child.meta.id), { recursive: true, force: true })
+    throw err
+  }
+}
+
+export function createForgeSelftestSession(
+  db: Store,
+  parent: Session,
+  opts: { name?: string; model?: string; tool?: string; effort?: string; slugs?: string[] },
+) {
+  const batch = loadVerifiedBatch(db, parent)
+  const state = loadForgeState(db, parent, batch)
+  const reimpl = latestChildResults<ReimplItemResult>(
+    db,
+    parent,
+    'blackbox-reimpl',
+    'reimpl-results.json',
+  )
+  let selectedSlugs = opts.slugs && opts.slugs.length ? opts.slugs : []
+  if (!selectedSlugs.length) {
+    const approved = batch.filter((p) => state.items[p.slug]?.decision === 'approved')
+    const verified = approved.filter((p) => reimpl.bySlug[p.slug]?.exact)
+    selectedSlugs = (verified.length ? verified : approved).map((p) => p.slug)
+  }
+  if (!selectedSlugs.length) throw new Problem('请先通过人工初审（建议先完成盲写复现）后再发起自测', 409)
+
+  const specs: SelftestSpecItem[] = selectedSlugs.map((slug) => {
+    const p = batch.find((x) => x.slug === slug)
+    if (!p) throw new Problem('未知候选题：' + slug)
+    const rev = state.items[slug]
+    return {
+      slug: p.slug,
+      title: rev?.title ?? p.title,
+      kind: p.kind,
+      level: rev?.level ?? p.level,
+      description: p.description,
+      examples: p.examples,
+      tests: p.testExamples,
+      hidden: p.hidden,
+      reserve: p.reserve,
+      validate: p.validate,
+      solve: p.solve,
+    }
+  })
+  const model = opts.model?.trim() || parent.meta.model
+  const name =
+    opts.name?.trim() ||
+    `新上下文自测 · ${parent.meta.name} (${specs.length}题)`.slice(0, 80)
+  const child = db.create(name, 'blackbox-selftest', '', {
+    model,
+    tool: opts.tool?.trim() || parent.meta.tool,
+    effort: opts.effort?.trim() || parent.meta.effort,
+    targetSessionId: parent.meta.id,
+  })
+  try {
+    saveJson(join(db.root, child.meta.id, 'selftest-spec.json'), specs)
+    return child
+  } catch (err) {
+    db.sessions.splice(db.sessions.indexOf(child), 1)
+    rmSync(join(db.root, child.meta.id), { recursive: true, force: true })
+    throw err
+  }
+}
+
+export async function admitForgePuzzles(
+  db: Store,
+  parent: Session,
+  opts: {
+    slugs: string[]
+    model?: string
+    tool?: string
+    effort?: string
+    date?: string
+    rebuild?: boolean
+  },
+) {
+  const batch = loadVerifiedBatch(db, parent)
+  const state = loadForgeState(db, parent, batch)
+  if (!Array.isArray(opts.slugs) || !opts.slugs.length)
+    throw new Problem('请选择至少一道要收录的题目')
+  const model = (opts.model?.trim() || parent.meta.model || '').trim()
+  if (!model) throw new Problem('请先填写出题模型名称，收录题目必须标明出题 AI')
+  const date = opts.date?.trim() || new Date().toISOString().slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Problem('日期格式须为 YYYY-MM-DD')
+
+  const selftest = latestChildResults<SelftestItemResult>(
+    db,
+    parent,
+    'blackbox-selftest',
+    'selftest-results.json',
+  )
+
+  const puzzlesDir = join(db.repo, 'content/benchmarks/blackbox/puzzles')
+  mkdirSync(puzzlesDir, { recursive: true })
+  const existingFiles = readdirSync(puzzlesDir).filter((f) => /^\d{3,}-.*\.ts$/.test(f))
+  let nextNum = existingFiles.reduce((max, f) => {
+    const n = Number(f.match(/^(\d+)-/)?.[1] ?? 0)
+    return Math.max(max, n)
+  }, 0)
+
+  const toAdmit = opts.slugs.map((slug) => {
+    const puzzle = batch.find((p) => p.slug === slug)
+    if (!puzzle) throw new Problem('未知候选题：' + slug)
+    const rev = state.items[slug]
+    if (rev?.decision !== 'approved')
+      throw new Problem(`题目 ${slug} 尚未通过人工描述初审，请先审核通过后再收录`, 409)
+    if (state.admitted.some((a) => a.slug === slug))
+      throw new Problem(`题目 ${slug} 已收录，请勿重复收录`, 409)
+    return { puzzle, rev }
+  })
+
+  const written: { path: string; record: ForgeAdmittedRecord }[] = []
+  try {
+    for (const { puzzle, rev } of toAdmit) {
+      nextNum++
+      const fileNum = String(nextNum).padStart(3, '0')
+      const id = String(nextNum).padStart(2, '0')
+      const file = `${fileNum}-${puzzle.slug}.ts`
+      const dest = join(puzzlesDir, file)
+      if (existsSync(dest)) throw new Problem('目标文件已存在：' + file, 409)
+
+      const st = selftest.bySlug[puzzle.slug]
+      const author: PuzzleAuthor = {
+        model,
+        date,
+        ...(opts.tool?.trim() || parent.meta.tool
+          ? { tool: opts.tool?.trim() || parent.meta.tool }
+          : {}),
+        ...(opts.effort?.trim() || parent.meta.effort
+          ? { effort: opts.effort?.trim() || parent.meta.effort }
+          : {}),
+        ...(st
+          ? {
+              selfTest: {
+                solved: st.solved,
+                queries: st.queries,
+                passed: st.codePassed,
+              },
+            }
+          : {}),
+      }
+
+      const limit = rev.limit ?? st?.suggestedLimit ?? puzzle.limit
+      const source = renderPuzzleTs(puzzle, {
+        author,
+        title: rev.title,
+        rule: rev.rule,
+        level: rev.level,
+        limit,
+        tags: rev.tags,
+      })
+      writeFileSync(dest, source, 'utf8')
+      written.push({
+        path: dest,
+        record: {
+          slug: puzzle.slug,
+          id,
+          file,
+          title: rev.title ?? puzzle.title,
+          admittedAt: new Date().toISOString(),
+        },
+      })
+    }
+
+    // Verify the full puzzle bank compiles, validates, and is deterministic.
+    // Use dynamic import cache-safe loadBlackbox on the repo's puzzles folder.
+    for (const w of written) {
+      await import(pathToFileURL(w.path).href)
+    }
+    await loadBlackbox(puzzlesDir)
+
+    const shouldRebuild =
+      opts.rebuild !== false &&
+      existsSync(join(db.repo, 'content/benchmarks/blackbox/benchmark.yaml'))
+    if (shouldRebuild) {
+      await withBuildLock(db.repo, async (rebuild) => {
+        await rebuild()
+      })
+    }
+
+    state.admitted.push(...written.map((w) => w.record))
+    saveJson(forgeReviewPath(db, parent), state)
+    return {
+      admitted: written.map((w) => w.record),
+      totalAdmitted: state.admitted.length,
+    }
+  } catch (err) {
+    for (const w of written) {
+      try {
+        if (existsSync(w.path)) unlinkSync(w.path)
+      } catch {}
+    }
+    throw err instanceof Problem
+      ? err
+      : new Problem('收录校验失败，已回滚写入：' + ((err as Error).message || String(err)), 422)
+  }
+}
+
+export function warnSameAuthorForScope(puzzles: Puzzle[], model?: string) {
+  if (!model?.trim()) return []
+  return puzzles.filter((p) => isSameAuthor(p.author?.model, model)).map((p) => p.id)
+}

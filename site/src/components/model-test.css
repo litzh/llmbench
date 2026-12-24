@@ -89,6 +89,20 @@
   border-radius: 10px;
   line-height: 1.65;
 }
+.modelColumns .authorWarning {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--orange) 38%, transparent);
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.modelColumns .authorWarning b {
+  color: var(--orange);
+  font-weight: 600;
+}
 .modelColumns [role='status'] {
   display: flex;
   align-items: flex-start;

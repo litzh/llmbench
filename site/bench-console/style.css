@@ -1012,3 +1012,240 @@
   color: var(--mint);
   font-weight: 500;
 }
+
+/* BlackBox Forge review & pipeline panel */
+.forge-panel {
+  padding: 20px;
+  display: grid;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.forge-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.forge-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.forge-section {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.forge-section h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.forge-list {
+  display: grid;
+  gap: 12px;
+}
+.forge-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  background: var(--soft);
+}
+.forge-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.forge-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.forge-card-title code {
+  font-size: 12px;
+  color: var(--sub);
+}
+.forge-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.forge-tag {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--sub);
+}
+.forge-tag.ok {
+  border-color: color-mix(in srgb, var(--mint) 45%, transparent);
+  color: var(--mint);
+  font-weight: 600;
+}
+.forge-tag.bad {
+  border-color: color-mix(in srgb, #e5534b 45%, transparent);
+  color: #e5534b;
+}
+.forge-desc,
+.forge-rule {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.forge-rule {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.forge-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.forge-checks {
+  display: grid;
+  gap: 6px;
+}
+.forge-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.forge-check svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.forge-check.ok {
+  border-color: color-mix(in srgb, var(--mint) 40%, transparent);
+  color: var(--mint);
+}
+.forge-check.bad {
+  border-color: color-mix(in srgb, #e5534b 40%, transparent);
+  color: #e5534b;
+}
+.forge-check.warn {
+  border-color: color-mix(in srgb, #d97706 40%, transparent);
+  color: #d97706;
+}
+.forge-edit {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.forge-edit-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.forge-edit label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.forge-edit input,
+.forge-edit textarea,
+.forge-inline-form input {
+  font: inherit;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: inherit;
+}
+.forge-details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--sub);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.forge-details summary svg {
+  width: 14px;
+  height: 14px;
+}
+.forge-details pre {
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.forge-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.forge-inline-form input[type='text'],
+.forge-inline-form input:not([type]) {
+  min-width: 240px;
+  flex: 1 1 240px;
+}
+.forge-children {
+  display: grid;
+  gap: 8px;
+}
+.forge-child-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 13px;
+}
+.forge-child-row span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.forge-child-banner {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.forge-admit-grid {
+  display: grid;
+  gap: 8px;
+}
+.forge-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}

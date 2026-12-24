@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { ensure, sha, type ApiProtocol, type Options } from '../../../packages/engine/types.ts'
+import { isSameAuthor } from '../../../packages/engine/blackbox/puzzles.ts'
 import { RequestError } from '../../../packages/engine/chat.ts'
 import {
   connection,
@@ -82,12 +83,23 @@ interface Props {
   b: Benchmark
   scopes: Scope[]
   initialScope: string
+  authors?: Record<string, string>
+  requestsFor?: (ids: string[]) => number
   resume?: Live
   close: () => void
   run: (config: TestConfig) => void | Promise<void>
 }
 
-export default function ModelTest({ b, scopes, initialScope, resume, close, run }: Props) {
+export default function ModelTest({
+  b,
+  scopes,
+  initialScope,
+  authors,
+  requestsFor,
+  resume,
+  close,
+  run,
+}: Props) {
   const { modelLabel, localLabels } = useModelLabels()
   const old = resume?.experiment
   const blackbox = b.scoring === 'blackbox'
@@ -101,6 +113,7 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
   const [o, set] = useState<Options>(old?.config ?? defaults)
   const [name, title] = useState(resume ? localLabels(resume).title : '')
   const [scopeId, choose] = useState(initialScope)
+  const [skipAuthored, setSkipAuthored] = useState(true)
   const [testing, test] = useState(false)
   const [starting, start] = useState(false)
   const [message, show] = useState('')
@@ -108,9 +121,26 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
   const abort = useRef<AbortController | null>(null)
   const preset = saved.find((p) => p.name === selected)
   const scope = scopes.find((s) => s.id === scopeId) ?? scopes[0]
-  const count = scope.ids.length - (old?.predictions.length ?? 0)
+  const authoredIds =
+    !old && authors && o.model.trim()
+      ? scope.ids.filter((id) => isSameAuthor(authors[id], o.model))
+      : []
+  const filteredIds =
+    authoredIds.length && skipAuthored
+      ? scope.ids.filter((id) => !authoredIds.includes(id))
+      : scope.ids
+  const effectiveScope: Scope =
+    filteredIds.length === scope.ids.length
+      ? scope
+      : {
+          ...scope,
+          ids: filteredIds,
+          requests: requestsFor?.(filteredIds),
+        }
+  const count = effectiveScope.ids.length - (old?.predictions.length ?? 0)
   const checkpoint = o.protocol === 'checkpoint'
-  const requests = scope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
+  const requests =
+    effectiveScope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
   const disabled = starting || testing
 
   function resetNotice() {
@@ -253,9 +283,10 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
     resetNotice()
     start(true)
     try {
+      ensure(effectiveScope.ids.length > 0, '当前范围内全部题目均由该模型命题，请调整范围或取消跳过')
       const experimentName =
         resume && name === localLabels(resume).title ? resume.name : name.trim()
-      await run({ ...(await config()), name: experimentName, scope })
+      await run({ ...(await config()), name: experimentName, scope: effectiveScope })
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -492,6 +523,26 @@ export default function ModelTest({ b, scopes, initialScope, resume, close, run 
                 ))}
               </select>
             </label>
+            {authoredIds.length > 0 && (
+              <div className="authorWarning" role="note">
+                <span>
+                  <b>不建议同模型自测：</b>当前范围包含 {authoredIds.length} 道由该模型命题的题目（
+                  {authoredIds.slice(0, 6).join('、')}
+                  {authoredIds.length > 6 ? ' 等' : ''}）。
+                </span>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={skipAuthored}
+                    onChange={(e) => {
+                      setSkipAuthored(e.target.checked)
+                      resetNotice()
+                    }}
+                  />
+                  自动跳过该模型命题的题目（剩余 {filteredIds.length} 题）
+                </label>
+              </div>
+            )}
             <div className="pairFields">
               <label>
                 评测协议

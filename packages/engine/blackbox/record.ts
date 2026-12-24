@@ -15,6 +15,21 @@ const question = z.strictObject({
   description: z.string(),
   group: z.enum(['tool', 'featured']).optional(),
   tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(40)).optional(),
+  author: z
+    .strictObject({
+      model: z.string().min(1).max(120),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      tool: z.string().max(80).optional(),
+      effort: z.string().max(40).optional(),
+      selfTest: z
+        .strictObject({
+          solved: z.boolean(),
+          queries: z.int().min(0).max(200),
+          passed: z.int().min(0).max(64).optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   level: z.int().min(1).max(5),
   limit: z.int().min(1).max(60),
   examples: z.array(example).min(1),
@@ -81,13 +96,14 @@ export type SavedTrial = z.infer<typeof trial>
 export type SavedQuestion = z.infer<typeof question>
 
 export function snapshot(p: Puzzle, timeout: number): SavedQuestion {
-  const { id, title, description, group, tags, level, limit, examples, rule } = p
+  const { id, title, description, group, tags, author, level, limit, examples, rule } = p
   return {
     id,
     title,
     description,
     group,
     ...(tags.length ? { tags: [...tags] } : {}),
+    ...(author ? { author } : {}),
     level,
     limit,
     examples,

@@ -392,6 +392,26 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
                   {tagLabel(t)}
                 </span>
               ))}
+              {p.author && (
+                <span
+                  className="pill"
+                  title={[
+                    '出题模型：' + p.author.model,
+                    p.author.date ? '收录日期：' + p.author.date : '',
+                    p.author.selfTest
+                      ? '自测：' +
+                        (p.author.selfTest.solved ? '通过' : '未通过') +
+                        ' · ' +
+                        p.author.selfTest.queries +
+                        ' 次查询'
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                >
+                  出题 {p.author.model}
+                </span>
+              )}
               <span className="pill teal">{record ? modelLabel(record) : '手动试玩'}</span>
             </div>
             <p>{p.description}</p>
@@ -438,6 +458,12 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
         <ModelTest
           b={b}
           initialScope={!record && tag ? 'tag:' + tag : p.id}
+          authors={Object.fromEntries(
+            puzzles.filter((q) => q.author).map((q) => [q.id, q.author!.model]),
+          )}
+          requestsFor={(ids) =>
+            ids.reduce((n, id) => n + (puzzles.find((q) => q.id === id)?.limit ?? 0) + 1, 0)
+          }
           close={() => open('')}
           run={run}
           scopes={scopes}

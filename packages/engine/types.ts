@@ -50,6 +50,17 @@ export interface Question {
   variant?: string
   modality?: string
   tags?: string[]
+  author?: {
+    model: string
+    date?: string
+    tool?: string
+    effort?: string
+    selfTest?: {
+      solved: boolean
+      queries: number
+      passed?: number
+    }
+  }
 }
 export interface Key {
   answer: string

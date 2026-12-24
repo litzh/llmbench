@@ -24,6 +24,7 @@ npm run bench:serve
 | Poker Rogue | `/kit`、`/guide`、`/rules`、`/catalog`。ZIP 根目录有 `agent.json` 和离线可运行的完整项目 | 每个会话开发额度 1,000 局。冻结后可在控制台一键跑 1,000 局正式对照、盲评与收录 |
 | HTML 交互作品 | `/prompt`、`/images`、`/images/:file`。上传单文件 `artifact.html`（≤ 3 MiB），也支持在控制台直接上传冻结 | 冻结后可一键采集无头浏览器截图与报错，发起盲评裁判并收录到站点 |
 | BlackBox | `/questions`、`/query`、`/paper`、`/example`。提交每题的四个预测、规则和 JS 函数 | 领卷后关闭该题查询，整组只判一次。额外 64 个隐藏输入验证程序 |
+| BlackBox 工坊 · AI 出题 | `/guide`、`/catalog`、`/example`。提交 1～12 题的 `puzzles.json`（含自然语言 `rule` 与纯 JS `validate/generate/solve`） | 冻结后在控制台依次完成：人工初审文字描述 → 盲写复现百例对拍 → 新上下文不限次自测 → 一键收录到 BlackBox 题库（标明出题模型） |
 | MRBench | `/kit` 包含所选图片、题目与空白答卷，也可经 `/questions` 逐张获取图片 | 只接收答案 JSON，整组一次性交卷，使用原判分器。支持精选、心理旋转专项、Quick PNG 或单题 |
 | LLM-as-Judge 盲评 | `/rubric`、`/evidence`、`/files/:file`。提交结构化 `verdict.json` | 下载 `/evidence.zip`，按固定维度打分并冻结。组织者检查匿名性后发题，在原会话选择裁判并收录 |
 

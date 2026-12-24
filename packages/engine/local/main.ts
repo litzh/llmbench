@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { serve } from './server.ts'
 import { arenaProject } from './arena.ts'
 import { blackbox } from './blackbox.ts'
+import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from './blackbox-forge.ts'
 import { solo } from './solo.ts'
 import { poker } from './poker.ts'
 import { designer } from './designer.ts'
@@ -41,6 +42,9 @@ const projects = [
   arenaProject,
   poker,
   blackbox,
+  blackboxAuthor,
+  blackboxReimpl,
+  blackboxSelftest,
   loadMR(join(repo, 'site/public/data')),
   htmlProject,
   judgeProject,

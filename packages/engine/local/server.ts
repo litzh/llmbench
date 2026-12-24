@@ -143,7 +143,7 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
       return json(res, {
         mode: db.mode,
         projects: db.projects
-          .filter((p) => p.id !== 'judge')
+          .filter((p) => !['judge', 'blackbox-reimpl', 'blackbox-selftest'].includes(p.id))
           .map(({ id, title, options, filename }) => ({
             id,
             title,
@@ -221,6 +221,29 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
         effort: payload.effort,
       })
       return json(res, db.view(judge, origin), 201)
+    }
+    if (get && path === '/forge') {
+      return json(res, db.forgeDashboard(s, origin))
+    }
+    if (post && path === '/forge/review') {
+      const payload = await object(req, 512 * 1024)
+      db.saveForgeReview(s, payload)
+      return json(res, db.forgeDashboard(s, origin))
+    }
+    if (post && path === '/forge/reimpl') {
+      const payload = await object(req)
+      const child = db.createForgeReimplSession(s, payload)
+      return json(res, db.view(child, origin), 201)
+    }
+    if (post && path === '/forge/selftest') {
+      const payload = await object(req)
+      const child = db.createForgeSelftestSession(s, payload)
+      return json(res, db.view(child, origin), 201)
+    }
+    if (post && path === '/forge/admit') {
+      const payload = await object(req)
+      const result = await db.admitForgePuzzles(s, payload)
+      return json(res, { ...result, forge: db.forgeDashboard(s, origin) }, 201)
     }
     if (post && path === '/publish') {
       const payload = await object(req, 1024 * 1024)
