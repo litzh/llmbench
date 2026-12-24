@@ -22,6 +22,7 @@ import {
   Clock3,
   Spade,
   Gamepad2,
+  Music,
 } from 'lucide-react'
 import {
   assets,
@@ -48,6 +49,7 @@ import Metrics from './Metrics'
 import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
+import StrudelEar from './strudel/StrudelEar'
 
 function participation(b: Benchmark) {
   if (b.scoring === 'blackbox') return '手动试玩 · 模型测试'
@@ -55,6 +57,7 @@ function participation(b: Benchmark) {
   if (!models) {
     if (b.switchrun) return b.switchrun.solvers.length + ' 个公开求解器'
     if (b.poker) return b.poker.baselines.length + ' 种基线'
+    if (b.strudelEar) return '在线试听 · 本地评测'
     if (b.execution === 'browser') return '模型测试'
   }
   return models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')
@@ -75,8 +78,18 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
           <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
         )}
         <span className="label">
-          {b.switchrun ? <Gamepad2 /> : b.poker ? <Spade /> : ext ? <Code2 /> : <Box />}
-          {b.poker || b.switchrun || b.metrics
+          {b.switchrun ? (
+            <Gamepad2 />
+          ) : b.poker ? (
+            <Spade />
+          ) : b.strudelEar ? (
+            <Music />
+          ) : ext ? (
+            <Code2 />
+          ) : (
+            <Box />
+          )}
+          {b.poker || b.switchrun || b.strudelEar || b.metrics
             ? '外部执行 · 自动评分'
             : ext
               ? '外部执行'
@@ -97,7 +110,9 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
               ? b.count + ' 张公开图'
               : b.poker
                 ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
-                : b.count + ' 道题'}
+                : b.strudelEar
+                  ? b.count + ' 首曲目'
+                  : b.count + ' 道题'}
           </span>
           <span>
             <Layers />
@@ -133,9 +148,11 @@ function Home({ list }: { list: Benchmark[] }) {
             b.switchrun.examples.map((e) => e.name).join(' ')
           : b.poker
             ? '扑克 回放 策略 json'
-            : b.execution === 'external'
-              ? 'html'
-              : '',
+            : b.strudelEar
+              ? '音乐 音频 听音复现 strudel repl 作曲 声学'
+              : b.execution === 'external'
+                ? 'html'
+                : '',
       ]
         .join(' ')
         .toLowerCase()
@@ -445,6 +462,8 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <BlackBox b={b} lib={lib} />
         ) : b?.switchrun ? (
           <SwitchRunBench b={b} info={b.switchrun} />
+        ) : b?.strudelEar ? (
+          <StrudelEar b={b} info={b.strudelEar} />
         ) : b ? (
           <Detail b={b} start={start} lib={lib} />
         ) : page === 'models' ? (

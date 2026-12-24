@@ -30,6 +30,7 @@
     "poker:serve": "node tools/poker-rogue/serve.mjs",
     "poker:check": "node tools/poker-rogue/kit/check.mjs",
     "poker": "node tools/poker-rogue/evaluate.mjs",
+    "strudel:render-refs": "node -e \"import('./packages/cli/strudel-ear.ts').then(async m => console.table(await m.renderReferenceAudioFiles(process.cwd())))\"",
     "data": "node packages/cli/main.ts generate",
     "bench:serve": "npm run data && npm run console:build -w site && node packages/engine/local/main.ts"
   },

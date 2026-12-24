@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
+import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
 import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { loadBlackbox } from './blackbox.ts'
@@ -117,6 +118,7 @@ const config = z.strictObject({
     'poker-rogue',
     'switchrun',
     'blackbox',
+    'strudel-ear',
     'metrics',
   ]),
   output: z.enum(['html', 'text', 'json']).default('text'),
@@ -276,7 +278,10 @@ async function compile(
   if (spec.scoring === 'poker-rogue')
     ensure(spec.version === POKER_TASK_VERSION, '任务包与评测目录版本不一致')
   ensure(
-    spec.scoring === 'poker-rogue' || spec.scoring === 'switchrun' || spec.scoring === 'metrics'
+    spec.scoring === 'poker-rogue' ||
+      spec.scoring === 'switchrun' ||
+      spec.scoring === 'strudel-ear' ||
+      spec.scoring === 'metrics'
       ? spec.execution === 'external' && spec.output === 'json'
       : spec.scoring === 'manual'
         ? spec.execution === 'external' && spec.output === 'html'
@@ -293,10 +298,12 @@ async function compile(
     .strictObject({ name: desc })
     .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
   const trial = spec.scoring === 'switchrun' ? compileSwitchRun(folder, out) : undefined
+  const strudel = spec.scoring === 'strudel-ear' ? compileStrudelEar(folder, out) : undefined
   const dataset = spec.dataset?.id ?? 'v' + (trial?.info.version ?? spec.version)
   const box = spec.scoring === 'blackbox' ? await loadBlackbox(join(folder, 'puzzles')) : undefined
   const bank =
     trial?.bank ??
+    strudel?.bank ??
     box?.bank ??
     (spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec))
   if (spec.images) {
@@ -357,6 +364,17 @@ async function compile(
         write(join(out, 'runs', key, 'replays', id + '.json'), proof)
       write(dest, { results, review, reviewTree })
       runs.push({ ...meta, suite: 'all', protocol: 'external', switchrun: summary })
+    } else if (strudel) {
+      const detail = compileStrudelRun(path, out, key)
+      write(dest, {
+        ...detail,
+        review,
+        reviewTree,
+        additional_prompts: additional_prompts?.length
+          ? compilePrompts(path, additional_prompts)
+          : undefined,
+      })
+      runs.push({ ...meta, suite: 'all', protocol: 'external', strudelEar: detail.summary })
     } else if (poker) {
       const stats = compilePokerResults(path, out, key)
       const strategy = existsText(join(path, 'strategy.md'))
@@ -428,6 +446,7 @@ async function compile(
     execution: spec.execution,
     scoring: spec.scoring,
     switchrun: trial?.info,
+    strudelEar: strudel?.info,
     puzzleHashes: box?.puzzleHashes,
     poker,
     metrics: spec.metrics,

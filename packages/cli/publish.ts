@@ -279,6 +279,19 @@ export async function publishRun(opts: PublishOptions) {
               : undefined
         ensure(raw, '通用指标评测收录需要提供 results.json')
         writeFileSync(join(stage, 'results.json'), raw)
+      } else if (spec.scoring === 'strudel-ear') {
+        ensure(
+          opts.resultsPath && existsSync(opts.resultsPath),
+          '听音复现收录需要提供 results.json',
+        )
+        copyFileSync(opts.resultsPath, join(stage, 'results.json'))
+        if (opts.replaysDir && existsSync(opts.replaysDir)) {
+          const wavs = readdirSync(opts.replaysDir).filter((f) => f.endsWith('.wav'))
+          if (wavs.length) {
+            mkdirSync(join(stage, 'audio'), { recursive: true })
+            for (const f of wavs) copyFileSync(join(opts.replaysDir, f), join(stage, 'audio', f))
+          }
+        }
       } else if (spec.scoring === 'mrbench' || spec.scoring === 'exact') {
         ensure(
           opts.experimentPath && existsSync(opts.experimentPath),

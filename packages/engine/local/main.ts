@@ -7,6 +7,7 @@ import { serve } from './server.ts'
 import { arenaProject } from './arena.ts'
 import { blackbox } from './blackbox.ts'
 import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from './blackbox-forge.ts'
+import { closeStrudelRenderer, strudelEarProject } from './strudel.ts'
 import { solo } from './solo.ts'
 import { poker } from './poker.ts'
 import { designer } from './designer.ts'
@@ -45,6 +46,7 @@ const projects = [
   blackboxAuthor,
   blackboxReimpl,
   blackboxSelftest,
+  strudelEarProject,
   loadMR(join(repo, 'site/public/data')),
   htmlProject,
   judgeProject,
@@ -70,5 +72,9 @@ console.log(
   '\n仅将会话任务链接交给参测者。',
 )
 if (values.local) console.warn('受信任示例模式，不适用于不受信任的提交。')
-process.once('SIGINT', app.close)
-process.once('SIGTERM', app.close)
+const shutdown = () => {
+  void closeStrudelRenderer()
+  void app.close()
+}
+process.once('SIGINT', shutdown)
+process.once('SIGTERM', shutdown)

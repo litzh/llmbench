@@ -15,6 +15,7 @@ const {title,page}=Astro.props
 <link rel="icon" href={base+'mark.svg'} />
 <title>{title} · LLMBench</title>
 <script is:inline>
+window.process = window.process || { env: {} }
 try { document.documentElement.dataset.theme=localStorage.getItem("llmbench-theme") || "light" } catch {}
 </script>
 </head>

@@ -1,6 +1,7 @@
 import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '../../../packages/cli/run.ts'
 import type { MetricsSpec, MetricsResult } from '../../../packages/cli/build.ts'
 import type { SwitchRunData, SwitchRunSummary } from '../../../packages/cli/switchrun.ts'
+import type { StrudelEarData, StrudelRunSummary } from '../../../packages/cli/strudel-ear.ts'
 import type { usage } from '../../../packages/engine/score.ts'
 import type { HastNode } from 'satteri'
 import type { PokerSummary } from '../../../packages/engine/poker.ts'
@@ -37,6 +38,7 @@ export type ExternalRun = RunBase & {
   protocol: 'external'
   poker?: PokerSummary & { labels?: Record<string, string> }
   switchrun?: SwitchRunSummary
+  strudelEar?: StrudelRunSummary
   metrics?: Record<string, number>
   usage?: RecordedUsage
   execution?: Execution
@@ -60,7 +62,7 @@ export const categories = {
   },
   fun: {
     title: '趣味评测',
-    description: '从游戏策略到三维建模，看看不同模型如何解题和创作。',
+    description: '从游戏策略、三维建模到听音复现，看看不同模型如何解题和创作。',
     featured: 'poker-rogue',
     tone: 'warm',
   },
@@ -80,8 +82,17 @@ export interface Benchmark {
   dataset: string
   hash: string
   execution: 'browser' | 'external'
-  scoring: 'exact' | 'manual' | 'mrbench' | 'poker-rogue' | 'switchrun' | 'blackbox' | 'metrics'
+  scoring:
+    | 'exact'
+    | 'manual'
+    | 'mrbench'
+    | 'poker-rogue'
+    | 'switchrun'
+    | 'blackbox'
+    | 'strudel-ear'
+    | 'metrics'
   switchrun?: SwitchRunData['info']
+  strudelEar?: StrudelEarData
   metrics?: MetricsSpec
   poker?: {
     baselines: { id: 'greedy' | 'random'; stats: PokerSummary }[]
@@ -163,6 +174,8 @@ export function runResult(r: Run, short = false, b?: Benchmark) {
     return [`保密 ${hidden.solved}/${hidden.total}`, `公开 ${open.solved}/${open.total}`].join(short ? '\n' : ' · ')
   }
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
+  if (r.protocol === 'external' && r.strudelEar)
+    return (short ? '' : '还原度 ') + r.strudelEar.total.toFixed(1) + ' 分'
   if (r.protocol === 'external' && r.metrics) {
     const col = b?.metrics?.columns.find((c) => c.key === b.metrics?.primary)
     if (col && Object.hasOwn(r.metrics, col.key))

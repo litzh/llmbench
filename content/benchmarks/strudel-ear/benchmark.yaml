@@ -1,0 +1,9 @@
+id: strudel-ear
+version: 1
+title: 听音复现 · Strudel Ear
+description: 根据目标音频逆向编写简洁的 Strudel 代码复现原曲，允许使用本地分析工具，严格限制代码长度与离线 REPL 渲染次数。
+topic: audio
+category: fun
+execution: external
+scoring: strudel-ear
+output: json

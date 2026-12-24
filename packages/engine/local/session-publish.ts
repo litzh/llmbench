@@ -47,13 +47,15 @@ function reviewFor(db: Store, s: Session, opts: PublishSessionOptions) {
 export async function publishSession(db: Store, s: Session, opts: PublishSessionOptions) {
   if (!s.final) throw new Problem('请先冻结提交后再收录', 409)
   const project = s.meta.project
-  if (!['switchrun', 'poker-rogue', 'html'].includes(project))
+  if (!['switchrun', 'poker-rogue', 'html', 'strudel-ear'].includes(project))
     throw new Problem('暂不支持从控制台直接收录项目：' + project)
   const benchmark = benchmarkForSession(s)
   if (opts.benchmark && opts.benchmark !== benchmark)
     throw new Problem('收录目标必须与原任务一致', 409)
   const submission = frozenPayload(db, s)
-  const ev = verifiedEvaluation(s)
+  const ev = project === 'strudel-ear' ? undefined : verifiedEvaluation(s)
+  const strudelWork =
+    project === 'strudel-ear' ? db.dir(s, db.report(s, s.final.testId)) : undefined
   const model = (opts.model || s.meta.model || '').trim()
   if (!model) throw new Problem('请填写参评模型名称或 ID')
   const tool = opts.tool?.trim() || s.meta.tool
@@ -84,9 +86,9 @@ export async function publishSession(db: Store, s: Session, opts: PublishSession
     execution: { ...s.meta.execution, ...opts.execution },
     additionalPrompts: opts.additionalPrompts,
     ...reviewFor(db, s, opts),
-    resultsPath: ev?.resultsPath,
+    resultsPath: strudelWork ? strudelWork + '/results.json' : ev?.resultsPath,
     replaysPath: ev?.replaysPath,
-    replaysDir: ev?.replaysDir,
+    replaysDir: strudelWork ? strudelWork + '/audio' : ev?.replaysDir,
     matchDir: project === 'switchrun' ? ev!.dir : undefined,
     solverPath: project === 'switchrun' ? submission.path : undefined,
     mapSet: ev?.mapSet,

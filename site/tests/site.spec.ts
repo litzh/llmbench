@@ -26,7 +26,11 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
     /BlackBox/,
     /MRBench/,
   ])
-  await expect(fun.getByRole('heading', { level: 3 })).toHaveText([/Poker Rogue/, /魔金永/])
+  await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
+    /Poker Rogue/,
+    /魔金永/,
+    /听音复现/,
+  ])
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
   await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/])
@@ -37,7 +41,7 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   await expect(fun).toHaveCount(0)
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(5)
+  await expect(page.locator('.benchmark')).toHaveCount(6)
   await page.getByRole('button', { name: '卡片视图' }).click()
   await formal.getByRole('link', { name: /SwitchRun/ }).click()
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')

@@ -25,6 +25,7 @@ import {
   LockKeyhole,
   LogOut,
   Monitor,
+  Music,
   Play,
   Plus,
   Radio,
@@ -71,6 +72,8 @@ const hints: Record<string, string> = {
     'AI 批量出题（建议 10 题），经沙箱校验、人工初审描述、盲写复现对拍与新上下文自测后收录到 BlackBox。',
   'blackbox-reimpl': '遮住原代码，仅凭人工审核后的自然语言描述盲写 solve(x)，自动百例对拍一致性。',
   'blackbox-selftest': '在新上下文中不限次探索候选题（要求尽量少查），评估难度并校准查询额度。',
+  'strudel-ear':
+    '根据目标音频编写 Strudel 代码复现原曲，严格限制代码有效长度与每曲离线 REPL 渲染次数。',
   mrbench: '下载题图，整组一次性交卷。与在线 API 成绩分开记录。',
   judge: 'LLM-as-Judge 盲评会话。裁判 AI 读取脱敏后的证据包并提交结构化评语。',
 }
@@ -84,6 +87,7 @@ const icons: Record<string, typeof Box> = {
   'blackbox-author': Sparkles,
   'blackbox-reimpl': ShieldCheck,
   'blackbox-selftest': CircleHelp,
+  'strudel-ear': Music,
   mrbench: Boxes,
   judge: Scale,
 }
@@ -2010,7 +2014,7 @@ function Console({
                 />
               )}
 
-              {s.final && ['switchrun', 'poker-rogue', 'html'].includes(s.project) && (
+              {s.final && ['switchrun', 'poker-rogue', 'html', 'strudel-ear'].includes(s.project) && (
                 <WorkflowPanel
                   key={s.id + '/' + (s.evaluation?.id ?? 'static')}
                   s={s}
