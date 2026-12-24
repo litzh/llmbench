@@ -5,6 +5,6 @@
   "type": "module",
   "dependencies": {
     "@llmbench/engine": "*",
-    "fflate": "0.8.2"
+    "fflate": "^0.8.4"
   }
 }

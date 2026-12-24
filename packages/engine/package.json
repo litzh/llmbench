@@ -7,7 +7,7 @@
     "@strudel/core": "^1.3.0",
     "@strudel/mini": "^1.3.0",
     "acorn": "8.18.0",
-    "fflate": "0.8.2",
+    "fflate": "^0.8.4",
     "quickjs-wasi": "3.6.2",
     "superdough": "^1.4.0",
     "zod": "4.6.7"
