@@ -2030,12 +2030,12 @@ function Console({
                 )}
 
               {s.final && s.project !== 'judge' && (
-                <MetricsFormCard key={s.id} s={s} refresh={refresh} notify={notify} />
+                <MetricsFormCard key={'metrics/' + s.id} s={s} refresh={refresh} notify={notify} />
               )}
 
               {s.final && s.project === 'blackbox-author' && (
                 <BlackBoxForgePanel
-                  key={s.id}
+                  key={'forge/' + s.id}
                   s={s}
                   openSession={open}
                   refresh={refresh}

@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
 import { scaffoldBenchmark } from '../packages/cli/publish.ts'
+import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
+import { blackboxAuthor } from '../packages/engine/local/blackbox-forge.ts'
 import { createHtmlProject } from '../packages/engine/local/html.ts'
 import { judgeProject } from '../packages/engine/local/judge.ts'
 import { serve } from '../packages/engine/local/server.ts'
@@ -142,6 +144,55 @@ test(
     assert.equal(await text.inputValue(), '')
     await page.setViewportSize({ width: 375, height: 840 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 375))
+  },
+)
+
+test(
+  'BlackBox 工坊轮询后仅保留一个测试信息面板，展开和编辑不受刷新影响',
+  { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 30000 },
+  async (t) => {
+    const { chromium } = await import('@playwright/test')
+    const repo = mkdtempSync(join(tmpdir(), 'llmbench-forge-console-'))
+    const app = await serve(join(repo, 'runs'), 0, [blackboxAuthor], 'local', repo)
+    t.after(async () => {
+      await app.close()
+      rmSync(repo, { recursive: true, force: true })
+    })
+    const session = app.db.create('出题批次', 'blackbox-author', 'batch-3', { model: 'Author' })
+    const report = app.db.test(session, JSON.stringify(forgeExampleBatch()), new URLSearchParams())
+    await app.db.queue
+    assert.equal(report.status, 'completed', report.error)
+    app.db.submit(session, report.testId)
+
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_BIN,
+      chromiumSandbox: true,
+    })
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    await page.goto(app.origin)
+    const forge = page.getByRole('heading', { name: /BlackBox 工坊 · 审题与收录/ })
+    const metrics = page.getByRole('heading', { name: '测试信息与用量记录' })
+    await forge.waitFor()
+
+    // Wait for React to render each poll, independently of the polling interval.
+    async function poll(effort: string) {
+      app.db.updateMetadata(session, { effort })
+      await page.getByText('强度 ' + effort, { exact: true }).waitFor()
+      assert.equal(await metrics.count(), 1)
+      assert.equal(await forge.count(), 1)
+    }
+    await poll('medium')
+    await page.getByRole('button', { name: '填写 / 编辑' }).click()
+    const calls = page.getByLabel('用户干预次数')
+    await calls.fill('3')
+    await poll('high')
+    assert.equal(await calls.inputValue(), '3')
+    await page.getByRole('button', { name: '收起表单' }).click()
+    await poll('low')
+    assert.equal(await calls.count(), 0)
   },
 )
 
