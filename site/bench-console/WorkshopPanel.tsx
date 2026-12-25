@@ -14,12 +14,8 @@ import {
 import { parse, stringify } from 'yaml'
 import { diffLines } from 'diff'
 import type { WorkshopDraft } from '../../packages/engine/local/workshop'
-import {
-  questionSourceSchema,
-  type QuestionGrade,
-  type QuestionSummary,
-  type QuestionSource,
-} from '../../packages/engine/questions/types'
+import { questionSourceSchema, type QuestionSource } from '@llmbench/catalog'
+import type { QuestionGrade, QuestionSummary } from '@llmbench/questions'
 import type { TaskInput } from '@llmbench/harness'
 import './workshop.css'
 

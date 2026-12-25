@@ -10,7 +10,7 @@ import {
   type Termination,
   type HarnessRunHost,
 } from '@llmbench/harness'
-import { evaluateQuestion, graderVersion, type Question } from '../questions/index.ts'
+import type { Question, QuestionRuntime } from '@llmbench/questions'
 import type {
   Attempt,
   AttemptRecord,
@@ -113,7 +113,24 @@ export function attemptDigest({ attempt, frozen }: Pick<AttemptRecord, 'attempt'
   return sha({ fields, answer, evidence: frozen.evidence })
 }
 
+// The grading rules may change without changing the identity of the original submission.
+export async function verifySubmission(
+  q: QuestionRef,
+  { attempt, frozen }: Pick<AttemptRecord, 'attempt' | 'frozen'>,
+) {
+  ensure(
+    attempt.questionId === q.id &&
+      attempt.executionId === (await executionIdentity(attempt.profileId, q)),
+    '作答与题目或执行配置不一致',
+  )
+  const program = submittedProgram(frozen.answer)
+  if (attempt.programHash && program !== undefined)
+    ensure((await sha(program)) === attempt.programHash, '程序摘要不匹配')
+  ensure((await attemptDigest({ attempt, frozen })) === attempt.digest, '冻结作答摘要有误')
+}
+
 export async function gradeRecord(
+  runtime: QuestionRuntime,
   q: Question,
   record: AttemptRecord,
   sandbox: JsSandboxExecutor,
@@ -127,15 +144,16 @@ export async function gradeRecord(
     id: crypto.randomUUID(),
     attemptId: a.id,
     created: Date.now(),
-    graderVersion: graderVersion(q),
+    graderVersion: runtime.graderVersion(q),
     source: imported ? 'verified' : 'local',
     programSkipped: skipped || undefined,
   }
   try {
+    await verifySubmission(q, record)
     ensure((a.status === 'submitted') === (frozen.answer !== undefined), '答案与交卷状态不匹配')
-    if (q.type === 'blackbox' && submittedProgram(frozen.answer) !== undefined)
+    if (runtime.supportsProgram(q) && submittedProgram(frozen.answer) !== undefined)
       ensure(a.programHash, '程序缺少摘要')
-    const grade = await evaluateQuestion(q, structuredClone(frozen), sandbox, {
+    const grade = await runtime.evaluateQuestion(q, structuredClone(frozen), sandbox, {
       verifyProgram: !imported && !skipped,
     })
     ensure(
@@ -178,13 +196,14 @@ export async function createRun(
 }
 
 export async function checkpoint(
+  runtime: QuestionRuntime,
   trace: HarnessCaseRun,
   base: Pick<Attempt, 'id' | 'runId' | 'profileId' | 'executionId' | 'retryOf' | 'snapshotHash'>,
   q: Question,
   snapshot: AttemptRecord['snapshot'],
 ): Promise<AttemptRecord> {
   const frozen = { answer: trace.submission, evidence: trace.evidence }
-  const program = q.type === 'blackbox' ? submittedProgram(frozen.answer) : undefined
+  const program = runtime.supportsProgram(q) ? submittedProgram(frozen.answer) : undefined
   const status = outcome(trace.termination, trace.answerSource)
   const attempt: Attempt = {
     ...base,

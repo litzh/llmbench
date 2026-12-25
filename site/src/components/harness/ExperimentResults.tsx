@@ -21,7 +21,7 @@ import type {
   TestRun,
   ResultRow,
 } from '../../lib/experimentTypes'
-import { compareResults } from '../../../../packages/engine/experiments/results.ts'
+import { compareResults } from '@llmbench/experiments'
 import { inferPreset } from '@llmbench/harness'
 import { Dialog } from '../ui'
 import { ChatThread } from './ChatThread'

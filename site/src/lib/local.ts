@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ScoredRun } from './data'
 import type { Experiment } from '@llmbench/engine/types'
 import type { PokerResults } from '../../../packages/engine/poker.ts'
-import type { BoxRecord } from '../../../packages/engine/blackbox/record.ts'
+import type { BoxRecord } from '@llmbench/blackbox/record'
 export type { BoxRecord }
 
 interface Base {

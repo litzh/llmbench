@@ -12,6 +12,8 @@
 | `npm run test:model` | 四种模型协议的消息、工具调用和响应处理 |
 | `npm run test:harness` | Agent 对话、上下文、任务、沙箱、自测和轨迹回放 |
 | `npm run test:harness:standalone` | 在独立目录比较 Node.js 与 Chromium 的执行结果，验证 Vite 构建后的 Worker 和 WASM |
+| `npm run test:questions` | 通用题型注册、旧版黑盒、试卷、工坊与程序验证 |
+| `npm run test:experiments` | 实验存储、冻结提交、历史 ZIP、复测、比较与重复导入 |
 | `npm run test:integration` | 题库、实验、ZIP、复判、本地工作台和收录 |
 | `npm test` | Node 全套测试，按环境跳过未启用的专项 |
 | `npm run build:console` 和 `npm run test:console` | 先构建 Vite 控制台，再串行执行启用 `LLMBENCH_BROWSER=1` 的控制台、矩阵、工坊、HTML 取证和收录测试 |

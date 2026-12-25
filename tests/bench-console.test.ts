@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { unzipSync } from 'fflate'
 import { parse } from 'yaml'
 import { scaffoldBenchmark } from '../packages/cli/publish.ts'
-import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
+import { forgeExampleBatch } from '@llmbench/blackbox/forge'
 import {
   blackboxAuthor,
   blackboxReimpl,

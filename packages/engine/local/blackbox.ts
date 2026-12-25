@@ -11,9 +11,9 @@ import {
   needsQuery,
   testsFor,
   type Session,
-} from '../blackbox/protocol.ts'
-import { hint, puzzleScopes, question, type Puzzle } from '../blackbox/puzzles.ts'
-import { selectionVersion } from '../blackbox/version.ts'
+} from '@llmbench/blackbox/protocol'
+import { hint, puzzleScopes, question, type Puzzle } from '@llmbench/blackbox/puzzles'
+import { selectionVersion } from '@llmbench/blackbox/version'
 import { gradeProgram } from './blackbox-judge.ts'
 import { Problem, type Context, type Project } from './types.ts'
 

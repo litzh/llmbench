@@ -28,14 +28,13 @@ import {
   createQuestionTask,
   evaluateQuestion,
   materializeQuestion,
-  questionId,
   questionSourceSchema,
-  questionSummary,
   type Question,
   type QuestionSource,
-} from '../questions/index.ts'
-import { previewPaper } from '../questions/blackbox.ts'
-import { sameQuestion } from '../experiments/results.ts'
+  previewPaper,
+} from '@llmbench/catalog'
+import { questionId, questionSummary } from '@llmbench/questions'
+import { sameQuestion } from '@llmbench/experiments'
 import { createNodeSandbox } from '@llmbench/harness/node'
 import { presetForTier } from '@llmbench/harness'
 import type { Workspace } from './workspace.ts'

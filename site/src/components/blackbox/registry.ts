@@ -1,4 +1,4 @@
-import { registerPuzzles, type Puzzle } from '../../../../packages/engine/blackbox/puzzles.ts'
+import { registerPuzzles, type Puzzle } from '@llmbench/blackbox/puzzles'
 
 export const puzzles: Puzzle[] = registerPuzzles(
   import.meta.glob('../../../../content/benchmarks/blackbox/puzzles/*.ts', {

@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "site",
-    "packages/*"
+    "packages/*",
+    "domains/*"
   ],
   "engines": {
     "node": ">=24"
@@ -20,7 +21,9 @@
     "test:model": "node --test tests/model.test.ts tests/harness-protocol.test.ts tests/harness-chat-protocol.test.ts",
     "test:harness": "node --test tests/harness*.test.ts",
     "test:harness:standalone": "node tools/test-harness-standalone.ts",
-    "test:integration": "node --test tests/questions*.test.ts tests/experiments.test.ts tests/admission.test.ts tests/local-workbench.test.ts tests/baseline-sessions.test.ts",
+    "test:questions": "node --test tests/question*.test.ts tests/blackbox*.test.ts tests/baseline-config-questions.test.ts",
+    "test:experiments": "node --test tests/experiment*.test.ts tests/baseline-sessions.test.ts",
+    "test:integration": "node --test tests/question*.test.ts tests/experiment*.test.ts tests/admission.test.ts tests/local-workbench.test.ts tests/baseline-sessions.test.ts",
     "test:console": "LLMBENCH_BROWSER=1 node --test --test-concurrency=1 tests/bench-console.test.ts tests/html-runtime.test.ts tests/local-workbench.test.ts tests/local-matrix-browser.test.ts tests/questions-workshop.test.ts tests/admission.test.ts",
     "blackbox:check": "node --test tests/blackbox.test.ts",
     "blackbox:kit": "node packages/cli/blackbox-kit.ts",
@@ -43,10 +46,14 @@
     "bench:serve": "npm run data && npm run console:build -w site && node packages/engine/local/main.ts"
   },
   "devDependencies": {
+    "@llmbench/blackbox": "*",
+    "@llmbench/catalog": "*",
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
+    "@llmbench/experiments": "*",
     "@llmbench/harness": "*",
     "@llmbench/model": "*",
+    "@llmbench/questions": "*",
     "@playwright/test": "^1.61.1",
     "@types/node": "^24",
     "prettier": "3.10.3",

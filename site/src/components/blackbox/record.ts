@@ -1,12 +1,7 @@
 import { canonical, ensure } from '@llmbench/common'
-import { advance, decode, fresh, hiddenFor } from '../../../../packages/engine/blackbox/protocol.ts'
-import { compatible } from '../../../../packages/engine/blackbox/version.ts'
-import {
-  gradeAnswers,
-  parseRecord,
-  snapshot,
-  type BoxRecord,
-} from '../../../../packages/engine/blackbox/record.ts'
+import { advance, decode, fresh, hiddenFor } from '@llmbench/blackbox/protocol'
+import { compatible } from '@llmbench/blackbox/version'
+import { gradeAnswers, parseRecord, snapshot, type BoxRecord } from '@llmbench/blackbox/record'
 import { puzzles } from './registry'
 import { checkCode } from './judge'
 

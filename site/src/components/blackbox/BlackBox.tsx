@@ -13,22 +13,9 @@ import {
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import type { BoxRecord, Library } from '../../lib/local'
-import {
-  hint,
-  puzzleScopes,
-  puzzleTags,
-  tagLabel,
-} from '../../../../packages/engine/blackbox/puzzles.ts'
-import {
-  gradeAnswers,
-  snapshot,
-  type SavedTrial,
-} from '../../../../packages/engine/blackbox/record.ts'
-import {
-  compatible,
-  puzzleSetVersion,
-  selectionVersion,
-} from '../../../../packages/engine/blackbox/version.ts'
+import { hint, puzzleScopes, puzzleTags, tagLabel } from '@llmbench/blackbox/puzzles'
+import { gradeAnswers, snapshot, type SavedTrial } from '@llmbench/blackbox/record'
+import { compatible, puzzleSetVersion, selectionVersion } from '@llmbench/blackbox/version'
 import { puzzles } from './registry'
 import {
   count,
@@ -37,7 +24,7 @@ import {
   runPuzzle,
   testsFor,
   type Progress,
-} from '../../../../packages/engine/blackbox/protocol.ts'
+} from '@llmbench/blackbox/protocol'
 import { BenchmarkCrumb, Dialog, Intro } from '../ui'
 import { Log, Practice, TrialView, newPlay, type Play } from './Practice'
 import { Pair } from './Board'

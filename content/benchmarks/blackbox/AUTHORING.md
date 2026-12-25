@@ -52,7 +52,7 @@
 | --- | --- |
 | `title`、`description` | 简短中文标题和题面。明确输入范围、顺序、符号、输出类型。样例由框架附加。 |
 | `group` | 可选。普通题省略，`featured` 还会加入精选题组，`tool` 用于至少查询一次、批量时单独计分的工具测试。 |
-| `tags` | 可选。不重复的小写短横线标签数组（如 `['public']`、`['auto-generate']`），用于页面筛选和按标签批量测试。中文展示名统一维护在 `packages/engine/blackbox/puzzles.ts` 的 `puzzleTagLabels` 中，未登记时回退显示原标识。 |
+| `tags` | 可选。不重复的小写短横线标签数组（如 `['public']`、`['auto-generate']`），用于页面筛选和按标签批量测试。中文展示名统一维护在 `domains/blackbox/puzzles.ts` 的 `puzzleTagLabels` 中，未登记时回退显示原标识。 |
 | `author` | 可选。记录命题来源 `{ model, date?, tool?, effort?, selfTest?: { solved, queries, passed? } }`。仅用于页面展示和自测提醒（避免同一模型回答自己出的题），不会发给待测模型。 |
 | `level`、`limit` | 1～5 的整数难度，1～60 的整数查询额度。重复查询也消耗额度。 |
 | `kind`、`schema` | 选择下表的编辑器，用 Zod 描述合法输入。工具参数从 schema 生成，避免强制类型转换、默认值和 transform。对象用 `z.strictObject`。 |
@@ -84,6 +84,6 @@
 
 领卷或额度用尽时，框架剔除本局查询过的输入，按特征各维差值绝对值之和最小的原则选取替代项，优先保留未冲突的原题。4 个正式输入发给模型，另 64 个用来复测程序。浏览器静态资源包含参考实现和题库，请勿用作保密评测。
 
-浏览器实验记录的首个受支持格式是 `schemaVersion: 1`。题库迭代时保留记录格式版本，在 [version.ts](../../../packages/engine/blackbox/version.ts) 更新 `puzzleSetVersion`。以后修改记录格式时需要保留从 v1 开始的历史读取能力。未标版本的记录不导入、不回看。
+浏览器实验记录的首个受支持格式是 `schemaVersion: 1`。题库迭代时保留记录格式版本，在 [version.ts](../../../domains/blackbox/version.ts) 更新 `puzzleSetVersion`。以后修改记录格式时需要保留从 v1 开始的历史读取能力。未标版本的记录不导入、不回看。
 
 每份记录保存选题顺序、题面、样例、提示词、规律和逐项判分。题库版本和所选题目的指纹都匹配时，导入会按当前题库复测。否则只读展示当时保存的内容，不执行提交的程序。题目源码和生成数据参与指纹计算，改动注释或格式也可能改变指纹。

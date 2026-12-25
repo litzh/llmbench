@@ -14,13 +14,15 @@ import {
   graderVersion,
   loadQuestion,
   materializeQuestion,
-  questionConfigErrors,
   questionSourceSchema,
+} from '@llmbench/catalog'
+import {
+  questionConfigErrors,
   questionSummarySchema,
   type StaticQuestion,
   type AnswerSpec,
-} from '../packages/engine/questions/index.ts'
-import { validateStaticFixtures } from '../packages/engine/questions/static.ts'
+  validateStaticFixtures,
+} from '@llmbench/questions'
 
 const source = join(import.meta.dirname, '../content')
 const sandbox: HarnessRunHost['sandbox'] = async () => assert.fail('静态题评分不能启动沙箱')

@@ -9,14 +9,14 @@ export function sameQuestion(a: QuestionRef, b: QuestionRef) {
   return a.id === b.id && a.version === b.version && a.contentHash === b.contentHash
 }
 
-interface Cell {
+export interface ComparisonCell {
   score: number
   count: number
   attemptIds: string[]
 }
-interface Comparison {
+export interface Comparison {
   profile: Profile
-  cells: Record<string, Cell>
+  cells: Record<string, ComparisonCell>
   coverage: number
   score?: number
 }
@@ -46,7 +46,7 @@ export function compareResults(
     if (!run || !selected.has(id) || !ref || !q || !sameQuestion(q, ref)) continue
     const group = profiles.get(run.profile.id) ?? {
       profile: run.profile,
-      cells: {} as Record<string, Cell>,
+      cells: {} as Record<string, ComparisonCell>,
       coverage: 0,
     }
     profiles.set(run.profile.id, group)

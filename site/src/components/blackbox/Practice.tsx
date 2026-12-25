@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, Dices, LockKeyhole, Play, Send, X } from 'lucide-react'
-import {
-  advance,
-  fresh,
-  needsQuery,
-  type Session,
-} from '../../../../packages/engine/blackbox/protocol.ts'
-import {
-  gradeAnswers,
-  type SavedQuestion,
-  type SavedTrial,
-} from '../../../../packages/engine/blackbox/record.ts'
-import type { Puzzle, Value } from '../../../../packages/engine/blackbox/puzzles.ts'
+import { advance, fresh, needsQuery, type Session } from '@llmbench/blackbox/protocol'
+import { gradeAnswers, type SavedQuestion, type SavedTrial } from '@llmbench/blackbox/record'
+import type { Puzzle, Value } from '@llmbench/blackbox/puzzles'
 import { Dialog } from '../ui'
 import { Display, Editor, Pair, parseText, editorValue, type Draft } from './Board'
 

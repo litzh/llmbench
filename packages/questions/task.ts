@@ -1,17 +1,5 @@
-import {
-  taskConfigErrors,
-  type HarnessConfig,
-  type HarnessTask,
-  type JsSandboxExecutor,
-} from '@llmbench/harness'
-import { ensure } from '@llmbench/common'
-import { createBlackboxTask, evaluateBlackbox } from './blackbox.ts'
-import { createStaticTask, evaluateStatic } from './static.ts'
-import type { FrozenSubmission, Question, QuestionGrade, QuestionSummary } from './types.ts'
-
-export function createQuestionTask(q: Question): HarnessTask {
-  return q.type === 'static' ? createStaticTask(q) : createBlackboxTask(q)
-}
+import { taskConfigErrors, type HarnessConfig } from '@llmbench/harness'
+import type { QuestionSummary } from './types.ts'
 
 export function questionConfigErrors(q: QuestionSummary, config: HarnessConfig): string[] {
   const errors = taskConfigErrors(config, q)
@@ -37,19 +25,4 @@ export function questionConfigErrors(q: QuestionSummary, config: HarnessConfig):
       errors.push(q.title + ' 至少需要 ' + q.minQueries + ' 次查询，请增加工具或轮次额度')
   }
   return errors
-}
-
-export function graderVersion(q: Question): string {
-  return (q.type === 'static' ? q.grading.type : q.type) + '-' + q.gradingHash
-}
-
-export async function evaluateQuestion(
-  q: Question,
-  frozen: FrozenSubmission,
-  sandbox: JsSandboxExecutor,
-  options?: { verifyProgram?: boolean },
-): Promise<QuestionGrade> {
-  if (q.type === 'blackbox') return evaluateBlackbox(q, frozen, sandbox, options)
-  ensure(frozen.evidence === undefined, '静态题不接受交互证据')
-  return evaluateStatic(q, frozen)
 }

@@ -12,6 +12,8 @@ v0.5.2 将通用能力拆为三个 TypeScript 工作区包。浏览器和 Node.j
 
 Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过 `/testing` 按需引入。旧版题库和实验类型由 `@llmbench/engine/types` 提供，传统答题的提示、候选答案和计时反馈留在 `@llmbench/engine/checkpoint`。执行语义版本仍为 4。
 
+v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静态题型与 BlackBox 题型，绑定实验调度和复判服务。[Questions](../../packages/questions/README.md) 依照本地可信目录重建版本与评分摘要。[BlackBox](../../domains/blackbox/) 接收原有两项内置规则和自定义规则，旧题仍使用原路径调用 `definePuzzle`。实验核心不读取存储设备。三个宿主使用同一套批次、作答和评价写入规则。
+
 ## 当前运行路径
 
 | 宿主 | 入口与运行环境 | 数据 |
@@ -26,7 +28,7 @@ Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过
 
 通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker 引擎保持独立。
 
-[迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项已迁移的例外，剩余 199 项。Engine 仍向 CLI 引用 21 次，Local 占 19 次，SwitchRun 占 2 次。另有站点对 CLI 的类型引用、Local 指向站点目录的资源路径，以及 CLI、Generator、Engine 和站点间的包级循环。拆分时先提供公共入口，再改调用方、删除旧转发和对应例外。每次变动都运行[开发验证](../development/README.md)。
+[迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，剩余 142 项。Engine 仍向 CLI 引用 21 次，Local 占 19 次，SwitchRun 占 2 次。另有站点对 CLI 的类型引用、Local 指向站点目录的资源路径，以及 CLI、Generator、Engine 和站点间的包级循环。拆分时先提供公共入口，再改调用方、删除旧转发和对应例外。每次变动都运行[开发验证](../development/README.md)。
 
 ## 回归样本
 
@@ -41,6 +43,12 @@ Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过
 | `domains.json` | Poker 固定种子 DEMO296 的 11 步动作、观察、得分和结局，MRBench diagnostic-v1 的生成配置、48 张图片与数据集身份 |
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
+
+## v0.5.3 验证记录
+
+架构检查、TypeScript、Astro 以及站点和控制台构建通过。回归基线 8 项通过。集成测试 44 项通过，3 项需浏览器。题型注册测试还验证了只加载一个题型和自定义类型的宿主，以及未知类型、重复声明和篡改摘要的拒绝行为。
+
+[跨宿主测试](../../site/tests/questions-hosts.spec.ts)在临时目录增加 Q9001，与 Q0005 一同完成手动答题。浏览器使用 IndexedDB，本地使用 SQLite。两个方向的 ZIP 交换、重复导入、复判追加、可选程序独立验证和按题比较均通过。两端程序都通过 64 个检查，按题平均为 75%，首次计分为 50%。已发布的 24 道旧题源码和基线样本未修改。
 
 ## v0.5.2 验证记录
 

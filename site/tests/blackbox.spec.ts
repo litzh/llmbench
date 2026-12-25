@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { selectionVersion } from '../../packages/engine/blackbox/version.ts'
+import { selectionVersion } from '@llmbench/blackbox/version'
 const url = 'benchmarks/blackbox/'
 async function open(page: Page) {
   await page.goto(url)

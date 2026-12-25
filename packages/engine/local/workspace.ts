@@ -13,17 +13,22 @@ import {
 import { join } from 'node:path'
 import { readQuestions } from '../../cli/questions.ts'
 import { ensure } from '@llmbench/common'
-import { currentEvaluation } from '../experiments/results.ts'
-import { attemptDigest } from '../experiments/attempt.ts'
-import type {
-  AttemptRecord,
-  Evaluation,
-  ResultBundle,
-  ResultRow,
-  TestPlan,
-  TestRun,
-} from '../experiments/types.ts'
-import type { QuestionSet } from '../questions/types.ts'
+import {
+  appendEvaluation,
+  assertAttemptWrite,
+  assertRunWrite,
+  attemptDigest,
+  canImportRun,
+  resultRow,
+  type AttemptRecord,
+  type Evaluation,
+  type ExperimentStore,
+  type ResultBundle,
+  type ResultRow,
+  type TestPlan,
+  type TestRun,
+} from '@llmbench/experiments'
+import type { QuestionSet } from '@llmbench/questions'
 import type { HarnessRunRecord } from '@llmbench/harness'
 
 type Source = 'managed' | 'imported' | 'manual' | 'demo' | 'external'
@@ -35,7 +40,7 @@ const backupName = /^\d{4}-\d\d-\d\dT[\d.-]+Z-[a-f0-9]{8}$/
 
 // Keep metadata queries small. Large JSON documents and immutable traces live outside SQLite.
 // Blob files are installed before the row becomes visible, so a crash can leave only an orphan.
-export class Workspace {
+export class Workspace implements ExperimentStore {
   readonly root: string
   readonly repo: string
   private sql: DatabaseSync
@@ -202,7 +207,7 @@ export class Workspace {
   }
   saveRun(run: TestRun) {
     const old = this.get<TestRun>('runs', run.id)
-    ensure(!old || (!old.imported && run.profile.id === old.profile.id), '批次冲突或只读')
+    assertRunWrite(old, run)
     this.put('runs', run.id, run)
   }
   saveAttempt(record: AttemptRecord, source?: Source) {
@@ -210,19 +215,7 @@ export class Workspace {
     const { id } = attempt
     const old = this.get<ResultRow>('attempts', id)
     const run = this.get<TestRun>('runs', attempt.runId)
-    ensure(
-      run &&
-        run.profile.id === attempt.profileId &&
-        run.questions.some((q) => q.id === attempt.questionId),
-      '作答与批次不匹配',
-    )
-    ensure(
-      !old ||
-        (old.status === 'running' &&
-          old.runId === attempt.runId &&
-          old.questionId === attempt.questionId),
-      '作答已冻结或冲突',
-    )
+    assertAttemptWrite(run, old, attempt, evaluations, source === 'imported')
     const origin = run.imported
       ? 'imported'
       : run.profile.mode === 'live'
@@ -233,23 +226,18 @@ export class Workspace {
       if (!old) this.put('sources', id, origin)
       this.put('payloads', id, { snapshot, frozen })
       if (trace) this.put('traces', id, trace)
-      this.put('attempts', id, {
-        ...attempt,
-        hasTrace: !!trace,
-        evaluation: currentEvaluation(evaluations),
-      })
+      else if (old?.hasTrace) this.remove('traces', id)
+      this.put('attempts', id, resultRow(record))
       if (evaluations.length) this.put('evaluations', id, evaluations)
     })
   }
   saveEvaluation(e: Evaluation) {
-    const a = this.get<ResultRow>('attempts', e.attemptId)
-    ensure(a && a.status !== 'running', '未找到冻结作答')
-    const history = this.get<Evaluation[]>('evaluations', a.id) ?? []
-    ensure(!history.some((item) => item.id === e.id), '重复评分')
-    history.push(e)
     this.transaction(() => {
-      this.put('evaluations', a.id, history)
-      this.put('attempts', a.id, { ...a, evaluation: currentEvaluation(history) })
+      const row = this.get<ResultRow>('attempts', e.attemptId)
+      const history = this.get<Evaluation[]>('evaluations', e.attemptId) ?? []
+      const next = appendEvaluation(row, history, e)
+      this.put('evaluations', e.attemptId, next.evaluations)
+      this.put('attempts', e.attemptId, next.row)
     })
   }
   load(id: string, withTrace = true): AttemptRecord {
@@ -268,23 +256,10 @@ export class Workspace {
     this.transaction(() => {
       for (const run of bundle.runs) {
         const old = this.get<TestRun>('runs', run.id)
-        if (!old) this.saveRun({ ...run, imported: true })
-        else
-          ensure(
-            old.imported &&
-              old.profile.id === run.profile.id &&
-              JSON.stringify(old.questions) === JSON.stringify(run.questions),
-            '批次冲突，请重新检查结果包',
-          )
+        ensure(canImportRun(old, run), '批次冲突，请重新检查结果包')
+        if (!old) this.put('runs', run.id, { ...run, imported: true })
       }
-      for (const record of bundle.records) {
-        ensure(
-          this.get<TestRun>('runs', record.attempt.runId)?.imported &&
-            !this.get('attempts', record.attempt.id),
-          '记录冲突，请重新检查结果包',
-        )
-        this.saveAttempt(record, 'imported')
-      }
+      for (const record of bundle.records) this.saveAttempt(record, 'imported')
     })
   }
 

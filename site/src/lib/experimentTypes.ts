@@ -1,9 +1,5 @@
 import type { HarnessRunRecord, HarnessScenario } from '@llmbench/harness'
-import type {
-  QuestionCatalog,
-  QuestionSet,
-  FrozenSubmission,
-} from '../../../packages/engine/questions/types.ts'
+import type { QuestionCatalog, QuestionSet, FrozenSubmission } from '@llmbench/questions'
 import type {
   TestRun,
   TestPlan,
@@ -11,7 +7,7 @@ import type {
   Evaluation,
   ExportOptions,
   ImportReport,
-} from '../../../packages/engine/experiments/types.ts'
+} from '@llmbench/experiments'
 import type { ChatSetup } from '../components/harness/ChatSettings'
 import type { useManualDriver } from '../components/harness/ManualDriver'
 

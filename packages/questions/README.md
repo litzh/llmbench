@@ -1,6 +1,23 @@
 # Web Harness 通用题库
 
-题目源文件在 [content/questions](../../../content/questions/)，预设题组在 [content/question-sets](../../../content/question-sets/)。题库构建、手动试玩、离线验证和复判均无需模型连接。实际测试及结果管理见 [Harness 工作台](../../harness/README.md)。
+题目源文件在 [content/questions](../../content/questions/)，预设题组在 [content/question-sets](../../content/question-sets/)。题库构建、手动试玩、离线验证和复判均无需模型连接。实际测试及结果管理见 [Harness 工作台](../harness/README.md)。
+
+## 在宿主注册题型
+
+`@llmbench/questions` 负责验证题目、加载附件、计算摘要并分发任务和评分。使用静态题的宿主可以只注册一种题型。
+
+```ts
+import { createQuestionRegistry, staticQuestionType } from '@llmbench/questions'
+
+const registry = createQuestionRegistry([staticQuestionType])
+const { questionSourceSchema, materializeQuestion, loadQuestion, createQuestionTask, evaluateQuestion } = registry
+```
+
+[主仓装配](../catalog/index.ts)还注册[黑盒题型](../../domains/blackbox/README.md)。CLI、本地工作台和浏览器使用同一份注册表。每份注册表独立，重复的题型编号、未注册的题型和不匹配的校验声明都会被拒绝。
+
+- 读取源文件时先用 `questionSourceSchema.parse` 校验，再调用 `materializeQuestion`，传入题面文本、评分配置、附件读取函数以及可选的沙箱执行器。
+- 读取静态站已发布题目时，将可信目录中的题目摘要与文件读取函数交给 `loadQuestion`。加载时重新计算并核对内容和评分摘要。复判外部作答时从本地题库取题，导入包只提供作答和证据。
+- 新题型从 `sourceSchema` 扩展源文件格式，按 [QuestionType](catalog.ts) 提供题型标识、评分版本、构建函数、任务和评分方法。构建函数返回题目实体和计算两类摘要所需的材料。仅调整评分口径时单独更新评分版本。可参考[自定义题型测试](../../tests/question-registry.test.ts)。
 
 ## 从本地控制台出题
 
@@ -123,7 +140,7 @@ weights: { count: 2, option: 1 }
 
 ## 附件和能力
 
-图片题可参考 [Q0003](../../../content/questions/Q0003/question.yaml)。静态题支持 UTF-8 文本及 PNG、JPEG、WebP 图片，单个附件上限 8 MiB。路径相对于题目目录，必须在 `assets/` 内。脚本和工作区读取图片时获得 Base64 文本。
+图片题可参考 [Q0003](../../content/questions/Q0003/question.yaml)。静态题支持 UTF-8 文本及 PNG、JPEG、WebP 图片，单个附件上限 8 MiB。路径相对于题目目录，必须在 `assets/` 内。脚本和工作区读取图片时获得 Base64 文本。
 
 ```yaml
 assets:
@@ -148,7 +165,7 @@ restrictions:
 npm run bench -- questions new --type blackbox
 ```
 
-可参考 [Q0005](../../../content/questions/Q0005/) 和 [Q0006](../../../content/questions/Q0006/)。通过 `implementation` 从 [已注册的题目规则](blackbox.ts) 中选择 `holes` 或 `histogram`。有限输入域的题目也可使用下文的自定义规则，无需修改注册表。结果包不提供可执行的题型实现。
+可参考 [Q0005](../../content/questions/Q0005/) 和 [Q0006](../../content/questions/Q0006/)。通过 `implementation` 从 [已注册的题目规则](../catalog/index.ts) 中选择 `holes` 或 `histogram`。有限输入域的题目也可使用下文的自定义规则，无需修改注册表。结果包不提供可执行的题型实现。
 
 - `exploration.minQueries` 和 `maxQueries` 控制最低和最高查询次数。有效重复查询照常消耗额度。
 - `paper.predictions` 和 `paper.verification` 分别指定预测数和程序验证数。领卷关闭查询，`paper.policy` 选择 `assisted` 保留辅助工具，或 `closed` 关闭全部工具并要求文本交卷。
@@ -189,7 +206,7 @@ implementation:
 
 ## 题组、版本与复判
 
-在 `content/question-sets/<id>.yaml` 编写题组，文件名须与 ID 一致。示例见 [空间推理](../../../content/question-sets/spatial.yaml)。题组只能引用已启用的题号，不允许重复。题目不必加入任何题组也能在工作台中选用。
+在 `content/question-sets/<id>.yaml` 编写题组，文件名须与 ID 一致。示例见 [空间推理](../../content/question-sets/spatial.yaml)。题组只能引用已启用的题号，不允许重复。题目不必加入任何题组也能在工作台中选用。
 
 题目版本按题独立维护。修改题面、材料、答案格式、交互规则或能力约束时递增 `version`。仅调整展示标题、标签和难度时保留原版本。标准答案和误差范围等评分配置具有独立摘要，可以对原作答重新判分。
 
@@ -198,6 +215,6 @@ npm run bench -- questions lock
 npm run bench -- questions regrade results.zip
 ```
 
-`lock` 将当前已启用题目的版本和内容摘要记入 [question-versions.json](../../../content/question-versions.json)。在准备发布新题或新版时运行，并将更新后的基线纳入版本控制。新题无需预先登记即可试用。检查和构建会拒绝已记录题目的版本倒退或同版本内容变化。旧编号会继续保留。
+`lock` 将当前已启用题目的版本和内容摘要记入 [question-versions.json](../../content/question-versions.json)。在准备发布新题或新版时运行，并将更新后的基线纳入版本控制。新题无需预先登记即可试用。检查和构建会拒绝已记录题目的版本倒退或同版本内容变化。旧编号会继续保留。
 
 `regrade` 使用本地对应版本的题目复核结果包，输出逐题报告。复判无需调用模型，不能单凭分数一致就证明模型身份或原始运行条件。

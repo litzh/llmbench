@@ -24,10 +24,15 @@ import { registerModel, scaffoldBenchmark } from '../packages/cli/publish.ts'
 import { optionsSchema } from '@llmbench/model'
 import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import { createRun, makeProfile } from '../packages/engine/experiments/attempt.ts'
-import { exportResults, readResults } from '../packages/engine/experiments/archive.ts'
-import { prepareQueue } from '../packages/engine/experiments/queue.ts'
-import type { AttemptRecord, TestRun } from '../packages/engine/experiments/types.ts'
+import {
+  createRun,
+  makeProfile,
+  exportResults,
+  readResults,
+  type AttemptRecord,
+  type TestRun,
+} from '@llmbench/experiments'
+import { prepareQueue } from '@llmbench/catalog'
 
 async function project(t: TestContext) {
   const repo = mkdtempSync(join(tmpdir(), 'llmbench-admit-'))

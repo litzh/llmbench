@@ -15,14 +15,15 @@ import {
   type HarnessRunRecord,
 } from '@llmbench/harness'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import { createRun, makeProfile } from '../packages/engine/experiments/attempt.ts'
 import {
+  createRun,
+  makeProfile,
   exportResults,
-  inspectResults,
   readResults,
-} from '../packages/engine/experiments/archive.ts'
-import { prepareQueue, type ExperimentWriter } from '../packages/engine/experiments/queue.ts'
-import type { AttemptRecord } from '../packages/engine/experiments/types.ts'
+  type ExperimentWriter,
+  type AttemptRecord,
+} from '@llmbench/experiments'
+import { inspectResults, prepareQueue } from '@llmbench/catalog'
 
 // Original v0.5 exports (8c11c96). Both use offline inputs and contain no API keys.
 const agent = new URL('./fixtures/v0.5/sessions-agent.zip', import.meta.url)

@@ -17,9 +17,8 @@ import {
 } from '@llmbench/harness'
 import { getScenario } from '@llmbench/harness/testing'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import { createRun, makeProfile } from '../experiments/attempt.ts'
-import { prepareQueue } from '../experiments/queue.ts'
-import type { TestRun } from '../experiments/types.ts'
+import { createRun, makeProfile, type TestRun } from '@llmbench/experiments'
+import { prepareQueue } from '@llmbench/catalog'
 import type { Matrix } from './matrix.ts'
 import type { Workspace } from './workspace.ts'
 

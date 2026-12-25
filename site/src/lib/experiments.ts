@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
-import { questionSetSchema } from '../../../packages/engine/questions/types.ts'
+import { questionSetSchema, questionConfigErrors, type QuestionCatalog } from '@llmbench/questions'
 import { ensure } from '@llmbench/common'
 import {
   manifestForConfig,
@@ -13,29 +13,25 @@ import {
 import {
   createQuestionTask,
   loadQuestion,
-  questionConfigErrors,
-  type QuestionCatalog,
   type Question,
-} from '../../../packages/engine/questions/index.ts'
+  gradeRecord,
+  prepareQueue,
+  inspectResults,
+} from '@llmbench/catalog'
 import {
   attemptDigest,
   createRun,
-  gradeRecord,
   makeProfile,
-} from '../../../packages/engine/experiments/attempt.ts'
-import { prepareQueue } from '../../../packages/engine/experiments/queue.ts'
-import {
   exportResults,
-  inspectResults,
   readResults,
   savedPlanSchema,
-} from '../../../packages/engine/experiments/archive.ts'
-import {
   currentEvaluation,
   resultsCsv,
   sameQuestion,
-} from '../../../packages/engine/experiments/results.ts'
-import type { ResultBundle, TestPlan, TestRun } from '../../../packages/engine/experiments/types.ts'
+  type ResultBundle,
+  type TestPlan,
+  type TestRun,
+} from '@llmbench/experiments'
 import type { ChatSetup } from '../components/harness/ChatSettings'
 import { useManualDriver } from '../components/harness/ManualDriver'
 import { createBrowserSandbox } from '@llmbench/harness/browser'
@@ -556,7 +552,7 @@ export async function experimentDetail(
     snapshot,
     evaluations,
     frozen,
-  }: import('../../../packages/engine/experiments/types.ts').AttemptRecord,
+  }: import('@llmbench/experiments').AttemptRecord,
   getRun: (id: string) => TestRun,
 ) {
   const r = getRun(a.runId)

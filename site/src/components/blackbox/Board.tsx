@@ -1,5 +1,5 @@
 import { ArrowRight, Plus } from 'lucide-react'
-import type { Puzzle, Value, Example, Tiles } from '../../../../packages/engine/blackbox/puzzles.ts'
+import type { Puzzle, Value, Example, Tiles } from '@llmbench/blackbox/puzzles'
 
 export function Board({
   rows,

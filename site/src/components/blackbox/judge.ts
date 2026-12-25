@@ -1,5 +1,5 @@
-import type { Example } from '../../../../packages/engine/blackbox/puzzles.ts'
-import { correct, type Check } from '../../../../packages/engine/blackbox/protocol.ts'
+import type { Example } from '@llmbench/blackbox/puzzles'
+import { correct, type Check } from '@llmbench/blackbox/protocol'
 
 export function checkCode(hidden: Example[], solution: string, signal: AbortSignal) {
   return new Promise<Check>((resolve) => {

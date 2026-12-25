@@ -1,7 +1,7 @@
 import { payload, request, type History } from '@llmbench/engine/checkpoint'
 import { ensure } from '@llmbench/common'
 import type { Options } from '@llmbench/model'
-import { probeTools } from '../../../packages/engine/blackbox/protocol.ts'
+import { probeTools } from '@llmbench/blackbox/protocol'
 
 export async function probe(
   url: string,

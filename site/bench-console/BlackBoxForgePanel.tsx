@@ -14,7 +14,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { SessionView } from '../../packages/engine/local/store'
-import { MAX_SELFTEST_QUERIES, MIN_SELFTEST_INPUTS } from '../../packages/engine/blackbox/selftest'
+import { MAX_SELFTEST_QUERIES, MIN_SELFTEST_INPUTS } from '@llmbench/blackbox/selftest'
 import type {
   forgeDashboard,
   previewForgePuzzles,

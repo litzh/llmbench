@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { digest, slug } from '@llmbench/common'
 import { harnessTiers, type HarnessGrade } from '@llmbench/harness'
-import { blackboxFields } from './blackbox.ts'
 
 export const questionId = z
   .string()
@@ -51,7 +50,7 @@ const common = {
 export const questionSummarySchema = z.strictObject({
   ...common,
   recommended: z.enum(harnessTiers),
-  type: z.enum(['static', 'blackbox']),
+  type: slug,
   contentHash: digest,
   gradingHash: digest,
   hasImages: z.boolean(),
@@ -119,21 +118,19 @@ export interface LoadedAsset extends Asset {
   mimeType?: string
 }
 
-export const questionSourceSchema = z.discriminatedUnion('type', [
-  z.strictObject({
-    ...common,
-    type: z.literal('static'),
-    prompt: file,
-    assets: z
-      .array(asset)
-      .refine((a) => unique(a.map((f) => f.path)), '附件路径重复')
-      .default([]),
-    answer: answerSpec,
-    grading: z.strictObject({ type: grader, source: file.default('grading.yaml') }),
-  }),
-  z.strictObject({ ...common, type: z.literal('blackbox'), prompt: file, ...blackboxFields }),
-])
-export type QuestionSource = z.infer<typeof questionSourceSchema>
+export const sourceSchema = z.strictObject({ ...common, type: slug, prompt: file })
+export type Source = z.infer<typeof sourceSchema>
+
+export const staticSourceSchema = sourceSchema.extend({
+  type: z.literal('static'),
+  assets: z
+    .array(asset)
+    .refine((a) => unique(a.map((f) => f.path)), '附件路径重复')
+    .default([]),
+  answer: answerSpec,
+  grading: z.strictObject({ type: grader, source: file.default('grading.yaml') }),
+})
+export type StaticSource = z.infer<typeof staticSourceSchema>
 export const gradingSchema = z.strictObject({
   expected: z.json(),
   absolute: z.number().nonnegative().optional(),
@@ -147,8 +144,7 @@ export type StaticQuestion = QuestionSummary & {
   assets: LoadedAsset[]
   grading: z.infer<typeof gradingSchema> & { type: z.infer<typeof grader> }
 }
-export type BlackboxQuestion = QuestionSummary & Extract<QuestionSource, { type: 'blackbox' }>
-export type Question = StaticQuestion | BlackboxQuestion
+export type Question = QuestionSummary & { prompt: string }
 export interface FrozenSubmission {
   answer?: unknown
   evidence?: unknown

@@ -1,7 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { content } from './build.ts'
 import { readQuestions } from './questions.ts'
-import { inspectResults, readResults } from '../engine/experiments/archive.ts'
+import { inspectResults } from '@llmbench/catalog'
+import { readResults } from '@llmbench/experiments'
 import { createNodeSandbox } from '@llmbench/harness/node'
 import { ensure } from '@llmbench/common'
 

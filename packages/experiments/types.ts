@@ -7,7 +7,7 @@ import type {
   Termination,
   TaskInput,
 } from '@llmbench/harness'
-import type { FrozenSubmission, QuestionGrade, QuestionSummary } from '../questions/types.ts'
+import type { FrozenSubmission, QuestionGrade, QuestionSummary } from '@llmbench/questions'
 
 export type Mode = HarnessRunRecord['mode']
 export interface Profile {

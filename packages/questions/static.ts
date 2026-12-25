@@ -1,7 +1,18 @@
 import { z } from 'zod'
-import { canonical, ensure } from '@llmbench/common'
+import { canonical, ensure, sha } from '@llmbench/common'
 import type { HarnessTask, TaskInput, VfsFile } from '@llmbench/harness'
-import type { AnswerSpec, FrozenSubmission, QuestionGrade, StaticQuestion } from './types.ts'
+import type { QuestionContext, QuestionType } from './catalog.ts'
+import {
+  gradingSchema,
+  staticSourceSchema,
+  type Asset,
+  type LoadedAsset,
+  type StaticSource,
+  type AnswerSpec,
+  type FrozenSubmission,
+  type QuestionGrade,
+  type StaticQuestion,
+} from './types.ts'
 
 export function answerSchema(spec: AnswerSpec): z.ZodType {
   switch (spec.type) {
@@ -247,4 +258,82 @@ export function validateStaticFixtures(q: StaticQuestion, raw: unknown) {
     else negative = true
   }
   ensure(positive && negative, '至少需要一道满分用例和一道格式有效的错误答案用例')
+}
+
+const decoder = new TextDecoder('utf-8', { fatal: true })
+async function loadAsset(asset: Asset, read: QuestionContext['read']): Promise<LoadedAsset> {
+  const bytes = await read(asset.path)
+  ensure(
+    bytes.length && bytes.length <= 8 * 1024 * 1024,
+    '附件应为 1 字节到 8 MiB 之间 ' + asset.path,
+  )
+  const hash = await sha(bytes)
+  if (asset.type === 'text') return { ...asset, hash, data: decoder.decode(bytes) }
+  const starts = (...header: number[]) => header.every((byte, i) => bytes[i] === byte)
+  const mimeType = starts(137, 80, 78, 71, 13, 10, 26, 10)
+    ? 'image/png'
+    : starts(255, 216, 255)
+      ? 'image/jpeg'
+      : starts(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
+        ? 'image/webp'
+        : undefined
+  ensure(mimeType, '图片仅支持 PNG、JPEG 和 WebP，文件头不符 ' + asset.path)
+  const chunks = []
+  for (let i = 0; i < bytes.length; i += 8192)
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)))
+  return { ...asset, hash, mimeType, data: btoa(chunks.join('')) }
+}
+
+export const staticQuestionType: QuestionType<StaticSource, StaticQuestion> = {
+  id: 'static',
+  version: 1,
+  source: staticSourceSchema,
+  loadGrading: true,
+  async materialize(spec, { base, read, grading }) {
+    const assets = await Promise.all(spec.assets.map((a) => loadAsset(a, read)))
+    const capabilities = new Set(spec.requirements?.capabilities)
+    const workspace = assets.some((a) => a.delivery === 'workspace')
+    const javascript = assets.some((a) => a.delivery === 'javascript')
+    if (workspace) capabilities.add('workspace')
+    if (javascript) capabilities.add('javascript')
+    const config = { type: spec.grading.type, ...gradingSchema.parse(grading) }
+    const q = {
+      ...spec,
+      ...base,
+      assets,
+      grading: config,
+      hasImages: assets.some(
+        (a) => a.type === 'image' && (a.delivery === 'model' || a.delivery === 'both'),
+      ),
+      recommended:
+        spec.recommended ??
+        (capabilities.has('workspace') ? 'L4' : capabilities.has('javascript') ? 'L3' : 'L0'),
+      requirements: capabilities.size
+        ? {
+            ...spec.requirements,
+            ...(workspace || javascript
+              ? { minTurns: Math.max(2, spec.requirements?.minTurns ?? 0) }
+              : {}),
+            capabilities: [...capabilities],
+          }
+        : spec.requirements,
+    } satisfies StaticQuestion
+    validateStatic(q)
+
+    return {
+      question: q,
+      content: {
+        template: 1,
+        answer: q.answer,
+        assets: assets.map(({ data: _, ...meta }) => meta),
+      },
+      grading: { config },
+    }
+  },
+  grader: (q) => q.grading.type,
+  createTask: createStaticTask,
+  grade(q, frozen) {
+    ensure(frozen.evidence === undefined, '静态题不接受交互证据')
+    return evaluateStatic(q, frozen)
+  },
 }

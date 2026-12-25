@@ -5,9 +5,8 @@ import { z } from 'zod'
 import { digest, ensure, sha, slug } from '@llmbench/common'
 import { optionsSchema } from '@llmbench/model'
 import { effectiveHarnessConfig, harnessConfigSchema } from '@llmbench/harness'
-import { questionId, type QuestionCatalog } from '../engine/questions/types.ts'
-import { executionIdentity, profileIdentity } from '../engine/experiments/attempt.ts'
-import type { Profile } from '../engine/experiments/types.ts'
+import { questionId, type QuestionCatalog } from '@llmbench/questions'
+import { executionIdentity, profileIdentity, type Profile } from '@llmbench/experiments'
 
 // A public profile retains fields that participate in the effective configuration
 // fingerprint. Connection names, addresses, tariffs and credentials stay local.

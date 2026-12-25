@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { ensure, sha } from '@llmbench/common'
 import { type ApiProtocol, type Options, RequestError } from '@llmbench/model'
-import { isSameAuthor } from '../../../packages/engine/blackbox/puzzles.ts'
+import { isSameAuthor } from '@llmbench/blackbox/puzzles'
 import {
   connection,
   defaults,

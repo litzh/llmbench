@@ -13,7 +13,6 @@
 | `@llmbench/generator` | workspace | `@llmbench/engine` | cycle | v0.5.4 解开 CLI 和应用循环 |
 | `llmbench-site` | workspace | `@llmbench/engine` | cycle | v0.5.4 解开 CLI 和应用循环 |
 | `llmbench-site` | workspace | `@llmbench/cli` | cycle | v0.5.4 解开 CLI 和应用循环 |
-| `packages/cli/blackbox.ts` | import | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `packages/cli/build.ts` | import | `packages/engine/strudel/results.ts` | deep | Engine 专项公共入口 |
 | `packages/cli/build.ts` | import | `packages/engine/local/rubrics.ts` | deep | v0.5.4 共享专项服务 |
 | `packages/cli/build.ts` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
@@ -24,13 +23,6 @@
 | `packages/cli/poker.ts` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `packages/cli/publish.ts` | export | `packages/engine/local/poker-formal.ts` | deep | v0.5.4 共享专项服务 |
 | `packages/cli/publish.ts` | import | `packages/engine/switchrun/tournament.ts` | deep | Engine 专项公共入口 |
-| `packages/cli/question-results.ts` | import | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
-| `packages/cli/question-results.ts` | import | `packages/engine/experiments/attempt.ts` | deep | v0.5.3 Experiments |
-| `packages/cli/question-results.ts` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
-| `packages/cli/questions.ts` | import | `packages/engine/questions/index.ts` | deep | v0.5.3 Questions |
-| `packages/cli/questions.ts` | import | `packages/engine/questions/static.ts` | deep | v0.5.3 Questions |
-| `packages/cli/questions.ts` | import | `packages/engine/questions/blackbox.ts` | deep | v0.5.3 Questions |
-| `packages/cli/regrade.ts` | import | `packages/engine/experiments/archive.ts` | deep | v0.5.3 Experiments |
 | `packages/cli/run.ts` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `packages/cli/strudel-ear.ts` | import | `packages/engine/strudel/dsl.ts` | deep | Engine 专项公共入口 |
 | `packages/cli/strudel-ear.ts` | import | `packages/engine/strudel/pattern.ts` | deep | Engine 专项公共入口 |
@@ -70,12 +62,6 @@
 | `packages/engine/local/workshop.ts` | import | `packages/cli/build.ts` | deep, undeclared, reverse | v0.5.4 Publishing |
 | `packages/engine/local/workshop.ts` | import | `packages/cli/questions.ts` | deep, undeclared, reverse | v0.5.4 Publishing |
 | `packages/engine/local/workspace.ts` | import | `packages/cli/questions.ts` | deep, undeclared, reverse | v0.5.4 Publishing |
-| `packages/engine/questions/blackbox-program.ts` | type | `packages/engine/blackbox/puzzles.ts` | reverse | v0.5.3 BlackBox 领域接口 |
-| `packages/engine/questions/blackbox.ts` | import | `content/benchmarks/blackbox/puzzles/001-holes.ts` | content | v0.5.3 宿主注入规则 |
-| `packages/engine/questions/blackbox.ts` | import | `content/benchmarks/blackbox/puzzles/002-histogram.ts` | content | v0.5.3 宿主注入规则 |
-| `packages/engine/questions/blackbox.ts` | import | `packages/engine/blackbox/protocol.ts` | reverse | v0.5.3 BlackBox 领域接口 |
-| `packages/engine/questions/blackbox.ts` | import | `packages/engine/blackbox/puzzles.ts` | reverse | v0.5.3 BlackBox 领域接口 |
-| `packages/engine/questions/custom-rule.ts` | type | `packages/engine/blackbox/puzzles.ts` | reverse | v0.5.3 BlackBox 领域接口 |
 | `packages/engine/switchrun/cli.ts` | import | `packages/cli/switchrun.ts` | deep, undeclared, reverse | v0.5.4 Publishing |
 | `packages/engine/switchrun/cli.ts` | import | `packages/cli/switchrun-archive.ts` | deep, undeclared, reverse | v0.5.4 Publishing |
 | `packages/generator/index.ts` | import | `packages/engine/geometry.ts` | deep | Engine 专项公共入口 |
@@ -83,22 +69,15 @@
 | `packages/generator/render.ts` | type | `packages/engine/geometry.ts` | deep | Engine 专项公共入口 |
 | `site/bench-console/AdmissionPanel.tsx` | type | `packages/engine/local/admission.ts` | deep | v0.5.4 Local |
 | `site/bench-console/BlackBoxForgePanel.tsx` | type | `packages/engine/local/store.ts` | deep | v0.5.4 Local |
-| `site/bench-console/BlackBoxForgePanel.tsx` | import | `packages/engine/blackbox/selftest.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `site/bench-console/BlackBoxForgePanel.tsx` | type | `packages/engine/local/blackbox-forge.ts` | deep | v0.5.4 Local |
 | `site/bench-console/ConnectionPanel.tsx` | type | `packages/engine/local/connections.ts` | deep | v0.5.4 Local |
 | `site/bench-console/main.tsx` | type | `packages/engine/local/store.ts` | deep | v0.5.4 Local |
 | `site/bench-console/main.tsx` | import | `packages/engine/strudel/results.ts` | deep | Engine 专项公共入口 |
-| `site/bench-console/main.tsx` | import | `packages/engine/blackbox/selftest.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `site/bench-console/main.tsx` | import | `packages/engine/switchrun/duel/maps.ts` | deep | Engine 专项公共入口 |
-| `site/bench-console/MatrixPanel.tsx` | type | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
 | `site/bench-console/MatrixPanel.tsx` | type | `packages/engine/local/connections.ts` | deep | v0.5.4 Local |
 | `site/bench-console/MatrixPanel.tsx` | type | `packages/engine/local/matrix-plan.ts` | deep | v0.5.4 Local |
-| `site/bench-console/Workbench.tsx` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
-| `site/bench-console/Workbench.tsx` | import | `packages/engine/experiments/results.ts` | deep | v0.5.3 Experiments |
-| `site/bench-console/Workbench.tsx` | import | `packages/engine/questions/index.ts` | deep | v0.5.3 Questions |
 | `site/bench-console/Workbench.tsx` | type | `packages/engine/local/workbench.ts` | deep | v0.5.4 Local |
 | `site/bench-console/WorkshopPanel.tsx` | type | `packages/engine/local/workshop.ts` | deep | v0.5.4 Local |
-| `site/bench-console/WorkshopPanel.tsx` | import | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
 | `site/bench-console/workspaceApi.ts` | type | `packages/engine/local/workbench.ts` | deep | v0.5.4 Local |
 | `site/src/components/arena/Arena.tsx` | import | `packages/engine/switchrun/game.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/arena/Arena.tsx` | import | `packages/engine/switchrun/duel/maps.ts` | deep | Engine 专项公共入口 |
@@ -108,27 +87,9 @@
 | `site/src/components/arena/model.ts` | import | `packages/engine/switchrun/game.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/arena/Stage.tsx` | import | `packages/engine/switchrun/game.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/arena/Stage.tsx` | import | `packages/engine/switchrun/duel/battle.ts` | deep | Engine 专项公共入口 |
-| `site/src/components/blackbox/BlackBox.tsx` | import | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/BlackBox.tsx` | import | `packages/engine/blackbox/record.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/BlackBox.tsx` | import | `packages/engine/blackbox/version.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/BlackBox.tsx` | import | `packages/engine/blackbox/protocol.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/Board.tsx` | type | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/judge.ts` | type | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/judge.ts` | import | `packages/engine/blackbox/protocol.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/judge.worker.ts` | type | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/Practice.tsx` | import | `packages/engine/blackbox/protocol.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/Practice.tsx` | import | `packages/engine/blackbox/record.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/Practice.tsx` | type | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/record.ts` | import | `packages/engine/blackbox/protocol.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/record.ts` | import | `packages/engine/blackbox/version.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/record.ts` | import | `packages/engine/blackbox/record.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/blackbox/registry.ts` | import | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `site/src/components/Experiments.tsx` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
-| `site/src/components/Experiments.tsx` | import | `packages/engine/blackbox/version.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/components/harness/ExperimentResults.tsx` | import | `packages/engine/experiments/results.ts` | deep | v0.5.3 Experiments |
 | `site/src/components/Live.tsx` | import | `packages/engine/runner.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/Live.tsx` | import | `packages/engine/score.ts` | deep | Engine 专项公共入口 |
-| `site/src/components/ModelTest.tsx` | import | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `site/src/components/Poker.tsx` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/PokerCards.tsx` | type | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `site/src/components/PokerReplay.tsx` | type | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
@@ -183,25 +144,7 @@
 | `site/src/lib/data.ts` | type | `packages/engine/score.ts` | deep | Engine 专项公共入口 |
 | `site/src/lib/data.ts` | type | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `site/src/lib/experiment.worker.ts` | import | `packages/engine/runner.ts` | deep | Engine 专项公共入口 |
-| `site/src/lib/experiments.ts` | import | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
-| `site/src/lib/experiments.ts` | import | `packages/engine/questions/index.ts` | deep | v0.5.3 Questions |
-| `site/src/lib/experiments.ts` | import | `packages/engine/experiments/attempt.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experiments.ts` | import | `packages/engine/experiments/queue.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experiments.ts` | import | `packages/engine/experiments/archive.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experiments.ts` | import | `packages/engine/experiments/results.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experiments.ts` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experiments.ts` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experimentStore.ts` | import | `packages/engine/experiments/artifacts.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experimentStore.ts` | import | `packages/engine/experiments/results.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experimentStore.ts` | type | `packages/engine/experiments/queue.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experimentStore.ts` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
-| `site/src/lib/experimentStore.ts` | type | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
-| `site/src/lib/experimentTypes.ts` | type | `packages/engine/questions/types.ts` | deep | v0.5.3 Questions |
-| `site/src/lib/experimentTypes.ts` | type | `packages/engine/experiments/types.ts` | deep | v0.5.3 Experiments |
 | `site/src/lib/live.ts` | import | `packages/engine/score.ts` | deep | Engine 专项公共入口 |
 | `site/src/lib/live.ts` | import | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
 | `site/src/lib/local.ts` | type | `packages/engine/poker.ts` | deep | Engine 专项公共入口 |
-| `site/src/lib/local.ts` | type | `packages/engine/blackbox/record.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/lib/model.ts` | import | `packages/engine/blackbox/puzzles.ts` | deep | v0.5.3 BlackBox 领域接口 |
-| `site/src/lib/probe.ts` | import | `packages/engine/blackbox/protocol.ts` | deep | v0.5.3 BlackBox 领域接口 |
 | `site/src/pages/arena.astro` | type | `packages/engine/switchrun/duel/battle.ts` | deep | Engine 专项公共入口 |

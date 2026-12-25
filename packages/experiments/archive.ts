@@ -9,26 +9,18 @@ import {
   type JsSandboxExecutor,
   type TaskInput,
 } from '@llmbench/harness'
-import { questionId, type Question } from '../questions/types.ts'
+import { questionId, type Question, type QuestionRuntime } from '@llmbench/questions'
 import {
-  attemptDigest,
-  executionIdentity,
   gradeRecord,
   outcome,
   profileIdentity,
-  submittedProgram,
+  verifySubmission,
   withoutProgram,
 } from './attempt.ts'
 import { pack, unpack } from './artifacts.ts'
 import { sameQuestion } from './results.ts'
-import type {
-  AttemptRecord,
-  ExportOptions,
-  ImportReport,
-  ResultBundle,
-  ResultRow,
-  TestRun,
-} from './types.ts'
+import { canImportRun, resultRow, type ExperimentIndex } from './store.ts'
+import type { AttemptRecord, ExportOptions, ImportReport, ResultBundle, TestRun } from './types.ts'
 
 const uuid = z.uuid()
 const number = z.number().nonnegative()
@@ -218,10 +210,11 @@ export async function exportResults(bundle: ResultBundle, options: ExportOptions
     ensure(run && attempt.status !== 'running' && attempt.digest, '请等待当前作答结束')
     const { profile, id, title, created, updated, questions } = run
     put('profiles/' + profile.id + '.json', {
-      ...profile,
+      ...profileSchema.parse(profile),
       systemPrompt: options.prompts ? profile.systemPrompt : undefined,
     })
     put('runs/' + id + '.json', { id, title, created, updated, questions, profileId: profile.id })
+    ensure(!files['attempts/' + attempt.id + '.json'], '不能重复导出同一作答')
     const omitProgram = !!attempt.programHash && !options.programs
     // Source may appear in arbitrary tool calls and model messages. Omit that trace as a unit.
     const includeTrace = !!(trace && options.traces && !omitProgram)
@@ -367,11 +360,7 @@ export async function readResults(bytes: Uint8Array): Promise<ResultBundle> {
     const run = runs.get(a.runId)
     const q = run?.questions.find((q) => q.id === a.questionId)
     ensure(
-      q &&
-        run &&
-        path === 'attempts/' + a.id + '.json' &&
-        a.profileId === run.profile.id &&
-        a.executionId === (await executionIdentity(a.profileId, q)),
+      q && run && path === 'attempts/' + a.id + '.json' && a.profileId === run.profile.id,
       '作答与题目或执行配置不一致',
     )
     ensure(
@@ -386,10 +375,7 @@ export async function readResults(bytes: Uint8Array): Promise<ResultBundle> {
             : !a.answerSource || (a.termination === 'timeout' && a.answerSource === 'checkpoint')),
       '作答状态与提交不一致',
     )
-    const program = submittedProgram(frozen.answer)
-    if (a.programHash && program !== undefined)
-      ensure((await sha(program)) === a.programHash, '程序摘要不匹配')
-    ensure((await attemptDigest({ attempt: a, frozen })) === a.digest, '冻结作答摘要有误')
+    await verifySubmission(q, { attempt: a, frozen })
     const snapshot = item.snapshot
       ? taskInput.parse(unpack<TaskInput>(item.snapshot, assets))
       : undefined
@@ -414,10 +400,11 @@ export async function readResults(bytes: Uint8Array): Promise<ResultBundle> {
   return { records, runs: Array.from(runs.values()) }
 }
 
-// Derive grades using local, reviewed question code only. No program is executed on import.
+// Only explicit regrading may verify a submitted program. Imported claims never select rule code.
 export async function inspectResults(
+  runtime: QuestionRuntime,
   bundle: ResultBundle,
-  existing: { runs: TestRun[]; rows: ResultRow[] },
+  existing: ExperimentIndex,
   lookup: (id: string) => Promise<Question | undefined>,
   sandbox: JsSandboxExecutor,
   verifyPrograms = false,
@@ -445,13 +432,7 @@ export async function inspectResults(
       report.duplicate++
       continue
     }
-    if (
-      old ||
-      (oldRun &&
-        (!oldRun.imported ||
-          oldRun.profile.id !== run.profile.id ||
-          canonical(oldRun.questions) !== canonical(run.questions)))
-    ) {
+    if (old || !canImportRun(oldRun, run)) {
       report.conflict++
       report.issues.push(label + '相同编号已有其他内容')
       continue
@@ -475,7 +456,7 @@ export async function inspectResults(
       report.incompatible++
       report.issues.push(label + '题目版本不可用，仅保留历史记录')
     } else if (a.status === 'submitted' || a.status === 'zero') {
-      const verified = await gradeRecord(q, record, sandbox, !verifyPrograms)
+      const verified = await gradeRecord(runtime, q, record, sandbox, !verifyPrograms)
       verified.source = 'verified'
       const claimed = saved.evaluations.at(-1)?.grade
       if (
@@ -498,6 +479,7 @@ export async function inspectResults(
     }
     if (!accepted.runs.includes(run)) accepted.runs.push(run)
     accepted.records.push(saved)
+    byId.set(a.id, resultRow(saved))
     report.added++
   }
   return { report, accepted }

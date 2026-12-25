@@ -10,11 +10,16 @@ import {
   type HarnessRunSummary,
 } from '@llmbench/harness'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import { attemptDigest, gradeRecord, makeProfile } from '../experiments/attempt.ts'
-import { exportResults, inspectResults, readResults } from '../experiments/archive.ts'
-import { sameQuestion } from '../experiments/results.ts'
-import type { TestRun } from '../experiments/types.ts'
-import { questionId, questionSetSchema } from '../questions/types.ts'
+import {
+  attemptDigest,
+  makeProfile,
+  exportResults,
+  readResults,
+  sameQuestion,
+  type TestRun,
+} from '@llmbench/experiments'
+import { gradeRecord, inspectResults } from '@llmbench/catalog'
+import { questionId, questionSetSchema } from '@llmbench/questions'
 import { Workspace } from './workspace.ts'
 import { Interactive, setupSchema, type LocalSetup } from './interactive.ts'
 import { Matrix } from './matrix.ts'

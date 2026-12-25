@@ -1,4 +1,4 @@
-import type { Example } from '../blackbox/puzzles.ts'
+import type { Example } from './puzzles.ts'
 import type { JsSandboxExecutor } from '@llmbench/harness'
 import { canonical } from '@llmbench/common'
 

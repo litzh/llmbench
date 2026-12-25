@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { harnessTiers, type HarnessConfig, presetForTier } from '@llmbench/harness'
-import type { QuestionCatalog, QuestionSet } from '../../packages/engine/questions/types'
+import type { QuestionCatalog, QuestionSet } from '@llmbench/questions'
 import type { ConnectedModel } from '../../packages/engine/local/connections'
 import type {
   Job,

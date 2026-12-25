@@ -15,7 +15,7 @@ import { useModelLabels } from '../lib/model'
 import { complete, type Library, type Local } from '../lib/local'
 import { importRecord, matchesPoker, pokerRecord } from '../lib/live'
 import { summarizePoker } from '../../../packages/engine/poker.ts'
-import { compatible, readable } from '../../../packages/engine/blackbox/version.ts'
+import { compatible, readable } from '@llmbench/blackbox/version'
 import LiveSetup, { Progress } from './Live'
 import { Dialog, Intro } from './ui'
 

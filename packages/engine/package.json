@@ -5,12 +5,17 @@
   "type": "module",
   "exports": {
     "./types": "./types.ts",
-    "./checkpoint": "./chat.ts"
+    "./checkpoint": "./chat.ts",
+    "./blackbox": "./blackbox/puzzles.ts"
   },
   "dependencies": {
+    "@llmbench/blackbox": "*",
+    "@llmbench/catalog": "*",
     "@llmbench/common": "*",
+    "@llmbench/experiments": "*",
     "@llmbench/harness": "*",
     "@llmbench/model": "*",
+    "@llmbench/questions": "*",
     "@strudel/core": "^1.3.0",
     "@strudel/mini": "^1.3.0",
     "acorn": "8.18.0",

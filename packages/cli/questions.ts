@@ -17,17 +17,20 @@ import { createNodeSandbox } from '@llmbench/harness/node'
 import {
   createQuestionTask,
   materializeQuestion,
+  questionSourceSchema,
+  type Question,
+  validateBlackbox,
+} from '@llmbench/catalog'
+import {
   questionConfigErrors,
   questionId,
   questionSetSchema,
-  questionSourceSchema,
   questionSummary,
-  type Question,
   type QuestionCatalog,
   type QuestionSet,
-} from '../engine/questions/index.ts'
-import { validateStaticFixtures } from '../engine/questions/static.ts'
-import { blackboxExample, validateBlackbox } from '../engine/questions/blackbox.ts'
+  validateStaticFixtures,
+} from '@llmbench/questions'
+import { blackboxExample } from '@llmbench/blackbox'
 
 const versions = z.record(
   questionId,

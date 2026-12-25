@@ -154,6 +154,7 @@ const layers: Record<string, string[]> = {
   'harness-ui': ['common', 'model', 'harness'],
   questions: ['common', 'model', 'harness'],
   experiments: ['common', 'model', 'harness', 'questions'],
+  blackbox: ['common', 'model', 'harness', 'questions'],
   'poker-rogue-engine': [],
 }
 function layer(pkg: Workspace, file: string) {

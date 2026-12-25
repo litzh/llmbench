@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { puzzleTagLabels, tagLabel } from '../../../packages/engine/blackbox/puzzles.ts'
+import { puzzleTagLabels, tagLabel } from '@llmbench/blackbox/puzzles'
 import type { Catalog } from './data'
 import type { Local } from './local'
 

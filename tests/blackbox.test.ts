@@ -12,7 +12,7 @@ import {
   prompt,
   runPuzzle,
   testsFor,
-} from '../packages/engine/blackbox/protocol.ts'
+} from '@llmbench/blackbox/protocol'
 import jsonTemplate from '../content/benchmarks/blackbox/templates/json.ts'
 import template from '../content/benchmarks/blackbox/templates/puzzle.ts'
 import { loadBlackbox } from '../packages/cli/blackbox.ts'
@@ -24,13 +24,13 @@ import {
   puzzleTags,
   tagLabel,
   registerPuzzles,
-} from '../packages/engine/blackbox/puzzles.ts'
+} from '@llmbench/blackbox/puzzles'
 import {
   compatible,
   readable,
   puzzleSetVersion,
   selectionVersion,
-} from '../packages/engine/blackbox/version.ts'
+} from '@llmbench/blackbox/version'
 
 const { puzzles: allPuzzles, puzzleHashes } = await loadBlackbox()
 console.log(

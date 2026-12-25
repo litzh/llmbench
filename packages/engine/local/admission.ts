@@ -21,21 +21,19 @@ import {
 import {
   attemptDigest,
   executionIdentity,
-  gradeRecord,
   outcome,
   profileIdentity,
   submittedProgram,
   withoutProgram,
-} from '../experiments/attempt.ts'
-import { currentEvaluation, sameQuestion } from '../experiments/results.ts'
-import type { AttemptRecord, Evaluation, TestRun } from '../experiments/types.ts'
+  currentEvaluation,
+  sameQuestion,
+  type AttemptRecord,
+  type Evaluation,
+  type TestRun,
+} from '@llmbench/experiments'
+import { gradeRecord, createQuestionTask, graderVersion, type Question } from '@llmbench/catalog'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import {
-  createQuestionTask,
-  graderVersion,
-  questionConfigErrors,
-  type Question,
-} from '../questions/index.ts'
+import { questionConfigErrors } from '@llmbench/questions'
 import { canonical, ensure, sha, slug } from '@llmbench/common'
 import type { Workspace } from './workspace.ts'
 

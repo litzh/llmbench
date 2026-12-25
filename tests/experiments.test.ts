@@ -6,29 +6,21 @@ import { readQuestions } from '../packages/cli/questions.ts'
 import { optionsSchema } from '@llmbench/model'
 import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
 import { createNodeSandbox } from '@llmbench/harness/node'
-import type {
-  AttemptRecord,
-  ResultBundle,
-  TestRun,
-  ResultRow,
-} from '../packages/engine/experiments/types.ts'
 import {
+  type AttemptRecord,
+  type ResultBundle,
+  type TestRun,
+  type ResultRow,
   createRun,
   makeProfile,
-  gradeRecord,
   attemptDigest,
-} from '../packages/engine/experiments/attempt.ts'
-import {
   exportResults,
-  inspectResults,
   readResults,
-} from '../packages/engine/experiments/archive.ts'
-import {
   compareResults,
   currentEvaluation,
   resultsCsv,
-} from '../packages/engine/experiments/results.ts'
-import { prepareQueue } from '../packages/engine/experiments/queue.ts'
+} from '@llmbench/experiments'
+import { gradeRecord, inspectResults, prepareQueue } from '@llmbench/catalog'
 
 const { questions: bank } = await readQuestions(resolve('content'))
 const questions = bank.filter((q) => Number(q.id.slice(1)) <= 6)
@@ -47,7 +39,7 @@ async function suite(host = demo, selected = questions) {
   const run = await createRun(selected, profile, '测试批次')
   const bundle: ResultBundle = { runs: [run], records: [] }
   const events: string[] = []
-  const writer: import('../packages/engine/experiments/queue.ts').ExperimentWriter = {
+  const writer: import('@llmbench/experiments').ExperimentWriter = {
     async saveRun(r: TestRun) {
       bundle.runs = [r]
     },

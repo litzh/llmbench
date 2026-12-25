@@ -9,11 +9,11 @@ import {
   createQuestionTask,
   evaluateQuestion,
   materializeQuestion,
-  questionConfigErrors,
   questionSourceSchema,
-  type BlackboxQuestion,
-} from '../packages/engine/questions/index.ts'
-import { validateBlackbox } from '../packages/engine/questions/blackbox.ts'
+  validateBlackbox,
+} from '@llmbench/catalog'
+import { questionConfigErrors } from '@llmbench/questions'
+import type { BlackboxQuestion } from '@llmbench/blackbox'
 
 const read = (id: string, name: string) =>
   readFile(new URL('../content/questions/' + id + '/' + name, import.meta.url), 'utf8')

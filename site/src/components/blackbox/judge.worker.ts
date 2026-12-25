@@ -1,6 +1,6 @@
 import { QuickJS } from 'quickjs-wasi'
 import url from 'quickjs-wasi/quickjs.wasm?url'
-import type { Value } from '../../../../packages/engine/blackbox/puzzles.ts'
+import type { Value } from '@llmbench/blackbox/puzzles'
 
 // Only the program and individual inputs enter QuickJS. No host functions, answers or page state.
 self.onmessage = async ({ data }: { data: { solution: string; inputs: Value[] } }) => {

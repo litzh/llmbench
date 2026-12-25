@@ -26,13 +26,13 @@ import {
   validateEditorExamples,
   type ForgePuzzleInput,
   type VerifiedForgePuzzle,
-} from '../blackbox/forge.ts'
-import { correct, decode, issueExamples } from '../blackbox/protocol.ts'
+} from '@llmbench/blackbox/forge'
+import { correct, decode, issueExamples } from '@llmbench/blackbox/protocol'
 import {
   MAX_SELFTEST_QUERIES,
   MIN_SELFTEST_INPUTS,
   selftestInstructions,
-} from '../blackbox/selftest.ts'
+} from '@llmbench/blackbox/selftest'
 import {
   editors,
   forgeFeatures,
@@ -42,7 +42,7 @@ import {
   type Puzzle,
   type PuzzleAuthor,
   type Value,
-} from '../blackbox/puzzles.ts'
+} from '@llmbench/blackbox/puzzles'
 import {
   queryForgePuzzleInSandbox,
   runReimplInSandbox,

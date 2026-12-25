@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { canonical, ensure } from '@llmbench/common'
 import type { JsSandboxExecutor } from '@llmbench/harness'
-import type { Example } from '../blackbox/puzzles.ts'
+import type { Example } from './puzzles.ts'
 
 // Enumerate the finite domain once at build time. Only the table, never author
 // code or VM state, travels to the static site and to the runtime grader.

@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { correct, type Check } from '../blackbox/protocol.ts'
-import type { Example } from '../blackbox/puzzles.ts'
+import { correct, type Check } from '@llmbench/blackbox/protocol'
+import type { Example } from '@llmbench/blackbox/puzzles'
 import { Problem, type Context } from './types.ts'
 
 const worker = fileURLToPath(new URL('./blackbox-worker.mjs', import.meta.url))

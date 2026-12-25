@@ -1,20 +1,30 @@
 import Dexie, { type Table } from 'dexie'
 import { ensure } from '@llmbench/common'
-import { pack, unpack, type Packed } from '../../../packages/engine/experiments/artifacts.ts'
-import { currentEvaluation } from '../../../packages/engine/experiments/results.ts'
-import type { ExperimentWriter } from '../../../packages/engine/experiments/queue.ts'
-import type {
-  AttemptRecord,
-  ResultBundle,
-  ResultRow,
-  TestRun,
-  TestPlan,
-  Evaluation,
-} from '../../../packages/engine/experiments/types.ts'
-import type { QuestionSet } from '../../../packages/engine/questions/types.ts'
+import {
+  appendEvaluation,
+  assertAttemptWrite,
+  assertRunWrite,
+  canImportRun,
+  pack,
+  resultRow,
+  unpack,
+  type AttemptRecord,
+  type Evaluation,
+  type ExperimentStore,
+  type Packed,
+  type ResultBundle,
+  type ResultRow,
+  type TestPlan,
+  type TestRun,
+} from '@llmbench/experiments'
+import type { QuestionSet } from '@llmbench/questions'
 import type { SavedSetup } from './chatSetup'
 
 type Payload = Pick<AttemptRecord, 'snapshot' | 'frozen'>
+// Preserve append order even when imported timestamps are skewed or two grades share a millisecond.
+// Existing v1 rows lack an order and retain their previous chronological order.
+type StoredEvaluation = Evaluation & { position?: number }
+
 type Prepared = {
   row: ResultRow
   payload: Packed
@@ -24,15 +34,15 @@ type Prepared = {
 }
 
 async function prepare(record: AttemptRecord): Promise<Prepared> {
-  const { attempt, trace, evaluations, snapshot, frozen } = record
+  const { trace, evaluations, snapshot, frozen } = record
   const assets = new Map<string, string>()
   const payload = await pack({ snapshot, frozen }, assets)
   const body = trace ? await pack(trace, assets) : undefined
-  const row = { ...attempt, hasTrace: !!trace, evaluation: currentEvaluation(evaluations) }
+  const row = resultRow(record)
   return { row, payload, trace: body, assets, evaluations }
 }
 
-export class BrowserExperiments extends Dexie implements ExperimentWriter {
+export class BrowserExperiments extends Dexie implements ExperimentStore {
   declare runs: Table<TestRun, string>
   declare plans: Table<TestPlan, string>
   declare sets: Table<QuestionSet, string>
@@ -41,7 +51,7 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
   declare payloads: Table<Packed, string>
   declare traces: Table<Packed, string>
   declare assets: Table<string, string>
-  declare evaluations: Table<Evaluation, string>
+  declare evaluations: Table<StoredEvaluation, string>
 
   constructor() {
     super('llmbench-experiments-v1')
@@ -69,12 +79,19 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
   }
 
   async saveRun(run: TestRun) {
-    await this.runs.put(run)
+    await this.transaction('rw', this.runs, async () => {
+      assertRunWrite(await this.runs.get(run.id), run)
+      await this.runs.put(run)
+    })
   }
 
-  private async putPrepared({ row, payload, trace, assets, evaluations }: Prepared) {
+  private async putPrepared(
+    { row, payload, trace, assets, evaluations }: Prepared,
+    importing = false,
+  ) {
+    const run = await this.runs.get(row.runId)
     const existing = await this.attempts.get(row.id)
-    ensure(!existing || existing.status === 'running', '作答已冻结，无法覆盖')
+    assertAttemptWrite(run, existing, row, evaluations, importing)
     if (assets.size) {
       const hashes = Array.from(assets.keys())
       const known = await this.assets.bulkGet(hashes)
@@ -87,7 +104,9 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
     }
     await this.payloads.put(payload, row.id)
     if (trace) await this.traces.put(trace, row.id)
-    if (evaluations.length) await this.evaluations.bulkAdd(evaluations)
+    else if (existing?.hasTrace) await this.traces.delete(row.id)
+    if (evaluations.length)
+      await this.evaluations.bulkAdd(evaluations.map((e, position) => ({ ...e, position })))
     await this.attempts.put(row)
   }
 
@@ -95,7 +114,7 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
     const data = await prepare(record)
     await this.transaction(
       'rw',
-      [this.attempts, this.traces, this.assets, this.payloads, this.evaluations],
+      [this.runs, this.attempts, this.traces, this.assets, this.payloads, this.evaluations],
       () => this.putPrepared(data),
     )
   }
@@ -103,10 +122,18 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
   async saveEvaluation(evaluation: Evaluation) {
     await this.transaction('rw', this.attempts, this.evaluations, async () => {
       const a = await this.attempts.get(evaluation.attemptId)
-      ensure(a && a.status !== 'running', '未找到冻结作答')
-      await this.evaluations.add(evaluation)
-      await this.attempts.put({ ...a, evaluation })
+      const history = await this.history(evaluation.attemptId)
+      const next = appendEvaluation(a, history, evaluation)
+      await this.evaluations.add({ ...evaluation, position: history.length })
+      await this.attempts.put(next.row)
     })
+  }
+
+  private async history(id: string): Promise<Evaluation[]> {
+    const values = await this.evaluations.where('attemptId').equals(id).sortBy('created')
+    return values
+      .sort((a, b) => (a.position ?? -1) - (b.position ?? -1))
+      .map(({ position, ...evaluation }) => evaluation)
   }
 
   async load(id: string, withTrace = true): Promise<AttemptRecord> {
@@ -114,7 +141,7 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
       this.attempts.get(id),
       this.payloads.get(id),
       withTrace ? this.traces.get(id) : undefined,
-      this.evaluations.where('attemptId').equals(id).sortBy('created'),
+      this.history(id),
     ])
     ensure(row && payload, '未找到作答记录')
     const { evaluation, hasTrace, ...attempt } = row
@@ -137,13 +164,10 @@ export class BrowserExperiments extends Dexie implements ExperimentWriter {
       async () => {
         for (const r of bundle.runs) {
           const old = await this.runs.get(r.id)
+          ensure(canImportRun(old, r), '批次冲突，请重新检查结果包')
           if (!old) await this.runs.add({ ...r, imported: true })
-          else ensure(old.imported && old.profile.id === r.profile.id, '批次冲突，请重新检查结果包')
         }
-        for (const item of items) {
-          ensure(!(await this.attempts.get(item.row.id)), '记录已存在，请重新检查结果包')
-          await this.putPrepared(item)
-        }
+        for (const item of items) await this.putPrepared(item, true)
       },
     )
   }

@@ -19,7 +19,7 @@ npm run dev
 
 ## 用 Web Harness 跑通用答题
 
-进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/engine/questions/README.md)。
+进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
 
 自行开发 Agent 或接入自定义任务时，可直接使用 [Harness 核心包](packages/harness/README.md#独立使用)。安装项目依赖和 Chromium 后，执行 `npm run test:harness:standalone` 可在独立目录验证 Node.js 与浏览器中的对话、工具、任务和轨迹回放，无需启动网站或生成题库。
 
@@ -304,7 +304,11 @@ npm run build
 | `packages/common/` | 通用标识符校验、规范化序列化和摘要 |
 | [`packages/model/`](packages/model/README.md) | 四种模型协议、消息与工具调用、传输、流式响应和用量 |
 | `packages/harness/` | Agent 对话、任务执行、上下文、沙箱、轨迹和离线自测 |
-| `packages/engine/` | 题库、实验、旧版评测协议、评分、几何和专项实现 |
+| [`packages/questions/`](packages/questions/README.md) | 通用题型注册、附件、版本、任务与评分 |
+| `domains/blackbox/` | 黑盒题型、查询、试卷、规则与程序验证 |
+| `packages/catalog/` | 为各宿主装配可信题型和实验服务 |
+| `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
+| `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
 | `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
 | `packages/cli/` | Node.js 构建、本地实验、续跑、比较和发布导入 |
 | `packages/engine/local/` | 本机任务、复测、证据包、盲评与会话收录 |

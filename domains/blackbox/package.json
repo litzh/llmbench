@@ -1,0 +1,22 @@
+{
+  "name": "@llmbench/blackbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./puzzles": "./puzzles.ts",
+    "./protocol": "./protocol.ts",
+    "./forge": "./forge.ts",
+    "./record": "./record.ts",
+    "./selftest": "./selftest.ts",
+    "./version": "./version.ts"
+  },
+  "dependencies": {
+    "@llmbench/common": "*",
+    "@llmbench/harness": "*",
+    "@llmbench/model": "*",
+    "@llmbench/questions": "*",
+    "zod": "4.6.7"
+  }
+}
