@@ -2005,7 +2005,12 @@ pre,
     padding: 6px 8px;
   }
   nav {
-    gap: 20px;
+    gap: 12px;
+  }
+  nav a {
+    font-size: 13px;
+    gap: 4px;
+    white-space: nowrap;
   }
   .meta {
     gap: 9px;

@@ -23,6 +23,7 @@ import {
   Spade,
   Gamepad2,
   Music,
+  Terminal,
 } from 'lucide-react'
 import {
   assets,
@@ -50,6 +51,7 @@ import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
 import StrudelEar from './strudel/StrudelEar'
+import WebHarness from './harness/WebHarness'
 
 function participation(b: Benchmark) {
   if (b.scoring === 'blackbox') return '手动试玩 · 模型测试'
@@ -436,6 +438,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
               [
                 ['index', '评测', LayoutGrid],
                 ['models', '模型', Box],
+                ['harness', 'Harness', Terminal],
                 ['lab', '我的实验', FlaskConical],
               ] as const
             ).map(([key, title, Icon]) => (
@@ -473,6 +476,8 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <Detail b={b} start={start} lib={lib} />
         ) : page === 'models' ? (
           <Models list={list} />
+        ) : page === 'harness' ? (
+          <WebHarness lib={lib} />
         ) : page === 'lab' ? (
           <Lab list={list} lib={lib} start={start} />
         ) : (
