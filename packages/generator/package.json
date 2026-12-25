@@ -7,5 +7,8 @@
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "fflate": "^0.8.4"
+  },
+  "exports": {
+    ".": "./index.ts"
   }
 }

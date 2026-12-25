@@ -1,4 +1,4 @@
-import { runExperiment } from '../../../packages/engine/runner.ts'
+import { runExperiment } from '@llmbench/engine/runner'
 import type { Experiment, Question, Dataset } from '@llmbench/engine/types'
 
 let paused = false

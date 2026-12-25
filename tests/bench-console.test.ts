@@ -1,21 +1,26 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { unzipSync } from 'fflate'
 import { parse } from 'yaml'
-import { scaffoldBenchmark } from '../packages/cli/publish.ts'
+import { scaffoldBenchmark } from '@llmbench/publishing/publish'
+import { repository, repositoryPaths } from '@llmbench/publishing/paths'
 import { forgeExampleBatch } from '@llmbench/blackbox/forge'
-import {
-  blackboxAuthor,
-  blackboxReimpl,
-  blackboxSelftest,
-} from '../packages/engine/local/blackbox-forge.ts'
-import { createHtmlProject } from '../packages/engine/local/html.ts'
-import { judgeProject } from '../packages/engine/local/judge.ts'
-import { serve } from '../packages/engine/local/server.ts'
-import { closeStrudelRenderer, strudelEarProject } from '../packages/engine/local/strudel.ts'
+import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
+import { createHtmlProject } from '@llmbench/local/html'
+import { judgeProject } from '@llmbench/local/judge'
+import { serve } from '../apps/console/server.ts'
+import { closeStrudelRenderer, createStrudelProject } from '@llmbench/local/strudel'
 import { STRUDEL_TEST_TRACKS } from '../packages/engine/strudel/tracks.ts'
 
 // Build the console first (npm run console:build -w site). All data is generated in a throwaway repo.
@@ -346,7 +351,12 @@ test(
   async (t) => {
     const { chromium } = await import('@playwright/test')
     const repo = mkdtempSync(join(tmpdir(), 'llmbench-audio-console-'))
-    const app = await serve(join(repo, 'runs'), 0, [strudelEarProject], 'local', repo)
+    const paths = repositoryPaths(repo)
+    const audio = 'benchmarks/strudel-ear/audio'
+    mkdirSync(join(paths.content, audio), { recursive: true })
+    for (const file of ['track-01.wav', 'track-03.wav'])
+      copyFileSync(join(repository.content, audio, file), join(paths.content, audio, file))
+    const app = await serve(join(repo, 'runs'), 0, [createStrudelProject(paths)], 'local', repo)
     t.after(async () => {
       await app.close()
       await closeStrudelRenderer()

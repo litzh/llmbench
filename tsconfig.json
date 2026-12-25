@@ -14,6 +14,7 @@
   "include": [
     "packages/**/*.ts",
     "domains/**/*.ts",
+    "apps/**/*.ts",
     "content/benchmarks/blackbox/**/*.ts",
     "tests/**/*.ts",
     "tools/poker-rogue/engine/src/**/*.ts",

@@ -18,8 +18,8 @@ import {
   exportPokerReplays,
   pickPokerHighlightSeeds,
   withFormalSubmission,
-} from '../packages/engine/local/poker-formal.ts'
-import { packSubmission } from '../packages/engine/local/poker-runner.ts'
+} from '@llmbench/publishing/poker-formal'
+import { packSubmission } from '@llmbench/publishing/poker-runner'
 import { parsePoker, POKER_COUNT, type PokerReplayData } from '../packages/engine/poker.ts'
 
 const repo = join(import.meta.dirname, '..')

@@ -349,7 +349,7 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   const json = readFileSync(file, 'utf8')
   expect(json).not.toContain('secret-browser-test')
   expect(json).not.toContain(url)
-  const output = execFileSync(process.execPath, [resolve('../packages/cli/main.ts'), 'score', file], {
+  const output = execFileSync(process.execPath, [resolve('../apps/cli/main.ts'), 'score', file], {
     encoding: 'utf8',
   })
   expect(output).toContain('"completed": 1')
@@ -440,7 +440,7 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   await promisify(execFile)(
     process.execPath,
     [
-      resolve('../packages/cli/main.ts'),
+      resolve('../apps/cli/main.ts'),
       'run',
       'mrbench',
       '--model',

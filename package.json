@@ -5,7 +5,8 @@
   "workspaces": [
     "site",
     "packages/*",
-    "domains/*"
+    "domains/*",
+    "apps/*"
   ],
   "engines": {
     "node": ">=24"
@@ -26,24 +27,25 @@
     "test:integration": "node --test tests/question*.test.ts tests/experiment*.test.ts tests/admission.test.ts tests/local-workbench.test.ts tests/baseline-sessions.test.ts",
     "test:console": "LLMBENCH_BROWSER=1 node --test --test-concurrency=1 tests/bench-console.test.ts tests/html-runtime.test.ts tests/local-workbench.test.ts tests/local-matrix-browser.test.ts tests/questions-workshop.test.ts tests/admission.test.ts",
     "blackbox:check": "node --test tests/blackbox.test.ts",
-    "blackbox:kit": "node packages/cli/blackbox-kit.ts",
+    "blackbox:kit": "node apps/cli/blackbox-kit.ts",
     "test:browser": "npm test -w site",
     "preview": "npm run preview -w site",
-    "bench": "node packages/cli/main.ts",
-    "switchrun": "node packages/engine/switchrun/cli.ts",
-    "switchrun:serve": "node packages/engine/switchrun/cli.ts serve",
-    "switchrun:match": "node packages/engine/switchrun/cli.ts match",
+    "bench": "node apps/cli/main.ts",
+    "switchrun": "node apps/cli/switchrun.ts",
+    "switchrun:serve": "node apps/cli/switchrun.ts serve",
+    "switchrun:match": "node apps/cli/switchrun.ts match",
     "switchrun:arena": "node packages/engine/switchrun/duel/league.ts",
-    "switchrun:kit": "node packages/engine/switchrun/cli.ts kit",
-    "switchrun:designer-kit": "node packages/engine/switchrun/cli.ts designer-kit",
+    "switchrun:kit": "node apps/cli/switchrun.ts kit",
+    "switchrun:designer-kit": "node apps/cli/switchrun.ts designer-kit",
     "poker:kit": "node tools/poker-rogue/pack.mjs",
     "poker:verify": "node tools/poker-rogue/verify-catalog.mjs",
     "poker:serve": "node tools/poker-rogue/serve.mjs",
     "poker:check": "node tools/poker-rogue/kit/check.mjs",
     "poker": "node tools/poker-rogue/evaluate.mjs",
-    "strudel:render-refs": "node -e \"import('./packages/cli/strudel-ear.ts').then(async m => console.table(await m.renderReferenceAudioFiles(process.cwd())))\"",
-    "data": "node packages/cli/main.ts generate",
-    "bench:serve": "npm run data && npm run console:build -w site && node packages/engine/local/main.ts"
+    "strudel:render-refs": "node -e \"import('@llmbench/publishing/strudel-ear').then(async m => console.table(await m.renderReferenceAudioFiles(process.cwd())))\"",
+    "data": "node apps/cli/main.ts generate",
+    "bench:serve": "npm run build:console && node apps/console/main.ts",
+    "test:local": "node --test tests/local-*.test.ts tests/admission.test.ts tests/publication-flow.test.ts tests/publish-and-judge.test.ts"
   },
   "devDependencies": {
     "@llmbench/blackbox": "*",
@@ -51,8 +53,11 @@
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "@llmbench/experiments": "*",
+    "@llmbench/generator": "*",
     "@llmbench/harness": "*",
+    "@llmbench/local": "*",
     "@llmbench/model": "*",
+    "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
     "@playwright/test": "^1.61.1",
     "@types/node": "^24",

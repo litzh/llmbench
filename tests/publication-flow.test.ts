@@ -13,12 +13,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { publishRun, scaffoldBenchmark } from '../packages/cli/publish.ts'
-import { root } from '../packages/cli/build.ts'
-import { Store } from '../packages/engine/local/store.ts'
-import { solo } from '../packages/engine/local/solo.ts'
-import { judgeProject } from '../packages/engine/local/judge.ts'
-import { readManifest } from '../packages/engine/local/evidence.ts'
+import { publishRun, scaffoldBenchmark } from '@llmbench/publishing/publish'
+import { root } from '@llmbench/publishing/build'
+import { Store } from '@llmbench/local/store'
+import { solo } from '@llmbench/local/solo'
+import { judgeProject } from '@llmbench/local/judge'
+import { readManifest } from '@llmbench/local/evidence'
 
 function sandbox(t: TestContext) {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), 'llmbench-publish-')))
@@ -161,7 +161,7 @@ test(
   'Poker 示例策略完整跑完正式千局，盲评和收录复用该批回放',
   { skip: process.env.LLMBENCH_POKER_FULL !== '1' },
   async (t) => {
-    const { poker } = await import('../packages/engine/local/poker.ts')
+    const { poker } = await import('@llmbench/local/poker')
     const repo = sandbox(t)
     const folder = 'content/benchmarks/poker-rogue'
     cpSync(join(root, folder), join(repo, folder), {

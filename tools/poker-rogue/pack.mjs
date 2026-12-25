@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pokerKit } from '../../packages/cli/poker.ts'
+import { pokerKit } from '@llmbench/publishing/poker'
 
 const bytes = pokerKit()
 const out = join(import.meta.dirname, '../../runs')

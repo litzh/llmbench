@@ -15,14 +15,14 @@ import type {
   StrudelEarData,
   StrudelRunDetail,
   StrudelTrackInfo,
-} from '../../../../packages/cli/strudel-ear.ts'
-import { codeMetrics, validateStrudelCode } from '../../../../packages/engine/strudel/dsl.ts'
+} from '@llmbench/publishing/strudel-ear'
+import { codeMetrics, validateStrudelCode } from '@llmbench/engine/strudel/dsl'
 import {
   parseWav,
   scoreAudio,
   waveformPeaks,
   type AcousticScore,
-} from '../../../../packages/engine/strudel/score.ts'
+} from '@llmbench/engine/strudel/score'
 import LocalGuide from '../LocalGuide'
 import { BenchmarkCrumb, Intro } from '../ui'
 import { checkedRunDetail, strudelBoards } from './boards'
@@ -161,7 +161,7 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
     setRendering(true)
     try {
       const [engine, refBuf] = await Promise.all([
-        import('../../../../packages/engine/strudel/browser-engine.ts'),
+        import('@llmbench/engine/strudel/browser-engine'),
         fetch(targetUrl).then((r) => {
           if (!r.ok) throw new Error('读取参考音频失败')
           return r.arrayBuffer()
@@ -198,7 +198,7 @@ export default function StrudelEar({ b, info }: { b: Benchmark; info: StrudelEar
     }
     setPreviewingSound(soundId)
     try {
-      const engine = await import('../../../../packages/engine/strudel/browser-engine.ts')
+      const engine = await import('@llmbench/engine/strudel/browser-engine')
       const res = await engine.renderStrudelOffline({
         code: previewCode,
         durationSec: 1.5,

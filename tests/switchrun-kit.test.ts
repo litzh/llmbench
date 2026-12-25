@@ -80,7 +80,7 @@ function invoke(cwd: string, args: string[], status = 0) {
   assert.equal(result.status, status, result.stderr + result.stdout)
   return result.stdout || result.stderr
 }
-const cli = fileURLToPath(new URL('../packages/engine/switchrun/cli.ts', import.meta.url))
+const cli = fileURLToPath(new URL('../apps/cli/switchrun.ts', import.meta.url))
 
 test('kit 命令仅分发求解器包，制图包独立生成，两者均拒绝覆盖文件', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'sr-task-'))

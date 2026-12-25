@@ -36,7 +36,7 @@ import {
   type Level,
   type Motion,
   type World,
-} from '../../../../packages/engine/switchrun/game'
+} from '@llmbench/engine/switchrun/game'
 import Board from './Board'
 import { colors } from './paint'
 import './editor.css'

@@ -1,5 +1,5 @@
 import { zlibSync } from 'fflate'
-import type { Vec } from '../engine/geometry.ts'
+import type { Vec } from '@llmbench/engine/geometry'
 
 type XY = [number, number]
 export type Figure = { points: Vec[]; marks?: Record<number, number> }

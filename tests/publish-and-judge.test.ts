@@ -12,14 +12,14 @@ import {
   resolveModel,
   scaffoldBenchmark,
   suggestRunId,
-} from '../packages/cli/publish.ts'
+} from '@llmbench/publishing/publish'
 import { unzipSync } from 'fflate'
-import { sanitizeText } from '../packages/engine/local/evidence.ts'
-import { validateVerdict, judgeProject } from '../packages/engine/local/judge.ts'
-import { createHtmlProject } from '../packages/engine/local/html.ts'
-import { serve } from '../packages/engine/local/server.ts'
-import { Store } from '../packages/engine/local/store.ts'
-import { parseRun } from '../packages/cli/run.ts'
+import { sanitizeText } from '@llmbench/local/evidence'
+import { validateVerdict, judgeProject } from '@llmbench/local/judge'
+import { createHtmlProject } from '@llmbench/local/html'
+import { serve } from '../apps/console/server.ts'
+import { Store } from '@llmbench/local/store'
+import { parseRun } from '@llmbench/publishing/run'
 
 function createTempRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'llmbench-repo-'))

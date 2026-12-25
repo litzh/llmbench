@@ -9,7 +9,7 @@ import {
   movingY,
   type State,
   type World,
-} from '../../../../packages/engine/switchrun/game'
+} from '@llmbench/engine/switchrun/game'
 import { scenery } from './scenery'
 
 export type View = {

@@ -12,15 +12,15 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { Workspace } from '../packages/engine/local/workspace.ts'
+import { Workspace } from '@llmbench/local/workspace'
 import {
   Admission,
   type AdmissionList,
   type AdmissionPreview,
   type AdmissionReceipt,
-} from '../packages/engine/local/admission.ts'
-import { build } from '../packages/cli/build.ts'
-import { registerModel, scaffoldBenchmark } from '../packages/cli/publish.ts'
+} from '@llmbench/local/admission'
+import { build } from '@llmbench/publishing/build'
+import { registerModel, scaffoldBenchmark } from '@llmbench/publishing/publish'
 import { optionsSchema } from '@llmbench/model'
 import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
 import { createNodeSandbox } from '@llmbench/harness/node'
@@ -256,7 +256,7 @@ test(
   { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 45000 },
   async (t) => {
     const { chromium } = await import('@playwright/test')
-    const { serve } = await import('../packages/engine/local/server.ts')
+    const { serve } = await import('../apps/console/server.ts')
     const { repo, make, read } = await project(t)
     const { run, record } = await make()
     const app = await serve(join(repo, 'runs'), 0, undefined, 'local', repo)

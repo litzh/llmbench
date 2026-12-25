@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { unzipSync } from 'fflate'
-import { pokerCatalogCounts, pokerKit } from '../packages/cli/poker.ts'
+import { pokerCatalogCounts, pokerKit } from '@llmbench/publishing/poker'
 import { pokerSeeds } from '../packages/engine/poker.ts'
 
 test('模型任务包可复现，仅含分发文件，在空目录独立运行示例', (t) => {

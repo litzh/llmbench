@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import test from 'node:test'
-import { readQuestions } from '../packages/cli/questions.ts'
+import { readQuestions } from '@llmbench/publishing/questions'
 import { optionsSchema } from '@llmbench/model'
 import {
   isAgentSession,

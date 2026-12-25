@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { serve } from '../packages/engine/local/server.ts'
+import { serve } from '../apps/console/server.ts'
 
 // Build site/bench-console first. No real secrets, model services or user workspaces are used.
 test(

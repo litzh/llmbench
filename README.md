@@ -27,7 +27,7 @@ npm run dev
 
 安装依赖后，在仓库根目录执行 `npm run bench:serve`，打开生成的 `runs/bench/console.html`。通用工作台只需要 Node.js 24 和项目依赖。侧栏可以新建对话、选题、比较成绩、编辑题目和收录结果。「模型连接」和「测试任务」支持在本地服务中执行多模型、多配置、多次重复的实验，关闭浏览器后任务继续运行。
 
-操作与数据恢复见[本地工作台](packages/engine/local/README.md)。模型连接与限额见[矩阵测试](packages/engine/local/MATRIX.md)。将成绩写入项目的流程见[成绩收录](packages/engine/local/ADMISSION.md)。
+操作与数据恢复见[本地工作台](packages/local/README.md)。模型连接与限额见[矩阵测试](packages/local/MATRIX.md)。将成绩写入项目的流程见[成绩收录](packages/local/ADMISSION.md)。
 
 ## 用一条链接给 AI 发题
 
@@ -50,17 +50,17 @@ npm run bench:serve
 
 SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与冻结。制图另走地图验收流程，Agent 答题记录与在线 API 实验分开管理。
 
-详见[项目差异、隔离范围、正式复测和 API](packages/engine/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
+详见[项目差异、隔离范围、正式复测和 API](packages/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
 
 ## Strudel Ear 听音复现
 
-[听音复现](http://127.0.0.1:4321/llmbench/benchmarks/strudel-ear/)支持试听、离线试玩和逐曲对比。控制台可选择单曲、自选多曲或全套。曲目集合相同的成绩进入同一榜单，顺序不影响分组。正式评分和归档流程见[本地控制台](packages/engine/local/README.md#听音复现)和[评分规则](content/benchmarks/strudel-ear/README.md)。
+[听音复现](http://127.0.0.1:4321/llmbench/benchmarks/strudel-ear/)支持试听、离线试玩和逐曲对比。控制台可选择单曲、自选多曲或全套。曲目集合相同的成绩进入同一榜单，顺序不影响分组。正式评分和归档流程见[本地控制台](packages/local/README.md#听音复现)和[评分规则](content/benchmarks/strudel-ear/README.md)。
 
 在 [tracks.ts](packages/engine/strudel/tracks.ts) 维护参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
 
 ## BlackBox 黑盒解谜
 
-[出题工坊](packages/engine/local/README.md#blackbox-工坊收录)要求依次冻结候选题、人工初审、冻结一致的盲写复现、在新上下文中完成并冻结自测、逐题复核源码并确认收录。自测未解出的题可保留真实结果收录。
+[出题工坊](packages/local/README.md#blackbox-工坊收录)要求依次冻结候选题、人工初审、冻结一致的盲写复现、在新上下文中完成并冻结自测、逐题复核源码并确认收录。自测未解出的题可保留真实结果收录。
 
 在出题会话点击「选择自测与导出题目」，勾选一题或多题即可创建独立的自测会话。自测每题至少查询 3 个不同的非公开样例输入，最多查询 60 次。重测保留历史，逐题采用最近冻结的成绩。建议额度需人工确认才会生效。正式考试的查询规则不变。
 
@@ -310,8 +310,10 @@ npm run build
 | `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
 | `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
 | `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
-| `packages/cli/` | Node.js 构建、本地实验、续跑、比较和发布导入 |
-| `packages/engine/local/` | 本机任务、复测、证据包、盲评与会话收录 |
+| `apps/cli/` | 命令行参数、调用、输出与退出状态 |
+| `apps/console/` | HTTP 服务入口、运行环境检测和专项注册 |
+| `packages/publishing/` | 题库读写、模型登记、发布与归档、静态编译及共享复测 |
+| `packages/local/` | 本机任务、复测、证据包、盲评与会话收录 |
 | `site/bench-console/` | 组织者本地控制台，独立构建，不随静态网站发布 |
 | `site/src/` | Astro、React、Web Worker 和 Dexie |
 | `tests/`、`site/tests/` | 核心测试和使用本地模拟 API 的跨端测试 |

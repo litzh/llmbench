@@ -11,8 +11,10 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { root as repoRoot } from '../packages/cli/build.ts'
+import { root as repoRoot } from '@llmbench/publishing/build'
+import { repositoryPaths } from '@llmbench/publishing/paths'
 import {
+  STRUDEL_PROTOCOL,
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
   stripStrudelComments,
@@ -26,11 +28,11 @@ import {
   parseWav,
   scoreAudio,
 } from '../packages/engine/strudel/score.ts'
-import { closeStrudelRenderer, strudelEarProject } from '../packages/engine/local/strudel.ts'
+import { closeStrudelRenderer, createStrudelProject } from '@llmbench/local/strudel'
 import { unzipSync } from 'fflate'
-import { frozenPayload } from '../packages/engine/local/evaluation.ts'
-import { createStrudelRenderer } from '../packages/engine/local/strudel-renderer.ts'
-import { serve } from '../packages/engine/local/server.ts'
+import { frozenPayload } from '@llmbench/local/evaluation'
+import { createStrudelRenderer } from '@llmbench/publishing/strudel-renderer'
+import { serve } from '../apps/console/server.ts'
 
 const refAudioDir = join(repoRoot, 'content/benchmarks/strudel-ear/audio')
 
@@ -161,6 +163,32 @@ test('两首使用混响的参考曲连续渲染均为满分', { skip: !chromeAv
   }
 })
 
+test('听音复现只读取指定项目的参考音频和干声缓存', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'llmbench-audio-paths-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const paths = repositoryPaths(dir)
+  const project = createStrudelProject(paths)
+  const ctx = {
+    dir,
+    option: 'track-01',
+    base: '',
+    mode: 'local' as const,
+    signal: new AbortController().signal,
+  }
+  const get = (path: string) =>
+    project.route!(ctx, 'GET', path, new URLSearchParams(), Buffer.alloc(0))
+  await assert.rejects(get('/tracks/track-01/audio'), /目标参考音频缺失/)
+  const cache = join(paths.generated, 'strudel-sounds', STRUDEL_PROTOCOL)
+  mkdirSync(cache, { recursive: true })
+  const bytes = encodeWavFromChannels(
+    new Float64Array(32),
+    new Float64Array(32),
+    STRUDEL_SAMPLE_RATE,
+  )
+  writeFileSync(join(cache, 'bd.wav'), bytes)
+  assert.deepEqual((await get('/sounds/bd.wav'))?.body, Buffer.from(bytes))
+})
+
 test('听音复现会话按选曲检查，冻结后才能评分和收录', async () => {
   const work = mkdtempSync(join(tmpdir(), 'llmbench-strudel-'))
   const repo = join(work, 'repo')
@@ -173,6 +201,7 @@ test('听音复现会话按选曲检查，冻结后才能评分和收录', async
   writeFileSync(join(repo, 'content/topics/audio.yaml'), 'name: 音频\n')
   mkdirSync(join(repo, 'content/models'), { recursive: true })
   writeFileSync(join(repo, 'content/models/test-model.yaml'), 'name: Test Model\n')
+  const strudelEarProject = createStrudelProject(repositoryPaths(repo))
   const app = await serve(join(work, 'sessions'), 0, [strudelEarProject], 'local', repo)
   const adminHeaders = {
     Authorization: 'Bearer ' + app.db.admin,

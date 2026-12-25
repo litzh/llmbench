@@ -17,7 +17,7 @@ import {
 import { createQuestionRegistry, staticQuestionType } from '@llmbench/questions'
 import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
 import { modelConfigSchema } from '@llmbench/model'
-import { Workspace } from '../packages/engine/local/workspace.ts'
+import { Workspace } from '@llmbench/local/workspace'
 
 const registry = createQuestionRegistry([staticQuestionType])
 const { gradeRecord, inspectResults, prepareQueue } = createExperiments(registry)

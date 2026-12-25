@@ -13,12 +13,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import type { SessionView } from '../../packages/engine/local/store'
+import type { SessionView } from '@llmbench/local/store'
 import { MAX_SELFTEST_QUERIES, MIN_SELFTEST_INPUTS } from '@llmbench/blackbox/selftest'
 import type {
   forgeDashboard,
   previewForgePuzzles,
-} from '../../packages/engine/local/blackbox-forge'
+} from '@llmbench/local/blackbox-forge'
 
 type Dashboard = ReturnType<typeof forgeDashboard>
 type ForgePuzzleView = Dashboard['puzzles'][number]

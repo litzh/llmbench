@@ -12,19 +12,19 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import test from 'node:test'
 import { unzipSync } from 'fflate'
-import { loadBlackbox } from '../packages/cli/blackbox.ts'
-import { root as repoRoot, withBuildLock } from '../packages/cli/build.ts'
+import { loadBlackbox } from '@llmbench/publishing/blackbox'
+import { root as repoRoot, withBuildLock } from '@llmbench/publishing/build'
 import { forgeExampleBatch } from '@llmbench/blackbox/forge'
 import { isSameAuthor, puzzleScopes } from '@llmbench/blackbox/puzzles'
 import { runPuzzle } from '@llmbench/blackbox/protocol'
 import { optionsSchema } from '@llmbench/model'
-import { blackbox, updateBlackboxCatalog } from '../packages/engine/local/blackbox.ts'
+import { blackbox, updateBlackboxCatalog } from '@llmbench/local/blackbox'
 import {
   blackboxAuthor,
   blackboxReimpl,
   blackboxSelftest,
-} from '../packages/engine/local/blackbox-forge.ts'
-import { serve } from '../packages/engine/local/server.ts'
+} from '@llmbench/local/blackbox-forge'
+import { serve } from '../apps/console/server.ts'
 
 async function pollDone(base: string, testId: string) {
   for (let i = 0; i < 120; i++) {

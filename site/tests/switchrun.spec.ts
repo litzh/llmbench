@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { sprint } from '../../packages/engine/switchrun/solutions.ts'
+import { sprint } from '@llmbench/engine/switchrun/solutions'
 
 test('折返时再次触发同一个开关，拖动或单步回放可恢复前一帧', async ({ page }) => {
   await page.goto('switchrun/?level=2')

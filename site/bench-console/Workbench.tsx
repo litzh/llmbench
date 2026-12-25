@@ -5,7 +5,7 @@ import { ensure } from '@llmbench/common'
 import { type AttemptRecord, type TestRun, resultsCsv } from '@llmbench/experiments'
 import { createQuestionTask, type Question } from '@llmbench/catalog'
 import type { ManualDecision } from '@llmbench/harness'
-import type { WorkbenchState } from '../../packages/engine/local/workbench'
+import type { WorkbenchState } from '@llmbench/local/workbench'
 import '../src/style.css'
 import { HarnessShell, type SessionStore } from '../src/components/harness/WebHarness'
 import { blankSetup, publicSetup } from '../src/lib/chatSetup'
@@ -81,6 +81,9 @@ function SystemPanel({
             <dt>Chromium</dt>
             <dd>{c.chromium ? '可用' : '未检测到，部分取证与渲染不可用'}</dd>
           </dl>
+          {[...new Set(Object.values(c.reasons ?? {}))].map((reason) => (
+            <p key={reason}>{reason}</p>
+          ))}
           <button disabled={busy} onClick={() => void change('reload')}>
             <RefreshCw size={15} />
             重新读取题库

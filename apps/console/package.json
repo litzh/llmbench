@@ -1,0 +1,13 @@
+{
+  "name": "@llmbench/console",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@llmbench/engine": "*",
+    "@llmbench/local": "*",
+    "@llmbench/publishing": "*",
+    "@playwright/test": "^1.61.1",
+    "yaml": "2.9.1"
+  }
+}

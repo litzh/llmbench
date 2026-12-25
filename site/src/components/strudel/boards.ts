@@ -1,5 +1,5 @@
-import type { StrudelRunDetail, StrudelRunSummary } from '../../../../packages/cli/strudel-ear.ts'
-import { strudelSuite, summarizeStrudelRun } from '../../../../packages/engine/strudel/results.ts'
+import type { StrudelRunDetail, StrudelRunSummary } from '@llmbench/publishing/strudel-ear'
+import { strudelSuite, summarizeStrudelRun } from '@llmbench/engine/strudel/results'
 import { ensure } from '@llmbench/common'
 import type { Benchmark, ExternalRun } from '../../lib/data'
 

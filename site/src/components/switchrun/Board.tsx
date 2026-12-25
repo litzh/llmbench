@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEventHandler } from 'react'
 import { painter, TILE, type View } from './paint'
-import type { World, State } from '../../../../packages/engine/switchrun/game'
+import type { World, State } from '@llmbench/engine/switchrun/game'
 
 type BoardProps = View & {
   world: World

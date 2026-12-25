@@ -16,8 +16,8 @@ import {
   challengeTarget,
   TIME_LIMIT,
   type Baseline,
-} from '../../../../packages/engine/switchrun/arena'
-import { toLevel, type Move, type World } from '../../../../packages/engine/switchrun/game'
+} from '@llmbench/engine/switchrun/arena'
+import { toLevel, type Move, type World } from '@llmbench/engine/switchrun/game'
 import { runBaseline, type Trial } from './browserSolver'
 import './solver.css'
 

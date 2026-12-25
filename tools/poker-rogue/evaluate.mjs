@@ -76,7 +76,7 @@ async function main() {
   }
   let report
   if (opts.mode === 'paired') {
-    const { withFormalSubmission } = await import('../../packages/engine/local/poker-formal.ts')
+    const { withFormalSubmission } = await import('@llmbench/publishing/poker-formal')
     report = await withFormalSubmission(
       { submissionDir: opts.agent, outDir: dirname(opts.out) },
       (player) => runBatch(opts, player),

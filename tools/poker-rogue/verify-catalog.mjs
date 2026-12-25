@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { unzipSync } from 'fflate'
-import { pokerCatalogCounts, pokerKit } from '../../packages/cli/poker.ts'
+import { pokerCatalogCounts, pokerKit } from '@llmbench/publishing/poker'
 import { POKER_TASK_VERSION } from '../../packages/engine/poker.ts'
 import { engineRoot } from './session.mjs'
 

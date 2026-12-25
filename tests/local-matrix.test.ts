@@ -5,10 +5,10 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 import { presetForTier } from '@llmbench/harness'
-import { Workspace } from '../packages/engine/local/workspace.ts'
-import { Matrix } from '../packages/engine/local/matrix.ts'
-import { RequestGate } from '../packages/engine/local/connections.ts'
-import type { Preview, TaskView } from '../packages/engine/local/matrix-plan.ts'
+import { Workspace } from '@llmbench/local/workspace'
+import { Matrix } from '@llmbench/local/matrix'
+import { RequestGate } from '@llmbench/local/connections'
+import type { Preview, TaskView } from '@llmbench/local/matrix-plan'
 
 function answer(text = '233168') {
   return Response.json({

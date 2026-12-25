@@ -1,6 +1,6 @@
 import { Clock3, Coins, MessagesSquare, ReceiptText } from 'lucide-react'
 import { fmt, type ExternalRun, type Run } from '../lib/data'
-import { POKER_COUNT } from '../../../packages/engine/poker.ts'
+import { POKER_COUNT } from '@llmbench/engine/poker'
 
 function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600)

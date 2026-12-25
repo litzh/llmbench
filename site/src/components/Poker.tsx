@@ -1,7 +1,7 @@
 import LocalGuide from './LocalGuide'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download, PlayCircle, Shuffle, Target, Terminal } from 'lucide-react'
-import { summarizePoker, type PokerSummary } from '../../../packages/engine/poker.ts'
+import { summarizePoker, type PokerSummary } from '@llmbench/engine/poker'
 import {
   assets,
   download,

@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
 import { parse, stringify } from 'yaml'
-import { newQuestion, questionCommand, readQuestions } from '../packages/cli/questions.ts'
+import {
+  lockQuestionVersions,
+  newQuestion,
+  readQuestions,
+  testQuestion,
+} from '@llmbench/publishing/questions'
 import { optionsSchema } from '@llmbench/model'
 import { presetForTier, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
 import {
@@ -118,15 +123,16 @@ describe('通用题库构建', () => {
     assert.equal((await readQuestions(dir)).catalog.questions.length, 0)
     update(file, { status: 'active' })
     update(join(second.folder, 'question.yaml'), { status: 'active' })
-    assert.equal((await readQuestions(dir)).catalog.questions.length, 2)
-    await questionCommand(dir, 'test', id)
-    await questionCommand(dir, 'lock')
+    const { catalog, questions } = await readQuestions(dir)
+    assert.equal(catalog.questions.length, 2)
+    await testQuestion(questions.find((q) => q.id === id)!)
+    assert.equal(await lockQuestionVersions(dir), 2)
     writeFileSync(join(folder, 'prompt.md'), '新的题面')
     await assert.rejects(readQuestions(dir), /递增 version/)
     update(file, { version: 2 })
     const q = (await readQuestions(dir)).questions[0]
     assert.equal(q.version, 2)
-    await questionCommand(dir, 'lock')
+    assert.equal(await lockQuestionVersions(dir), 2)
     update(file, { title: '改名', difficulty: 3, tags: ['new'] })
     assert.equal((await readQuestions(dir)).questions[0].contentHash, q.contentHash)
     update(file, { id: 'Q0009' })

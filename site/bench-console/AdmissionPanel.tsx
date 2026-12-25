@@ -12,7 +12,7 @@ import type {
   AdmissionList,
   AdmissionPreview,
   AdmissionReceipt,
-} from '../../packages/engine/local/admission'
+} from '@llmbench/local/admission'
 import './admission.css'
 
 type Props = {

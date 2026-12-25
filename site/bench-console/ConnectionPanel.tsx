@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Cable, Bot, Radio, ShieldCheck } from 'lucide-react'
 import { optionsSchema, type Options } from '@llmbench/model'
-import type { Provider, Model, ConnectionView } from '../../packages/engine/local/connections'
+import type { Provider, Model, ConnectionView } from '@llmbench/local/connections'
 import type { Actions } from './MatrixPanel'
 
 const addProvider = (): Provider => ({

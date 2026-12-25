@@ -161,7 +161,6 @@ function layer(pkg: Workspace, file: string) {
   if (pkg.name === '@llmbench/engine') {
     const part = file.slice(pkg.dir.length + 1).split('/')[0]
     if (part === 'chat.ts' || part === 'types.ts') return 'legacy'
-    if (['questions', 'experiments', 'local'].includes(part)) return part
   }
   return pkg.name.replace(/^@llmbench\//, '')
 }
@@ -240,7 +239,8 @@ export function inspectArchitecture(root: string) {
           dest &&
           ((app(dest) && dest !== pkg) ||
             (to !== from && restricted && !layers[from].includes(to)) ||
-            (from === 'publishing' && to === 'local'))
+            (from === 'publishing' && to === 'local') ||
+            (from === 'engine' && ['publishing', 'local'].includes(to)))
         )
           rules.push('reverse')
         if (
@@ -289,7 +289,8 @@ export function compareMigration(findings: Finding[], list: string) {
     if (count) remaining.set(key, count - 1)
     else errors.push('新增违规 ' + caller + ':' + line + ' ' + key)
   }
-  for (const [key, count] of remaining) if (count) errors.push('请移除失效例外 ' + key)
+  for (const [key, count] of remaining)
+    for (let i = 0; i < count; i++) errors.push('请移除失效例外 ' + key)
   return errors
 }
 

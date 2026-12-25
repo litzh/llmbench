@@ -8,9 +8,9 @@ import { test, type TestContext } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { presetForTier } from '@llmbench/harness'
 import { readResults } from '@llmbench/experiments'
-import { Workspace } from '../packages/engine/local/workspace.ts'
-import { serve } from '../packages/engine/local/server.ts'
-import type { WorkbenchState } from '../packages/engine/local/workbench.ts'
+import { Workspace } from '@llmbench/local/workspace'
+import { serve } from '../apps/console/server.ts'
+import type { WorkbenchState } from '@llmbench/local/workbench'
 
 function temp(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'bench-05-'))

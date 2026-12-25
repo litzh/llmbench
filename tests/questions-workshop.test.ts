@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { parse, stringify } from 'yaml'
-import { Workspace } from '../packages/engine/local/workspace.ts'
-import { Workshop, type WorkshopDraft } from '../packages/engine/local/workshop.ts'
-import { scaffoldBenchmark } from '../packages/cli/publish.ts'
-import { newQuestion, readQuestions, testQuestion } from '../packages/cli/questions.ts'
+import { Workspace } from '@llmbench/local/workspace'
+import { Workshop, type WorkshopDraft } from '@llmbench/local/workshop'
+import { scaffoldBenchmark } from '@llmbench/publishing/publish'
+import { newQuestion, readQuestions, testQuestion } from '@llmbench/publishing/questions'
 import { loadQuestion, evaluateQuestion, previewPaper, prepareQueue } from '@llmbench/catalog'
 import { compileRule, customPuzzle } from '@llmbench/blackbox'
 import { createNodeSandbox } from '@llmbench/harness/node'
@@ -262,7 +262,7 @@ test(
   { skip: process.env.LLMBENCH_BROWSER !== '1', timeout: 45000 },
   async (t) => {
     const { chromium } = await import('@playwright/test')
-    const { serve } = await import('../packages/engine/local/server.ts')
+    const { serve } = await import('../apps/console/server.ts')
     const repo = mkdtempSync(join(tmpdir(), 'llmbench-workshop-browser-'))
     mkdirSync(join(repo, 'content/topics'), { recursive: true })
     writeFileSync(join(repo, 'content/topics/agent.yaml'), 'name: 示例\n')

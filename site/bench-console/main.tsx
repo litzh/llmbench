@@ -44,10 +44,11 @@ import { diffLines } from 'diff'
 import { Viewer } from '../src/components/arena/Arena'
 import { number, clock } from '../src/components/arena/model'
 import type { Race } from '../src/components/arena/Stage'
-import type { Report, SessionView, RaceReport } from '../../packages/engine/local/store'
-import { strudelSuite } from '../../packages/engine/strudel/results'
+import type { Report, SessionView, RaceReport } from '@llmbench/local/store'
+import type { Capabilities } from '@llmbench/local/workbench'
+import { strudelSuite } from '@llmbench/engine/strudel/results'
 import { selftestInstructions } from '@llmbench/blackbox/selftest'
-import { arenas } from '../../packages/engine/switchrun/duel/maps'
+import { arenas } from '@llmbench/engine/switchrun/duel/maps'
 import BlackBoxForgePanel from './BlackBoxForgePanel'
 import '../src/components/arena/arena.css'
 import './style.css'
@@ -61,7 +62,7 @@ type Project = {
 type Setup = {
   projects: Project[]
   mode: 'local' | 'docker'
-  capabilities?: { docker: boolean; disabled: string[] }
+  capabilities?: Capabilities
 }
 type ModelInfo = { id: string; name: string }
 type BenchmarkInfo = { id: string; title: string; scoring: string; topic: string; category: string }
@@ -2242,8 +2243,8 @@ function App() {
       </header>
       {sessions && !!setup.capabilities?.disabled.length && (
         <p className="shell am-error">
-          当前运行环境缺少部分依赖，已停用 {setup.capabilities.disabled.join('、')}
-          。请在通用工作台的「系统与数据」查看环境。
+          已停用 {setup.capabilities.disabled.join('、')}。
+          {[...new Set(Object.values(setup.capabilities.reasons ?? {}))].join(' ')}
         </p>
       )}
       {(error || metaError) && (

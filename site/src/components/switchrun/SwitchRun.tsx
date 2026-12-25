@@ -49,14 +49,14 @@ import {
   type Move,
   type State,
   type World,
-} from '../../../../packages/engine/switchrun/game'
-import { levels } from '../../../../packages/engine/switchrun/levels'
-import { bind, judge, mapId, eventsOf } from '../../../../packages/engine/switchrun/judge'
-import { certify } from '../../../../packages/engine/switchrun/publish'
-import { decodeMapPackage, zipLimit } from '../../../../packages/engine/switchrun/map-package'
+} from '@llmbench/engine/switchrun/game'
+import { levels } from '@llmbench/engine/switchrun/levels'
+import { bind, judge, mapId, eventsOf } from '@llmbench/engine/switchrun/judge'
+import { certify } from '@llmbench/engine/switchrun/publish'
+import { decodeMapPackage, zipLimit } from '@llmbench/engine/switchrun/map-package'
 import SolverPanel, { useMatchup, useTrials, type RouteChoice } from './SolverPanel'
 import { PlaybackInfo, saveBest, loadBest, playbackRates } from './PlaybackInfo'
-import { solutions, sprint } from '../../../../packages/engine/switchrun/solutions'
+import { solutions, sprint } from '@llmbench/engine/switchrun/solutions'
 import { colors } from './paint'
 import Board from './Board'
 import Editor, { blankMap } from './Editor'

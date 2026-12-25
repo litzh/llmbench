@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compareResults } from '@llmbench/experiments'
 import type { ManualDecision } from '@llmbench/harness'
-import { readQuestions } from '../../packages/cli/questions.ts'
-import { setupSchema } from '../../packages/engine/local/interactive.ts'
-import type { Workbench } from '../../packages/engine/local/workbench.ts'
-import { Workspace } from '../../packages/engine/local/workspace.ts'
+import { readQuestions } from '@llmbench/publishing/questions'
+import { setupSchema } from '@llmbench/local/interactive'
+import type { Workbench } from '@llmbench/local/workbench'
+import { Workspace } from '@llmbench/local/workspace'
 
 const ids = ['Q9001', 'Q0005']
 
@@ -83,7 +83,7 @@ async function answerLocally(work: Workbench) {
 }
 
 test('新增普通题跨 IndexedDB 与 SQLite 往返，去重、复判、比较和可选程序验证', async ({ page }) => {
-  const { Workbench } = await import('../../packages/engine/local/workbench.ts')
+  const { Workbench } = await import('@llmbench/local/workbench')
   const root = mkdtempSync(join(tmpdir(), 'question-hosts-'))
   const db = new Workspace(join(root, 'workspace'), root)
   const work = new Workbench(db, { docker: false, chromium: false, trusted: false, disabled: [] })

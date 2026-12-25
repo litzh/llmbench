@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { harnessTiers, type HarnessConfig, presetForTier } from '@llmbench/harness'
 import type { QuestionCatalog, QuestionSet } from '@llmbench/questions'
-import type { ConnectedModel } from '../../packages/engine/local/connections'
+import type { ConnectedModel } from '@llmbench/local/connections'
 import type {
   Job,
   MatrixPlan,
@@ -20,7 +20,7 @@ import type {
   Preview,
   SavedPlan,
   TaskView,
-} from '../../packages/engine/local/matrix-plan'
+} from '@llmbench/local/matrix-plan'
 import ConnectionPanel from './ConnectionPanel'
 import './matrix.css'
 

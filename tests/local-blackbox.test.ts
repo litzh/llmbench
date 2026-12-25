@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { loadBlackbox } from '../packages/cli/blackbox.ts'
-import { blackbox } from '../packages/engine/local/blackbox.ts'
-import { gradeProgram } from '../packages/engine/local/blackbox-judge.ts'
-import type { Job } from '../packages/engine/local/types.ts'
+import { loadBlackbox } from '@llmbench/publishing/blackbox'
+import { blackbox } from '@llmbench/local/blackbox'
+import { gradeProgram } from '@llmbench/local/blackbox-judge'
+import type { Job } from '@llmbench/engine/project'
 
 const { puzzles } = await loadBlackbox()
 const first = puzzles[0]

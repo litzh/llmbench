@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { inspectHtmlRuntime } from '../packages/engine/local/html.ts'
+import { inspectHtmlRuntime } from '@llmbench/local/html'
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'llmbench-html-'))

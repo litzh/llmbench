@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { painter, TILE, colors } from '../switchrun/paint'
-import { UNIT, PLAYER_WIDTH, FPS } from '../../../../packages/engine/switchrun/game'
-import { RESPAWN, sides, type replay } from '../../../../packages/engine/switchrun/duel/battle'
+import { UNIT, PLAYER_WIDTH, FPS } from '@llmbench/engine/switchrun/game'
+import { RESPAWN, sides, type replay } from '@llmbench/engine/switchrun/duel/battle'
 
 export type Race = ReturnType<typeof replay>
 const accents = ['#73f7dc', '#ffd063']

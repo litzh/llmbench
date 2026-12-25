@@ -1,4 +1,4 @@
-import { TIME_LIMIT, type Baseline } from '../../../../packages/engine/switchrun/arena.ts'
+import { TIME_LIMIT, type Baseline } from '@llmbench/engine/switchrun/arena'
 import {
   compile,
   compress,
@@ -6,8 +6,8 @@ import {
   type Level,
   type Move,
   type World,
-} from '../../../../packages/engine/switchrun/game.ts'
-import { judge } from '../../../../packages/engine/switchrun/judge.ts'
+} from '@llmbench/engine/switchrun/game'
+import { judge } from '@llmbench/engine/switchrun/judge'
 
 export type Trial = { elapsedMs: number } & (
   | { status: 'ok'; moves: Move[]; frames: number; error?: never }

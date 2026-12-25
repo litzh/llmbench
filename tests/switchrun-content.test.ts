@@ -18,7 +18,7 @@ import {
   archiveTask,
   compileSwitchRun,
   compileSwitchRunSubmission,
-} from '../packages/cli/switchrun.ts'
+} from '@llmbench/publishing/switchrun'
 import { kitFiles } from '../packages/engine/switchrun/kit.ts'
 import { compile, validate } from '../packages/engine/switchrun/game.ts'
 import { layoutKey } from '../packages/engine/switchrun/arena.ts'

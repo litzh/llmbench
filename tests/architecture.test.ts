@@ -133,3 +133,18 @@ test('迁移清单逐次匹配，不能掩盖重复新增的引用或保留过�
   assert.match(compareMigration([], list)[0], /失效例外/)
   assert.equal(compareMigration([{ ...item, kind: 'import' }], list).length, 2)
 })
+
+test('共享服务不能反向调用控制台或 CLI，Engine 不依赖发布和本地服务', (t) => {
+  const { workspace, scan } = project(t)
+  workspace('apps/cli', '')
+  workspace('apps/console', '')
+  workspace('packages/local', "import '@llmbench/console'", ['console'])
+  workspace('packages/publishing', "import '@llmbench/local'; import '@llmbench/cli'", [
+    'local',
+    'cli',
+  ])
+  workspace('packages/engine', "import '@llmbench/publishing'", ['publishing'])
+  const issues = scan()
+  assert.equal(issues.length, 4)
+  assert.ok(issues.every((issue) => issue.rules.join() === 'reverse'))
+})

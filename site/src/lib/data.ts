@@ -1,10 +1,10 @@
-import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '../../../packages/cli/run.ts'
-import type { MetricsSpec, MetricsResult } from '../../../packages/cli/build.ts'
-import type { SwitchRunData, SwitchRunSummary } from '../../../packages/cli/switchrun.ts'
-import type { StrudelEarData, StrudelRunSummary } from '../../../packages/cli/strudel-ear.ts'
-import type { usage } from '../../../packages/engine/score.ts'
+import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '@llmbench/publishing/run'
+import type { MetricsSpec, MetricsResult } from '@llmbench/publishing/build'
+import type { SwitchRunData, SwitchRunSummary } from '@llmbench/publishing/switchrun'
+import type { StrudelEarData, StrudelRunSummary } from '@llmbench/publishing/strudel-ear'
+import type { usage } from '@llmbench/engine/score'
 import type { HastNode } from 'satteri'
-import type { PokerSummary } from '../../../packages/engine/poker.ts'
+import type { PokerSummary } from '@llmbench/engine/poker'
 
 export type { MetricsSpec, MetricsResult, JudgeMeta }
 

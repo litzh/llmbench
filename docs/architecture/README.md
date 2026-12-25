@@ -22,13 +22,13 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 | 本地控制台 | Vite 构建前端，Node.js HTTP 服务执行任务，Node Worker 执行 QuickJS | 工作区使用 SQLite 与文件系统，模型凭据留在服务端 |
 | CLI | Node.js 读取内容、编译题库、复判和发布 | 从 `content/` 生成 `site/public/data/`，复判读取作答 ZIP |
 
-题目由编号、版本和内容摘要定位，评分规则单独记录摘要。实验固定题目和 Profile，每次作答有独立的 Attempt。答案、题面和附件在交卷时冻结，同一作答的 Evaluation 按次追加。比较时按选择的题目和配置计算，不改写历史。详见[数据模型](v0.5.x.md#63-实验数据模型)、[会话与交换](../../packages/harness/README.md)及[收录规则](../../packages/engine/local/ADMISSION.md)。
+题目由编号、版本和内容摘要定位，评分规则单独记录摘要。实验固定题目和 Profile，每次作答有独立的 Attempt。答案、题面和附件在交卷时冻结，同一作答的 Evaluation 按次追加。比较时按选择的题目和配置计算，不改写历史。详见[数据模型](v0.5.x.md#63-实验数据模型)、[会话与交换](../../packages/harness/README.md)及[收录规则](../../packages/local/ADMISSION.md)。
 
 ## 依赖方向
 
 通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker 引擎保持独立。
 
-[迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，剩余 142 项。Engine 仍向 CLI 引用 21 次，Local 占 19 次，SwitchRun 占 2 次。另有站点对 CLI 的类型引用、Local 指向站点目录的资源路径，以及 CLI、Generator、Engine 和站点间的包级循环。拆分时先提供公共入口，再改调用方、删除旧转发和对应例外。每次变动都运行[开发验证](../development/README.md)。
+[迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，v0.5.4 清除剩余 142 项。包之间经声明的公开入口访问。架构检查同时约束静态导入、类型引用、动态导入、重导出、Worker 资源和 `import.meta.resolve`。验证命令见[开发与验证](../development/README.md)。
 
 ## 回归样本
 
@@ -43,6 +43,12 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 | `domains.json` | Poker 固定种子 DEMO296 的 11 步动作、观察、得分和结局，MRBench diagnostic-v1 的生成配置、48 张图片与数据集身份 |
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
+
+## v0.5.4 验证记录
+
+[CLI](../../apps/cli/main.ts) 和[本地服务](../../packages/local/) 通过 [Publishing](../../packages/publishing/) 共用编译、锁、复判和发布流程。[控制台](../../apps/console/startup.ts) 在启动时装配工作区、题库和专项。未生成网站、未配置模型且缺少隔离和渲染环境时，仍可登录、管理题组及恢复工作区。不可执行的专项保留历史记录并提示原因。
+
+架构检查无例外。类型检查、静态站和控制台构建通过。本地测试 43 项通过，5 项按环境跳过。集成测试 46 项通过，3 项需浏览器。控制台浏览器套件 21 项通过，包含工坊、收录、回滚、矩阵、HTML 取证与听音提交。另在无站点目录时验证了 HTML 截图和 Strudel 音频渲染。
 
 ## v0.5.3 验证记录
 

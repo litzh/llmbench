@@ -26,14 +26,14 @@ import {
   Timer,
 } from 'lucide-react'
 import { base } from '../../lib/data'
-import { FPS, JUMP, LEFT, RIGHT, RUN } from '../../../../packages/engine/switchrun/game'
-import { arenas, type Side } from '../../../../packages/engine/switchrun/duel/maps'
+import { FPS, JUMP, LEFT, RIGHT, RUN } from '@llmbench/engine/switchrun/game'
+import { arenas, type Side } from '@llmbench/engine/switchrun/duel/maps'
 import {
   bots,
   type Match,
   type Bot,
   type Snapshot,
-} from '../../../../packages/engine/switchrun/duel/battle'
+} from '@llmbench/engine/switchrun/duel/battle'
 import Stage, { type Race } from './Stage'
 import { clock, decode, describe, label, number, standings, tactics, versus, winner } from './model'
 

@@ -4,8 +4,8 @@ import {
   type World,
   type Move,
   type State,
-} from '../../../../packages/engine/switchrun/game'
-import { bind, judge, type FrameEvent } from '../../../../packages/engine/switchrun/judge'
+} from '@llmbench/engine/switchrun/game'
+import { bind, judge, type FrameEvent } from '@llmbench/engine/switchrun/judge'
 
 export const playbackRates = [0.25, 0.5, 1, 1.5, 2, 4]
 const storageKey = (id: string) => 'switchrun.best.' + id

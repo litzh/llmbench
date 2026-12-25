@@ -15,7 +15,7 @@ import {
 } from '@llmbench/blackbox/protocol'
 import jsonTemplate from '../content/benchmarks/blackbox/templates/json.ts'
 import template from '../content/benchmarks/blackbox/templates/puzzle.ts'
-import { loadBlackbox } from '../packages/cli/blackbox.ts'
+import { loadBlackbox } from '@llmbench/publishing/blackbox'
 import {
   definePuzzle,
   z,

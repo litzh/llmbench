@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import type { Mode } from '../../../local/types.ts'
+import type { Mode } from '../../../project.ts'
 import { createInterface } from 'node:readline'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'

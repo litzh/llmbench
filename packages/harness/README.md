@@ -36,7 +36,7 @@ console.log(replayFiles(trace, trace.turns.length)['src/discount.js'])
 
 ## 选择运行环境
 
-同一套对话、题库、作答详情、轨迹和成绩比较界面也用于 [Node 本地工作台](../engine/local/README.md)。静态站将记录保存在当前浏览器。本地工作台由服务管理模型凭据、执行和持久化，两边可以用作答 ZIP 交换记录。
+同一套对话、题库、作答详情、轨迹和成绩比较界面也用于 [Node 本地工作台](../local/README.md)。静态站将记录保存在当前浏览器。本地工作台由服务管理模型凭据、执行和持久化，两边可以用作答 ZIP 交换记录。
 
 ## 在浏览器体验
 

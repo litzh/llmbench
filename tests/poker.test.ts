@@ -11,8 +11,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { publishRun } from '../packages/cli/publish.ts'
-import { compilePoker, compilePokerResults } from '../packages/cli/poker.ts'
+import { publishRun } from '@llmbench/publishing/publish'
+import { compilePoker, compilePokerResults } from '@llmbench/publishing/poker'
 import { parsePoker, summarizePoker, type PokerReplayData } from '../packages/engine/poker.ts'
 
 const root = join(import.meta.dirname, '..', 'content', 'benchmarks', 'poker-rogue')

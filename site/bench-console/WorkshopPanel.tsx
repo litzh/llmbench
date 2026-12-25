@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { parse, stringify } from 'yaml'
 import { diffLines } from 'diff'
-import type { WorkshopDraft } from '../../packages/engine/local/workshop'
+import type { WorkshopDraft } from '@llmbench/local/workshop'
 import { questionSourceSchema, type QuestionSource } from '@llmbench/catalog'
 import type { QuestionGrade, QuestionSummary } from '@llmbench/questions'
 import type { TaskInput } from '@llmbench/harness'

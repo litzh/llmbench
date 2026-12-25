@@ -1,12 +1,12 @@
 import LocalGuide from '../LocalGuide'
 import { useRef, useState } from 'react'
 import { ArrowRight, Blocks, ClipboardCheck, Download, LockKeyhole, Ruler } from 'lucide-react'
-import { BUDGET, COST, LIMIT } from '../../../../packages/engine/switchrun/game'
+import { BUDGET, COST, LIMIT } from '@llmbench/engine/switchrun/game'
 import {
   designTargets,
   parseResults,
   type Results,
-} from '../../../../packages/engine/switchrun/league'
+} from '@llmbench/engine/switchrun/league'
 import { assets, base, type Benchmark } from '../../lib/data'
 import { ImportFile } from './ImportFile'
 import { Code, PoolSelect } from './Instructions'

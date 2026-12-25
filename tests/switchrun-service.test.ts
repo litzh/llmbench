@@ -25,7 +25,7 @@ import { kitFiles } from '../packages/engine/switchrun/kit.ts'
 import { sprint } from '../packages/engine/switchrun/solutions.ts'
 import { mapsFor } from '../packages/engine/switchrun/tournament.ts'
 
-const cli = join(import.meta.dirname, '../packages/engine/switchrun/cli.ts')
+const cli = join(import.meta.dirname, '../apps/cli/switchrun.ts')
 const privateFields =
   /referenceFrames|author|sourceCode|proof|solverSource|solution|credentials|node_modules/
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'))

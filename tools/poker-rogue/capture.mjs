@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { parsePoker } from '../../packages/engine/poker.ts'
-import { withFormalSubmission } from '../../packages/engine/local/poker-formal.ts'
+import { withFormalSubmission } from '@llmbench/publishing/poker-formal'
 import { engineAt, engineRoot, game } from './session.mjs'
 
 const { values, positionals: seeds } = parseArgs({

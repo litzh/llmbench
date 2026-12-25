@@ -6,8 +6,8 @@ import {
   initial,
   type Level,
   type State,
-} from '../../../../packages/engine/switchrun/game'
-import { eventsOf, judge, mapId, type Report } from '../../../../packages/engine/switchrun/judge'
+} from '@llmbench/engine/switchrun/game'
+import { eventsOf, judge, mapId, type Report } from '@llmbench/engine/switchrun/judge'
 import Board from './Board'
 import { Position, playbackRates } from './PlaybackInfo'
 

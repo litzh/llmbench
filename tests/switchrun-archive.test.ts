@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { archiveSolver } from '../packages/cli/switchrun-archive.ts'
+import { archiveSolver } from '@llmbench/publishing/switchrun-archive'
 import { archiveRoot, repo } from '../packages/engine/switchrun/paths.ts'
 import { LEAGUE, type Results } from '../packages/engine/switchrun/league.ts'
 import { mapsFor, redactResults } from '../packages/engine/switchrun/tournament.ts'

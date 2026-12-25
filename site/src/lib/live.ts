@@ -1,10 +1,10 @@
 import { bankHash, type Bank, type Experiment } from '@llmbench/engine/types'
 import { ensure, sha } from '@llmbench/common'
 import { endpoint } from '@llmbench/model'
-import { score, verify, usage } from '../../../packages/engine/score.ts'
+import { score, verify, usage } from '@llmbench/engine/score'
 import { assets, load, type Benchmark, type Run } from './data'
 import type { Live, Library, PokerRecord } from './local'
-import { parsePoker, POKER_ENGINE, POKER_SUITE } from '../../../packages/engine/poker.ts'
+import { parsePoker, POKER_ENGINE, POKER_SUITE } from '@llmbench/engine/poker'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
     load<Bank['questions']>(assets(b, 'questions.json')),

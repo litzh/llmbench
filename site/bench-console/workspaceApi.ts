@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import type { WorkbenchState } from '../../packages/engine/local/workbench'
+import type { WorkbenchState } from '@llmbench/local/workbench'
 import type { HarnessRunRecord } from '@llmbench/harness'
 import type { SavedSetup } from '../src/lib/chatSetup'
 

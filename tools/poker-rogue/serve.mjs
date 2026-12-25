@@ -14,7 +14,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { unzipSync } from 'fflate'
 import { z } from 'zod'
-import { pokerKit } from '../../packages/cli/poker.ts'
+import { pokerKit } from '@llmbench/publishing/poker'
 import {
   pokerSeeds,
   summarizePoker,

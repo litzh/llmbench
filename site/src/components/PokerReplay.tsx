@@ -17,7 +17,7 @@ import {
   StepForward,
   Trophy,
 } from 'lucide-react'
-import type { PokerFrame, PokerReplayData, PokerTrace } from '../../../packages/engine/poker.ts'
+import type { PokerFrame, PokerReplayData, PokerTrace } from '@llmbench/engine/poker'
 import { assets, fmt, load, type Benchmark } from '../lib/data'
 import { HandCards, JokerCards } from './PokerCards'
 import '../poker-replay.css'

@@ -4,9 +4,9 @@ import {
   type Match,
   type Moment,
   type Bot,
-} from '../../../../packages/engine/switchrun/duel/battle.ts'
-import { arenas } from '../../../../packages/engine/switchrun/duel/maps.ts'
-import { FPS } from '../../../../packages/engine/switchrun/game.ts'
+} from '@llmbench/engine/switchrun/duel/battle'
+import { arenas } from '@llmbench/engine/switchrun/duel/maps'
+import { FPS } from '@llmbench/engine/switchrun/game'
 import type { Race } from './Stage'
 
 export const label = { Challenger: '参测', Racer: '竞速', Saboteur: '干扰', Tactician: '预判' }

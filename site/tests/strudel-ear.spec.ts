@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { serializeProps } from 'astro/runtime/server/serialize.js'
-import { strudelSuite, summarizeStrudelRun } from '../../packages/engine/strudel/results.ts'
-import type { StrudelRunDetail } from '../../packages/cli/strudel-ear.ts'
+import { strudelSuite, summarizeStrudelRun } from '@llmbench/engine/strudel/results'
+import type { StrudelRunDetail } from '@llmbench/publishing/strudel-ear'
 import type { Catalog } from '../src/lib/data'
 
 test('从首页进入听音复现，可在浏览器离线渲染示范曲并拿到 100 分', async ({ page }) => {

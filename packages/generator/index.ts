@@ -1,4 +1,4 @@
-import { dirs, mirror, parseVox, plus, rotations, shape, type Vec } from '../engine/geometry.ts'
+import { dirs, mirror, parseVox, plus, rotations, shape, type Vec } from '@llmbench/engine/geometry'
 import { ensure, sha } from '@llmbench/common'
 import type { Bank, Key } from '@llmbench/engine/types'
 import { render, visible, type Figure } from './render.ts'

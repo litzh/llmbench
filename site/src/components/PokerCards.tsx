@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { PokerFrame, PokerModifiers, PokerReplayData } from '../../../packages/engine/poker.ts'
+import type { PokerFrame, PokerModifiers, PokerReplayData } from '@llmbench/engine/poker'
 
 const suits: Record<string, [string, string]> = {
   C: ['♣', '梅花'],
