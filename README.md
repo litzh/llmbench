@@ -2,6 +2,8 @@
 
 个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、多协议适配器（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
 
+开发规划见 [v0.5.x 架构整理实施方案](docs/architecture/v0.5.x.md)，包含六个里程碑、模块依赖和验收标准。
+
 ## 运行网站
 
 使用 Node.js 24 和 npm，在仓库根目录执行以下命令。
