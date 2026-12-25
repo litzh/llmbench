@@ -5,7 +5,8 @@
   "workspaces": [
     "packages/*",
     "domains/*",
-    "apps/*"
+    "apps/*",
+    "games/*"
   ],
   "engines": {
     "node": ">=24"
@@ -14,7 +15,7 @@
     "dev": "npm run dev -w apps/site",
     "build": "npm run build -w apps/site",
     "build:console": "npm run build -w apps/console",
-    "check": "npm run check:architecture && tsc --noEmit && tsc -p apps/console && npm run check -w apps/site",
+    "check": "npm run check:architecture && tsc --noEmit && tsc -p apps/console && tsc -p games/poker-rogue --noEmit && npm run check -w apps/site",
     "check:architecture": "node tools/architecture.ts",
     "test": "node --test tests/*.test.ts",
     "test:baseline": "node --test --test-name-pattern=v0[.]5 tests/baseline-*.test.ts tests/engine.test.ts tests/admission.test.ts",
@@ -46,7 +47,10 @@
     "bench:serve": "npm run build:console && node apps/console/server-main.ts",
     "test:local": "node --test tests/local-*.test.ts tests/admission.test.ts tests/publication-flow.test.ts tests/publish-and-judge.test.ts",
     "build:harness": "npm run build -w apps/harness-demo",
-    "test:harness:demo": "npm test -w apps/harness-demo"
+    "test:harness:demo": "npm test -w apps/harness-demo",
+    "test:poker": "npm test -w poker-rogue-engine && node --test tests/poker*.test.ts tests/local-poker.test.ts tests/baseline-domains.test.ts",
+    "test:poker:install": "npm run build -w poker-rogue-engine && node tools/test-poker-install.ts",
+    "test:poker:full": "LLMBENCH_POKER_FULL=1 node --test --test-name-pattern=完整跑完正式千局 tests/publication-flow.test.ts"
   },
   "devDependencies": {
     "@llmbench/blackbox": "*",

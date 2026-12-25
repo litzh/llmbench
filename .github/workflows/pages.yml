@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      poker_full:
+        description: Run the 1000-game Poker evaluation and publication test
+        type: boolean
+        default: false
       docker:
         description: Run isolated project tests with Docker and uv
         type: boolean
@@ -41,11 +45,22 @@ jobs:
       - run: npm run check
       - run: npm run build:console
       - run: npm run build:harness
+      - name: Test standalone Poker engine and install its local tarball
+        run: |
+          npm test -w poker-rogue-engine
+          npm run test:poker:install
+          npm run poker:verify
+          node tools/poker-rogue/make-fixtures.mjs --check
       - run: npm test
+      - name: Prepare Python replay exporter
+        if: inputs.docker || inputs.poker_full
+        run: pipx install uv
+      - name: Verify the complete Poker evaluation
+        if: inputs.poker_full
+        run: npm run test:poker:full
       - name: Verify isolated project runners
         if: inputs.docker
         run: |
-          pipx install uv
           docker pull node:24-slim
           LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts
       - run: npm run build

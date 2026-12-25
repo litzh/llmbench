@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { GameEnvironment, GameError } from "../environment/index.ts";

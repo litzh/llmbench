@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { POKER_COUNT, POKER_TASK_VERSION } from '../../packages/engine/poker.ts'
+import { POKER_COUNT, POKER_TASK_VERSION } from '@llmbench/engine/poker'
 
 export const defaultState = join(import.meta.dirname, '../../runs/poker-dev')
 

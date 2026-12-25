@@ -5,8 +5,8 @@ uv run --no-project tools/poker-rogue/export.py [--engine <engine-root>] [--chec
 
 import argparse
 import json
-import os
 import re
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -425,7 +425,7 @@ def selected_replays(client, run, selected, strategy_id):
     return replays
 
 
-def measure(engine, workers, run=None, selected_seeds=None, strategy_id=None):
+def measure(engine, server, workers, run=None, selected_seeds=None, strategy_id=None):
     # Only the local client and its reference policies are imported at export time.
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(engine / "examples/python"))
@@ -445,7 +445,7 @@ def measure(engine, workers, run=None, selected_seeds=None, strategy_id=None):
             return transition
 
     if run:
-        with Meter() as client:
+        with Meter(server) as client:
             return [], selected_replays(client, run, selected_seeds, strategy_id or run.name)
 
     def play_one(client, name, seed):
@@ -465,7 +465,7 @@ def measure(engine, workers, run=None, selected_seeds=None, strategy_id=None):
         }
 
     def batch(group):
-        with Meter() as client:
+        with Meter(server) as client:
             return [{name: play_one(client, name, seed) for name in PLAYERS} for seed in group]
 
     suite = list(seeds("TEST1234", 1000))
@@ -481,7 +481,7 @@ def measure(engine, workers, run=None, selected_seeds=None, strategy_id=None):
         max(pairs, key=lambda p: (p["greedy"]["peakAnte"], p["greedy"]["round"])),
     ]
     replays = {}
-    with Meter() as client:
+    with Meter(server) as client:
         labels = replay_labels(client)
         for pair in selected:
             seed = pair["random"]["seed"]
@@ -508,8 +508,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--engine", type=Path,
-        default=os.getenv("ENGINE_ROOT") or Path(__file__).resolve().parent / "engine",
-        help="引擎根目录，默认为仓库内置版本",
+        help="引擎根目录，默认读取 ENGINE_ROOT 或使用内置引擎",
     )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--run", type=Path, help="本地冻结实验目录，读取已核对的动作和正式成绩")
@@ -520,10 +519,16 @@ def main():
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers 必须是正整数")
-    engine = args.engine.resolve()
-    version = json.loads((engine / "package.json").read_text(encoding="utf-8"))["version"]
-    if version != "0.1.0" or not (engine / "examples/python/play.py").is_file():
-        parser.error("需要带有示例策略的 0.1.0 引擎")
+    command = ["node", str(Path(__file__).with_name("engine.mjs").resolve())]
+    if args.engine:
+        command.append(str(args.engine))
+    resolved = subprocess.run(command, capture_output=True, text=True)
+    if resolved.returncode:
+        parser.error(resolved.stderr.strip())
+    package = json.loads(resolved.stdout)
+    engine, version = Path(package["root"]), package["version"]
+    if not (engine / "examples/python/play.py").is_file():
+        parser.error(f"需要带有示例策略的 {version} 引擎")
     if bool(args.run) != bool(args.seeds):
         parser.error("--run 和 --seeds 须一起传入")
     if args.strategy_id and not args.run:
@@ -531,7 +536,9 @@ def main():
     if args.run and (args.strategy_id or args.run.name) in PLAYERS:
         parser.error("参赛方标识不可与基线同名")
     out = args.out or (OUT.parent / "runs" / args.run.name if args.run else OUT)
-    pairs, replays = measure(engine, args.workers, args.run, args.seeds, args.strategy_id)
+    pairs, replays = measure(
+        engine, package["server"], args.workers, args.run, args.seeds, args.strategy_id
+    )
     files = {
         f"{name}.json": {
             "version": 1,

@@ -1,20 +1,20 @@
 // Operator-side audit only. The kit does not depend on the engine.
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { unzipSync } from 'fflate'
 import { pokerCatalogCounts, pokerKit } from '@llmbench/publishing/poker'
-import { POKER_TASK_VERSION } from '../../packages/engine/poker.ts'
-import { engineRoot } from './session.mjs'
+import { POKER_TASK_VERSION } from '@llmbench/engine/poker'
+import { engineApi } from './engine.mjs'
 
 const { values } = parseArgs({ options: { engine: { type: 'string' } } })
-const engine = engineRoot(values.engine)
-const load = (file) => import(pathToFileURL(resolve(engine, 'src', file + '.ts')))
-const { catalog } = await load('environment/catalog')
-const { consumableTargets, createJokerInstance, getPlanetIdForHand } = await load('core/consumables')
-const { createRun } = await load('core/engine')
-const { getBaseAnteChips } = await load('core/pricing')
+const {
+  catalog,
+  consumableTargets,
+  createJokerInstance,
+  getPlanetIdForHand,
+  createRun,
+  getBaseAnteChips,
+} = await engineApi(values.engine)
 const state = createRun({ seed: 'DEMO296', deckId: 'b_red', stakeId: 'stake_white' })
 const files = unzipSync(pokerKit())
 const read = (file) => new TextDecoder().decode(files[file])
@@ -47,7 +47,9 @@ function fields(group, entry) {
         matador: entry.matador_compatible,
       }
     case 'jokers': {
-      const stickers = ['Eternal', 'Perishable', 'Rental'].filter((s) => entry.compat[s.toLowerCase()])
+      const stickers = ['Eternal', 'Perishable', 'Rental'].filter(
+        (s) => entry.compat[s.toLowerCase()],
+      )
       // Some zero counters appear only on the first activation.
       const initialState = createJokerInstance(state, id).state
       if (
@@ -152,5 +154,9 @@ assert.deepEqual(
   bases,
 )
 console.log(
-  '任务包第 ' + POKER_TASK_VERSION + ' 版，已核对 ' + total + ' 条图鉴的 ID、结构化参数及底注基数。',
+  '任务包第 ' +
+    POKER_TASK_VERSION +
+    ' 版，已核对 ' +
+    total +
+    ' 条图鉴的 ID、结构化参数及底注基数。',
 )

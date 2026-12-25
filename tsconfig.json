@@ -25,13 +25,13 @@
     "domains/**/*.ts",
     "content/benchmarks/blackbox/**/*.ts",
     "tests/**/*.ts",
-    "tools/poker-rogue/engine/src/**/*.ts",
     "tools/test-harness-standalone.ts",
     "tools/harness-standalone/**/*.ts",
     "apps/cli/**/*.ts",
     "apps/console/server.ts",
     "apps/console/startup.ts",
     "apps/console/server-main.ts",
-    "packages/**/*.tsx"
+    "packages/**/*.tsx",
+    "tools/test-poker-install.ts"
   ]
 }

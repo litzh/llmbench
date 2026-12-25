@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { promisify } from 'node:util'
-import { pokerSeeds } from '../packages/engine/poker.ts'
+import { POKER_ENGINE, pokerSeeds } from '@llmbench/engine/poker'
 
 const cli = join(import.meta.dirname, '../tools/poker-rogue/serve.mjs')
 const quotaUrl = new URL('../tools/poker-rogue/quota.mjs', import.meta.url).href
@@ -139,7 +139,10 @@ function fixture(t: TestContext) {
   const engine = join(root, 'engine')
   const server = join(engine, 'src', 'server')
   mkdirSync(server, { recursive: true })
-  copyFileSync(join(import.meta.dirname, 'fixtures/poker-runner/engine.mjs'), join(server, 'index.ts'))
+  copyFileSync(
+    join(import.meta.dirname, 'fixtures/poker-runner/engine.mjs'),
+    join(server, 'index.ts'),
+  )
   writeFileSync(join(engine, 'package.json'), JSON.stringify({ type: 'module', version: '0.1.0' }))
   const agent = join(root, 'work', 'submission')
   mkdirSync(agent, { recursive: true })
@@ -153,6 +156,32 @@ function fixture(t: TestContext) {
   )
   return root
 }
+
+test('引擎适配器读取清单声明的入口，兼容未构建的源码，拒绝错误目录', async (t) => {
+  const { resolveEngine, engineApi } = await import(
+    new URL('../tools/poker-rogue/engine.mjs', import.meta.url).href
+  )
+  const root = join(fixture(t), 'engine')
+  const manifest = join(root, 'package.json')
+  const bin = { 'poker-rogue-engine': 'cli.mjs' }
+  const pkg = { version: POKER_ENGINE, bin, exports: { '.': { default: './api.mjs' } } }
+  writeFileSync(manifest, JSON.stringify(pkg))
+  assert.equal(resolveEngine(root).server, join(root, 'src/server/index.ts'))
+  writeFileSync(join(root, 'cli.mjs'), '')
+  writeFileSync(join(root, 'api.mjs'), 'export const id = "public"')
+  assert.equal(resolveEngine(root).server, join(root, 'cli.mjs'))
+  assert.equal((await engineApi(root)).id, 'public')
+  writeFileSync(
+    manifest,
+    JSON.stringify({ ...pkg, bin: { 'poker-rogue-engine': '../outside.mjs' } }),
+  )
+  assert.throws(() => resolveEngine(root), /引擎目录内/)
+  writeFileSync(manifest, '{')
+  assert.throws(() => resolveEngine(root), /package.json/)
+  const empty = directory(t)
+  writeFileSync(join(empty, 'package.json'), JSON.stringify(pkg))
+  assert.throws(() => resolveEngine(empty), /JSON Lines/)
+})
 
 test('模型工作目录不能包含本地引擎或计数库', async (t) => {
   const root = fixture(t)

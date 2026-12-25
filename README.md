@@ -202,7 +202,7 @@ answer: "3"
 
 [Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的实验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
 
-**本地试跑**需要 Node.js 24 或更高版本。完整仓库包含[引擎 0.1.0](tools/poker-rogue/engine/)，无需配置 `ENGINE_ROOT`。下载项目后从仓库根目录启动服务。
+**本地试跑**需要 Node.js 24 或更高版本。完整仓库包含[引擎 0.1.0](games/poker-rogue/)，无需预先构建或配置 `ENGINE_ROOT`。[指定外部引擎](tools/poker-rogue/README.md#引擎和连接)时可使用同版本的已安装包或源码目录。下载项目后从仓库根目录启动服务。
 
 ```sh
 npm ci
@@ -312,6 +312,7 @@ npm run build
 | `packages/catalog/` | 为各宿主装配可信题型和实验服务 |
 | `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
 | `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
+| [`games/poker-rogue/`](games/poker-rogue/README.md) | 独立游戏包、类型、JSON Lines 服务与客户端示例 |
 | `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
 | `apps/cli/` | 命令行参数、调用、输出与退出状态 |
 | `apps/harness-demo/` | [独立 Agent 示例](apps/harness-demo/README.md)，支持内存与浏览器存储 |

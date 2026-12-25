@@ -20,7 +20,9 @@ dist/
 /apps/site/playwright-report/
 /runs/
 /saves/
-/tools/poker-rogue/engine/saves/
+/games/poker-rogue/saves/
+/poker-rogue-engine-*.tgz
+/games/poker-rogue/poker-rogue-engine-*.tgz
 .poker-dev.json
 .poker-dev.json.*
 .switchrun-dev.json

@@ -7,7 +7,10 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
 
-DEFAULT_ENGINE = Path(__file__).resolve().parents[2] / "src" / "server" / "index.ts"
+ENGINE_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ENGINE = ENGINE_ROOT / "dist" / "server" / "index.js"
+if not DEFAULT_ENGINE.is_file():
+    DEFAULT_ENGINE = ENGINE_ROOT / "src" / "server" / "index.ts"
 
 
 class GameError(Exception):

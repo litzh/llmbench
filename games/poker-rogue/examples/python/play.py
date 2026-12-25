@@ -47,7 +47,7 @@ def positive_float(value):
 
 
 def common_args(parser):
-    parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE, help="path to src/server/index.ts")
+    parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE, help="path to the JSON Lines server entry file")
     parser.add_argument("--seed", type=seed_arg, default="TEST1234")
     parser.add_argument("--deck", default="b_red")
     parser.add_argument("--stake", default="stake_white")

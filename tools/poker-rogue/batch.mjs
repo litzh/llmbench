@@ -7,7 +7,7 @@ import {
   POKER_SUITE,
   POKER_TASK_VERSION,
   summarizePoker,
-} from '../../packages/engine/poker.ts'
+} from '@llmbench/engine/poker'
 import { engineAt, game } from './session.mjs'
 import { openQuota } from './quota.mjs'
 

@@ -1,23 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve, join } from 'node:path'
-import { POKER_ENGINE } from '../../packages/engine/poker.ts'
 import { Failure, start } from './kit/process.mjs'
+import { resolveEngine } from './engine.mjs'
 
+export { engineRoot } from './engine.mjs'
 export const limits = { first: 5000, step: 1000, game: 60000 }
-
-export function engineRoot(value) {
-  const engine = resolve(value || process.env.ENGINE_ROOT || join(import.meta.dirname, 'engine'))
-  const manifest = join(engine, 'package.json')
-  if (
-    !existsSync(manifest) ||
-    !existsSync(join(engine, 'src/server/index.ts')) ||
-    JSON.parse(readFileSync(manifest, 'utf8')).version !== POKER_ENGINE
-  )
-    throw Error(
-      `需要引擎 ${POKER_ENGINE} 及 src/server/index.ts。请检查 ${engine}，或取消 ENGINE_ROOT 使用内置引擎`,
-    )
-  return engine
-}
 
 const config = {
   deck: 'b_red',
@@ -36,8 +21,9 @@ const check = (ok, status, msg) => {
   if (!ok) throw new Failure(status, msg)
 }
 
-export function engineAt(root) {
-  const server = start([process.execPath, 'src/server/index.ts'], root, true)
+export function engineAt(value) {
+  const { root, server: path } = resolveEngine(value)
+  const server = start([process.execPath, path], root, true)
   let serial = 0
   async function request(method, params = {}, deadline = Infinity) {
     const id = ++serial
@@ -47,7 +33,11 @@ export function engineAt(root) {
       Math.min(deadline, limit),
       deadline <= limit ? 'timeout' : 'engine_error',
     )
-    check(reply?.id === id && typeof reply.ok === 'boolean', 'engine_error', '引擎响应 id 或格式错误')
+    check(
+      reply?.id === id && typeof reply.ok === 'boolean',
+      'engine_error',
+      '引擎响应 id 或格式错误',
+    )
     if (!reply.ok) {
       const code = reply.error?.code
       const system =

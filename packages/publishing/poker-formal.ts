@@ -73,7 +73,12 @@ export async function withFormalSubmission<T>(
   return withCheckedPlayer({ dir: opts.outDir, signal, mode: opts.mode ?? 'docker' }, bytes, run)
 }
 
-export async function exportPokerReplays(outDir: string, seeds: string[], signal?: AbortSignal) {
+export async function exportPokerReplays(
+  outDir: string,
+  seeds: string[],
+  signal?: AbortSignal,
+  engine?: string,
+) {
   if (!seeds.length) return
   const replaysDir = join(outDir, 'replays')
   const script = join(repo, 'tools/poker-rogue/export.py')
@@ -83,6 +88,7 @@ export async function exportPokerReplays(outDir: string, seeds: string[], signal
       'run',
       '--no-project',
       script,
+      ...(engine ? ['--engine', engine] : []),
       '--run',
       outDir,
       '--out',
@@ -168,7 +174,7 @@ export async function evaluatePoker(
     }
   })
   const replaysDir = opts.captureReplays
-    ? await exportPokerReplays(outDir, seeds, opts.signal)
+    ? await exportPokerReplays(outDir, seeds, opts.signal, engine)
     : undefined
   return { outDir, resultsPath, replaysDir, seeds }
 }

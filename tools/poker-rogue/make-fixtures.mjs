@@ -1,14 +1,13 @@
 // Developer only. The task pack contains the observations, never the engine.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { engineRoot } from './session.mjs'
+import { engineApi } from './engine.mjs'
 
-const { values } = parseArgs({ options: { engine: { type: 'string' }, check: { type: 'boolean' } } })
-const local = pathToFileURL(resolve(engineRoot(values.engine), 'src/environment/index.ts'))
-const { GameEnvironment } = await import(local)
+const { values } = parseArgs({
+  options: { engine: { type: 'string' }, check: { type: 'boolean' } },
+})
+const { GameEnvironment } = await engineApi(values.engine)
 const env = new GameEnvironment()
 const ask = (method, params) => env.request(method, params)
 const open = (challenge = null) =>

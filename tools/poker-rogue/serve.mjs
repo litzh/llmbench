@@ -20,7 +20,7 @@ import {
   summarizePoker,
   POKER_COUNT,
   POKER_TASK_VERSION,
-} from '../../packages/engine/poker.ts'
+} from '@llmbench/engine/poker'
 import { channel } from './channel.mjs'
 import { defaultState, openQuota } from './quota.mjs'
 import { engineAt, engineRoot, game } from './session.mjs'

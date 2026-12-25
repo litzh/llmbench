@@ -1,6 +1,6 @@
 # Poker Rogue 评测操作指南
 
-本仓库包含 [Poker Rogue 引擎 0.1.0](engine/)、开发服务、示例策略和正式评测工具。下载后可在本地跑真实对局，无需模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
+本仓库包含 [Poker Rogue 引擎 0.1.0](../../games/poker-rogue/)、开发服务、示例策略和正式评测工具。下载后可在本地跑真实对局，无需模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
 
 ## 通过本地控制台完成评测
 
@@ -44,9 +44,10 @@ node test.mjs ./examples --games 1
 
 ### 引擎和连接
 
-- 服务、正式评测、图鉴检查和回放导出都优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，默认使用本仓库的 `tools/poker-rogue/engine/`。之前配置过外部引擎时，可取消该环境变量恢复默认。正常试跑只需 Node.js，复测随机和贪心基线或导出回放时才需要 uv 和 Python 3.10+。
+- 服务、正式评测、图鉴检查和回放导出都优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，默认使用本仓库的 `games/poker-rogue/`。之前配置过外部引擎时，可取消该环境变量恢复默认。正常试跑只需 Node.js，复测随机和贪心基线或导出回放时才需要 uv 和 Python 3.10+。
+- 外部引擎请指向含 `package.json` 的包目录，例如 `npm run poker:serve -- --engine /path/to/node_modules/poker-rogue-engine`。版本必须为 `0.1.0`。指定目录缺少服务入口或版本不符时，工具会在试跑前报错。维护者生成样例和核对图鉴时使用游戏包的模块入口，正式评测仍通过独立 JSON Lines 进程通信。旧版源码目录和未构建的工作区也可使用。
 - 如果提示连接失败，检查终端一是否仍在运行，终端二是否进入了对应的任务目录。服务重启会更换端口和令牌。使用过独立 ZIP 的用户还需检查 `POKER_DEV_CONFIG` 是否指向旧文件。
-- 维护者可在仓库根目录执行 `node tools/poker-rogue/engine/src/server/index.ts` 启动底层 JSON Lines 进程，按[接口示例](../../content/benchmarks/poker-rogue/protocol.md#本地通信)逐行输入请求。该进程供评测工具调用。模型试跑统一使用上面的开发服务。
+- 维护者可在仓库根目录执行 `npm run build -w poker-rogue-engine`，再用 `node games/poker-rogue/dist/server/index.js` 启动底层 JSON Lines 进程，按[接口示例](../../content/benchmarks/poker-rogue/protocol.md#本地通信)逐行输入请求。该进程供评测工具调用。模型试跑统一使用上面的开发服务。
 
 ## 1. 给每个模型准备独立的开发环境
 
