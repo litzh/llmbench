@@ -9,6 +9,7 @@ import {
   ListChecks,
   Lock,
   ArrowRight,
+  X,
 } from 'lucide-react'
 import { resolveContext } from '../../../../packages/engine/harness/context.ts'
 import { fileVersion, replayFiles } from '../../../../packages/engine/harness/trace/index.ts'
@@ -55,9 +56,8 @@ const exclusions = {
   stateless: '无状态',
 }
 const size = (bytes: number) => bytes.toLocaleString('zh-CN') + ' B'
-const passed = (c: HarnessCaseRun) => c.grade?.passed && c.selfTest?.passed !== false
 
-function Code({ value }: { value: unknown }) {
+export function Code({ value }: { value: unknown }) {
   const [open, setOpen] = useState(false)
   const text = typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? '')
   const long = text.length > 8000
@@ -95,7 +95,7 @@ function CheckList({ checks }: { checks: SelfTestAssertion[] }) {
   )
 }
 
-function Results({ c }: { c: HarnessCaseRun }) {
+export function Results({ c }: { c: HarnessCaseRun }) {
   const checking = c.state === 'running' && c.selfTest?.passed
   return (
     <>
@@ -162,7 +162,7 @@ function Timeline({
     if (box.left < frame.left || box.right > frame.right) list.scrollLeft += box.left - frame.left
   }, [current.index])
   return (
-    <section className="wh-timeline" aria-label="解题轨迹时间线">
+    <section className="wh-timeline" aria-label="执行轨迹时间线">
       <div className="wh-section-head">
         <h4>执行轨迹</h4>
         <small>{turns.length} 轮</small>
@@ -237,7 +237,9 @@ function RequestBody({ view }: { view: ResolvedContext }) {
   return (
     <>
       <details open>
-        <summary>题面与阶段材料（{content.length}）</summary>
+        <summary>
+          {snapshot.chat ? '用户消息' : '题面与阶段材料'}（{content.length}）
+        </summary>
         {content.map((item, i) => (
           <Material key={i} item={item} />
         ))}
@@ -246,6 +248,22 @@ function RequestBody({ view }: { view: ResolvedContext }) {
         <summary>系统提示</summary>
         <Code value={snapshot.systemPrompt} />
       </details>
+      {view.chat && (
+        <details>
+          <summary>
+            此前对话（{view.chat.length} 次，已移出 {snapshot.chat?.excluded.length ?? 0} 次）
+          </summary>
+          {view.chat.map((item, i) => (
+            <div key={i} className="wh-kv-card">
+              {item.content.map((p, j) => (
+                <Material item={p} key={j} />
+              ))}
+              {item.turns.length > 0 && <Code value={item.turns} />}
+              <Code value={item.response} />
+            </div>
+          ))}
+        </details>
+      )}
       {memory !== undefined && (
         <details>
           <summary>注入的记忆</summary>
@@ -325,6 +343,11 @@ function ContextSize({ snapshot }: { snapshot: ContextSnapshot }) {
           })
           .join('、') || '无'}
       </div>
+      {snapshot.chat && (
+        <div>
+          前序对话　保留 {snapshot.chat.included.length} 次，移出 {snapshot.chat.excluded.length} 次
+        </div>
+      )}
       {snapshot.paperId && <div>试卷　{snapshot.paperId}</div>}
       <details>
         <summary>各部分字节数</summary>
@@ -653,7 +676,17 @@ function SubmissionPanel({
   )
 }
 
-function Inspector({ c, turn, latest }: { c: HarnessCaseRun; turn: TurnTrace; latest: boolean }) {
+function Inspector({
+  c,
+  turn,
+  latest,
+  chat,
+}: {
+  c: HarnessCaseRun
+  turn: TurnTrace
+  latest: boolean
+  chat: boolean
+}) {
   const [tab, setTab] = useState<'memory' | 'facts' | 'vfs' | 'grade'>('memory')
   const memory = Object.entries(turn.memorySnapshot)
   const deltas = turn.toolCalls.flatMap((tc) => tc.memoryDeltas ?? [])
@@ -685,19 +718,21 @@ function Inspector({ c, turn, latest }: { c: HarnessCaseRun; turn: TurnTrace; la
             ['vfs', '工作区文件 (' + Object.keys(files).length + ')', FolderTree],
             ['grade', '提交详情', CheckCircle2],
           ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={tab === key ? 'active' : ''}
-            onClick={() => setTab(key)}
-          >
-            <Icon size={14} />
-            <span>{label}</span>
-          </button>
-        ))}
+        )
+          .filter(([key]) => !chat || key === 'memory' || key === 'vfs')
+          .map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={tab === key ? 'active' : ''}
+              onClick={() => setTab(key)}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+            </button>
+          ))}
       </div>
       <div className="wh-inspector-body" role="tabpanel">
         {tab === 'memory' && (
@@ -748,151 +783,121 @@ function Inspector({ c, turn, latest }: { c: HarnessCaseRun; turn: TurnTrace; la
   )
 }
 
-function CaseTraceView({ c, running }: { c: HarnessCaseRun; running: boolean }) {
-  const [selection, setSelection] = useState<number>()
-  const last = c.turns.at(-1)
-  const turn = c.turns.find((t) => t.index === selection) ?? last
-  const latest = turn === last
-  const phase = turn?.phaseAfter ?? (latest ? c.phase : turn?.phase)
-  return (
-    <div className="wh-case">
-      <div className="wh-case-bar">
-        <div className="wh-case-title">
-          <strong>{c.title}</strong>
-          {latest && (
-            <span
-              className={'wh-badge ' + (passed(c) ? 'ok' : c.state === 'running' ? 'run' : 'warn')}
-            >
-              {c.state === 'running'
-                ? running
-                  ? '运行中…'
-                  : '未完成'
-                : c.grade
-                  ? c.grade.score + '/' + c.grade.maxScore
-                  : c.state}
-            </span>
-          )}
-          {phase && <span className="wh-pill">阶段：{phase}</span>}
-          {latest && c.termination && (
-            <span className="wh-pill">
-              终止原因：{terminationLabels[c.termination] ?? c.termination}
-            </span>
-          )}
-          {latest && c.answerSource && (
-            <span className="wh-pill">答案来源：{answerLabels[c.answerSource]}</span>
-          )}
-          {!latest && (
-            <button type="button" className="wh-trace-more" onClick={() => setSelection(undefined)}>
-              回到最新轮
-            </button>
-          )}
-        </div>
-        <div className="wh-case-metrics">
-          <b>全题累计</b>
-          <span>{c.usage.turns} 轮</span>
-          <span>{c.usage.toolCalls} 次工具</span>
-          {!!c.usage.rejectedCalls && <span>拒绝 {c.usage.rejectedCalls} 次</span>}
-          {!!c.usage.skippedCalls && <span>跳过 {c.usage.skippedCalls} 次</span>}
-          <span>{c.usage.jsCalls} 次 JS</span>
-          <span>{c.usage.memoryOps} 次记忆</span>
-          <span>{c.usage.vfsOps} 次文件</span>
-          <span>{c.elapsedSeconds.toFixed(2)} s</span>
-          {(c.usage.input != null || c.usage.output != null) && (
-            <span>
-              Token {c.usage.input?.toLocaleString('zh-CN') ?? '未知'} /{' '}
-              {c.usage.output?.toLocaleString('zh-CN') ?? '未知'}
-              {c.usage.meteredTurns !== undefined &&
-                c.usage.meteredTurns < c.usage.turns &&
-                '（完整计量 ' + c.usage.meteredTurns + '/' + c.usage.turns + ' 轮）'}
-            </span>
-          )}
-        </div>
-      </div>
-      {latest && <Results c={c} />}
-      {turn ? (
-        <div className="wh-trace-grid">
-          <Timeline
-            turns={c.turns}
-            current={turn}
-            select={(t) => setSelection(t === last ? undefined : t.index)}
-          />
-          <TurnDetails c={c} turn={turn} />
-          <Inspector c={c} turn={turn} latest={latest} />
-        </div>
-      ) : (
-        <p className="wh-muted">尚未产生轮次数据。</p>
-      )}
-    </div>
-  )
-}
+export type FocusTurn = { caseId: string; turn: number }
 
 export default function TraceViewer({
   run,
-  running = false,
+  focus,
+  select,
+  close,
 }: {
   run: HarnessRunRecord
-  running?: boolean
+  focus?: FocusTurn
+  select: (target?: FocusTurn) => void
+  close: () => void
 }) {
-  const [caseId, setCaseId] = useState(run.cases[0]?.caseId || '')
-  const activeCase = run.cases.find((c) => c.caseId === caseId) ?? run.cases[0]
+  const c = run.cases.find((item) => item.caseId === focus?.caseId) ?? run.cases.at(-1)
+  const last = c?.turns.at(-1)
+  const turn = c?.turns.find((item) => item.index === focus?.turn) ?? last
+  const message = run.chat?.messages.find((m) => m.caseId === c?.caseId)
+  const chat = !!run.chat
+  const total = (key: 'input' | 'output' | 'turns' | 'toolCalls') => {
+    const counts = run.cases.map((x) => x.usage[key]).filter((n) => n !== null)
+    return counts.length ? counts.reduce((sum, n) => sum + n, 0).toLocaleString('zh-CN') : '—'
+  }
   return (
-    <div className="wh-trace-wrap">
-      <div className="wh-run-summary">
-        <div>
-          <h3>{run.name}</h3>
-          <div className="wh-run-tags">
-            <span className="wh-pill accent">
-              {run.manifest.tier === 'custom' ? '自定义' : run.manifest.tier}
-            </span>
-            <span className="wh-pill">每轮最多 {run.budgets.maxToolCallsPerTurn} 次调用</span>
-            <span className="wh-pill">
-              {run.mode === 'demo'
-                ? '离线演示'
-                : run.mode === 'manual'
-                  ? '手动驱动'
-                  : run.model + ' (' + run.api + ')'}
-            </span>
-            <span className="wh-pill">指纹 {run.harnessFingerprint.slice(0, 8)}</span>
-            {!!run.mergedFrom?.length && (
-              <span className="wh-pill accent">合并自 {run.mergedFrom.length} 份记录</span>
-            )}
-          </div>
-        </div>
-        <div className="wh-score-box">
-          <b>
-            {run.score} / {run.maxScore || 100}
-          </b>
-          <small>
-            通过 {run.cases.filter(passed).length}/{run.cases.length} 题
-          </small>
-        </div>
+    <aside className="wh-trace-wrap wh-side-trace" aria-label="Agent 检查器">
+      <div className="wh-section-head">
+        <h3>Agent 检查器</h3>
+        {focus && (
+          <button className="text push" onClick={() => select()}>
+            回到最新轮
+          </button>
+        )}
+        <button className="square ghost" aria-label="关闭检查器" onClick={close}>
+          <X size={17} />
+        </button>
       </div>
-      {run.config && (
-        <details>
-          <summary>本次运行的 Harness 配置</summary>
-          <Code value={run.config} />
-        </details>
-      )}
-      {run.cases.length > 1 && (
-        <div className="wh-case-tabs">
-          {run.cases.map((c) => (
-            <button
-              key={c.caseId}
-              type="button"
-              className={activeCase?.caseId === c.caseId ? 'active' : ''}
-              onClick={() => setCaseId(c.caseId)}
-            >
-              {c.title}
-              <span>{c.grade ? c.grade.score + '分' : c.state}</span>
-            </button>
-          ))}
+      <div className="wh-trace-content">
+        <div className="wh-usage">
+          <span>
+            {run.mode === 'live' ? '模型轮次' : '离线轮次'}
+            <b>{total('turns')}</b>
+          </span>
+          <span>
+            工具调用<b>{total('toolCalls')}</b>
+          </span>
+          <span>
+            输入 Token<b>{total('input')}</b>
+          </span>
+          <span>
+            输出 Token<b>{total('output')}</b>
+          </span>
         </div>
-      )}
-      {activeCase ? (
-        <CaseTraceView key={run.id + ':' + activeCase.caseId} c={activeCase} running={running} />
-      ) : (
-        <p className="wh-muted">{running ? '正在初始化运行环境…' : '本次运行未产生题目记录。'}</p>
-      )}
-    </div>
+        <small className="wh-muted">
+          {run.mode === 'live'
+            ? 'Token 仅统计服务方已报告的数据。'
+            : '本次未调用模型，不计入模型用量。'}
+        </small>
+        {run.cases.length > 1 && (
+          <select
+            aria-label={chat ? '选择消息' : '选择题目'}
+            value={c?.caseId}
+            onChange={(e) => select({ caseId: e.target.value, turn: 0 })}
+          >
+            {run.cases.map((item, i) => (
+              <option key={item.caseId} value={item.caseId}>
+                {i + 1} · {item.title.slice(0, 42)}
+              </option>
+            ))}
+          </select>
+        )}
+        {c && turn ? (
+          <>
+            <details className="wh-trace-config">
+              <summary>
+                {run.mode === 'demo'
+                  ? '离线演示'
+                  : run.mode === 'manual'
+                    ? '手动调试'
+                    : (message?.options.model ?? run.model)}{' '}
+                · {chat ? '本次回复' : '本题'}配置与用量
+              </summary>
+              <p>
+                {c.usage.turns} 轮 · {c.usage.toolCalls} 次工具 · {c.usage.jsCalls} 次 JS ·{' '}
+                {c.elapsedSeconds.toFixed(2)} 秒
+              </p>
+              <p>
+                输入 {c.usage.input ?? '未知'} · 输出 {c.usage.output ?? '未知'} Token
+              </p>
+              {c.termination && (
+                <p>终止原因：{terminationLabels[c.termination] ?? c.termination}</p>
+              )}
+              {c.answerSource && <p>答案来源：{answerLabels[c.answerSource]}</p>}
+              <Code
+                value={
+                  message
+                    ? {
+                        options: message.options,
+                        systemPrompt: message.systemPrompt,
+                        config: message.config,
+                      }
+                    : run.config
+                }
+              />
+            </details>
+            <Timeline
+              turns={c.turns}
+              current={turn}
+              select={(t) => select({ caseId: c.caseId, turn: t.index })}
+            />
+            <Inspector key={c.caseId} c={c} turn={turn} latest={turn === last} chat={chat} />
+            <TurnDetails c={c} turn={turn} />
+          </>
+        ) : (
+          <p className="wh-muted">完成第一轮请求后，可在这里查看模型输入、工具和环境变化。</p>
+        )}
+      </div>
+    </aside>
   )
 }

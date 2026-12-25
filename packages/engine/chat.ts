@@ -31,6 +31,8 @@ export interface Turn {
   raw?: unknown
 }
 export interface PreparedRequest {
+  /** Previous chat rows, excluding any system message. Never sent to the provider. */
+  chatRows?: number
   api: ApiProtocol
   model: string
   stream: boolean
@@ -1114,6 +1116,13 @@ export interface HarnessTurn {
   content?: string
   raw?: unknown
 }
+/** A completed public user/assistant exchange, portable between providers. */
+export interface ChatExchange {
+  content: TaskContent[]
+  turns: Pick<HarnessTurn, 'content' | 'calls'>[]
+  response: string
+}
+
 export type HarnessReply =
   | (FinalReply & { reasoning?: string })
   | {
@@ -1212,18 +1221,7 @@ export function harnessInput(api: ApiProtocol, prompt: string | TaskContent[], i
   return parts
 }
 
-export function buildHarnessRequest(
-  o: Options,
-  systemPrompt: string | undefined,
-  userPrompt: string | TaskContent[],
-  image: string | undefined,
-  turns: HarnessTurn[],
-  tools: ToolDefinition[],
-  allowTools: boolean,
-): PreparedRequest {
-  const api = o.api
-  const sys = systemPrompt?.trim() || undefined
-  const content = harnessInput(api, userPrompt, image)
+function harnessMessages(api: ApiProtocol, content: unknown, turns: HarnessTurn[]): unknown[] {
   if (api === 'openai-responses') {
     const input: unknown[] = [{ type: 'message', role: 'user', content }]
     for (const t of turns) {
@@ -1253,27 +1251,7 @@ export function buildHarnessRequest(
         })
       }
     }
-    const body = {
-      model: o.model,
-      ...(sys ? { instructions: sys } : {}),
-      input,
-      stream: o.stream,
-      ...(o.effort ? { reasoning: { effort: o.effort } } : {}),
-      ...(o.temperature != null ? { temperature: o.temperature } : {}),
-      ...(o.maxTokens ? { max_output_tokens: o.maxTokens } : {}),
-      ...(tools.length
-        ? {
-            tools: tools.map((d) => ({
-              type: 'function',
-              name: d.name,
-              description: d.description,
-              parameters: d.parameters,
-            })),
-            tool_choice: allowTools ? 'auto' : 'none',
-          }
-        : {}),
-    }
-    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+    return input
   }
   if (api === 'gemini') {
     const contents: unknown[] = [{ role: 'user', parts: content }]
@@ -1305,42 +1283,7 @@ export function buildHarnessRequest(
         })),
       })
     }
-    const thinkingConfig = o.effort
-      ? { thinkingLevel: o.effort }
-      : o.thinking === 'disabled'
-        ? { thinkingBudget: 0 }
-        : o.thinking === 'enabled'
-          ? { thinkingBudget: -1 }
-          : undefined
-    const generationConfig: Record<string, unknown> = {
-      ...(o.temperature != null ? { temperature: o.temperature } : {}),
-      ...(o.maxTokens ? { maxOutputTokens: o.maxTokens } : {}),
-      ...(thinkingConfig ? { thinkingConfig } : {}),
-    }
-    const body = {
-      ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}),
-      contents,
-      ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
-      ...(tools.length
-        ? {
-            tools: [
-              {
-                functionDeclarations: tools.map((d) => ({
-                  name: d.name,
-                  description: d.description,
-                  parametersJsonSchema: d.parameters,
-                })),
-              },
-            ],
-            toolConfig: {
-              functionCallingConfig: {
-                mode: allowTools ? 'AUTO' : 'NONE',
-              },
-            },
-          }
-        : {}),
-    }
-    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+    return contents
   }
   if (api === 'anthropic') {
     const messages: unknown[] = [{ role: 'user', content }]
@@ -1369,6 +1312,129 @@ export function buildHarnessRequest(
         })),
       })
     }
+    return messages
+  }
+  const messages: unknown[] = [{ role: 'user', content }]
+  for (const t of turns) {
+    messages.push({
+      role: 'assistant',
+      content: t.content || null,
+      ...(t.reasoning ? { reasoning_content: t.reasoning } : {}),
+      tool_calls: t.calls.map(({ call }) => ({
+        type: 'function',
+        id: call.wireId ?? call.id,
+        function: {
+          name: call.name,
+          arguments: call.arguments,
+        },
+      })),
+    })
+    for (const { call, result } of t.calls) {
+      messages.push({
+        role: 'tool',
+        tool_call_id: call.wireId ?? call.id,
+        content: JSON.stringify(result),
+      })
+    }
+  }
+  return messages
+}
+
+/** Completed exchanges have no provider-private assistant blocks or reasoning. */
+export function chatRows(api: ApiProtocol, history: ChatExchange[]) {
+  const rows: unknown[] = []
+  for (const { content, turns, response } of history) {
+    rows.push(...harnessMessages(api, harnessInput(api, content), turns))
+    if (api === 'gemini') rows.push({ role: 'model', parts: [{ text: response }] })
+    else if (api === 'openai-responses')
+      rows.push({
+        type: 'message',
+        role: 'assistant',
+        content: [{ type: 'output_text', text: response }],
+      })
+    else rows.push({ role: 'assistant', content: response })
+  }
+  return rows
+}
+
+export function buildHarnessRequest(
+  o: Options,
+  systemPrompt: string | undefined,
+  userPrompt: string | TaskContent[],
+  image: string | undefined,
+  turns: HarnessTurn[],
+  tools: ToolDefinition[],
+  allowTools: boolean,
+  history: ChatExchange[] = [],
+): PreparedRequest {
+  const api = o.api
+  const sys = systemPrompt?.trim() || undefined
+  const content = harnessInput(api, userPrompt, image)
+  const messages = chatRows(api, history)
+  const prefix = messages.length ? { chatRows: messages.length } : {}
+  messages.push(...harnessMessages(api, content, turns))
+  if (api === 'openai-responses') {
+    const body = {
+      model: o.model,
+      ...(sys ? { instructions: sys } : {}),
+      input: messages,
+      stream: o.stream,
+      ...(o.effort ? { reasoning: { effort: o.effort } } : {}),
+      ...(o.temperature != null ? { temperature: o.temperature } : {}),
+      ...(o.maxTokens ? { max_output_tokens: o.maxTokens } : {}),
+      ...(tools.length
+        ? {
+            tools: tools.map((d) => ({
+              type: 'function',
+              name: d.name,
+              description: d.description,
+              parameters: d.parameters,
+            })),
+            tool_choice: allowTools ? 'auto' : 'none',
+          }
+        : {}),
+    }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools, ...prefix }
+  }
+  if (api === 'gemini') {
+    const thinkingConfig = o.effort
+      ? { thinkingLevel: o.effort }
+      : o.thinking === 'disabled'
+        ? { thinkingBudget: 0 }
+        : o.thinking === 'enabled'
+          ? { thinkingBudget: -1 }
+          : undefined
+    const generationConfig: Record<string, unknown> = {
+      ...(o.temperature != null ? { temperature: o.temperature } : {}),
+      ...(o.maxTokens ? { maxOutputTokens: o.maxTokens } : {}),
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    }
+    const body = {
+      ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}),
+      contents: messages,
+      ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
+      ...(tools.length
+        ? {
+            tools: [
+              {
+                functionDeclarations: tools.map((d) => ({
+                  name: d.name,
+                  description: d.description,
+                  parametersJsonSchema: d.parameters,
+                })),
+              },
+            ],
+            toolConfig: {
+              functionCallingConfig: {
+                mode: allowTools ? 'AUTO' : 'NONE',
+              },
+            },
+          }
+        : {}),
+    }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools, ...prefix }
+  }
+  if (api === 'anthropic') {
     const body = {
       model: o.model,
       max_tokens: o.maxTokens || 16384,
@@ -1393,34 +1459,9 @@ export function buildHarnessRequest(
           }
         : {}),
     }
-    return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+    return { api, model: o.model, stream: o.stream, body, allow: allowTools, ...prefix }
   }
-  const messages: unknown[] = [
-    ...(sys ? [{ role: 'system', content: sys }] : []),
-    { role: 'user', content },
-  ]
-  for (const t of turns) {
-    messages.push({
-      role: 'assistant',
-      content: t.content || null,
-      ...(t.reasoning ? { reasoning_content: t.reasoning } : {}),
-      tool_calls: t.calls.map(({ call }) => ({
-        type: 'function',
-        id: call.wireId ?? call.id,
-        function: {
-          name: call.name,
-          arguments: call.arguments,
-        },
-      })),
-    })
-    for (const { call, result } of t.calls) {
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.wireId ?? call.id,
-        content: JSON.stringify(result),
-      })
-    }
-  }
+  if (sys) messages.unshift({ role: 'system', content: sys })
   const body = {
     model: o.model,
     messages,
@@ -1440,7 +1481,7 @@ export function buildHarnessRequest(
         }
       : {}),
   }
-  return { api, model: o.model, stream: o.stream, body, allow: allowTools }
+  return { api, model: o.model, stream: o.stream, body, allow: allowTools, ...prefix }
 }
 
 async function readCompletionMulti(
@@ -1449,6 +1490,7 @@ async function readCompletionMulti(
   maxCalls: number,
   attempt: Attempt,
   received: () => void,
+  deltaText: (text: string) => void,
 ): Promise<HarnessReply> {
   const allowed = allowedNames.length > 0 && maxCalls > 0
   function finalize(message: Record<string, any>, finish: unknown): HarnessReply {
@@ -1538,7 +1580,9 @@ async function readCompletionMulti(
     if (delta.content || delta.reasoning_content || delta.reasoning || delta.tool_calls?.length)
       received()
     if (unexpected(delta) || c.finish_reason === 'function_call') return harnessRejected
-    content += textOf(delta.content)
+    const fragment = textOf(delta.content)
+    if (fragment) deltaText(fragment)
+    content += fragment
     reasoning += textOf(delta.reasoning_content) || textOf(delta.reasoning)
     if (delta.tool_calls?.length) {
       if (!allowed) return harnessRejected
@@ -1592,6 +1636,7 @@ async function readResponsesMulti(
   maxCalls: number,
   attempt: Attempt,
   received: () => void,
+  deltaText: (text: string) => void,
 ): Promise<HarnessReply> {
   const allowed = allowedNames.length > 0 && maxCalls > 0
   function complete(resp: Record<string, any>): HarnessReply {
@@ -1670,7 +1715,10 @@ async function readResponsesMulti(
     if (idx != null && (!Number.isInteger(idx) || idx < 0)) return invalidHarnessReply
     if (ev.type === 'response.output_text.delta') {
       if (typeof ev.delta === 'string') {
-        if (ev.delta) received()
+        if (ev.delta) {
+          received()
+          deltaText(ev.delta)
+        }
         text += ev.delta
       }
     } else if (
@@ -1757,6 +1805,7 @@ async function readGeminiMulti(
   maxCalls: number,
   attempt: Attempt,
   received: () => void,
+  deltaText: (text: string) => void,
 ): Promise<HarnessReply> {
   const allowed = allowedNames.length > 0 && maxCalls > 0
   function complete(parts: Record<string, any>[], finishReason: string | null): HarnessReply {
@@ -1833,6 +1882,8 @@ async function readGeminiMulti(
     )
       return invalidHarnessReply
     if (chunkParts.some((p: any) => p?.text || p?.functionCall)) received()
+    for (const part of chunkParts)
+      if (!part.thought && typeof part.text === 'string' && part.text) deltaText(part.text)
     appendGeminiParts(parts, chunkParts)
     fnCount += chunkParts.filter((p) => p.functionCall).length
     if (fnCount > 0 && (!allowed || fnCount > maxCalls)) return harnessRejected
@@ -1847,6 +1898,7 @@ async function readAnthropicMulti(
   maxCalls: number,
   attempt: Attempt,
   received: () => void,
+  deltaText: (text: string) => void,
 ): Promise<HarnessReply> {
   function complete(blocks: Record<string, any>[], stopReason: string | null): HarnessReply {
     const text = blocks
@@ -1912,13 +1964,17 @@ async function readAnthropicMulti(
         if (!allowedNames.includes(b.name) || toolCount > maxCalls) return harnessRejected
       } else if (b.text || b.thinking || b.data) {
         received()
+        if (b.type === 'text' && typeof b.text === 'string') deltaText(b.text)
       }
       active = b
     } else if (ev.type === 'content_block_delta') {
       if (!active || ev.index !== blocks.length) return invalidHarnessReply
       const d = ev.delta ?? {}
       if (d.type === 'text_delta' && active.type === 'text' && typeof d.text === 'string') {
-        if (d.text) received()
+        if (d.text) {
+          received()
+          deltaText(d.text)
+        }
         active.text = (active.text ?? '') + d.text
       } else if (
         d.type === 'thinking_delta' &&
@@ -1989,6 +2045,34 @@ function redactHarnessReply(out: HarnessReply, key: string): HarnessReply {
   }
 }
 
+// SSE events can split a reflected credential at any position. Hold only the suffix
+// that could start it, so ordinary output can still reach the UI immediately.
+function visibleStream(key: string, signal: AbortSignal, onTextDelta?: (text: string) => void) {
+  let pending = '',
+    emitted = ''
+  function push(part: string) {
+    if (!onTextDelta || signal.aborted) return
+    const full = pending + part
+    const clean = key ? full.replaceAll(key, '[REDACTED]') : full
+    let keep = Math.min(clean.length, Math.max(0, key.length - 1))
+    while (keep && !clean.endsWith(key.slice(0, keep))) keep--
+    pending = keep ? clean.slice(-keep) : ''
+    const ready = clean.slice(0, clean.length - keep)
+    if (ready) {
+      emitted += ready
+      onTextDelta(ready)
+    }
+  }
+  function finish(result: HarnessReply) {
+    if (!onTextDelta || signal.aborted) return
+    const text = result.status === 'tool_calls' ? result.content : result.response
+    // Some compatible providers only supply text in the terminal event.
+    if (text.startsWith(emitted) && text.length > emitted.length)
+      onTextDelta(text.slice(emitted.length))
+  }
+  return { push, finish }
+}
+
 export async function requestHarnessTurn(
   url: string,
   key: string,
@@ -1999,6 +2083,7 @@ export async function requestHarnessTurn(
   attempt: Attempt,
   received: () => void,
   send: typeof fetch = fetch,
+  onTextDelta?: (text: string) => void,
 ): Promise<HarnessReply> {
   signal.throwIfAborted()
   let res: Response
@@ -2025,10 +2110,18 @@ export async function requestHarnessTurn(
     anthropic: readAnthropicMulti,
   }[prepared.api]
   const names = prepared.allow && Number.isSafeInteger(maxCalls) && maxCalls > 0 ? allowedNames : []
+  const stream = visibleStream(
+    key,
+    signal,
+    res.headers.get('content-type')?.includes('text/event-stream') ? onTextDelta : undefined,
+  )
   try {
-    const result = await read(res, names, maxCalls, attempt, received)
+    const result = await read(res, names, maxCalls, attempt, received, stream.push)
     signal.throwIfAborted()
-    return redactHarnessReply(result, key)
+    const clean = redactHarnessReply(result, key)
+    stream.finish(clean)
+    signal.throwIfAborted()
+    return clean
   } catch {
     // JSON errors may quote untrusted response fragments, including echoed credentials.
     signal.throwIfAborted()

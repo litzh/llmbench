@@ -25,16 +25,16 @@ export async function manualReply(
   host: HarnessRunHost,
   turn: TurnTrace,
 ): Promise<HarnessReply> {
-  const { budget, task, session } = rt
+  const { budget, result, session } = rt
   const view: ManualView = {
-    caseId: task.id,
-    title: task.title,
+    caseId: result.caseId,
+    title: result.title,
     turn: turn.index,
     phase: session.phase.id,
     mode: permissions(rt).mode,
     maxCalls: budget.limits.maxToolCallsPerTurn,
     budget: budget.snapshot(),
-    context: structuredClone(resolveContext(rt.submissions.result, turn.context!)),
+    context: structuredClone(resolveContext(result, turn.context!)),
     environment: snapshot(rt.stores, rt.facts),
   }
   const raw = await budget.waitForInput(

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { HarnessRunRecord } from '../../../../packages/engine/harness/index.ts'
+import { inferPreset } from '../../../../packages/engine/harness/index.ts'
 import { presetFromRun } from '../../lib/harnessPresets'
 import { ConfigDiff } from './HarnessPresets'
 
@@ -20,22 +21,33 @@ export default function RunComparison({
   runs: [HarnessRunRecord, HarnessRunRecord]
   onClose: () => void
 }) {
-  const cases = new Map(runs.flatMap((run) => run.cases.map((c) => [c.caseId, c.title] as const)))
+  const byMessage = runs.some((r) => r.chat)
+  const cases = new Map(
+    runs.flatMap((run) =>
+      run.cases.map(
+        (c, i) =>
+          [byMessage ? String(i + 1) : c.caseId, byMessage ? '按顺序对照' : c.title] as const,
+      ),
+    ),
+  )
   const inBoth = [...cases.keys()].find((id) =>
     runs.every((run) => run.cases.some((c) => c.caseId === id)),
   )
   const [caseId, setCaseId] = useState(
-    inBoth ?? runs[0].cases[0]?.caseId ?? runs[1].cases[0]?.caseId ?? '',
+    byMessage ? '1' : (inBoth ?? runs[0].cases[0]?.caseId ?? runs[1].cases[0]?.caseId ?? ''),
   )
   const [phase, setPhase] = useState('')
   const [turn, setTurn] = useState('')
-  const selected = runs.map((run) => run.cases.find((c) => c.caseId === caseId))
+  const selected = runs.map((run) =>
+    byMessage ? run.cases[Number(caseId) - 1] : run.cases.find((c) => c.caseId === caseId),
+  )
   const turns = selected.flatMap((c) => c?.turns ?? [])
   const phases = [...new Set(turns.map((t) => t.phase).filter(Boolean))]
   const indices = [
     ...new Set(turns.filter((t) => !phase || t.phase === phase).map((t) => t.index)),
   ].sort((a, b) => a - b)
-  const [left, right] = runs.map(configOf)
+  const configs = runs.map((r) => r.chat?.messages[Number(caseId) - 1]?.config ?? configOf(r))
+  const [left, right] = configs
   return (
     <section className="panel wh-card">
       <div className="wh-section-head">
@@ -47,7 +59,7 @@ export default function RunComparison({
       {left && right && <ConfigDiff label="配置对照（左 → 右）" before={left} after={right} />}
       <div className="wh-budget-grid">
         <label>
-          <span>对照题号</span>
+          <span>{byMessage ? '对照消息序号' : '对照题号'}</span>
           <select
             value={caseId}
             onChange={(e) => {
@@ -95,6 +107,8 @@ export default function RunComparison({
       <div className="wh-compare-grid">
         {runs.map((r, index) => {
           const c = selected[index]
+          const message = r.chat?.messages[Number(caseId) - 1]
+          const tier = message ? inferPreset(message.config) : r.manifest.tier
           const filtered = c?.turns.filter(
             (t) => (!phase || phase === t.phase) && (!turn || Number(turn) === t.index),
           )
@@ -102,25 +116,29 @@ export default function RunComparison({
             <div key={r.id} className="wh-compare-col">
               <h4>{r.name}</h4>
               <small className="wh-muted">
-                {runModes[r.mode]} · {r.model} · {r.scenarioTitle}
+                {runModes[r.mode]} · {message?.options.model ?? r.model} · {r.scenarioTitle}
               </small>
               <div className="wh-run-tags">
-                <span className="wh-pill accent">
-                  {r.manifest.tier === 'custom' ? '自定义' : r.manifest.tier}
-                </span>
-                <span className="wh-pill">每轮最多调用数 {r.budgets.maxToolCallsPerTurn}</span>
+                <span className="wh-pill accent">{tier === 'custom' ? '自定义' : tier}</span>
                 <span className="wh-pill">
-                  总分 {r.score}/{r.maxScore || '—'}
+                  每轮最多调用数 {(message?.config.limits ?? r.budgets).maxToolCallsPerTurn}
                 </span>
+                {!r.chat && (
+                  <span className="wh-pill">
+                    总分 {r.score}/{r.maxScore || '—'}
+                  </span>
+                )}
               </div>
               {!c ? (
-                <p className="wh-muted">此记录不含所选题号。</p>
+                <p className="wh-muted">此记录中没有对应内容。</p>
               ) : (
                 <>
                   <ul className="wh-compare-stats">
                     <li>
                       <span>{c.title}</span>
-                      <b>{c.grade ? c.grade.score + '/' + c.grade.maxScore : '未判分'}</b>
+                      {!r.chat && (
+                        <b>{c.grade ? c.grade.score + '/' + c.grade.maxScore : '未判分'}</b>
+                      )}
                     </li>
                     <li>
                       <span>终止原因</span>
@@ -139,6 +157,7 @@ export default function RunComparison({
                       </b>
                     </li>
                   </ul>
+                  {r.chat && c.finalText && <pre className="wh-pre">{c.finalText}</pre>}
                   <div className="wh-compare-turns">
                     {!filtered?.length && <small className="wh-muted">没有匹配的轮次。</small>}
                     {filtered?.map((t) => (

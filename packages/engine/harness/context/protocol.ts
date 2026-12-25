@@ -1,4 +1,4 @@
-import { harnessInput, type PreparedRequest } from '../../chat.ts'
+import { chatRows, harnessInput, type ChatExchange, type PreparedRequest } from '../../chat.ts'
 import { ensure, type ApiProtocol } from '../../types.ts'
 import type { TraceStore } from '../trace/index.ts'
 import type { HarnessCaseRun, TaskContent } from '../types.ts'
@@ -39,10 +39,15 @@ export function artifact<T>(c: HarnessCaseRun, ref: string): T {
 // Keep each encoded history message once, including wire IDs and result envelopes.
 // The first user message is backed by the original typed materials, so large images
 // are not copied a second time, even if the injected memory changes every turn.
-export function recordProtocol(store: TraceStore, { api, body }: PreparedRequest) {
+export function recordProtocol(
+  store: TraceStore,
+  { api, body, chatRows: prefix = 0 }: PreparedRequest,
+) {
   const field = api === 'gemini' ? 'contents' : api === 'openai-responses' ? 'input' : 'messages'
-  const { [field]: messages, tools, ...header } = body
-  const userIndex = messages[0]?.role === 'system' ? 1 : 0
+  const { [field]: rows, tools, ...header } = body
+  const userIndex = rows[0]?.role === 'system' ? 1 : 0
+  // Previous exchanges, including images, are stored once as public chat artifacts.
+  const messages = prefix ? [...rows.slice(0, userIndex), ...rows.slice(userIndex + prefix)] : rows
   const { [api === 'gemini' ? 'parts' : 'content']: _input, ...user } = messages[userIndex]
   const view: WireView = {
     api,
@@ -57,12 +62,20 @@ export function recordProtocol(store: TraceStore, { api, body }: PreparedRequest
   return store.put(view)
 }
 
-export function readProtocol(c: HarnessCaseRun, ref: string, content: TaskContent[]) {
+export function readProtocol(
+  c: HarnessCaseRun,
+  ref: string,
+  content: TaskContent[],
+  history: ChatExchange[] = [],
+) {
   const { api, header, tools, field, rows, user } = artifact<WireView>(c, ref)
-  const messages = rows.map((row) =>
+  const messages = rows.flatMap((row) =>
     row === null
-      ? { ...user, [api === 'gemini' ? 'parts' : 'content']: harnessInput(api, content) }
-      : artifact(c, row),
+      ? [
+          ...chatRows(api, history),
+          { ...user, [api === 'gemini' ? 'parts' : 'content']: harnessInput(api, content) },
+        ]
+      : [artifact(c, row)],
   )
   return { ...header, [field]: messages, ...(tools ? { tools: artifact(c, tools) } : {}) }
 }

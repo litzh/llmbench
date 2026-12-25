@@ -14,6 +14,13 @@ const apiLabels: Record<ApiProtocol, string> = {
   anthropic: 'Anthropic Messages',
 }
 
+const apiExamples: Record<ApiProtocol, string> = {
+  'openai-chat': 'https://api.openai.com/v1',
+  'openai-responses': 'https://api.openai.com/v1',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta',
+  anthropic: 'https://api.anthropic.com/v1',
+}
+
 export function connectionDraft(profile?: Profile) {
   const options = { ...defaults, ...profile?.options }
   if (options.api === 'openai-responses') options.thinking = 'default'
@@ -132,7 +139,7 @@ export default function HarnessConnection({
           <span>服务地址（Base URL）</span>
           <input
             type="url"
-            placeholder="https://api.openai.com/v1"
+            placeholder={apiExamples[options.api]}
             value={base}
             onChange={(e) => onChange({ ...draft, profile: '', base: e.target.value, key: '' })}
           />
@@ -153,7 +160,7 @@ export default function HarnessConnection({
             autoComplete="off"
             placeholder="本机回环地址可留空"
             value={key}
-            onChange={(e) => onChange({ ...draft, key: e.target.value })}
+            onChange={(e) => onChange({ ...draft, profile: '', key: e.target.value })}
           />
         </label>
         <label>

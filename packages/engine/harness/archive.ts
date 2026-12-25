@@ -267,8 +267,12 @@ export function applyLibraryMerge(
 
 export function canMergeHarnessRuns(runs: HarnessRunRecord[]): { ok: boolean; reason?: string } {
   if (runs.length < 2) return { ok: false, reason: '请至少选择两条 Harness 记录进行拼卷合并' }
+  if (runs.some((run) => run.chat)) return { ok: false, reason: '普通对话不能参与拼卷合并' }
   const base = runs[0]
   for (const r of runs.slice(1)) {
+    if ((r.systemPrompt?.trim() ?? '') !== (base.systemPrompt?.trim() ?? '')) {
+      return { ok: false, reason: '所选记录的系统提示词不同，无法合并' }
+    }
     if (r.scenarioId !== base.scenarioId || r.scenarioHash !== base.scenarioHash) {
       return { ok: false, reason: '所选记录的场景或版本不一致，无法合并' }
     }

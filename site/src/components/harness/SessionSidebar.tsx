@@ -1,0 +1,328 @@
+import { useState, useRef, useEffect } from 'react'
+import {
+  ChevronDown,
+  Columns2,
+  Database,
+  FlaskConical,
+  MessageSquare,
+  Plus,
+  Search,
+  Files,
+  X,
+  Ellipsis,
+  TextCursorInput,
+  Trash2,
+  CopyPlus,
+  Download,
+  ListChecks,
+  MessageSquarePlus,
+  CheckCircle2,
+  AlertCircle,
+  Square,
+  SquareCheck,
+  FlaskRound,
+  CircleDashed,
+  Settings2,
+} from 'lucide-react'
+import { builtinScenarios } from '../../../../packages/engine/harness/index.ts'
+import type { HarnessRunSummary } from '../../lib/harnessStore'
+
+export type RowAction = 'edit' | 'duplicate' | 'delete' | 'export'
+
+export function RecordMenu({ action }: { action: (key: RowAction) => void }) {
+  return (
+    <div className="wh-floating-list wh-actions-menu">
+      <button onClick={() => action('edit')}>
+        <TextCursorInput size={16} />
+        重命名
+      </button>
+      <button onClick={() => action('duplicate')}>
+        <CopyPlus size={16} />
+        复制配置并新建
+      </button>
+      <button onClick={() => action('export')}>
+        <Download size={16} />
+        导出 JSON
+      </button>
+      <button className="danger" onClick={() => action('delete')}>
+        <Trash2 size={16} />
+        删除记录
+      </button>
+    </div>
+  )
+}
+
+export function usePopup() {
+  const [popup, setPopup] = useState('')
+  useEffect(() => {
+    if (!popup) return
+    function close(event: Event) {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest('.wh-popover:has(.wh-floating-list)')
+      )
+        setPopup('')
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setPopup('')
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [popup])
+  return { popup, setPopup, toggle: (id: string) => setPopup(popup === id ? '' : id) }
+}
+
+function group(ts: number) {
+  const day = new Date(ts)
+  const now = new Date()
+  if (day.toDateString() === now.toDateString()) return '今天'
+  now.setDate(now.getDate() - 1)
+  if (day.toDateString() === now.toDateString()) return '昨天'
+  now.setDate(now.getDate() - 6)
+  return day >= now ? '过去 7 天' : '更早'
+}
+
+export default function SessionSidebar({
+  items,
+  busy,
+  current,
+  create,
+  load,
+  action,
+  manage,
+  close,
+  compare,
+  merge,
+  settings,
+}: {
+  items: HarnessRunSummary[]
+  busy: boolean
+  current?: string
+  create: (id?: string) => void
+  load: (id: string) => void
+  action: (id: string, key: RowAction) => void
+  manage: () => void
+  close: () => void
+  compare: (ids: string[]) => void
+  merge: (ids: string[]) => void
+  settings: () => void
+}) {
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<string[] | null>(null)
+  const { popup, setPopup, toggle } = usePopup()
+  const scroll = useRef<HTMLDivElement>(null)
+  const [above, setAbove] = useState(false)
+  const filtered = items.filter((r) =>
+    [r.name, r.model, r.scenarioTitle].some((s) =>
+      s.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  )
+  function start(id?: string) {
+    setPopup('')
+    setSelected(null)
+    setSearch('')
+    create(id)
+  }
+  function choose(id: string) {
+    setPopup('')
+    if (selected)
+      setSelected(selected.includes(id) ? selected.filter((key) => key !== id) : [...selected, id])
+    else load(id)
+  }
+  const ids = selected?.filter((id) => items.some((r) => r.id === id)) ?? []
+  const canMerge = ids.length >= 2 && !items.some((r) => ids.includes(r.id) && r.chat)
+  return (
+    <aside className="wh-sidebar" aria-label="对话历史">
+      <div className="wh-side-top">
+        <div className="wh-new wh-popover">
+          <button className="primary" disabled={busy} onClick={() => start()}>
+            <Plus size={17} />
+            新建对话
+          </button>
+          <button
+            className="primary"
+            disabled={busy}
+            aria-label="从测试项目新建"
+            aria-expanded={popup === 'projects'}
+            onClick={() => toggle('projects')}
+          >
+            <ChevronDown size={16} />
+          </button>
+          {popup === 'projects' && (
+            <div className="wh-floating-list wh-project-menu">
+              <button onClick={() => start()}>
+                <MessageSquarePlus size={16} />
+                自由对话
+              </button>
+              <small>预设测试项目</small>
+              {builtinScenarios.map((s) => (
+                <button key={s.id} onClick={() => start(s.id)}>
+                  <FlaskRound size={15} />
+                  {s.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <button className="ghost square wh-mobile-close" aria-label="关闭对话列表" onClick={close}>
+          <X size={17} />
+        </button>
+      </div>
+      <div className="wh-search">
+        <Search size={16} />
+        <input
+          aria-label="搜索对话"
+          placeholder="搜索对话或模型"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {search && (
+          <button className="ghost" aria-label="清空搜索" onClick={() => setSearch('')}>
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      <div className="wh-side-label">
+        <span>{selected ? '已选 ' + ids.length + ' 条' : '历史记录'}</span>
+        <button className="ghost" disabled={busy} onClick={() => setSelected(selected ? null : [])}>
+          {selected ? (
+            '取消'
+          ) : (
+            <>
+              <ListChecks size={15} />
+              多选
+            </>
+          )}
+        </button>
+      </div>
+      <div className="wh-history" ref={scroll}>
+        {!filtered.length && (
+          <div className="wh-history-empty">
+            <MessageSquare size={21} />
+            {search ? '没有匹配的对话' : '还没有对话记录'}
+          </div>
+        )}
+        {filtered.map((r, i) => {
+          const Icon = r.chat
+            ? MessageSquare
+            : r.state === 'failed' || (r.maxScore > 0 && r.passedCases !== r.totalCases)
+              ? AlertCircle
+              : r.mode === 'demo' && r.state === 'completed'
+                ? CheckCircle2
+                : FlaskConical
+          const title = group(r.updated)
+          return (
+            <div key={r.id}>
+              {(!i || title !== group(filtered[i - 1].updated)) && (
+                <small className="wh-day">{title}</small>
+              )}
+              <div
+                className={
+                  'wh-history-item wh-popover' +
+                  (current === r.id || ids.includes(r.id) ? ' active' : '')
+                }
+              >
+                <button
+                  className="wh-record"
+                  title={r.name + ' · ' + (r.chat ? r.model : r.scenarioTitle)}
+                  aria-pressed={selected ? ids.includes(r.id) : undefined}
+                  aria-current={current === r.id ? 'true' : undefined}
+                  disabled={busy}
+                  onClick={() => choose(r.id)}
+                >
+                  {selected ? (
+                    ids.includes(r.id) ? (
+                      <SquareCheck size={15} />
+                    ) : (
+                      <Square size={15} />
+                    )
+                  ) : (
+                    <Icon size={15} />
+                  )}
+                  <span>{r.name}</span>
+                  {!r.chat && !!r.maxScore && (
+                    <small>
+                      {r.score}/{r.maxScore}
+                    </small>
+                  )}
+                  {r.state === 'running' && busy && current === r.id && <CircleDashed size={14} />}
+                </button>
+                {!selected && (
+                  <button
+                    className="ghost wh-record-more"
+                    disabled={busy}
+                    aria-label={r.name + ' 的操作'}
+                    aria-expanded={popup === r.id}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      setAbove(
+                        (scroll.current?.getBoundingClientRect().bottom ?? innerHeight) -
+                          rect.bottom <
+                          193 &&
+                          rect.top > (scroll.current?.getBoundingClientRect().top ?? 0) + 180,
+                      )
+                      toggle(r.id)
+                    }}
+                  >
+                    <Ellipsis size={16} />
+                  </button>
+                )}
+                {popup === r.id && (
+                  <div className={above ? 'wh-open-up' : ''}>
+                    <RecordMenu
+                      action={(key) => {
+                        setPopup('')
+                        action(r.id, key)
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {selected ? (
+        <div className="wh-bulk">
+          <button
+            className="primary"
+            disabled={busy || ids.length !== 2}
+            onClick={() => {
+              setSelected(null)
+              compare(ids)
+            }}
+          >
+            <Columns2 size={15} />
+            并排对照
+          </button>
+          <button
+            disabled={busy || !canMerge}
+            title="合并同配置测试的题目"
+            onClick={() => {
+              setSelected(null)
+              merge(ids)
+            }}
+          >
+            <Files size={15} />
+            合并测试
+          </button>
+        </div>
+      ) : (
+        <div className="wh-side-bottom">
+          <button className="ghost" disabled={busy} onClick={settings}>
+            <Settings2 size={16} />
+            对话设置
+          </button>
+          <button className="ghost" disabled={busy} onClick={manage}>
+            <Database size={16} />
+            数据管理
+          </button>
+        </div>
+      )}
+    </aside>
+  )
+}

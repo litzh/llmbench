@@ -1,0 +1,455 @@
+dialog.wh-settings-dialog {
+  width: min(930px, calc(100vw - 52px));
+  max-height: none;
+  overflow: hidden;
+  background: var(--panel);
+  text-align: left;
+}
+
+.wh-settings-frame {
+  height: min(730px, calc(100dvh - 70px));
+  display: flex;
+  flex-direction: column;
+}
+
+.wh-settings-head,
+.wh-settings-footer,
+.wh-settings-row,
+.wh-settings-probe,
+.wh-settings-modes {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.wh-settings-head {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wh-settings-head > svg {
+  color: var(--accent);
+}
+
+.wh-settings-dialog :is(h2, h3, h4, p) {
+  margin: 0;
+}
+
+.wh-settings-dialog h2 {
+  font-size: 18px;
+}
+
+.wh-settings-head button {
+  margin-left: auto;
+}
+
+.wh-settings-lock,
+.wh-settings-pass,
+.wh-settings-fail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.wh-settings-lock {
+  color: var(--muted);
+}
+
+.wh-settings-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 186px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.wh-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  overflow-y: auto;
+}
+
+.wh-settings-nav button {
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 11px 15px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.wh-settings-nav button:is(:nth-child(3), :nth-child(6)) {
+  margin-top: 12px;
+}
+
+.wh-settings-nav button[aria-selected='true'],
+.wh-settings-nav button[aria-selected='true']:hover {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--tag);
+}
+
+.wh-settings-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  padding: 24px 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  overflow-wrap: anywhere;
+}
+
+.wh-settings-content > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.wh-settings-content h3 {
+  font-size: 18px;
+}
+
+.wh-settings-content h4 {
+  font-size: 14px;
+}
+
+.wh-settings-note,
+.wh-settings-content small,
+.wh-settings-content code {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wh-settings-content h3 + .wh-settings-note,
+.wh-settings-config h4 + .wh-muted {
+  margin-top: -10px;
+}
+
+.wh-settings-content .wh-api-grid,
+.wh-settings-content .wh-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wh-settings-content .wh-connection,
+.wh-settings-config,
+.wh-settings-library:not([hidden]),
+.wh-settings-content .wh-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wh-settings-content :is(.wh-api-grid, .wh-budget-grid) label,
+.wh-settings-prompt {
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.wh-settings-content :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  background: var(--paper);
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
+.wh-settings-content :is(input:not([type='checkbox']), select) {
+  min-height: 39px;
+}
+
+.wh-settings-content .wh-api-grid .wh-check,
+.wh-settings-content .wh-budget-grid .wh-check {
+  gap: 8px;
+}
+
+.wh-settings-content .wh-advanced {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.wh-settings-content .wh-advanced summary {
+  font-weight: 600;
+}
+
+.wh-settings-probe,
+.wh-settings-row {
+  flex-wrap: wrap;
+}
+
+.wh-settings-row {
+  justify-content: space-between;
+}
+
+.wh-settings-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  font-weight: 500;
+}
+
+.wh-settings-prompt textarea {
+  font-weight: 400;
+  line-height: 1.7;
+  resize: vertical;
+  min-height: 175px;
+}
+
+.wh-settings-config .wh-tier-bar {
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+}
+
+.wh-settings-config .wh-tier-btn {
+  justify-content: flex-start;
+  padding: 10px;
+  line-height: 1.5;
+}
+
+.wh-settings-config .wh-tier-btn small,
+.wh-settings-config .wh-cap-item small {
+  font-size: 12px;
+}
+
+.wh-settings-config .wh-cap-switches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wh-settings-config .wh-cap-item {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.wh-settings-config .wh-cap-item:has(input:checked:not(:disabled)) {
+  background: var(--paper);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+.wh-settings-config .wh-cap-item:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+
+.wh-settings-config .wh-budget-grid small,
+.wh-settings-fail {
+  color: var(--bad);
+}
+
+.wh-settings-projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wh-settings-choice {
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  padding: 13px;
+  gap: 10px;
+  font-size: 14px;
+  white-space: normal;
+}
+
+.wh-settings-choice svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.wh-settings-level {
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 12px;
+}
+
+.wh-settings-choice span:nth-child(2) {
+  flex: 1;
+}
+
+.wh-settings-choice small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.wh-settings-modes {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wh-settings-choice[aria-pressed='true'],
+.wh-settings-modes button[aria-pressed='true'] {
+  opacity: 1;
+  border-color: var(--accent);
+  background: var(--tag);
+  color: var(--accent);
+}
+
+.wh-settings-info,
+.wh-settings-test {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+
+.wh-settings-info {
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.wh-settings-tests {
+  display: grid;
+  gap: 10px;
+}
+
+.wh-settings-test {
+  gap: 4px;
+  border: 1px solid var(--line);
+}
+
+.wh-settings-test small {
+  display: block;
+}
+
+.wh-settings-pass {
+  color: var(--accent);
+}
+
+.wh-settings-library .wh-preset-actions {
+  gap: 8px;
+}
+
+.wh-settings-library :is(.wh-import, .wh-preset-actions button) {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.wh-settings-library .wh-config-diff {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.wh-settings-footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.wh-settings-footer label {
+  margin-right: auto;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wh-settings-error {
+  max-height: 15dvh;
+  overflow-y: auto;
+  background: var(--badbg);
+  color: var(--bad);
+  padding: 10px 22px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wh-settings-spinner {
+    animation: wh-settings-spin 1s linear infinite;
+  }
+
+  @keyframes wh-settings-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@media (max-width: 730px) {
+  dialog.wh-settings-dialog {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .wh-settings-frame {
+    height: 100dvh;
+  }
+
+  .wh-settings-head {
+    padding: 10px 14px;
+  }
+
+  .wh-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .wh-settings-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wh-settings-nav button,
+  .wh-settings-nav button:is(:nth-child(3), :nth-child(6)) {
+    margin: 0;
+    justify-content: center;
+    font-size: 12px;
+    padding: 7px 0;
+  }
+
+  .wh-settings-nav button svg {
+    display: none;
+  }
+
+  .wh-settings-content {
+    padding: 18px 16px;
+    scrollbar-gutter: auto;
+  }
+
+  .wh-settings-footer {
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 520px) {
+  .wh-settings-content .wh-api-grid,
+  .wh-settings-projects,
+  .wh-settings-config .wh-cap-switches {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .wh-settings-content .wh-budget-grid {
+    grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+    gap: 12px;
+  }
+
+  .wh-settings-footer label {
+    flex-basis: 100%;
+  }
+
+  .wh-settings-choice {
+    padding: 10px;
+  }
+
+  .wh-settings-modes button {
+    font-size: 13px;
+    padding: 8px;
+  }
+}

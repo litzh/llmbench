@@ -69,7 +69,7 @@ async function execute(
       call.name === 'submit' || call.name === 'checkpoint' ? 'invalid_answer' : 'execution_error'
     const action = tool.execute(args, tx)
     const res = action instanceof Promise ? await budget.wait(action) : action
-    if (rt.submissions.accepted) {
+    if (rt.submissions?.accepted) {
       trace.output = { ok: true, result: res.output }
       trace.ok = true
       return
@@ -134,7 +134,7 @@ export async function executeBatch(
   try {
     let remaining = budget.limits.maxTurnOutputBytes
     for (const call of calls) {
-      if (rt.submissions.accepted) break
+      if (rt.submissions?.accepted) break
       const trace: ToolCallTrace = { ...call, ok: false, output: null, durationMs: 0 }
       turn.toolCalls.push(trace)
       // Reserve at least one valid result envelope for every later call.

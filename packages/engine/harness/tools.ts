@@ -9,29 +9,40 @@ import { submissionMode, type Submissions } from './submission.ts'
 import type {
   Capability,
   DomainToolResult,
+  HarnessCaseRun,
   HarnessConfig,
   HarnessTask,
   TaskSession,
 } from './types.ts'
 
-export interface Runtime extends Environment {
-  task: HarnessTask
-  session: TaskSession
+interface CommonRuntime extends Environment {
+  result: HarnessCaseRun
   config: HarnessConfig
-  submissions: Submissions
   trace: TraceStore
   conversation: Conversation
 }
 
+export type Runtime = CommonRuntime &
+  (
+    | { kind: 'task'; task: HarnessTask; session: TaskSession; submissions: Submissions }
+    | {
+        kind: 'chat'
+        task?: never
+        submissions?: never
+        session: Pick<TaskSession, 'input' | 'phase' | 'advance' | 'tools'>
+      }
+  )
+
 export function permissions(rt: Runtime) {
-  const { task, session, config, budget } = rt
+  const { session, config, budget } = rt
   const phase = session.phase
   const caps = { ...config.capabilities }
   for (const key of Object.keys(caps) as Capability[]) {
     if (phase.capabilities && !phase.capabilities.includes(key)) caps[key] = false
   }
-  const mode = submissionMode(task, session, config)
-  if (mode === 'none') caps.checkpoint = false
+  const mode = rt.kind === 'chat' ? 'text' : submissionMode(rt.task, rt.session, config)
+  if (rt.kind === 'chat') caps.facts = false
+  if (rt.kind === 'chat' || mode === 'none') caps.checkpoint = false
   if (!budget.jsLeft) caps.javascript = false
   return { caps, mode, phase }
 }
@@ -54,7 +65,7 @@ function definition(name: string, description: string, schema: z.ZodObject) {
 }
 
 export function buildRegistry(rt: Runtime) {
-  const { budget, session, submissions, facts } = rt
+  const { budget, session, facts } = rt
   const registry = new Map<string, Tool>()
   function add(name: string, tool: Tool) {
     ensure(/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(name), `无效工具名 ${name}`)
@@ -79,22 +90,24 @@ export function buildRegistry(rt: Runtime) {
     })
   }
 
-  for (const name of ['submit', 'checkpoint']) {
-    const save = name === 'checkpoint'
-    const schema = z.strictObject({ answer: session.answerSchema })
-    const description = save
-      ? '暂存候选答案，仅验证格式，不判分。'
-      : '正式交卷。有效提交立即结束本题。'
-    add(name, {
-      capability: save ? 'checkpoint' : undefined,
-      definition: definition(name, description, schema),
-      // Validate the answer inside Submissions so invalid candidates remain diagnosable.
-      validate: (input) => z.record(z.string(), z.unknown()).parse(input),
-      execute(args) {
-        submissions.tool(save, args, snapshot(rt.stores, facts))
-        return { output: save ? { saved: true } : { submitted: true } }
-      },
-    })
+  if (rt.kind === 'task') {
+    for (const name of ['submit', 'checkpoint']) {
+      const save = name === 'checkpoint'
+      const schema = z.strictObject({ answer: rt.session.answerSchema })
+      const description = save
+        ? '暂存候选答案，仅验证格式，不判分。'
+        : '正式交卷。有效提交立即结束本题。'
+      add(name, {
+        capability: save ? 'checkpoint' : undefined,
+        definition: definition(name, description, schema),
+        // Validate the answer inside Submissions so invalid candidates remain diagnosable.
+        validate: (input) => z.record(z.string(), z.unknown()).parse(input),
+        execute(args) {
+          rt.submissions.tool(save, args, snapshot(rt.stores, facts))
+          return { output: save ? { saved: true } : { submitted: true } }
+        },
+      })
+    }
   }
 
   builtin('harness_status', 'status', '查看当前阶段、剩余预算和用量。', {}, () => {
@@ -110,7 +123,9 @@ export function buildRegistry(rt: Runtime) {
   builtin(
     'context_reset',
     'contextControl',
-    '本批结束后清除旧对话和摘要，保留本轮完整交互、题面、试卷和环境。',
+    rt.kind === 'chat'
+      ? '本批结束后清除旧对话和摘要，保留当前用户消息、本轮完整交互和环境。'
+      : '本批结束后清除旧对话和摘要，保留本轮完整交互、题面、试卷和环境。',
     {},
     () => {
       rt.conversation.schedule({ kind: 'reset' })
@@ -265,7 +280,7 @@ export function buildRegistry(rt: Runtime) {
     })
     if (spec.defaultLimit !== undefined) budget.restrict(spec.name, spec.defaultLimit)
   }
-  for (const name of rt.task.requirements?.tools ?? []) {
+  for (const name of rt.task?.requirements?.tools ?? []) {
     ensure(registry.get(name)?.domain, `题目缺少必要工具 ${name}`)
   }
   return registry
@@ -298,5 +313,5 @@ export function activeTools(rt: Runtime, registry: Map<string, Tool>) {
 export function advance(rt: Runtime) {
   const { session, budget } = rt
   session.advance?.({ finalTurn: budget.finalTurn, remaining: budget.remaining })
-  rt.submissions.result.phase = session.phase.id
+  rt.result.phase = session.phase.id
 }

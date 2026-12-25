@@ -33,6 +33,9 @@ import {
   type HarnessRunRecord,
   type HarnessScenario,
   type HarnessTask,
+  type TaskContent,
+  type TaskEnvironment,
+  type TaskSession,
   type TurnTrace,
 } from './types.ts'
 
@@ -40,10 +43,10 @@ export * from './records.ts'
 export type { HarnessRunHost } from './context.ts'
 
 function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost) {
+  ensure(!host.chat, '测试项目不能载入普通对话历史')
   const errors = taskConfigErrors(config, task)
   ensure(!errors.length, errors.join('，'))
   const session = task.createSession({ ...config.capabilities })
-  const stores = initialStores(config, session)
   const content = taskContent(session, host)
   submissionMode(task, session, config)
   if (host.mode === 'live') {
@@ -51,16 +54,37 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
     buildHarnessRequest(host.options, undefined, content, undefined, [], [], false)
   } else if (host.mode === 'manual') ensure(host.manual, '手动调试需要输入回调')
   else ensure(task.demoScript, '该题没有演示脚本')
+  return prepareSession({ kind: 'task', task, session }, config, host)
+}
+
+interface ChatTurn {
+  caseId: string
+  title: string
+  content: TaskContent[]
+  previous: Pick<TaskEnvironment, 'memory' | 'vfs'>
+  onHistory: (retained: string[], summary?: string) => void
+}
+
+type Source =
+  | { kind: 'task'; task: HarnessTask; session: TaskSession }
+  | { kind: 'chat'; input: ChatTurn; session: Pick<TaskSession, 'input' | 'phase'> }
+
+function prepareSession(source: Source, config: HarnessConfig, host: HarnessRunHost) {
+  const { session } = source
+  const stores =
+    source.kind === 'chat'
+      ? initialStores(config, {}, source.input.previous)
+      : initialStores(config, source.session)
   const assets = session.input.assets ?? []
   ensure(new Set(assets.map((a) => a.name)).size === assets.length, '附件名重复')
   const jsAssets = assets.filter((a) => a.javascript)
   const assetsByName = jsAssets.length
     ? Object.fromEntries(jsAssets.map((a) => [a.name, a.content]))
     : undefined
-  const budget = new Budget(config.limits, host.signal, host.clock)
+  const budget = new Budget(config.limits, host.signal, host.clock, source.kind)
   const result: HarnessCaseRun = {
-    caseId: task.id,
-    title: task.title,
+    caseId: source.kind === 'task' ? source.task.id : source.input.caseId,
+    title: source.kind === 'task' ? source.task.title : source.input.title,
     state: 'running',
     startedAt: 0,
     elapsedSeconds: 0,
@@ -69,25 +93,49 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
     facts: [],
     memory: {},
     vfs: {},
-    checkpoints: [],
+    ...(source.kind === 'task' ? { checkpoints: [] } : {}),
     usage: budget.usage,
     ...(host.mode === 'demo' ? { selfTest: { passed: true, checks: [] } } : {}),
   }
-  const submissions = new Submissions(session, budget, result)
-  const rt: Runtime = {
-    task,
-    session,
+  const base = {
+    result,
     stores,
     config,
     assets: assetsByName,
-    submissions,
     budget,
     facts: [],
     sandbox: host.sandbox,
     trace: createTraceStore(result, stores.vfs.snapshot()),
     conversation: new Conversation(),
   }
+  const rt: Runtime =
+    source.kind === 'task'
+      ? { ...base, ...source, submissions: new Submissions(source.session, budget, result) }
+      : { ...base, kind: 'chat', session: source.session }
   return { rt, registry: buildRegistry(rt) }
+}
+
+/** Run one user message through the same loop, without a task, submission or grader. */
+export function runAgentTurn(input: ChatTurn, config: HarnessConfig, host: HarnessRunHost) {
+  ensure(host.mode === 'live' && host.chat, '普通对话需要模型连接')
+  const prepared = prepareSession(
+    {
+      kind: 'chat',
+      input,
+      session: { input: { content: input.content }, phase: { id: 'chat' } },
+    },
+    config,
+    host,
+  )
+  const { conversation } = prepared.rt
+  return runPrepared(prepared, {
+    ...host,
+    onCaseUpdate(c) {
+      const ids = conversation.retainedChatIds
+      if (ids) input.onHistory(ids, conversation.summary)
+      return host.onCaseUpdate?.(c)
+    },
+  })
 }
 
 async function drive(
@@ -96,15 +144,14 @@ async function drive(
   host: HarnessRunHost,
   emit: () => Promise<void>,
 ) {
-  const { budget, submissions, config, task } = rt
-  const result = submissions.result
+  const { budget, submissions, config, task, result } = rt
   const seen = new Set<string>()
   const script =
     host.mode === 'demo'
-      ? task.demoScript?.({ ...config.capabilities }, config.limits.maxToolCallsPerTurn)
+      ? task?.demoScript?.({ ...config.capabilities }, config.limits.maxToolCallsPerTurn)
       : undefined
   let failures = 0
-  while (!submissions.accepted) {
+  while (!submissions?.accepted) {
     budget.guard()
     if (budget.usage.turns >= config.limits.maxTurns) throw new Stop('turn_limit', '轮次已用尽')
     budget.usage.turns++
@@ -157,7 +204,7 @@ async function drive(
       } else if (host.mode === 'manual') {
         reply = await manualReply(rt, host, turn)
       } else {
-        reply = await liveReply(budget, host, request, [...available.keys()], turn.attempt)
+        reply = await liveReply(budget, host, request, [...available.keys()], turn)
       }
       budget.guard()
       turn.reasoning = reply.reasoning ?? ''
@@ -172,7 +219,7 @@ async function drive(
           calls: reply.calls.map((call, i) => ({ call, result: turn.toolCalls[i].output })),
         })
         failures = turn.toolCalls.some((t) => t.ok) ? 0 : failures + 1
-        if (finalOpportunity && !submissions.accepted) {
+        if (finalOpportunity && !submissions?.accepted) {
           if (budget.usage.turns >= config.limits.maxTurns)
             throw new Stop('turn_limit', '最后一轮未成功交卷')
           throw new Stop('tool_limit', '工具总额度用尽，最终作答未成功交卷')
@@ -181,6 +228,10 @@ async function drive(
           throw new Stop('consecutive_errors', '连续多轮工具调用均失败')
       } else if (reply.status === 'ok') {
         turn.status = 'final'
+        if (!submissions) {
+          result.finalText = reply.response
+          return
+        }
         if (mode === 'none') throw new Stop('stage_incomplete', '当前阶段不允许交卷')
         if (mode === 'tool') throw new Stop('missing_submission', '本题需要通过 submit 交卷')
         try {
@@ -203,7 +254,7 @@ async function drive(
       turn.memorySnapshot = rt.stores.memory.snapshot()
       turn.vfsPaths = rt.stores.vfs.paths()
       turn.budgetAfter = budget.snapshot()
-      turn.phaseAfter = submissions.accepted ? 'submitted' : rt.session.phase.id
+      turn.phaseAfter = submissions?.accepted ? 'submitted' : rt.session.phase.id
       turn.factCount = rt.facts.length
       result.turns.push(turn)
       if (result.selfTest) checkStep(rt, step, turn)
@@ -212,14 +263,13 @@ async function drive(
       if (output !== null) budget.usage.output = (budget.usage.output ?? 0) + output
       if (input !== null && output !== null) budget.usage.meteredTurns++
     }
-    if (!submissions.accepted) await emit()
+    if (!submissions?.accepted) await emit()
   }
 }
 
 async function runPrepared(prepared: ReturnType<typeof prepare>, host: HarnessRunHost) {
   const { rt, registry } = prepared
-  const { budget, submissions, session, config } = rt
-  const result = submissions.result
+  const { budget, submissions, config, result } = rt
   result.startedAt = Date.now()
   budget.start()
   let saving = false
@@ -241,8 +291,9 @@ async function runPrepared(prepared: ReturnType<typeof prepare>, host: HarnessRu
     await emit()
     await drive(rt, registry, host, emit)
     result.state = 'completed'
-    result.termination = submissions.accepted?.source === 'text' ? 'text' : 'submitted'
-    result.phase = 'submitted'
+    result.termination =
+      !submissions || submissions.accepted?.source === 'text' ? 'text' : 'submitted'
+    if (submissions) result.phase = 'submitted'
   } catch (e) {
     if (saving) throw e
     const reason = e instanceof Stop ? e.reason : 'task_error'
@@ -250,20 +301,20 @@ async function runPrepared(prepared: ReturnType<typeof prepare>, host: HarnessRu
     result.termination = reason
     result.error = errorMessage(e)
     result.state = reason === 'timeout' ? 'timeout' : reason === 'aborted' ? 'aborted' : 'failed'
-    if (reason === 'timeout' && config.submission.recoverOnTimeout) submissions.recover()
+    if (reason === 'timeout' && config.submission.recoverOnTimeout) submissions?.recover()
   } finally {
     budget.close()
   }
 
   sync()
   result.finishedAt = Date.now()
-  const answer = submissions.accepted
-  if (answer) {
+  const answer = submissions?.accepted
+  if (answer && rt.kind === 'task') {
     if (answer.source === 'checkpoint') result.recoveredEnvironment = answer.environment
     result.answerSource = answer.source
     result.submission = answer.value
     try {
-      result.grade = await session.grade({
+      result.grade = await rt.session.grade({
         submission: structuredClone(answer.value),
         ...structuredClone(answer.environment),
         runJs: gradingSandbox(answer.environment, host.sandbox, host.signal),
@@ -309,6 +360,14 @@ export async function runHarnessScenario(
   caseIds?: string[],
 ): Promise<HarnessRunRecord> {
   const current = structuredClone(run)
+  ensure(!current.chat, '普通对话不能作为测试项目运行')
+  const prompt = (host.systemPrompt ?? current.systemPrompt ?? '').trim()
+  const safePrompt = host.apiKey ? prompt.replaceAll(host.apiKey, '[REDACTED]') : prompt
+  if (current.cases.length) {
+    ensure(safePrompt === (current.systemPrompt ?? ''), '系统提示词已变更，请重新创建运行')
+  }
+  current.systemPrompt = safePrompt || undefined
+  const projectHost = { ...host, systemPrompt: current.systemPrompt }
   ensure(
     current.version === HARNESS_ENGINE_VERSION && current.config,
     '旧版记录仅供查看，请重新创建运行',
@@ -342,12 +401,12 @@ export async function runHarnessScenario(
     tasks.length && new Set(tasks.map((t) => t.id)).size === tasks.length,
     '题目列表为空或存在重复编号',
   )
-  const prepared = tasks.map((task) => prepare(task, config, host))
+  const prepared = tasks.map((task) => prepare(task, config, projectHost))
   current.state = 'running'
   for (const item of prepared) {
     if (host.signal.aborted) break
     await runPrepared(item, {
-      ...host,
+      ...projectHost,
       async onCaseUpdate(c) {
         const i = current.cases.findIndex((prev) => prev.caseId === c.caseId)
         if (i < 0) current.cases.push(c)

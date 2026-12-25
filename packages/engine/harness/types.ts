@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import type { HarnessTurn, ToolDefinition } from '../chat.ts'
-import type { ApiProtocol, Attempt } from '../types.ts'
+import type { ChatExchange, HarnessTurn, ToolDefinition } from '../chat.ts'
+import type { ApiProtocol, Attempt, Options } from '../types.ts'
 
-export const HARNESS_ENGINE_VERSION = 3
+export const HARNESS_ENGINE_VERSION = 4
 
 export type TaskContent =
   | { type: 'text'; text: string }
@@ -223,6 +223,7 @@ export interface BudgetSnapshot {
   toolLimits: Record<string, number>
 }
 export interface ContextSnapshot {
+  chat?: { included: string[]; excluded: string[]; refs: string[] }
   strategy: HarnessConfig['context']['strategy']
   source: HarnessRunRecord['mode']
   systemPrompt: string
@@ -243,6 +244,7 @@ export interface ContextSnapshot {
   paperId?: string
 }
 export interface ResolvedContext {
+  chat?: ChatExchange[]
   snapshot: ContextSnapshot
   content: TaskContent[]
   tools: ToolDefinition[]
@@ -348,7 +350,39 @@ export interface HarnessCaseRun {
   mergedFrom?: string
 }
 
+export interface AgentHistory {
+  content: TaskContent[]
+  caseRun: HarnessCaseRun
+}
+
+export interface AgentMessage {
+  caseId: string
+  content: TaskContent[]
+  options: Options
+  config: HarnessConfig
+  systemPrompt: string
+  endpointHash: string
+}
+
+export interface AgentState {
+  systemPrompt: string
+  messages: AgentMessage[]
+  /** Completed user/assistant pairs still eligible for the next request. */
+  retained: string[]
+  summary?: string
+  initialFiles?: Record<string, VfsFile>
+}
+
+export interface AgentSession extends HarnessRunRecord {
+  chat: AgentState
+  config: HarnessConfig
+  mode: 'live'
+}
+
 export interface HarnessRunRecord {
+  chat?: AgentState
+  /** Additional instructions shared by all cases in a test project. */
+  systemPrompt?: string
   version: number
   id: string
   kind: 'harness'

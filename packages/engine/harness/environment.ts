@@ -16,12 +16,19 @@ import { VirtualFS, normalizeVfsPath } from './vfs.ts'
 
 const protectedPaths = ['assets']
 
-export function initialStores(config: HarnessConfig, session: TaskSession) {
+export function initialStores(
+  config: HarnessConfig,
+  session: Pick<TaskSession, 'initialFiles'>,
+  previous?: Pick<TaskEnvironment, 'memory' | 'vfs'>,
+) {
   const limits = config.limits
-  const memory = new MemoryStore({ maxKeys: limits.memoryMaxKeys, maxBytes: limits.memoryMaxBytes })
+  const memory = new MemoryStore(
+    { maxKeys: limits.memoryMaxKeys, maxBytes: limits.memoryMaxBytes },
+    previous?.memory,
+  )
   const vfs = new VirtualFS(
     { maxFiles: limits.vfsMaxFiles, maxBytes: limits.vfsMaxBytes },
-    config.capabilities.workspace ? session.initialFiles : undefined,
+    previous?.vfs ?? (config.capabilities.workspace ? session.initialFiles : undefined),
     0,
     protectedPaths,
   )

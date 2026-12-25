@@ -1,1030 +1,715 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
-  Play,
-  Square,
-  Download,
-  Upload,
-  Trash2,
-  GitMerge,
   Columns2,
-  ShieldCheck,
-  AlertTriangle,
+  Ellipsis,
   PanelLeft,
+  PanelRight,
+  Plus,
+  Play,
+  Settings2,
+  Square,
+  FlaskConical,
   Terminal,
-  SlidersHorizontal,
-  Sparkles,
-  HardDrive,
-  RefreshCw,
+  ChevronDown,
+  Download,
+  ArrowRight,
+  ShieldCheck,
 } from 'lucide-react'
 import {
-  builtinScenarios,
+  getScenario,
   createHarnessRun,
-  harnessBudgetsSchema,
-  presetForTier,
-  validateHarnessConfig,
   runHarnessScenario,
-  exportBackupZip,
-  parseBackupBytes,
-  planLibraryMerge,
-  applyLibraryMerge,
+  validateHarnessConfig,
+  presetForTier,
+  inferPreset,
+  createAgentSession,
+  sendAgentMessage,
   canMergeHarnessRuns,
   mergeCompatibleHarnessRuns,
-  wrapHarnessRecord,
-  wrapLocalRecord,
-  type HarnessConfig,
-  type ConflictStrategy,
+  type HarnessScenario,
   type HarnessRunRecord,
-  type MergePlan,
+  type TaskContent,
 } from '../../../../packages/engine/harness/index.ts'
-import { RequestError } from '../../../../packages/engine/chat.ts'
-import { connection, defaults, profiles, profileStorage, type Profile } from '../../lib/connections'
-import HarnessConfigPanel, {
-  activeCapabilities,
-  historyLabels,
-  ScenarioRequirements,
-} from './HarnessConfigPanel'
-import HarnessConnection, { checkHarnessConnection, connectionDraft } from './HarnessConnection'
-import type { Library, Local } from '../../lib/local'
+import { Dialog } from '../ui'
+import { connection, defaults, profileStorage } from '../../lib/connections'
+import type { Library } from '../../lib/local'
 import { useHarnessStore } from '../../lib/harnessStore'
-import { Intro } from '../ui'
+import {
+  blankSetup,
+  defaultsForChat,
+  isChat,
+  publicSetup,
+  restoreSetup,
+  saveDefaults,
+  setupFromRecord,
+} from '../../lib/chatSetup'
 import { createBrowserSandbox } from './browserSandbox'
-import TraceViewer from './TraceViewer'
-import HarnessPresets, { useFingerprint } from './HarnessPresets'
 import ManualDriver, { TaskPreview, useManualDriver } from './ManualDriver'
+import ChatSettings, { type SettingsTab, type ChatSetup } from './ChatSettings'
+import { ScenarioRequirements } from './HarnessConfigPanel'
+import SessionSidebar, { RecordMenu, usePopup, type RowAction } from './SessionSidebar'
+import { ChatThread, Composer } from './ChatThread'
+import TraceViewer, { type FocusTurn } from './TraceViewer'
 import RunComparison, { runModes } from './RunComparison'
-import { presetFromRun, type ConfigurationSource } from '../../lib/harnessPresets'
+import BackupPanel, { downloadRun } from './BackupPanel'
 import './harness.css'
+import './chat.css'
 
-type SubTab = 'run' | 'records' | 'backup'
-
-function downloadBytes(name: string, bytes: Uint8Array, mime: string) {
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+const activeKey = 'llmbench-harness-current-v3'
+const saveError = '运行记录写入失败，已停止运行。请检查浏览器存储空间。'
+const problem = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试。')
+function remember(id?: string) {
+  try {
+    if (id) sessionStorage.setItem(activeKey, id)
+    else sessionStorage.removeItem(activeKey)
+  } catch {
+    /* Optional navigation state. */
+  }
 }
 
-function formatDate(ts: number) {
-  if (!ts) return '从未'
-  return new Date(ts).toLocaleString('zh-CN', { hour12: false })
-}
-
-function downloadRun(record: HarnessRunRecord) {
-  const bytes = new TextEncoder().encode(JSON.stringify(record, null, 2))
-  downloadBytes(
-    `harness-${record.scenarioId}-${record.id.slice(0, 8)}.json`,
-    bytes,
-    'application/json',
-  )
+async function startProject(
+  scenario: HarnessScenario,
+  setup: ChatSetup,
+  signal: AbortSignal,
+  persist: (r: HarnessRunRecord) => Promise<void>,
+  manual?: ReturnType<typeof useManualDriver>['manual'],
+  onDelta?: (chunk: string) => void,
+) {
+  const { draft, config, mode, systemPrompt } = setup
+  const conn =
+    mode === 'live'
+      ? connection(draft.base, draft.key, draft.options, [draft.profile, systemPrompt])
+      : null
+  const initial = await createHarnessRun({
+    scenario,
+    systemPrompt,
+    config,
+    mode,
+    model: conn?.options.model ?? mode,
+    api: conn?.options.api ?? 'openai-chat',
+    options: conn?.options,
+    baseUrl: conn?.base,
+    name: scenario.title + ' · ' + (conn?.options.model ?? runModes[mode]),
+  })
+  await persist(initial)
+  return runHarnessScenario(initial, scenario, {
+    mode,
+    options: conn?.options ?? defaults,
+    baseUrl: conn?.base,
+    apiKey: conn?.key,
+    systemPrompt,
+    signal,
+    sandbox: createBrowserSandbox(),
+    onRunUpdate: persist,
+    manual,
+    onDelta,
+  })
 }
 
 export default function WebHarness({ lib }: { lib: Library }) {
   const store = useHarnessStore()
-  const [tab, setTab] = useState<SubTab>('run')
-
-  // Scenario & capability state
-  const [scenarioId, setScenarioId] = useState(builtinScenarios[0].id)
-  const scenario = useMemo(
-    () => builtinScenarios.find((s) => s.id === scenarioId) ?? builtinScenarios[0],
-    [scenarioId],
-  )
-  const [config, setConfig] = useState<HarnessConfig>(() => presetForTier(scenario.recommendedTier))
-  const [baseline, setBaseline] = useState<ConfigurationSource>(() => ({
-    name: scenario.recommendedTier,
-    config,
-    source: 'tier',
-  }))
-  const [collapsed, setCollapsed] = useState(false)
-  const fingerprint = useFingerprint(config)
-  const { manual, pending } = useManualDriver()
-  const configErrors = validateHarnessConfig(config, scenario)
-  const withTools =
-    config.submission.mode !== 'text' ||
-    Object.values(config.capabilities).some(Boolean) ||
-    scenario.cases.some((task) => task.requirements?.tools?.length)
-
-  // Execution mode & API connection
-  const [mode, setMode] = useState<HarnessRunRecord['mode']>('demo')
-  const [savedProfiles, setSavedProfiles] = useState<Profile[]>([])
-  const [draft, setDraft] = useState(() => connectionDraft())
-  const [runTitle, setRunTitle] = useState('')
-  const [checking, setChecking] = useState(false)
-  const [probeNotice, setProbeNotice] = useState('')
-
-  // Active execution state
+  const [setup, setSetup] = useState(blankSetup)
+  const [run, setRun] = useState<HarnessRunRecord>()
   const [running, setRunning] = useState(false)
-  const [liveRun, setLiveRun] = useState<HarnessRunRecord | null>(null)
+  const [stream, setStream] = useState('')
+  const [error, setError] = useState('')
   const [writeFailed, setWriteFailed] = useState(false)
-  const [runError, setRunError] = useState('')
-  const abortRef = useRef<{ controller: AbortController; live: boolean } | null>(null)
-  const [merging, setMerging] = useState(false)
-  const busy = running || checking || merging
-
-  // Records & compare state
-  const [selectedRunId, setSelectedRunId] = useState<string>('')
-  const [inspectedRun, setInspectedRun] = useState<HarnessRunRecord | null>(null)
-  const [checkedIds, setCheckedIds] = useState<string[]>([])
-  const [compareRuns, setCompareRuns] = useState<[HarnessRunRecord, HarnessRunRecord] | null>(null)
-  const [recordNotice, setRecordNotice] = useState('')
-
-  // Backup & merge state
-  const [includeLocalInBackup, setIncludeLocalInBackup] = useState(true)
-  const [mergePlan, setMergePlan] = useState<MergePlan | null>(null)
-  const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('keep_newer')
-  const [backupNotice, setBackupNotice] = useState('')
-  const [backupError, setBackupError] = useState('')
+  const [settings, setSettings] = useState<SettingsTab>()
+  const [backup, setBackup] = useState(false)
+  const [compare, setCompare] = useState<[HarnessRunRecord, HarnessRunRecord]>()
+  const [edit, setEdit] = useState<{ record: HarnessRunRecord; name: string; error?: string }>()
+  const [sidebar, setSidebar] = useState(true)
+  const [mobile, setMobile] = useState(false)
+  const [inspect, setInspect] = useState(false)
+  const [focus, setFocus] = useState<FocusTurn>()
+  const [draftId, setDraftId] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const { popup, setPopup, toggle } = usePopup()
+  const { manual, pending } = useManualDriver()
+  const operation = useRef<AbortController | null>(null)
+  const liveOperation = useRef(false)
+  const scroll = useRef<HTMLDivElement>(null)
+  const temporaryKeys = useRef(new Map<string, { base: string; key: string }>())
+  const busy = running || loading
+  const { draft, config, mode, systemPrompt } = setup
+  const scenario = getScenario(setup.scenarioId)
+  const project = !!setup.scenarioId
+  const violations = validateHarnessConfig(config, scenario)
+  const tier = inferPreset(config)
+  const newChat = !run && !project
 
   useEffect(() => {
-    setSavedProfiles(profiles())
-    function sync(e: StorageEvent) {
+    let id: string | null = null
+    try {
+      id = sessionStorage.getItem(activeKey)
+    } catch {}
+    setSetup(defaultsForChat())
+    if (id) void load(id)
+    function invalidate(e: StorageEvent) {
       if (e.key !== profileStorage && e.key !== null) return
-      if (abortRef.current?.live) abortRef.current.controller.abort()
-      setSavedProfiles(profiles())
-      setDraft(connectionDraft())
-      setProbeNotice('其他页面已修改本地预设，请重新选择连接。')
+      temporaryKeys.current.clear()
+      if (liveOperation.current) operation.current?.abort()
+      setSetup((s) => ({ ...s, draft: { ...s.draft, key: '', profile: '' } }))
+      setError('其他页面修改了连接预设，请重新选择模型。')
     }
-    window.addEventListener('storage', sync)
+    window.addEventListener('storage', invalidate)
     return () => {
-      window.removeEventListener('storage', sync)
-      abortRef.current?.controller.abort()
+      window.removeEventListener('storage', invalidate)
+      operation.current?.abort()
     }
   }, [])
-
-  function resetNotice() {
-    setProbeNotice('')
-    setRunError('')
-  }
-
-  function applyConfiguration(next: ConfigurationSource) {
-    if (abortRef.current) return
-    resetNotice()
-    setConfig(next.source === 'tier' ? { ...next.config, limits: config.limits } : next.config)
-    setBaseline(next)
-  }
-
-  function restoreConfiguration(run: HarnessRunRecord) {
-    try {
-      applyConfiguration({ ...presetFromRun(run), source: 'history' })
-      setCollapsed(false)
-      setTab('run')
-    } catch {
-      setRecordNotice('此记录中没有可恢复的有效配置。')
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      if (mobile) setMobile(false)
+      else if (inspect) setInspect(false)
     }
-  }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [inspect, mobile])
 
-  function validateConnection() {
-    return connection(draft.base, draft.key, draft.options, [runTitle, draft.profile])
+  function switchTo(next: ChatSetup, record?: HarnessRunRecord) {
+    setSetup(next)
+    setRun(record)
+    remember(record?.id)
+    setPopup('')
+    setError('')
+    setSettings(undefined)
+    setMobile(false)
+    setFocus(undefined)
+    setInspect(false)
+    setWriteFailed(false)
+    setDraftId((n) => n + 1)
   }
-
-  async function handleProbe() {
-    if (abortRef.current) return
-    resetNotice()
-    const controller = new AbortController()
-    abortRef.current = { controller, live: true }
-    setChecking(true)
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+  function create(id = '') {
+    switchTo({ ...defaultsForChat(), scenarioId: id })
+  }
+  function cacheKey(id: string, setup: ChatSetup) {
+    const { key, base } = setup.draft
+    if (key) temporaryKeys.current.set(id, { key, base })
+    else temporaryKeys.current.delete(id)
+  }
+  async function getSetup(record: HarnessRunRecord) {
+    const saved = await store.loadSetup(record.id)
+    if (!saved) return setupFromRecord(record)
+    const setup = restoreSetup(saved)
+    const cached = temporaryKeys.current.get(record.id)
+    if (cached?.base === setup.draft.base) setup.draft.key = cached.key
+    return setup
+  }
+  async function load(id: string) {
+    if (operation.current || loading) return
+    setLoading(true)
     try {
-      const message = await checkHarnessConnection(validateConnection(), withTools, signal)
-      if (!controller.signal.aborted) setProbeNotice(message)
+      const record = await store.loadRun(id)
+      if (!record) {
+        remember()
+        throw new Error('找不到这条记录。')
+      }
+      switchTo(await getSetup(record), record)
     } catch (e) {
-      if (controller.signal.aborted) return
-      setRunError(
-        signal.aborted
-          ? '连接检测超时，请重试。'
-          : e instanceof RequestError
-            ? e.message + '，请核对密钥、模型及参数。'
-            : e instanceof TypeError || e instanceof SyntaxError
-              ? '检测失败，请检查服务地址、跨域权限和接口格式。'
-              : e instanceof Error
-                ? e.message
-                : '连接检测失败。',
-      )
+      setError(problem(e))
     } finally {
-      abortRef.current = null
-      setChecking(false)
+      setLoading(false)
     }
   }
+  function openSettings(tab: SettingsTab) {
+    setMobile(false)
+    setPopup('')
+    setSettings(tab)
+  }
+  async function apply(next: ChatSetup, asDefault: boolean) {
+    const saved = publicSetup(next)
+    if (run) {
+      if (!isChat(run) || next.scenarioId) throw new Error('已启动的测试不能更换项目。')
+      await store.saveSetup(run.id, saved)
+      cacheKey(run.id, next)
+    }
+    if (asDefault) saveDefaults(next)
+    setSetup(next)
+    setError('')
+    setSettings(undefined)
+  }
 
-  async function handleStart() {
-    if (abortRef.current || configErrors.length) return
-    resetNotice()
-    if (
-      draft.key &&
-      [runTitle, ...config.context.pinnedKeys, ...Object.keys(config.limits.toolLimits ?? {})].some(
-        (s) => s.includes(draft.key),
+  function start(content?: TaskContent[]) {
+    if (operation.current || loading) return false
+    try {
+      const saved = publicSetup(setup)
+      if (violations.length) throw new Error(violations.join('。'))
+      const text =
+        content
+          ?.map((p) => (p.type === 'text' ? p.text : ''))
+          .join(' ')
+          .trim() ?? ''
+      if (
+        draft.key &&
+        content?.some((p) => p.type !== 'image' && JSON.stringify(p).includes(draft.key))
       )
-    ) {
-      setRunError('密钥只可填写在 API Key 栏')
-      return
-    }
-    let validated: ReturnType<typeof connection> | null = null
-    if (mode === 'live') {
-      try {
-        validated = validateConnection()
-      } catch (e) {
-        setRunError(e instanceof Error ? e.message : '模型连接配置无效')
-        return
-      }
-    }
-
-    const controller = new AbortController()
-    async function persist(record: HarnessRunRecord) {
-      setLiveRun(record)
-      if (!(await store.saveRun(record))) {
-        setWriteFailed(true)
-        controller.abort()
-        throw new Error('运行记录写入失败，已停止运行。请检查浏览器存储空间。')
-      }
+        throw new Error('消息中包含当前 API Key，请移除后再发送。')
+      const conn =
+        mode === 'live'
+          ? connection(draft.base, draft.key, draft.options, [draft.profile, systemPrompt])
+          : null
+      if (!scenario && (!content || !conn)) throw new Error('请选择有效的项目或模型。')
+      const controller = new AbortController()
+      operation.current = controller
+      liveOperation.current = mode === 'live'
+      setRunning(true)
       setWriteFailed(false)
-    }
-    abortRef.current = { controller, live: mode === 'live' }
-    setMergePlan(null)
-    setRunning(true)
-
-    try {
-      const initial = await createHarnessRun({
-        scenario,
-        config,
-        options: validated?.options,
-        mode,
-        model: validated ? validated.options.model : 'demo-scripted-agent',
-        api: validated ? validated.options.api : 'openai-chat',
-        effort: validated ? validated.options.effort : '',
-        baseUrl: validated?.base,
-        name: runTitle,
-      })
-      await persist(initial)
-
-      const finished = await runHarnessScenario(initial, scenario, {
-        mode,
-        options: validated ? validated.options : defaults,
-        baseUrl: validated?.base,
-        apiKey: validated?.key,
-        sandbox: createBrowserSandbox(),
-        signal: controller.signal,
-        onRunUpdate: persist,
-        manual: mode === 'manual' ? manual : undefined,
-      })
-      setLiveRun(finished)
-      setSelectedRunId(finished.id)
-      setInspectedRun(finished)
-      setCompareRuns(null)
-    } catch (e) {
-      setRunError(e instanceof Error ? e.message : '运行异常终止')
-    } finally {
-      abortRef.current = null
-      setRunning(false)
-    }
-  }
-
-  function handleStop() {
-    abortRef.current?.controller.abort()
-  }
-
-  async function handleInspect(id: string) {
-    setSelectedRunId(id)
-    setCompareRuns(null)
-    const loaded = await store.loadRun(id)
-    setRecordNotice(loaded ? '' : '无法加载所选记录。')
-    setInspectedRun(loaded ?? null)
-  }
-
-  function toggleChecked(id: string) {
-    setRecordNotice('')
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
-
-  async function handleCompareSelected() {
-    setRecordNotice('')
-    if (checkedIds.length !== 2) {
-      setRecordNotice('请恰好勾选 2 条记录进行并排对照。')
-      return
-    }
-    const [a, b] = await Promise.all(checkedIds.map((id) => store.loadRun(id)))
-    if (!a || !b) {
-      setRecordNotice('无法加载所选记录。')
-      return
-    }
-    setCompareRuns([a, b])
-  }
-
-  async function handleMergeSelectedRuns() {
-    setRecordNotice('')
-    const loaded = (await Promise.all(checkedIds.map((id) => store.loadRun(id)))).filter(
-      (r): r is HarnessRunRecord => Boolean(r),
-    )
-    if (loaded.length !== checkedIds.length) {
-      setRecordNotice('部分记录无法加载，已取消合并。')
-      return
-    }
-    const check = canMergeHarnessRuns(loaded)
-    if (!check.ok) {
-      setRecordNotice(check.reason || '所选记录不满足拼卷合并条件')
-      return
-    }
-    const merged = mergeCompatibleHarnessRuns(loaded)
-    if (!(await store.saveRun(merged))) {
-      setRecordNotice('合并记录写入失败，原记录仍保留。')
-      return
-    }
-    setCheckedIds([])
-    setSelectedRunId(merged.id)
-    setInspectedRun(merged)
-    setCompareRuns(null)
-    setRecordNotice(
-      `已无损合并为新记录「${merged.name}」（共 ${merged.cases.length} 题，总分 ${merged.score}/${merged.maxScore}）。`,
-    )
-  }
-
-  async function handleExportSingle(id: string) {
-    const rec = await store.loadRun(id)
-    if (!rec) {
-      setRecordNotice('无法加载待导出记录。')
-      return
-    }
-    downloadRun(rec)
-  }
-
-  async function handleExportZip() {
-    setBackupError('')
-    setBackupNotice('')
-    try {
-      const harnessRuns = await store.loadAllRuns()
-      const localRecords = includeLocalInBackup
-        ? (lib.records as unknown as Record<string, unknown>[])
-        : []
-      if (!harnessRuns.length && !localRecords.length) {
-        setBackupError('当前浏览器没有任何可导出的实验记录。')
-        return
+      setError('')
+      setStream('')
+      setFocus(undefined)
+      async function persist(record: HarnessRunRecord) {
+        setRun(record)
+        setStream('')
+        if (!(await store.saveRun(record, saved))) {
+          setWriteFailed(true)
+          controller.abort()
+          throw new Error(saveError)
+        }
+        remember(record.id)
+        cacheKey(record.id, setup)
       }
-      const { bytes, manifest: mf } = await exportBackupZip({ harnessRuns, localRecords })
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-      downloadBytes(`llmbench-backup-${stamp}.zip`, bytes, 'application/zip')
-      store.markBackedUp()
-      setBackupNotice(
-        `已导出备份包（共 ${mf.count} 条：Harness ${mf.harnessCount} 条、我的实验 ${mf.localCount} 条，已脱敏并压缩）。`,
-      )
-    } catch (e) {
-      setBackupError(e instanceof Error ? e.message : '导出备份失败')
-    }
-  }
-
-  async function handlePickBackupFile(file: File | undefined) {
-    if (!file) return
-    setBackupError('')
-    setBackupNotice('')
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const incoming = await parseBackupBytes(bytes, file.name)
-      const [existingHarness, existingLocal] = await Promise.all([
-        store.loadAllRuns().then((list) => Promise.all(list.map(wrapHarnessRecord))),
-        Promise.all((lib.records as unknown as Record<string, unknown>[]).map(wrapLocalRecord)),
-      ])
-      const plan = planLibraryMerge([...existingHarness, ...existingLocal], incoming)
-      setMergePlan(plan)
-      setBackupNotice(
-        `解析完成：共 ${incoming.length} 条记录（新增 ${plan.newCount}，完全一致 ${plan.identicalCount}，冲突 ${plan.conflictCount}）。`,
-      )
-    } catch (e) {
-      setMergePlan(null)
-      setBackupError(e instanceof Error ? e.message : '无法解析备份文件')
-    }
-  }
-
-  async function handleApplyBackupMerge() {
-    if (!mergePlan || busy) return
-    setMerging(true)
-    setBackupError('')
-    setBackupNotice('')
-    let harnessApplied = 0
-    let localApplied = 0
-    try {
-      const { toUpsert, skipped, renamed } = applyLibraryMerge(mergePlan, conflictStrategy)
-      for (const rec of toUpsert) {
-        if (rec.scope === 'harness') {
-          if (!(await store.saveRun(rec.payload as unknown as HarnessRunRecord)))
-            throw new Error('Harness 记录写入失败。')
-          harnessApplied++
-        } else {
-          if (!(await lib.update(rec.payload as unknown as Local)))
-            throw new Error('我的实验记录写入失败。')
-          localApplied++
+      function onDelta(chunk: string) {
+        if (!controller.signal.aborted) setStream((s) => s + chunk)
+      }
+      async function execute() {
+        if (scenario) {
+          await startProject(
+            scenario,
+            setup,
+            controller.signal,
+            persist,
+            mode === 'manual' ? manual : undefined,
+            onDelta,
+          )
+        } else if (conn && content) {
+          const { base: baseUrl, key: apiKey, options } = conn
+          const session =
+            run && isChat(run)
+              ? run
+              : await createAgentSession({
+                  name: Array.from(text.replace(/\s+/g, ' ')).slice(0, 36).join('') || '附件对话',
+                  config,
+                  systemPrompt,
+                  options,
+                  baseUrl,
+                })
+          await sendAgentMessage(
+            session,
+            { content, config, systemPrompt },
+            {
+              mode: 'live',
+              baseUrl,
+              apiKey,
+              options,
+              signal: controller.signal,
+              sandbox: createBrowserSandbox(),
+              onRunUpdate: persist,
+              onDelta,
+            },
+          )
         }
       }
-      setBackupNotice(
-        `合并完成：写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，跳过 ${skipped} 条${renamed ? `，保留副本 ${renamed} 条` : ''}。`,
-      )
+      void execute()
+        .catch((e) => setError(problem(e)))
+        .finally(() => {
+          operation.current = null
+          liveOperation.current = false
+          setRunning(false)
+          setStream('')
+        })
+      return true
     } catch (e) {
-      const reason = e instanceof Error ? e.message : '应用合并失败。'
-      setBackupError(
-        `${reason}已停止合并。已写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，请重新导入备份后再试。`,
-      )
+      setError(problem(e))
+      if (mode === 'live' && !draft.options.model) openSettings('model')
+      return false
+    }
+  }
+  async function selfTest(s: HarnessScenario, signal: AbortSignal) {
+    const self: ChatSetup = {
+      ...blankSetup(),
+      mode: 'demo',
+      config: presetForTier(s.recommendedTier),
+      scenarioId: s.id,
+      systemPrompt: '',
+    }
+    return startProject(s, self, signal, async (record) => {
+      if (!(await store.saveRun(record, publicSetup(self)))) throw new Error(saveError)
+    })
+  }
+  async function action(id: string, key: RowAction) {
+    if (busy) return
+    setMobile(false)
+    setPopup('')
+    try {
+      const item = id === run?.id ? run : await store.loadRun(id)
+      if (!item) throw new Error('无法读取记录。')
+      if (key === 'export') return downloadRun(item)
+      if (key === 'edit') return setEdit({ record: item, name: item.name })
+      if (key === 'duplicate') return switchTo(id === run?.id ? setup : await getSetup(item))
+      if (key === 'delete' && window.confirm('删除「' + item.name + '」及全部消息和轨迹？')) {
+        if (!(await store.deleteRun(id))) throw new Error('删除失败，原记录仍保留。')
+        temporaryKeys.current.delete(id)
+        if (id === run?.id) create()
+      }
+    } catch (e) {
+      setError(problem(e))
+    }
+  }
+  async function rename() {
+    if (!edit?.name.trim()) return
+    const item = { ...edit.record, name: edit.name.trim(), updated: Date.now() }
+    const previous = await getSetup(item)
+    if (previous.draft.key && item.name.includes(previous.draft.key))
+      throw new Error('对话标题不能包含密钥。')
+    if (!(await store.saveRun(item, publicSetup(previous)))) throw new Error(saveError)
+    if (item.id === run?.id) setRun(item)
+    setEdit(undefined)
+  }
+  async function bulk(ids: string[], merge = false) {
+    setMobile(false)
+    setError('')
+    setLoading(true)
+    try {
+      const items = await Promise.all(ids.map((id) => store.loadRun(id)))
+      const runs = items.filter((r): r is HarnessRunRecord => !!r)
+      if (runs.length !== ids.length) throw new Error('无法读取选中的记录。')
+      if (!merge) {
+        setCompare([runs[0], runs[1]])
+        return
+      }
+      const check = canMergeHarnessRuns(runs)
+      if (!check.ok) throw new Error(check.reason)
+      const combined = mergeCompatibleHarnessRuns(runs)
+      const next = await getSetup(runs.at(-1)!)
+      if (!(await store.saveRun(combined, publicSetup(next)))) throw new Error(saveError)
+      switchTo(next, combined)
+    } catch (e) {
+      setError(problem(e))
     } finally {
-      setMergePlan(null)
-      setMerging(false)
+      setLoading(false)
     }
   }
 
+  const showTurn = (item: FocusTurn) => {
+    setInspect(true)
+    setFocus(item)
+  }
+  const stop = () => operation.current?.abort()
+  const needsConnection = !draft.options.model || !draft.base
+  const title = run?.name || scenario?.title || '新对话'
   return (
-    <div className="wh-page">
-      <Intro
-        title="Web Harness 评测工作台"
-        desc="组合工具和上下文策略，使用离线脚本、手动调试或真实模型运行同一题目。配置与轨迹保存在本机。"
-      >
-        <div className="wh-top-status">
-          {writeFailed ? (
-            <span className="wh-backup-pill warn">
-              <AlertTriangle size={14} />
-              最新进度未保存
-            </span>
-          ) : store.unsavedCount > 0 ? (
-            <button type="button" className="wh-backup-pill warn" onClick={() => setTab('backup')}>
-              <AlertTriangle size={14} />
-              {store.unsavedCount} 条未备份
-            </button>
-          ) : (
-            <span className="wh-backup-pill ok">
-              <ShieldCheck size={14} />
-              数据已备份
-            </span>
-          )}
-        </div>
-      </Intro>
-
-      {store.error && (
-        <div className="wh-alert bad" role="alert">
-          浏览器记录库读写失败，请检查站点权限和剩余存储空间。
-        </div>
+    <div
+      className={
+        'wh-page wh-chat' +
+        (sidebar ? '' : ' is-collapsed') +
+        (mobile ? ' show-sidebar' : '') +
+        (inspect ? ' show-inspector' : '')
+      }
+    >
+      {(mobile || inspect) && (
+        <button
+          className="wh-shade"
+          aria-label="关闭侧栏"
+          onClick={() => {
+            setMobile(false)
+            setInspect(false)
+          }}
+        />
       )}
-
-      <div className="wh-subtabs" role="tablist" aria-label="Web Harness 功能区">
-        {(
-          [
-            ['run', '独立运行台', Play],
-            ['records', `运行记录与对照 (${store.summaries.length})`, Columns2],
-            ['backup', `数据备份与合并`, HardDrive],
-          ] as const
-        ).map(([key, label, Icon]) => (
+      <SessionSidebar
+        items={store.summaries}
+        busy={busy}
+        current={run?.id}
+        close={() => setMobile(false)}
+        create={create}
+        load={load}
+        action={action}
+        manage={() => {
+          setMobile(false)
+          setBackup(true)
+        }}
+        compare={(ids) => bulk(ids)}
+        merge={(ids) => bulk(ids, true)}
+        settings={() => openSettings('model')}
+      />
+      <section className="wh-main" aria-label="Agent 对话">
+        <div className="wh-chat-head">
           <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={tab === key ? 'active' : ''}
-            onClick={() => setTab(key)}
+            className="square ghost"
+            aria-label="展开或收起对话列表"
+            onClick={() =>
+              matchMedia('(max-width: 820px)').matches ? setMobile(true) : setSidebar(!sidebar)
+            }
           >
-            <Icon size={15} />
-            <span>{label}</span>
+            <PanelLeft size={17} />
           </button>
-        ))}
-      </div>
-
-      {(tab === 'run' || pending) && (
-        <div hidden={tab !== 'run'} className="wh-workspace">
-          <div className="wh-toolbar">
+          <button
+            className="square ghost wh-short-new"
+            aria-label="新建自由对话"
+            disabled={busy}
+            onClick={() => create()}
+          >
+            <Plus size={18} />
+          </button>
+          <h1 title={title}>{title}</h1>
+          <div className="wh-chat-actions">
             <button
-              type="button"
-              aria-expanded={!collapsed}
-              aria-controls="wh-settings"
-              onClick={() => setCollapsed(!collapsed)}
+              className="ghost wh-current-setup"
+              disabled={busy}
+              onClick={() => openSettings('tools')}
             >
-              <PanelLeft size={15} />
-              {collapsed ? '展开配置' : '收起配置'}
+              <span>{project ? runModes[mode] : draft.options.model || '自由对话'}</span> ·{' '}
+              {tier === 'custom' ? '自定义' : tier}
+              <ChevronDown size={13} />
             </button>
-            <span>
-              {baseline.name} · {historyLabels[config.context.strategy]}
-            </span>
-            <code aria-label="Harness 指纹">指纹 {fingerprint || '计算中…'}</code>
-            <a href="#wh-driver">前往运行区</a>
-          </div>
-          <div className={'wh-run-layout' + (collapsed ? ' collapsed' : '')}>
-            <aside
-              id="wh-settings"
-              className="wh-settings"
-              hidden={collapsed}
-              aria-label="运行配置"
+            <button
+              className="square ghost"
+              disabled={busy}
+              aria-label="打开对话设置"
+              title="对话设置"
+              onClick={() => openSettings('model')}
             >
-              <section className="panel wh-card">
-                <div className="wh-section-head">
-                  <h3>自测场景</h3>
-                  <small className="wh-muted">切换场景保留当前配置</small>
-                </div>
-                <div className="wh-scenarios">
-                  {builtinScenarios.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={'wh-scenario-card ' + (s.id === scenario.id ? 'active' : '')}
-                      aria-pressed={s.id === scenario.id}
-                      onClick={() => {
-                        resetNotice()
-                        setScenarioId(s.id)
-                      }}
-                      disabled={busy}
-                    >
-                      <div className="wh-scenario-top">
-                        <strong>{s.title}</strong>
-                        <span className="wh-pill accent">推荐 {s.recommendedTier}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </section>
-              <section className="panel wh-card">
-                <h3>Harness 配置库</h3>
-                <HarnessPresets
-                  config={config}
-                  baseline={baseline}
-                  onLoad={applyConfiguration}
-                  apiKey={draft.key}
-                  disabled={busy}
-                  download={downloadBytes}
-                />
-              </section>
-              <HarnessConfigPanel
-                config={config}
-                recommended={scenario.recommendedTier}
-                onPreset={(tier) =>
-                  applyConfiguration({ name: tier, config: presetForTier(tier), source: 'tier' })
-                }
-                disabled={busy}
-                onChange={(next) => {
-                  resetNotice()
-                  setConfig(next)
+              <Settings2 size={18} />
+            </button>
+            {run && (
+              <button
+                className="square ghost"
+                aria-label="Agent 检查器"
+                aria-pressed={inspect}
+                title="Agent 检查器"
+                onClick={() => {
+                  setInspect(!inspect)
+                  setFocus(undefined)
                 }}
-              />
-            </aside>
-            <div className="wh-execution" id="wh-driver">
-              <section className="panel wh-card">
-                <div className="wh-section-head">
-                  <h3>{scenario.title}</h3>
-                  <span className="wh-pill">
-                    {scenario.cases.length} 题 · 每题 {config.limits.timeoutSeconds || '—'} 秒
-                  </span>
-                </div>
-                <div className="wh-scenario-desc">
-                  {scenario.description}
-                  <ScenarioRequirements scenario={scenario} />
-                  <TaskPreview scenario={scenario} capabilities={config.capabilities} />
-                </div>
-                <div className="wh-tags" aria-label="已启用的辅助能力">
-                  {activeCapabilities(config).length ? (
-                    activeCapabilities(config).map((name) => (
-                      <span className="wh-tag" key={name}>
-                        {name}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="wh-tag">无辅助工具</span>
-                  )}
-                  <span className="wh-tag">
-                    {
-                      { auto: '自动交卷', text: '文本交卷', tool: '工具交卷' }[
-                        config.submission.mode
-                      ]
-                    }
-                  </span>
-                </div>
-                <div className="wh-mode-switch" role="group" aria-label="运行模式">
-                  {(
-                    [
-                      ['demo', '离线演示验证', Sparkles],
-                      ['manual', '手动调试', Terminal],
-                      ['live', '连接真实模型 API', SlidersHorizontal],
-                    ] as const
-                  ).map(([value, label, Icon]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      disabled={busy}
-                      aria-pressed={mode === value}
-                      className={mode === value ? 'active' : ''}
-                      onClick={() => {
-                        resetNotice()
-                        setMode(value)
-                      }}
-                    >
-                      <Icon size={14} /> {label}
-                    </button>
-                  ))}
-                </div>
-                {mode === 'demo' ? (
-                  <p className="wh-muted">
-                    内置脚本模拟模型决策，使用实际的工具、浏览器沙箱和本地存储。无需 API Key。
-                  </p>
-                ) : mode === 'manual' ? (
-                  <p className="wh-muted">
-                    逐轮选择工具、编辑调用顺序或填写最终文本。等待输入时暂停计时，执行工具照常计时。不会请求模型。
-                  </p>
-                ) : (
-                  <>
-                    <HarnessConnection
-                      draft={draft}
-                      savedProfiles={savedProfiles}
-                      disabled={busy}
-                      onChange={(value) => {
-                        resetNotice()
-                        setDraft(value)
-                      }}
-                    />
-                    <div className="wh-launch-row">
-                      <button
-                        type="button"
-                        disabled={running || merging}
-                        onClick={checking ? handleStop : handleProbe}
-                      >
-                        {checking ? '取消检测' : '检测连接'}
-                      </button>
-                      <small className="wh-muted">
-                        检测会单独发送 {withTools ? '1～2' : '1'} 次
-                        {withTools ? '工具往返' : '文本'}
-                        请求，不占用题目额度。
-                        {!configErrors.length && (
-                          <>
-                            本次运行最多请求 {scenario.cases.length * config.limits.maxTurns} 次。
-                          </>
-                        )}
-                        浏览器直连接口，检测和运行均可能产生费用。
-                      </small>
-                    </div>
-                    {probeNotice && (
-                      <div className="wh-alert info" role="status">
-                        {probeNotice}
-                      </div>
-                    )}
-                  </>
-                )}
-
-                {configErrors.length > 0 && (
-                  <div className="wh-alert bad" role="alert">
-                    请调整配置后再运行。
-                    {harnessBudgetsSchema.safeParse(config.limits).success
-                      ? configErrors.join('。')
-                      : '单题预算或资源上限超出允许范围，请检查标红的输入框。'}
-                  </div>
-                )}
-
-                <div className="wh-launch-row">
-                  <input
-                    type="text"
-                    className="wh-name-input"
-                    aria-label="运行名称"
-                    placeholder="可选：自定义本次运行名称（留空自动命名）"
-                    disabled={busy}
-                    value={runTitle}
-                    onChange={(e) => setRunTitle(e.target.value)}
-                  />
-                  {running ? (
-                    <button type="button" className="wh-stop-btn" onClick={handleStop}>
-                      <Square size={15} /> 中止运行
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busy || !!configErrors.length}
-                      onClick={handleStart}
-                    >
-                      <Play size={15} />{' '}
-                      {{ demo: '运行离线演示', live: '启动模型测试', manual: '开始手动调试' }[mode]}
-                    </button>
-                  )}
-                </div>
-                {runError && (
-                  <div className="wh-alert bad" role="alert">
-                    {runError}
-                  </div>
-                )}
-              </section>
-
-              {pending && (
-                <ManualDriver key={pending.view.caseId + ':' + pending.view.turn} {...pending} />
-              )}
-              {liveRun && (
-                <section className="panel wh-card">
-                  {writeFailed && (
-                    <div className="wh-launch-row">
-                      <small>本次最新进度只保留在当前页面。请在重新运行或刷新页面前下载。</small>
-                      <button type="button" onClick={() => downloadRun(liveRun)}>
-                        <Download size={14} /> 下载未保存的记录
-                      </button>
-                    </div>
-                  )}
-                  <TraceViewer run={liveRun} running={running} />
-                </section>
-              )}
-            </div>
+              >
+                <PanelRight size={18} />
+              </button>
+            )}
+            {run && (
+              <div className="wh-popover">
+                <button
+                  className="square ghost"
+                  aria-label="更多对话操作"
+                  disabled={busy}
+                  onClick={() => toggle('more')}
+                >
+                  <Ellipsis size={18} />
+                </button>
+                {popup === 'more' && <RecordMenu action={(key) => action(run.id, key)} />}
+              </div>
+            )}
           </div>
         </div>
-      )}
 
-      {tab === 'records' && (
-        <div className="wh-records-layout">
-          <section className="panel wh-card">
-            <div className="wh-section-head">
-              <h3>本机 Harness 运行记录</h3>
-              <div className="wh-record-actions">
-                <button
-                  type="button"
-                  disabled={checkedIds.length !== 2}
-                  onClick={handleCompareSelected}
-                >
-                  <Columns2 size={14} /> 并排对照 ({checkedIds.length}/2)
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || checkedIds.length < 2}
-                  onClick={handleMergeSelectedRuns}
-                >
-                  <GitMerge size={14} /> 同配置拼卷合并
-                </button>
-              </div>
-            </div>
-
-            {recordNotice && <div className="wh-alert info">{recordNotice}</div>}
-
-            {!store.summaries.length ? (
-              <div className="empty">
-                还没有 Harness 运行记录。先在「独立运行台」跑一次离线演示或真实模型测试吧。
-              </div>
-            ) : (
-              <div className="wh-table-wrap">
-                <table className="wh-table">
-                  <thead>
-                    <tr>
-                      <th aria-label="选择" />
-                      <th>运行名称 / 模型</th>
-                      <th>场景</th>
-                      <th>预设 / 每轮调用上限</th>
-                      <th>得分</th>
-                      <th>轮次 / 工具</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {store.summaries.map((s) => (
-                      <tr key={s.id} className={selectedRunId === s.id ? 'selected' : ''}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={'选择 ' + s.name}
-                            checked={checkedIds.includes(s.id)}
-                            onChange={() => toggleChecked(s.id)}
-                          />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="wh-link-btn"
-                            onClick={() => handleInspect(s.id)}
-                          >
-                            <b>{s.name}</b>
-                          </button>
-                          <small className="wh-muted block">
-                            {runModes[s.mode]} · {s.model} · 指纹 {s.harnessFingerprint.slice(0, 8)}{' '}
-                            · {formatDate(s.updated)}
-                          </small>
-                        </td>
-                        <td>{s.scenarioTitle}</td>
-                        <td>
-                          <span className="wh-pill accent">
-                            {s.tier === 'custom' ? '自定义' : s.tier}
-                          </span>{' '}
-                          <span className="wh-pill">×{s.maxToolCallsPerTurn}</span>
-                        </td>
-                        <td>
-                          <b>
-                            {s.score}/{s.maxScore || 100}
-                          </b>
-                        </td>
-                        <td>
-                          {s.turns} 轮 / {s.toolCalls} 次
-                        </td>
-                        <td>
-                          <div className="wh-row-btns">
-                            <button
-                              type="button"
-                              className="square ghost"
-                              aria-label="导出 JSON"
-                              onClick={() => handleExportSingle(s.id)}
-                            >
-                              <Download size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="square ghost"
-                              aria-label="删除记录"
-                              disabled={busy}
-                              onClick={async () => {
-                                if (!(await store.deleteRun(s.id))) {
-                                  setRecordNotice('删除失败，记录仍保留。')
-                                  return
-                                }
-                                setRecordNotice('')
-                                if (compareRuns?.some((r) => r.id === s.id)) setCompareRuns(null)
-                                setCheckedIds((prev) => prev.filter((x) => x !== s.id))
-                                if (selectedRunId === s.id) {
-                                  setSelectedRunId('')
-                                  setInspectedRun(null)
-                                }
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          {compareRuns && (
-            <RunComparison
-              key={compareRuns.map((r) => r.id).join(':')}
-              runs={compareRuns}
-              onClose={() => setCompareRuns(null)}
-            />
-          )}
-
-          {inspectedRun && !compareRuns && (
-            <section className="panel wh-card">
-              <div className="wh-section-head">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => restoreConfiguration(inspectedRun)}
-                >
-                  <RefreshCw size={14} />
-                  恢复历史配置
-                </button>
-                <small className="wh-muted">只载入 Harness 配置，保留当前场景和模型连接。</small>
-              </div>
-              <TraceViewer run={inspectedRun} />
-            </section>
-          )}
-        </div>
-      )}
-
-      {tab === 'backup' && (
-        <div className="wh-backup-layout">
-          <section className="panel wh-card">
-            <div className="wh-section-head">
-              <h3>浏览器存储健康与整库备份导出</h3>
-              <span className={'wh-backup-pill ' + (store.persisted ? 'ok' : 'warn')}>
-                {store.persisted ? '已获持久化配额' : '浏览器常规配额（建议定期导出）'}
-              </span>
-            </div>
-
-            <div className="wh-backup-stats">
-              <div className="wh-stat-box">
-                <small>Harness 记录</small>
-                <b>{store.summaries.length}</b>
-              </div>
-              <div className="wh-stat-box">
-                <small>「我的实验」记录</small>
-                <b>{lib.records.length}</b>
-              </div>
-              <div className="wh-stat-box">
-                <small>距上次备份新增</small>
-                <b>{store.unsavedCount}</b>
-              </div>
-              <div className="wh-stat-box">
-                <small>上次备份时间</small>
-                <b>{formatDate(store.lastBackupAt)}</b>
-              </div>
-            </div>
-
-            <div className="wh-backup-controls">
-              <label className="wh-inline-check">
-                <input
-                  type="checkbox"
-                  checked={includeLocalInBackup}
-                  onChange={(e) => setIncludeLocalInBackup(e.target.checked)}
-                />
-                <span>同时打包「我的实验」中的历史记录（BlackBox / MRBench / HTML / Poker）</span>
-              </label>
-              <button type="button" className="primary" disabled={busy} onClick={handleExportZip}>
-                <Download size={15} /> 导出整库备份（.zip）
+        {(error || store.error || writeFailed) && (
+          <div role="alert" className="wh-alert bad wh-run-alert">
+            <span>
+              {writeFailed ? saveError : error || '本地记录库不可用，请检查站点存储权限。'}
+            </span>
+            {writeFailed && run && (
+              <button onClick={() => downloadRun(run)}>
+                <Download size={15} />
+                下载未保存的记录
               </button>
-            </div>
-          </section>
-
-          <section className="panel wh-card">
-            <div className="wh-section-head">
-              <h3>跨浏览器导入与无损合并</h3>
-              <small className="wh-muted">支持 .zip 备份包或单条 .json，自动按哈希去重</small>
-            </div>
-
-            <label className="drop wh-drop">
-              <Upload size={18} />
-              <b>选择备份包（.zip 或 .json）以预览合并计划</b>
-              <small>自动识别新增、完全重复与冲突记录，确认前不会覆盖本地数据</small>
-              <input
-                type="file"
-                disabled={busy}
-                accept=".zip,.json"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  void handlePickBackupFile(file)
-                }}
-              />
-            </label>
-
-            {backupError && (
-              <div className="wh-alert bad" role="alert">
-                {backupError}
-              </div>
             )}
-            {backupNotice && <div className="wh-alert info">{backupNotice}</div>}
-
-            {mergePlan && (
-              <div className="wh-merge-preview">
-                <div className="wh-merge-bar">
-                  <div className="wh-run-tags">
-                    <span className="wh-pill accent">新增 {mergePlan.newCount}</span>
-                    <span className="wh-pill">完全一致 {mergePlan.identicalCount}</span>
-                    <span className={'wh-pill ' + (mergePlan.conflictCount ? 'bad' : '')}>
-                      冲突 {mergePlan.conflictCount}
-                    </span>
-                  </div>
-                  <div className="wh-merge-actions">
-                    <label>
-                      <span>冲突策略</span>
-                      <select
-                        value={conflictStrategy}
-                        onChange={(e) => setConflictStrategy(e.target.value as ConflictStrategy)}
-                      >
-                        <option value="keep_newer">保留较新版本</option>
-                        <option value="keep_both">保留两份（副本）</option>
-                        <option value="overwrite">用导入覆盖本地</option>
-                        <option value="skip">跳过冲突项</option>
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busy}
-                      onClick={handleApplyBackupMerge}
-                    >
-                      <RefreshCw size={14} /> 确认执行合并
-                    </button>
-                  </div>
-                </div>
-
-                <div className="wh-table-wrap">
-                  <table className="wh-table">
-                    <thead>
-                      <tr>
-                        <th>状态</th>
-                        <th>分类</th>
-                        <th>名称</th>
-                        <th>摘要指纹</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mergePlan.items.map((item, idx) => (
-                        <tr key={idx}>
-                          <td>
-                            <span
-                              className={
-                                'wh-badge ' +
-                                (item.status === 'new'
-                                  ? 'ok'
-                                  : item.status === 'conflict'
-                                    ? 'warn'
-                                    : '')
-                              }
-                            >
-                              {item.status === 'new'
-                                ? '新增'
-                                : item.status === 'identical'
-                                  ? '已存在'
-                                  : '冲突'}
-                            </span>
-                          </td>
-                          <td>
-                            {item.incoming.scope === 'harness' ? 'Harness' : item.incoming.kind}
-                          </td>
-                          <td>{item.incoming.name}</td>
-                          <td>
-                            <code>{item.incoming.digest.slice(0, 10)}</code>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+            {!writeFailed && !busy && (
+              <button className="text" onClick={() => openSettings('model')}>
+                检查设置
+              </button>
             )}
-          </section>
-        </div>
+          </div>
+        )}
+        {newChat && (
+          <div className="wh-welcome">
+            <div className="wh-halo">
+              <div>
+                <Terminal size={28} strokeWidth={2.3} />
+              </div>
+            </div>
+            <h2>今天想试试什么？</h2>
+            <p>和 Agent 对话，或从预设项目开始测试。</p>
+          </div>
+        )}
+        {scenario && !run && (
+          <div className="wh-project-scroll">
+            <div className="wh-project-preview">
+              <span className="wh-project-icon">
+                <FlaskConical size={25} />
+              </span>
+              <h2>{scenario.title}</h2>
+              <p>{scenario.description}</p>
+              <TaskPreview scenario={scenario} capabilities={config.capabilities} />
+              <ScenarioRequirements scenario={scenario} />
+              <div className="wh-mode-switch" role="group" aria-label="运行方式">
+                {(['live', 'manual', 'demo'] as const).map((key) => (
+                  <button
+                    disabled={busy}
+                    className={mode === key ? 'active' : ''}
+                    key={key}
+                    onClick={() => {
+                      setSetup({ ...setup, mode: key })
+                      setError('')
+                    }}
+                  >
+                    {runModes[key]}
+                  </button>
+                ))}
+              </div>
+              {violations.length > 0 ? (
+                <div className="wh-alert bad">
+                  <p>{violations.join('。')}</p>
+                  <button
+                    onClick={() =>
+                      setSetup({ ...setup, config: presetForTier(scenario.recommendedTier) })
+                    }
+                  >
+                    应用推荐配置 {scenario.recommendedTier}
+                  </button>
+                </div>
+              ) : (
+                <p className="wh-muted">
+                  {mode === 'live'
+                    ? '本次测试最多请求 ' +
+                      scenario.cases.length * config.limits.maxTurns +
+                      ' 次，模型服务可能收费。'
+                    : mode === 'demo'
+                      ? '内置脚本将调用工具并检查结果，全程离线。'
+                      : '手动输入工具调用或答案，等待输入时暂停计时。'}
+                </p>
+              )}
+              <div className="wh-launch-row">
+                <button
+                  className="primary"
+                  disabled={busy || !!violations.length}
+                  onClick={() =>
+                    mode === 'live' && needsConnection ? openSettings('model') : start()
+                  }
+                >
+                  <Play size={16} />
+                  {mode === 'live' && needsConnection
+                    ? '配置模型连接'
+                    : { live: '启动模型测试', demo: '运行离线演示', manual: '开始手动调试' }[mode]}
+                </button>
+                <button disabled={busy} onClick={() => openSettings('project')}>
+                  切换项目
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {run && (
+          <ChatThread
+            run={run}
+            running={running}
+            waiting={!!pending}
+            stream={stream}
+            scrollRef={scroll}
+            selected={inspect ? focus : undefined}
+            inspect={showTurn}
+          />
+        )}
+        {pending && (
+          <div className="wh-manual-area">
+            <ManualDriver key={pending.view.caseId + ':' + pending.view.turn} {...pending} />
+          </div>
+        )}
+        {!project && (
+          <Composer
+            key={draftId}
+            setup={setup}
+            empty={newChat}
+            running={running}
+            send={async (content) => start(content)}
+            stop={stop}
+            settings={openSettings}
+            project={() => openSettings('project')}
+          />
+        )}
+        {project && run && (
+          <div className="wh-project-bottom">
+            {running ? (
+              <button onClick={stop} className="wh-stop-btn">
+                <Square size={15} />
+                中止运行
+              </button>
+            ) : (
+              <>
+                <span className="wh-project-score">
+                  <ShieldCheck size={17} />
+                  {run.passedCases}/{run.cases.length} 题通过 · {run.score}/{run.maxScore} 分
+                </span>
+                <button className="ghost" onClick={() => setInspect(true)}>
+                  <Columns2 size={16} />
+                  查看轨迹
+                </button>
+                <button className="primary" onClick={() => switchTo(setup)}>
+                  再次测试
+                  <ArrowRight size={14} />
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+      {run && inspect && (
+        <TraceViewer run={run} focus={focus} select={setFocus} close={() => setInspect(false)} />
+      )}
+      {settings && (
+        <ChatSettings
+          value={setup}
+          started={!!run}
+          initialTab={settings}
+          onApply={apply}
+          onClose={() => setSettings(undefined)}
+          runSelfTest={selfTest}
+          onOpenRun={load}
+        />
+      )}
+      {backup && (
+        <Dialog title="数据管理" kind="wide" close={() => setBackup(false)}>
+          <BackupPanel
+            lib={lib}
+            store={store}
+            onImport={() => {
+              temporaryKeys.current.clear()
+              if (run) void load(run.id)
+            }}
+          />
+        </Dialog>
+      )}
+      {compare && (
+        <Dialog title="记录对照" kind="large" close={() => setCompare(undefined)}>
+          <RunComparison runs={compare} onClose={() => setCompare(undefined)} />
+        </Dialog>
+      )}
+      {edit && (
+        <Dialog title="重命名对话" close={() => setEdit(undefined)}>
+          {edit.error && (
+            <p role="alert" className="wh-failure">
+              {edit.error}
+            </p>
+          )}
+          <form
+            className="wh-rename"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void rename().catch((e) => setEdit({ ...edit, error: problem(e) }))
+            }}
+          >
+            <input
+              aria-label="对话名称"
+              autoFocus
+              maxLength={100}
+              value={edit.name}
+              onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+            />
+            <button className="primary" disabled={!edit.name.trim()}>
+              保存
+            </button>
+          </form>
+        </Dialog>
       )}
     </div>
   )

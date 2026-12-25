@@ -1,9 +1,11 @@
+import type { SavedSetup } from './chatSetup'
 import Dexie, { type Table } from 'dexie'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HarnessRunRecord, HarnessTier } from '../../../packages/engine/harness/types.ts'
 
 export interface HarnessRunSummary {
   id: string
+  chat: boolean
   name: string
   created: number
   updated: number
@@ -32,13 +34,14 @@ interface PayloadRow {
   record: HarnessRunRecord
 }
 
-const BACKUP_TS_KEY = 'llmbench-harness-last-backup-v1'
+const BACKUP_TS_KEY = 'llmbench-harness-last-backup-v3'
 
 export function summarizeRunRow(r: HarnessRunRecord): HarnessRunSummary {
   const turns = r.cases.reduce((acc, c) => acc + c.usage.turns, 0)
   const toolCalls = r.cases.reduce((acc, c) => acc + c.usage.toolCalls, 0)
   return {
     id: r.id,
+    chat: 'chat' in r && !!r.chat,
     name: r.name,
     created: r.created,
     updated: r.updated,
@@ -77,6 +80,7 @@ export function useHarnessStore() {
     db: Dexie
     runs: Table<HarnessRunSummary, string>
     payloads: Table<PayloadRow, string>
+    setups: Table<{ id: string; setup: SavedSetup }, string>
   } | null>(null)
   const [summaries, setSummaries] = useState<HarnessRunSummary[]>([])
   const [error, setError] = useState(false)
@@ -84,14 +88,15 @@ export function useHarnessStore() {
   const [lastBackupAt, setLastBackupAt] = useState<number>(readBackupTs)
 
   useEffect(() => {
-    const db = new Dexie('llmbench-harness')
+    const db = new Dexie('llmbench-harness-v3')
     db.version(1).stores({
       runs: 'id,updated,created,scenarioId,harnessFingerprint',
       payloads: 'id',
+      setups: 'id',
     })
     const runs = db.table<HarnessRunSummary, string>('runs')
     const payloads = db.table<PayloadRow, string>('payloads')
-    dbRef.current = { db, runs, payloads }
+    dbRef.current = { db, runs, payloads, setups: db.table('setups') }
     runs
       .orderBy('updated')
       .reverse()
@@ -123,14 +128,16 @@ export function useHarnessStore() {
     }
   }, [])
 
-  const saveRun = useCallback(async (record: HarnessRunRecord) => {
+  const saveRun = useCallback(async (record: HarnessRunRecord, setup?: SavedSetup) => {
     const tables = dbRef.current
     if (!tables) return false
     try {
       const summary = summarizeRunRow(record)
-      await tables.db.transaction('rw', tables.runs, tables.payloads, async () => {
+      await tables.db.transaction('rw', tables.runs, tables.payloads, tables.setups, async () => {
         await tables.runs.put(summary)
         await tables.payloads.put({ id: record.id, record })
+        if (setup) await tables.setups.put({ id: record.id, setup })
+        else await tables.setups.delete(record.id)
       })
       setError(false)
       setSummaries((prev) =>
@@ -155,6 +162,17 @@ export function useHarnessStore() {
     }
   }, [])
 
+  const saveSetup = useCallback(async (id: string, setup: SavedSetup) => {
+    const tables = dbRef.current
+    if (!tables) throw new Error('运行记录库尚未打开。')
+    await tables.setups.put({ id, setup })
+  }, [])
+
+  const loadSetup = useCallback(
+    async (id: string) => (await dbRef.current?.setups.get(id))?.setup,
+    [],
+  )
+
   const loadAllRuns = useCallback(async (): Promise<HarnessRunRecord[]> => {
     const tables = dbRef.current
     if (!tables) throw new Error('运行记录库尚未打开。')
@@ -166,9 +184,10 @@ export function useHarnessStore() {
     const tables = dbRef.current
     if (!tables) return false
     try {
-      await tables.db.transaction('rw', tables.runs, tables.payloads, async () => {
+      await tables.db.transaction('rw', tables.runs, tables.payloads, tables.setups, async () => {
         await tables.runs.delete(id)
         await tables.payloads.delete(id)
+        await tables.setups.delete(id)
       })
       setError(false)
       setSummaries((prev) => prev.filter((x) => x.id !== id))
@@ -197,6 +216,8 @@ export function useHarnessStore() {
     unsavedCount,
     saveRun,
     loadRun,
+    loadSetup,
+    saveSetup,
     loadAllRuns,
     deleteRun,
     markBackedUp,

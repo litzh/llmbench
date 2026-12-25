@@ -5,7 +5,7 @@ import type { DemoScriptStep, DemoView, SelfTestAssertion, TurnTrace } from '../
 
 function view(rt: Runtime): DemoView {
   return {
-    turns: structuredClone(rt.submissions.result.turns),
+    turns: structuredClone(rt.result.turns),
     memory: rt.stores.memory.snapshot(),
     vfs: rt.stores.vfs.snapshot(),
     facts: structuredClone(rt.facts),
@@ -19,7 +19,7 @@ export function prepareStep(rt: Runtime, step: DemoScriptStep | undefined) {
 }
 
 export function checkStep(rt: Runtime, step: DemoScriptStep | undefined, turn: TurnTrace) {
-  const test = rt.submissions.result.selfTest!
+  const test = rt.result.selfTest!
   const checks: SelfTestAssertion[] = turn.toolCalls
     .filter((call) => !call.skipped)
     .map((call) => ({

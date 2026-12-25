@@ -1,5 +1,6 @@
 import { requestHarnessTurn, RequestError, type PreparedRequest } from '../../chat.ts'
-import { endpoint, type Attempt } from '../../types.ts'
+import { endpoint } from '../../types.ts'
+import type { TurnTrace } from '../types.ts'
 import { Stop, type Budget } from '../budget.ts'
 import type { HarnessRunHost } from '../context.ts'
 
@@ -8,13 +9,15 @@ export async function liveReply(
   host: HarnessRunHost,
   request: PreparedRequest,
   names: string[],
-  attempt: Attempt,
+  turn: TurnTrace,
 ) {
   const url = endpoint(host.baseUrl ?? '', host.options.api, host.options.model)
   budget.guard()
   const start = budget.elapsedMs
   const timeout = Math.min(budget.remainingMs, host.options.timeout * 1000)
   const signal = AbortSignal.any([budget.signal, AbortSignal.timeout(timeout)])
+  let active = true
+  const onText = host.onTextDelta ?? host.onDelta
   try {
     const reply = await budget.wait(
       requestHarnessTurn(
@@ -24,9 +27,14 @@ export async function liveReply(
         names,
         budget.limits.maxToolCallsPerTurn,
         signal,
-        attempt,
+        turn.attempt,
         () => {},
         host.send ?? fetch,
+        (delta: string) => {
+          if (!active || signal.aborted || budget.elapsedMs - start >= timeout) return
+          turn.content += delta
+          onText?.(delta)
+        },
       ),
       signal,
     )
@@ -40,5 +48,7 @@ export async function liveReply(
       'request_error',
       e instanceof RequestError ? e.message : '模型请求失败，请检查网络和服务配置',
     )
+  } finally {
+    active = false
   }
 }

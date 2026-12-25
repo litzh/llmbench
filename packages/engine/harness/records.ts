@@ -86,6 +86,7 @@ export async function createHarnessRun(
     effort?: string
     baseUrl?: string
     name?: string
+    systemPrompt?: string
   } & (
     { config: HarnessConfig } | { manifest: CapabilityManifest; budgets?: Partial<HarnessBudgets> }
   ),
@@ -114,6 +115,7 @@ export async function createHarnessRun(
     created: now,
     updated: now,
     mode: opts.mode,
+    systemPrompt: opts.systemPrompt?.trim() || undefined,
     scenarioId: opts.scenario.id,
     scenarioTitle: opts.scenario.title,
     scenarioHash,

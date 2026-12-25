@@ -30,14 +30,21 @@ export class Budget {
   private pausedAt?: number
   private readonly controller = new AbortController()
   private readonly parent: AbortSignal
+  private readonly scope: 'task' | 'chat'
   private timer?: ReturnType<typeof setTimeout>
   private readonly used = new Map<string, number>()
   private readonly caps = new Map<string, number>()
 
-  constructor(limits: HarnessBudgets, parent: AbortSignal, clock: { now(): number } = performance) {
+  constructor(
+    limits: HarnessBudgets,
+    parent: AbortSignal,
+    clock: { now(): number } = performance,
+    scope: 'task' | 'chat' = 'task',
+  ) {
     this.clock = clock
     this.limits = limits
     this.parent = parent
+    this.scope = scope
     this.signal = AbortSignal.any([parent, this.controller.signal])
     for (const [name, n] of Object.entries(limits.toolLimits ?? {})) this.caps.set(name, n)
   }
@@ -67,7 +74,8 @@ export class Budget {
 
   guard() {
     if (this.parent.aborted) throw new Stop('aborted', '用户已中止')
-    if (this.signal.aborted || !this.remainingMs) throw new Stop('timeout', '单题时限已到')
+    if (this.signal.aborted || !this.remainingMs)
+      throw new Stop('timeout', this.scope === 'chat' ? '本条消息处理超时' : '单题时限已到')
   }
 
   // Stop waiting even when an injected transport or task ignores cancellation.

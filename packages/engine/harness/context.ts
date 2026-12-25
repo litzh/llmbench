@@ -1,8 +1,9 @@
-import type { HarnessTurn, ToolDefinition } from '../chat.ts'
+import type { ChatExchange, HarnessTurn, ToolDefinition } from '../chat.ts'
 import { ensure, type Options } from '../types.ts'
 import { injectedContent } from './context/injection.ts'
 import { artifact, readProtocol } from './context/protocol.ts'
 import type {
+  AgentHistory,
   ContextSnapshot,
   HarnessCaseRun,
   HarnessRunRecord,
@@ -15,6 +16,10 @@ import type {
 
 export interface HarnessRunHost {
   mode: HarnessRunRecord['mode']
+  systemPrompt?: string
+  chat?: { history: AgentHistory[]; summary?: string }
+  onTextDelta?: (text: string) => void
+  onDelta?: (text: string) => void
   manual?: (view: ManualView, signal: AbortSignal) => Promise<ManualDecision>
   options: Options
   baseUrl?: string
@@ -28,6 +33,7 @@ export interface HarnessRunHost {
 }
 
 export function resolveContext(c: HarnessCaseRun, snapshot: ContextSnapshot): ResolvedContext {
+  const chat = snapshot.chat?.refs.map((ref) => artifact<ChatExchange>(c, ref))
   const content = snapshot.materialRefs.map((ref) => artifact<TaskContent>(c, ref))
   const tools = snapshot.toolRefs.map((ref) => artifact<ToolDefinition>(c, ref))
   const memory = snapshot.memoryRef ? artifact(c, snapshot.memoryRef) : undefined
@@ -44,10 +50,12 @@ export function resolveContext(c: HarnessCaseRun, snapshot: ContextSnapshot): Re
     }
   })
   const protocol = snapshot.protocolRef
-    ? readProtocol(c, snapshot.protocolRef, [
-        ...content,
-        ...injectedContent(memory, snapshot.summary),
-      ])
+    ? readProtocol(
+        c,
+        snapshot.protocolRef,
+        [...content, ...injectedContent(memory, snapshot.summary)],
+        chat,
+      )
     : undefined
-  return { snapshot, content, tools, memory, history, protocol }
+  return { snapshot, content, tools, memory, history, protocol, ...(chat ? { chat } : {}) }
 }

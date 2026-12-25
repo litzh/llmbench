@@ -1,16 +1,60 @@
-# Web Harness v0.2
+# Web Harness v0.3
 
-Web Harness 在浏览器与 Node.js 共享一套任务接口和执行器。从 `/harness/` 进入工作台，选择场景和配置即可运行离线演示或手动调试，无需模型密钥。真实模型使用独立的连接配置。比较模型成绩时只选择 `live` 记录。
+Web Harness 是可独立对话的 Agent。浏览器与 Node.js 共享同一套上下文构建、工具调度、QuickJS 沙箱接口、计量和轨迹。任务按需提供题面、专属工具、阶段与判分。自由对话无需实现任务接口。
 
-[第一阶段设计](DESIGN.md) 中的 B1～B5 对应本版的上下文管理、逐轮回放、配置库、手动调试和五个场景的自测。当前可对照两份本地记录。跨记录的按题动态汇总、断点续跑和正式题库迁移留待后续实现。
+## 在浏览器体验
+
+从仓库根目录运行 `npm run dev`，按终端输出的站点地址进入「Harness」。
+
+- **自由对话** 在输入框下方选择模型，复用本地连接预设或手动配置。默认使用 L4，支持文本、图片和 UTF-8 文本附件。回车发送，Shift + 回车换行。模型由浏览器直接请求，可能产生费用。手填密钥只在当前页面内存生效，刷新后须重新填写或选择已有连接预设。
+- **设置** 右上角打开「对话设置」。模型、系统提示词、工具、上下文、预算均属于当前对话。修改从下一条消息生效。勾选「设为新对话默认配置」可供之后的新对话使用。配置库另存 Harness 预设，不包含模型连接、提示词或聊天内容。
+- **测试项目** 点击「新建对话」右侧的箭头选择项目，或在新对话的设置中挑选。可使用真实模型、手动调试或离线演示。运行后配置冻结，修改时选「再次测试」或「复制配置并新建」。
+- **自测场景** 打开设置中的「自测场景」，单独运行或一次跑完全部五项，无需模型连接。每项使用推荐配置和独立环境，不读取或改写当前聊天的记忆、文件或草稿。
+- **回看** 点击消息下方的轮次按钮，在检查器中查看当时的请求、工具、预算、记忆和文件。左栏按时间列出历史，可搜索名称和模型、重命名、导出、删除或复制配置。选择两份记录可并排对照，项目按题号匹配，聊天按消息序号匹配。普通对话不能拼卷。
+
+## 在 Node.js 中创建自由对话
+
+[agent.ts](agent.ts) 提供 `createAgentSession` 和 `sendAgentMessage`。每条消息都返回新的会话对象，下一次发送使用返回值。下面的示例可在仓库根目录用 Node.js 24 运行，使用本地模拟响应。
+
+```ts
+import { createAgentSession, sendAgentMessage } from './packages/engine/harness/index.ts'
+import { createNodeSandbox } from './packages/engine/harness/node-sandbox.ts'
+import { optionsSchema } from './packages/engine/types.ts'
+
+let session = await createAgentSession({ systemPrompt: '请简洁回答。' })
+const host = {
+  options: optionsSchema.parse({ api: 'openai-chat', model: 'demo', stream: false }),
+  baseUrl: 'http://127.0.0.1:8080/v1',
+  sandbox: createNodeSandbox(),
+  signal: new AbortController().signal,
+  async send(_url: unknown, init?: RequestInit) {
+    const { messages } = JSON.parse(String(init?.body))
+    const content = messages.some((m: { role: string }) => m.role === 'assistant')
+      ? '历史中已有上一条回复。' : '已收到第一条消息。'
+    return Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] })
+  },
+}
+for (const text of ['你好', '还记得上条消息吗？']) {
+  session = await sendAgentMessage(session, { content: [{ type: 'text', text }] }, host)
+  console.log(session.cases.at(-1)?.finalText)
+}
+```
+
+实际接入时去掉模拟 `send`，通过宿主传入服务地址、密钥和连接选项。`onDelta` 接收流式文本，`onRunUpdate` 在发请求前、工具批次结束和回复完成后保存快照。示例见[会话测试](../../../tests/harness-agent.test.ts)和[多轮协议测试](../../../tests/harness-chat-protocol.test.ts)。
+
+### 消息与环境的生命周期
+
+- 用户发送一条消息后，Agent 可以多次请求模型、调用工具，收到最终文本就等待下一条消息。每条消息重新计算时间和调用预算，聊天累计用量可在检查器查看。自由对话没有交卷、暂存、题目事实账本或评分。
+- `session.chat.messages[i]` 保存用户输入和该次生效的模型选项、系统提示词与 Harness 配置。`session.cases[i]` 保存对应执行过程。记忆和虚拟文件跨消息延续。QuickJS 每次调用仍创建新实例。附件进入模型输入，不会自动写进工作区。
+- 已完成的历史可以跨页面刷新、模型及协议切换继续使用。窗口按之前完整的问答和当前消息内的工具批次裁剪。`stateless` 不带入之前的问答，当前回复内保留最近一批完整工具交互。切换到需要结构化参数的协议时，无法转成合法对象的旧工具批次会从请求中整体移除，用户问题、最终回复和原始轨迹保留。
+- 中止或刷新不会自动重发模型请求。中断的消息保留已保存的环境与轨迹，不作为完整问答加入后续输入。有状态测试项目不支持从中断点恢复。
+- 对话与测试使用独立的 `llmbench-harness-v3` IndexedDB 库，不自动迁移或清空旧库。连接绑定与轨迹分表存储。导出单条 JSON 或整库 ZIP 都不携带连接绑定，导入后续聊需重新选择连接。记录可以包含系统提示词、对话、原始附件和工具返回值，分享前请检查敏感信息。
 
 ## 在工作台做一次对照
 
-1. 选择虚拟文件系统场景，应用推荐配置 L4，运行离线演示。在工作区文件面板切到第 1 轮，再切到修复后的轮次，检查 `src/discount.js` 和工具返回的测试结果。
-2. 保存配置，复制一份，把历史策略改为窗口、保留轮次改为 2。查看配置差异后再运行。选择第 4 轮的「模型输入」，可看到前两轮历史和移出第 1 轮的原因。
-3. 在「运行记录与对照」中选择两份记录，按题号、阶段或轮次筛选。可将历史配置载入草稿，编辑后另存。载入配置不会替换当前模型连接。
-
-工作台另有六个实验预设，可与 L0～L4 一样作为起点。命名配置保存在当前浏览器的 localStorage，运行记录保存在 IndexedDB。配置 JSON 仅包含 `kind`、`version`、名称和 Harness 配置，运行记录另用 ZIP 备份。分享记录前请检查题面、文件、输入和模型回复中的敏感内容。
+1. 从新建菜单选择多文件缺陷修复项目，切到离线演示并运行。打开「查看轨迹」，选择工作区文件，对比第 1 轮和修复后的 `src/discount.js`。
+2. 点击「再次测试」，在设置中把历史策略改为「最近 N 轮」，填入 2 并应用。再次运行，查看第 4 轮的模型输入，确认只留下第 2、3 轮的交互。
+3. 在左栏点击「多选」，选中这两份记录，点击「并排对照」，检查配置、阶段和调用的差异。
 
 ## 接入一个任务
 
@@ -102,7 +146,7 @@ console.log(result.termination, result.grade)
 2. [执行器](executor.ts) 按返回顺序处理调用，逐项重新验证阶段与额度。参数错误或批内权限变化返回工具错误。首次有效提交立即冻结答案和环境，剩余动作标为跳过。
 3. [预算](budget.ts) 默认每题 180 秒、24 轮、每轮最多 4 次调用、共 64 次非交卷调用、16 次模型触发的脚本。单项调用上限按配置和题目上限的较小值执行。最后一轮或非交卷总额耗尽后只保留合法交卷方式。提交不扣非交卷额度。Token 只累计服务方报告的用量。
 4. [答案选择](submission.ts) 仅在单题超时且配置允许时恢复同一阶段和试卷下最后一份有效候选。`recoveredEnvironment` 记录判分依据，工作区保留运行终态。用户中止、请求超时、截断、轮数用尽和格式错误不会触发恢复。评分脚本使用独立的只读输入快照，评分异常单列。
-5. [运行记录](records.ts) 分开保存 Harness 指纹、场景版本和模型配置指纹。预设名和题号不计入 Harness 指纹。旧版记录可查看，重新运行需创建新记录。[浏览器存储](../../../site/src/lib/harnessStore.ts) 在同一事务写入摘要和完整记录，写入失败时停止后续请求。导入按记录写入，部分失败时保留已成功写入的记录。
+5. [运行记录](records.ts) 分开保存 Harness 指纹、场景版本和模型配置指纹。预设名和题号不计入 Harness 指纹。[浏览器存储](../../../site/src/lib/harnessStore.ts) 在同一事务写入摘要和完整记录，写入失败时停止后续请求。导入按记录写入，部分失败时保留已成功写入的记录。
 
 ## 回放一轮
 
@@ -110,7 +154,7 @@ console.log(result.termination, result.grade)
 
 - **轮初** 有 `turn.context` 时，调用 `resolveContext(c, turn.context)` 还原题面、可见工具、注入的记忆、所选历史和协议请求体。查看 `turn.budgetBefore` 了解本次决策可用的预算。记录按题复用相同素材，不保存鉴权头。协议中的签名和加密推理块会脱敏，不能用回放内容恢复服务端会话。
 - **轮末** `replayFiles(c, turn.index)` 按成功工具的执行顺序恢复文件，传 0 查看初始挂载。单项文件变更的 `beforeRef` 和 `afterRef` 可传给 `fileVersion(c, ref)` 查看。结合该轮的记忆、事实数量和 `budgetAfter`，可区分本轮产生的结果与下一轮能看到的内容。
-- **旧记录** 缺少上下文快照时不能还原请求。缺少文件版本时，`replayFiles` 只能返回最终工作区，查看器会提示这一限制。
+- **快照缺失** 缺少上下文快照时不能还原请求。缺少文件版本时，`replayFiles` 只能返回最终工作区，查看器会提示这一限制。
 
 ## 验证
 
