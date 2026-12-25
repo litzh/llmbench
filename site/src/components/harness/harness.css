@@ -69,6 +69,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .wh-section-head {
@@ -142,6 +144,8 @@
   background: var(--soft);
   color: var(--muted);
   font-size: 13px;
+  display: grid;
+  gap: 6px;
 }
 
 .wh-tags,
@@ -255,11 +259,46 @@
   gap: 5px;
   font-size: 12.5px;
   color: var(--muted);
+  min-width: 0;
+}
+
+.wh-connection {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.wh-api-grid .wh-check,
+.wh-budget-grid .wh-check {
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+}
+
+.wh-page summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wh-advanced[open] summary {
+  margin-bottom: 10px;
+}
+
+.wh-budget-grid input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.wh-budget-grid small {
+  color: var(--bad);
 }
 
 .wh-mode-switch {
   display: inline-flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .wh-mode-switch button.active {
@@ -270,12 +309,18 @@
 
 .wh-launch-row {
   display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
 
 .wh-name-input {
   flex: 1 1 240px;
+  min-width: 0;
+}
+
+.wh-launch-row small {
+  flex: 1 1 270px;
 }
 
 .wh-stop-btn {
@@ -857,7 +902,7 @@
 @media (max-width: 960px) {
   .wh-trace-grid,
   .wh-compare-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .wh-inspector {
     position: static;

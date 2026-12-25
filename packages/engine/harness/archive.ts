@@ -275,6 +275,13 @@ export function canMergeHarnessRuns(runs: HarnessRunRecord[]): { ok: boolean; re
     if (r.harnessFingerprint !== base.harnessFingerprint) {
       return { ok: false, reason: '所选记录的 Harness 能力档位或预算指纹不同，禁止串榜合并' }
     }
+    if (
+      r.mode !== base.mode ||
+      r.endpointHash !== base.endpointHash ||
+      r.modelFingerprint !== base.modelFingerprint
+    ) {
+      return { ok: false, reason: '运行模式、服务地址或模型设置不一致' }
+    }
     if (r.model !== base.model || r.api !== base.api || r.effort !== base.effort) {
       return { ok: false, reason: '所选记录的模型、协议或推理档位不一致' }
     }

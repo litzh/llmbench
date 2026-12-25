@@ -10,7 +10,12 @@ export interface VfsLimits {
 export function normalizeVfsPath(input: unknown): string {
   if (typeof input !== 'string') throw new Error('文件路径必须为字符串')
   const trimmed = input.trim().replaceAll('\\', '/').replace(/^\.\//, '')
-  if (!trimmed || trimmed.startsWith('/') || trimmed.endsWith('/')) {
+  if (
+    !trimmed ||
+    trimmed.trim() !== trimmed ||
+    /^(?:\/|[a-z]:)/i.test(trimmed) ||
+    trimmed.endsWith('/')
+  ) {
     throw new Error(`非法路径 "${input}"：请使用相对路径，不能以 / 开头或结尾`)
   }
   if (/[\0-\x1f\x7f]/.test(trimmed)) {
@@ -26,20 +31,42 @@ export function normalizeVfsPath(input: unknown): string {
   return parts.join('/')
 }
 
+function normalizePrefix(prefix: string) {
+  if (typeof prefix !== 'string') throw new Error('文件路径前缀必须为字符串')
+  return normalizeVfsPath(prefix.trim().replace(/[\\/]$/, ''))
+}
+
 export class VirtualFS {
   readonly limits: VfsLimits
   private readonly files: Map<string, VfsFile>
-  private opCount = 0
+  private readonly readonlyPrefixes: string[]
+  private opCount: number
 
-  constructor(limits: VfsLimits, initial: Record<string, VfsFile> = {}) {
+  constructor(
+    limits: VfsLimits,
+    initial: Record<string, VfsFile> = {},
+    initialOperations = 0,
+    readonlyPrefixes: string[] = [],
+  ) {
     this.limits = limits
+    this.opCount = initialOperations
+    this.readonlyPrefixes = readonlyPrefixes.map(normalizePrefix)
     this.files = new Map()
     for (const [path, file] of Object.entries(initial)) {
-      this.files.set(normalizeVfsPath(path), {
+      const normalized = normalizeVfsPath(path)
+      if (this.files.has(normalized)) throw new Error(`工作区路径重复：${normalized}`)
+      this.files.set(normalized, {
         content: String(file.content),
-        readonly: Boolean(file.readonly),
+        readonly: Boolean(file.readonly) || this.isProtected(normalized),
       })
     }
+    if (this.files.size > limits.maxFiles || this.stats().bytes > limits.maxBytes) {
+      throw new Error('初始工作区超出上限')
+    }
+  }
+
+  private isProtected(path: string) {
+    return this.readonlyPrefixes.some((prefix) => path === prefix || path.startsWith(prefix + '/'))
   }
 
   get operations(): number {
@@ -47,10 +74,11 @@ export class VirtualFS {
   }
 
   list(prefix?: string) {
-    const norm = prefix?.trim() ? prefix.trim().replaceAll('\\', '/').replace(/^\.\//, '') : ''
+    const raw = prefix?.trim().replaceAll('\\', '/')
+    const norm = raw && raw !== './' && raw !== '.' ? normalizePrefix(raw) : ''
     return [...this.files.entries()]
-      .filter(([path]) => !norm || path === norm || path.startsWith(norm.endsWith('/') ? norm : norm + '/'))
-      .sort(([a], [b]) => a.localeCompare(b))
+      .filter(([path]) => !norm || path === norm || path.startsWith(norm + '/'))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([path, file]) => ({
         path,
         readonly: file.readonly,
@@ -63,9 +91,14 @@ export class VirtualFS {
     const p = normalizeVfsPath(path)
     const file = this.files.get(p)
     if (!file) throw new Error(`文件不存在：${p}`)
+    for (const line of [startLine, endLine]) {
+      if (line !== undefined && (!Number.isInteger(line) || line < 1)) {
+        throw new Error('行号必须为正整数')
+      }
+    }
     const lines = file.content.split('\n')
-    const start = Math.max(1, Math.floor(startLine ?? 1))
-    const end = Math.min(lines.length, Math.floor(endLine ?? lines.length))
+    const start = startLine ?? 1
+    const end = Math.min(lines.length, endLine ?? lines.length)
     if (start > end && lines.length > 0) {
       throw new Error(`行号范围无效：${start}..${end}（共 ${lines.length} 行）`)
     }
@@ -84,7 +117,7 @@ export class VirtualFS {
     const p = normalizeVfsPath(path)
     if (typeof content !== 'string') throw new Error('文件内容必须为字符串')
     const existing = this.files.get(p)
-    if (existing?.readonly) throw new Error(`只读文件不可修改：${p}`)
+    if (existing?.readonly || this.isProtected(p)) throw new Error(`只读文件不可修改：${p}`)
     if (!existing && this.files.size >= this.limits.maxFiles) {
       throw new Error(`文件数量已达上限（最多 ${this.limits.maxFiles} 个）`)
     }
@@ -140,12 +173,7 @@ export class VirtualFS {
   }
 
   snapshot(): Record<string, VfsFile> {
-    const out: Record<string, VfsFile> = {}
-    for (const p of this.paths()) {
-      const f = this.files.get(p)!
-      out[p] = { content: f.content, readonly: f.readonly }
-    }
-    return out
+    return Object.fromEntries(this.paths().map((path) => [path, { ...this.files.get(path)! }]))
   }
 
   stats() {

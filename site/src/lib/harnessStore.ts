@@ -1,9 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-  HarnessRunRecord,
-  HarnessTier,
-} from '../../../packages/engine/harness/types.ts'
+import type { HarnessRunRecord, HarnessTier } from '../../../packages/engine/harness/types.ts'
 
 export interface HarnessRunSummary {
   id: string
@@ -77,6 +74,7 @@ function readBackupTs(): number {
 
 export function useHarnessStore() {
   const dbRef = useRef<{
+    db: Dexie
     runs: Table<HarnessRunSummary, string>
     payloads: Table<PayloadRow, string>
   } | null>(null)
@@ -93,7 +91,7 @@ export function useHarnessStore() {
     })
     const runs = db.table<HarnessRunSummary, string>('runs')
     const payloads = db.table<PayloadRow, string>('payloads')
-    dbRef.current = { runs, payloads }
+    dbRef.current = { db, runs, payloads }
     runs
       .orderBy('updated')
       .reverse()
@@ -128,10 +126,13 @@ export function useHarnessStore() {
   const saveRun = useCallback(async (record: HarnessRunRecord) => {
     const tables = dbRef.current
     if (!tables) return false
-    const summary = summarizeRunRow(record)
     try {
-      await tables.runs.put(summary)
-      await tables.payloads.put({ id: record.id, record })
+      const summary = summarizeRunRow(record)
+      await tables.db.transaction('rw', tables.runs, tables.payloads, async () => {
+        await tables.runs.put(summary)
+        await tables.payloads.put({ id: record.id, record })
+      })
+      setError(false)
       setSummaries((prev) =>
         [summary, ...prev.filter((x) => x.id !== summary.id)].sort((a, b) => b.updated - a.updated),
       )
@@ -145,13 +146,18 @@ export function useHarnessStore() {
   const loadRun = useCallback(async (id: string): Promise<HarnessRunRecord | undefined> => {
     const tables = dbRef.current
     if (!tables) return undefined
-    const row = await tables.payloads.get(id)
-    return row?.record
+    try {
+      const row = await tables.payloads.get(id)
+      return row?.record
+    } catch {
+      setError(true)
+      return undefined
+    }
   }, [])
 
   const loadAllRuns = useCallback(async (): Promise<HarnessRunRecord[]> => {
     const tables = dbRef.current
-    if (!tables) return []
+    if (!tables) throw new Error('运行记录库尚未打开。')
     const rows = await tables.payloads.toArray()
     return rows.map((r) => r.record).sort((a, b) => b.updated - a.updated)
   }, [])
@@ -160,8 +166,11 @@ export function useHarnessStore() {
     const tables = dbRef.current
     if (!tables) return false
     try {
-      await tables.runs.delete(id)
-      await tables.payloads.delete(id)
+      await tables.db.transaction('rw', tables.runs, tables.payloads, async () => {
+        await tables.runs.delete(id)
+        await tables.payloads.delete(id)
+      })
+      setError(false)
       setSummaries((prev) => prev.filter((x) => x.id !== id))
       return true
     } catch {

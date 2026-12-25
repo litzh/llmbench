@@ -1,17 +1,37 @@
 import { z } from 'zod'
 import type { ApiProtocol, Attempt } from '../types.ts'
-import type { ToolDefinition } from '../chat.ts'
 
-export const HARNESS_ENGINE_VERSION = 1
+export const HARNESS_ENGINE_VERSION = 2
+
+export type TaskContent =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string }
+  | { type: 'json'; value: unknown }
+
+export interface HarnessConfig {
+  capabilities: {
+    status: boolean
+    checkpoint: boolean
+    memory: boolean
+    facts: boolean
+    javascript: boolean
+    workspace: boolean
+  }
+  submission: { mode: 'auto' | 'text' | 'tool'; recoverOnTimeout: boolean }
+  context: { strategy: 'full'; budgetFeedback: 'automatic' | 'onDemand' | 'hidden' }
+  limits: HarnessBudgets
+}
+export type Capability = keyof HarnessConfig['capabilities']
 
 export const harnessTiers = ['L0', 'L1', 'L2', 'L3', 'L4'] as const
 export type HarnessTier = (typeof harnessTiers)[number]
 
 export interface CapabilityManifest {
   tier: HarnessTier | 'custom'
-  /** L1: status/budget feedback, checkpoint, explicit submit & phase lock */
+  facts?: boolean
+  /** Legacy projection. Does not control task permissions. */
   control: boolean
-  /** L2: structured KV memory store + readonly fact ledger */
+  /** L2: structured KV memory store */
   memory: boolean
   /** L3: stateless QuickJS sandbox with L2 KV bridge */
   sandbox: boolean
@@ -22,8 +42,10 @@ export interface CapabilityManifest {
 export interface HarnessBudgets {
   timeoutSeconds: number
   maxTurns: number
-  /** Max tool calls allowed in a single assistant turn (1 = strict single call, >1 = concurrent batch) */
+  /** Max tool calls allowed in a single assistant turn (1 = strict single call, >1 = ordered batch) */
   maxToolCallsPerTurn: number
+  maxToolCalls: number
+  maxToolOutputBytes: number
   memoryMaxKeys: number
   memoryMaxBytes: number
   sandboxMaxCalls: number
@@ -38,26 +60,41 @@ export interface HarnessBudgets {
 
 export const capabilityManifestSchema = z.object({
   tier: z.enum(['L0', 'L1', 'L2', 'L3', 'L4', 'custom']),
+  facts: z.boolean().optional(),
   control: z.boolean(),
   memory: z.boolean(),
   sandbox: z.boolean(),
   workspace: z.boolean(),
 })
 
-export const harnessBudgetsSchema = z.object({
+export const harnessBudgetsSchema = z.strictObject({
   timeoutSeconds: z.number().int().min(10).max(3600).default(180),
   maxTurns: z.number().int().min(1).max(120).default(24),
   maxToolCallsPerTurn: z.number().int().min(1).max(16).default(4),
-  memoryMaxKeys: z.number().int().min(1).max(256).default(32),
-  memoryMaxBytes: z.number().int().min(512).max(262144).default(16384),
-  sandboxMaxCalls: z.number().int().min(1).max(100).default(12),
-  sandboxTimeoutMs: z.number().int().min(50).max(5000).default(800),
-  sandboxMemoryBytes: z.number().int().min(1024 * 1024).max(64 * 1024 * 1024).default(8 * 1024 * 1024),
-  sandboxMaxOutputBytes: z.number().int().min(256).max(65536).default(4096),
+  maxToolCalls: z.number().int().min(0).max(2000).default(64),
+  maxToolOutputBytes: z.number().int().min(256).max(1048576).default(8192),
+  memoryMaxKeys: z.number().int().min(1).max(256).default(64),
+  memoryMaxBytes: z.number().int().min(512).max(262144).default(32768),
+  sandboxMaxCalls: z.number().int().min(1).max(100).default(16),
+  sandboxTimeoutMs: z.number().int().min(50).max(5000).default(1000),
+  sandboxMemoryBytes: z
+    .number()
+    .int()
+    .min(1024 * 1024)
+    .max(64 * 1024 * 1024)
+    .default(16 * 1024 * 1024),
+  sandboxMaxOutputBytes: z.number().int().min(256).max(65536).default(8192),
   vfsMaxFiles: z.number().int().min(1).max(200).default(40),
-  vfsMaxBytes: z.number().int().min(1024).max(4 * 1024 * 1024).default(512 * 1024),
+  vfsMaxBytes: z
+    .number()
+    .int()
+    .min(1024)
+    .max(4 * 1024 * 1024)
+    .default(1024 * 1024),
   maxConsecutiveErrors: z.number().int().min(1).max(20).default(4),
-  toolLimits: z.record(z.string(), z.number().int().min(1).max(500)).optional(),
+  toolLimits: z
+    .record(z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/), z.number().int().min(1).max(500))
+    .optional(),
 })
 
 export function manifestForTier(tier: HarnessTier): CapabilityManifest {
@@ -83,40 +120,41 @@ export function defaultBudgets(overrides: Partial<HarnessBudgets> = {}): Harness
   return harnessBudgetsSchema.parse(overrides)
 }
 
-export const tierInfo: Record<
-  HarnessTier,
-  { label: string; short: string; description: string }
-> = {
-  L0: {
-    label: 'L0 · 裸考',
-    short: '无工具',
-    description: '单轮直出，不提供任何工具、记忆或计算环境。',
-  },
-  L1: {
-    label: 'L1 · 基础控制',
-    short: '控制 + 领域工具',
-    description: '提供计时/配额状态、暂存、显式提交与评测最小领域交互工具。',
-  },
-  L2: {
-    label: 'L2 · 结构化记忆',
-    short: '+ KV 记忆',
-    description: '在 L1 基础上增加精确键值记忆（KV）与只读事实账本，支持长程状态追踪。',
-  },
-  L3: {
-    label: 'L3 · 精确计算',
-    short: '+ QuickJS 沙箱',
-    description: '在 L2 基础上增加无状态受限 QuickJS 沙箱，支持脚本内读写 L2 键值与只读读取事实。',
-  },
-  L4: {
-    label: 'L4 · 虚拟工作区',
-    short: '+ 虚拟文件系统',
-    description: '在 L3 基础上增加内存虚拟文件系统（只读素材区 + 可写工作区），支持多文件开发与交付。',
-  },
-}
+export const tierInfo: Record<HarnessTier, { label: string; short: string; description: string }> =
+  {
+    L0: {
+      label: 'L0 · 无辅助',
+      short: '仅题目接口',
+      description: '保留题目要求的交互与作答方式，关闭所有辅助能力。',
+    },
+    L1: {
+      label: 'L1 · 基础控制',
+      short: '状态与暂存',
+      description: '增加状态查询、预算反馈和超时可恢复的暂存答案。',
+    },
+    L2: {
+      label: 'L2 · 结构化记忆',
+      short: '+ 记忆与事实',
+      description: '在 L1 基础上增加精确键值记忆（KV）与只读事实账本，支持长程状态追踪。',
+    },
+    L3: {
+      label: 'L3 · 精确计算',
+      short: '+ QuickJS 沙箱',
+      description:
+        '在 L2 基础上增加无状态受限 QuickJS 沙箱，支持脚本内读写 L2 键值与只读读取事实。',
+    },
+    L4: {
+      label: 'L4 · 虚拟工作区',
+      short: '+ 虚拟文件系统',
+      description:
+        '在 L3 基础上增加内存虚拟文件系统（只读素材区 + 可写工作区），支持多文件开发与交付。',
+    },
+  }
 
 export interface HarnessFact {
   id: number
   turn: number
+  callId?: string
   tool: string
   input: unknown
   output: unknown
@@ -147,6 +185,8 @@ export interface ToolCallTrace {
   id: string
   name: string
   arguments: string
+  skipped?: boolean
+  errorCode?: string
   parsedArgs?: unknown
   ok: boolean
   output: unknown
@@ -163,6 +203,8 @@ export interface TurnTrace {
   attempt: Attempt
   reasoning: string
   content: string
+  phase?: string
+  availableTools?: string[]
   status: 'tool_calls' | 'final' | 'error'
   toolCalls: ToolCallTrace[]
   memorySnapshot: Record<string, unknown>
@@ -183,9 +225,24 @@ export interface HarnessUsageTotals {
   output: number | null
   turns: number
   toolCalls: number
+  chargedToolCalls?: number
+  proposedCalls?: number
+  rejectedCalls?: number
+  skippedCalls?: number
+  meteredTurns?: number
   jsCalls: number
   memoryOps: number
   vfsOps: number
+}
+
+export interface Checkpoint {
+  turn: number
+  atMs: number
+  answer: unknown
+  valid: boolean
+  phase: string
+  paperId?: string
+  error?: string
 }
 
 export interface HarnessCaseRun {
@@ -200,6 +257,11 @@ export interface HarnessCaseRun {
   facts: HarnessFact[]
   memory: Record<string, unknown>
   vfs: Record<string, VfsFile>
+  termination?: Termination
+  answerSource?: 'text' | 'submit' | 'checkpoint'
+  gradingError?: string
+  recoveredEnvironment?: TaskEnvironment
+  checkpoints?: Checkpoint[]
   checkpoint?: string
   submission?: unknown
   finalText?: string
@@ -227,6 +289,8 @@ export interface HarnessRunRecord {
   endpointHash: string
   manifest: CapabilityManifest
   budgets: HarnessBudgets
+  config?: HarnessConfig
+  modelFingerprint?: string
   harnessFingerprint: string
   state: 'running' | 'completed' | 'paused' | 'failed' | 'aborted'
   cases: HarnessCaseRun[]
@@ -242,6 +306,11 @@ export interface JsExecRequest {
   memory: Record<string, unknown>
   memoryLimits: { maxKeys: number; maxBytes: number }
   allowMemoryWrite: boolean
+  allowMemory?: boolean
+  allowFacts?: boolean
+  assets?: Record<string, string>
+  vfsLimits?: { maxFiles: number; maxBytes: number }
+  readonlyPrefixes?: string[]
   files?: Record<string, VfsFile>
   timeoutMs: number
   memoryBytes: number
@@ -255,17 +324,17 @@ export interface JsExecResult {
   error?: string
   durationMs: number
   memoryDeltas: MemoryDelta[]
+  nextFiles?: Record<string, VfsFile>
+  vfsDeltas?: VfsDelta[]
   nextMemory: Record<string, unknown>
 }
 
-export type JsSandboxExecutor = (
-  req: JsExecRequest,
-  signal: AbortSignal,
-) => Promise<JsExecResult>
+export type JsSandboxExecutor = (req: JsExecRequest, signal: AbortSignal) => Promise<JsExecResult>
 
 export interface DomainToolContext {
   turn: number
-  manifest: CapabilityManifest
+  capabilities: HarnessConfig['capabilities']
+  signal: AbortSignal
   facts: readonly HarnessFact[]
   memorySnapshot: () => Record<string, unknown>
   vfsSnapshot: () => Record<string, VfsFile>
@@ -277,49 +346,107 @@ export interface DomainToolResult {
   recordFact?: boolean
   factInput?: unknown
   factOutput?: unknown
-  lockDomainProbing?: boolean
 }
 
 export interface DomainToolSpec {
-  definition: ToolDefinition
-  /** If true, this tool is closed when phase becomes 'exam' / locked */
-  probing?: boolean
-  /** Default per-case call limit (can be overridden by budgets.toolLimits) */
+  name: string
+  description: string
+  parameters: z.ZodObject
   defaultLimit?: number
-  execute: (args: Record<string, unknown>, ctx: DomainToolContext) => Promise<DomainToolResult> | DomainToolResult
+  usesJs?: boolean
+  execute: (
+    args: Record<string, unknown>,
+    ctx: DomainToolContext,
+  ) => Promise<DomainToolResult> | DomainToolResult
 }
 
-export interface DomainSession {
-  phase: string
-  prompt: string
+export type Termination =
+  | 'submitted'
+  | 'text'
+  | 'timeout'
+  | 'aborted'
+  | 'request_timeout'
+  | 'request_error'
+  | 'protocol_error'
+  | 'truncated'
+  | 'invalid_answer'
+  | 'missing_submission'
+  | 'stage_incomplete'
+  | 'turn_limit'
+  | 'tool_limit'
+  | 'consecutive_errors'
+  | 'demo_exhausted'
+  | 'task_error'
+
+export interface TaskInput {
+  content: TaskContent[]
+  /** Only explicitly authorised assets are exposed to scripts via ASSETS. */
+  assets?: Array<{ name: string; content: string; model: boolean; javascript: boolean }>
+}
+export interface TaskPhase {
+  id: string
+  /** Unspecified lists inherit all enabled capabilities or task tools. */
+  capabilities?: Capability[]
+  tools?: string[]
+  submission?: 'none' | 'text' | 'tool' | 'auto'
+  paperId?: string
+  /** Public material that must remain visible throughout this phase. */
+  material?: TaskContent[]
+}
+export interface TaskEnvironment {
+  vfs: Record<string, VfsFile>
+  memory: Record<string, unknown>
+  facts: readonly HarnessFact[]
+}
+export interface TaskSession {
+  input: TaskInput
+  readonly phase: TaskPhase
   initialFiles?: Record<string, VfsFile>
-  tools: () => DomainToolSpec[]
-  grade: (input: {
-    submission?: unknown
-    finalText?: string
-    checkpoint?: string
-    vfs: Record<string, VfsFile>
-    memory: Record<string, unknown>
-    facts: readonly HarnessFact[]
-    runJs?: (code: string) => Promise<JsExecResult>
-  }) => Promise<HarnessGrade> | HarnessGrade
+  tools?: DomainToolSpec[]
+  /** Called before each request and after each processed action. */
+  advance?: (budget: { finalTurn: boolean; remaining: (name: string) => number }) => void
+  answerSchema: z.ZodType
+  parseText?: (text: string) => unknown
+  /** Check delivery format and file presence without revealing correctness. */
+  validateSubmission?: (answer: unknown, env: TaskEnvironment) => string | undefined
+  grade: (
+    input: TaskEnvironment & {
+      submission: unknown
+      runJs: (code: string) => Promise<JsExecResult>
+    },
+  ) => Promise<HarnessGrade> | HarnessGrade
 }
 
 export interface DemoScriptStep {
+  answer?: unknown
   reasoning: string
   content?: string
   calls?: Array<{ name: string; arguments: Record<string, unknown> }>
   finalResponse?: string
 }
 
-export interface HarnessScenarioCase {
+export interface TaskRequirements {
+  tools?: string[]
+  capabilities?: Capability[]
+  description?: string
+  minTurns?: number
+  submission?: 'text' | 'tool'
+}
+export interface HarnessTask {
+  version?: string
   id: string
   title: string
-  summary: string
-  createSession: (manifest: CapabilityManifest) => DomainSession
+  summary?: string
+  requirements?: TaskRequirements
+  createSession: (capabilities: HarnessConfig['capabilities']) => TaskSession
   /** Optional offline scripted demo that exercises the real tools, QuickJS sandbox, L2 KV, and L4 VFS */
-  demoScript?: (manifest: CapabilityManifest, maxToolCallsPerTurn: number) => DemoScriptStep[]
+  demoScript?: (
+    capabilities: HarnessConfig['capabilities'],
+    maxToolCallsPerTurn: number,
+  ) => DemoScriptStep[]
 }
+
+export type HarnessScenarioCase = HarnessTask
 
 export interface HarnessScenario {
   id: string

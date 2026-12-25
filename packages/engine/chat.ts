@@ -6,6 +6,7 @@ import {
   type Attempt,
   type Event,
 } from './types.ts'
+import type { TaskContent } from './harness/types.ts'
 
 export interface ToolCall {
   id: string
@@ -1124,6 +1125,17 @@ export type HarnessReply =
     }
 
 const harnessRejected: HarnessReply = { status: 'tool_call', response: '' }
+const invalidHarnessReply: HarnessReply = { status: 'invalid_response', response: '' }
+const maxArgumentLength = 196736
+
+function harnessText(text: string, reasoning: string, truncated = false): HarnessReply {
+  if (text.length > 1000000) return invalidHarnessReply
+  return {
+    status: truncated ? 'truncated' : text.trim() ? 'ok' : 'empty_response',
+    response: text,
+    ...(reasoning ? { reasoning } : {}),
+  }
+}
 
 function validateHarnessCalls(
   rawCalls: RawToolCall[],
@@ -1134,16 +1146,21 @@ function validateHarnessCalls(
   raw?: unknown,
 ): HarnessReply {
   if (!allowedNames.length || !rawCalls.length || rawCalls.length > maxCalls) return harnessRejected
+  if (content.length > 1000000) return invalidHarnessReply
+  const ids = new Set<string>()
   for (const c of rawCalls) {
     if (
       typeof c.id !== 'string' ||
       !c.id.trim() ||
+      c.id.trim() !== c.id ||
       c.id.length > 256 ||
+      ids.has(c.id) ||
       !allowedNames.includes(c.name) ||
       typeof c.arguments !== 'string' ||
-      c.arguments.length > 196736
+      c.arguments.length > maxArgumentLength
     )
       return harnessRejected
+    ids.add(c.id)
   }
   return {
     status: 'tool_calls',
@@ -1154,10 +1171,51 @@ function validateHarnessCalls(
   }
 }
 
+function harnessInput(api: ApiProtocol, prompt: string | TaskContent[], image?: string) {
+  // Older text-only requests use a string on all protocols except Gemini.
+  if (typeof prompt === 'string' && !image && api !== 'gemini') return prompt
+  const parts: unknown[] = []
+  function addText(text: string) {
+    ensure(typeof text === 'string', '题面文本无效')
+    if (api === 'gemini') parts.push({ text })
+    else parts.push({ type: api === 'openai-responses' ? 'input_text' : 'text', text })
+  }
+  function addImage(url: string) {
+    if (api === 'openai-chat') parts.push({ type: 'image_url', image_url: { url } })
+    else if (api === 'openai-responses') parts.push({ type: 'input_image', image_url: url })
+    else {
+      const { mediaType, data } = parseDataUrl(url)
+      if (api === 'gemini') parts.push({ inlineData: { mimeType: mediaType, data } })
+      else parts.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data } })
+    }
+  }
+  if (typeof prompt === 'string') addText(prompt)
+  else {
+    ensure(Array.isArray(prompt) && prompt.length, '题面内容为空')
+    for (const part of prompt) {
+      if (part.type === 'text') addText(part.text)
+      else if (part.type === 'json') addText(JSON.stringify(part.value))
+      else if (part.type === 'image') {
+        ensure(
+          typeof part.mimeType === 'string' &&
+            /^image\/(png|jpeg|gif|webp)$/.test(part.mimeType) &&
+            typeof part.data === 'string' &&
+            /^[A-Za-z0-9+/]+={0,2}$/.test(part.data) &&
+            part.data.length % 4 === 0,
+          '无效的图片数据',
+        )
+        addImage(`data:${part.mimeType};base64,${part.data}`)
+      } else throw new Error('不支持的题面输入类型')
+    }
+  }
+  if (image) addImage(image)
+  return parts
+}
+
 export function buildHarnessRequest(
   o: Options,
   systemPrompt: string | undefined,
-  userPrompt: string,
+  userPrompt: string | TaskContent[],
   image: string | undefined,
   turns: HarnessTurn[],
   tools: ToolDefinition[],
@@ -1165,19 +1223,9 @@ export function buildHarnessRequest(
 ): PreparedRequest {
   const api = o.api
   const sys = systemPrompt?.trim() || undefined
+  const content = harnessInput(api, userPrompt, image)
   if (api === 'openai-responses') {
-    const input: unknown[] = [
-      {
-        type: 'message',
-        role: 'user',
-        content: image
-          ? [
-              { type: 'input_text', text: userPrompt },
-              { type: 'input_image', image_url: image },
-            ]
-          : userPrompt,
-      },
-    ]
+    const input: unknown[] = [{ type: 'message', role: 'user', content }]
     for (const t of turns) {
       if (Array.isArray(t.raw) && t.raw.length > 0) {
         input.push(...t.raw)
@@ -1228,12 +1276,7 @@ export function buildHarnessRequest(
     return { api, model: o.model, stream: o.stream, body, allow: allowTools }
   }
   if (api === 'gemini') {
-    const firstParts: unknown[] = [{ text: userPrompt }]
-    if (image) {
-      const { mediaType, data } = parseDataUrl(image)
-      firstParts.push({ inlineData: { mimeType: mediaType, data } })
-    }
-    const contents: unknown[] = [{ role: 'user', parts: firstParts }]
+    const contents: unknown[] = [{ role: 'user', parts: content }]
     for (const t of turns) {
       if (Array.isArray(t.raw) && t.raw.length > 0) {
         contents.push({ role: 'model', parts: t.raw })
@@ -1300,15 +1343,6 @@ export function buildHarnessRequest(
     return { api, model: o.model, stream: o.stream, body, allow: allowTools }
   }
   if (api === 'anthropic') {
-    const content = image
-      ? (() => {
-          const { mediaType, data } = parseDataUrl(image)
-          return [
-            { type: 'text', text: userPrompt },
-            { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
-          ]
-        })()
-      : userPrompt
     const messages: unknown[] = [{ role: 'user', content }]
     for (const t of turns) {
       if (Array.isArray(t.raw) && t.raw.length > 0) {
@@ -1319,7 +1353,7 @@ export function buildHarnessRequest(
         for (const { call } of t.calls) {
           blocks.push({
             type: 'tool_use',
-            id: call.id,
+            id: call.wireId ?? call.id,
             name: call.name,
             input: JSON.parse(call.arguments),
           })
@@ -1330,7 +1364,7 @@ export function buildHarnessRequest(
         role: 'user',
         content: t.calls.map(({ call, result }) => ({
           type: 'tool_result',
-          tool_use_id: call.id,
+          tool_use_id: call.wireId ?? call.id,
           content: JSON.stringify(result),
         })),
       })
@@ -1361,12 +1395,6 @@ export function buildHarnessRequest(
     }
     return { api, model: o.model, stream: o.stream, body, allow: allowTools }
   }
-  const content = image
-    ? [
-        { type: 'text', text: userPrompt },
-        { type: 'image_url', image_url: { url: image } },
-      ]
-    : userPrompt
   const messages: unknown[] = [
     ...(sys ? [{ role: 'system', content: sys }] : []),
     { role: 'user', content },
@@ -1378,7 +1406,7 @@ export function buildHarnessRequest(
       ...(t.reasoning ? { reasoning_content: t.reasoning } : {}),
       tool_calls: t.calls.map(({ call }) => ({
         type: 'function',
-        id: call.id,
+        id: call.wireId ?? call.id,
         function: {
           name: call.name,
           arguments: call.arguments,
@@ -1386,7 +1414,11 @@ export function buildHarnessRequest(
       })),
     })
     for (const { call, result } of t.calls) {
-      messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) })
+      messages.push({
+        role: 'tool',
+        tool_call_id: call.wireId ?? call.id,
+        content: JSON.stringify(result),
+      })
     }
   }
   const body = {
@@ -1422,10 +1454,18 @@ async function readCompletionMulti(
   function finalize(message: Record<string, any>, finish: unknown): HarnessReply {
     const text = textOf(message.content)
     const reasoning = textOf(message.reasoning_content) || textOf(message.reasoning)
+    if (finish === 'length') return harnessText(text, reasoning, true)
+    if (finish == null) return invalidHarnessReply
     if (unexpected(message) || finish === 'function_call') return harnessRejected
     const calls = message.tool_calls
     if (finish === 'tool_calls' || (calls != null && (!Array.isArray(calls) || calls.length > 0))) {
-      if (!allowed || !Array.isArray(calls) || !calls.length || calls.length > maxCalls)
+      if (
+        !allowed ||
+        finish !== 'tool_calls' ||
+        !Array.isArray(calls) ||
+        !calls.length ||
+        calls.length > maxCalls
+      )
         return harnessRejected
       const rawCalls: RawToolCall[] = []
       for (const item of calls) {
@@ -1446,16 +1486,16 @@ async function readCompletionMulti(
       }
       return validateHarnessCalls(rawCalls, allowedNames, maxCalls, text, reasoning)
     }
-    if (text.length > 1000000 || (finish != null && finish !== 'stop' && finish !== 'length'))
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    return {
-      status: !text.trim() ? 'empty_response' : finish === 'length' ? 'truncated' : 'ok',
-      response: text,
-      ...(reasoning ? { reasoning } : {}),
-    }
+    return finish === 'stop' ? harnessText(text, reasoning) : invalidHarnessReply
   }
   function complete(data: Record<string, any>) {
-    ensure(!data.error && data.choices?.length === 1 && data.choices[0]?.message, '无有效回答')
+    if (
+      data.error ||
+      !Array.isArray(data.choices) ||
+      data.choices.length !== 1 ||
+      !data.choices[0]?.message
+    )
+      return invalidHarnessReply
     measure(attempt, data.usage)
     return finalize(data.choices[0].message, data.choices[0].finish_reason)
   }
@@ -1468,6 +1508,7 @@ async function readCompletionMulti(
   let reasoning = ''
   let done = false
   let seen = false
+  let fullMessage: Record<string, any> | undefined
   const acc = new Map<number, { type: string; id: string; name: string; arguments: string }>()
   for await (const line of sse(res)) {
     if (line === '[DONE]') {
@@ -1477,10 +1518,20 @@ async function readCompletionMulti(
     const data = JSON.parse(line)
     ensure(!data.error, '流错误')
     measure(attempt, data.usage)
-    if (!data.choices?.length) continue
+    if (data.choices == null || data.choices.length === 0) continue
+    if (finish != null || fullMessage) return invalidHarnessReply
     const c = data.choices[0]
-    ensure(data.choices.length === 1 && (c.index ?? 0) === 0, '响应必须只有一项')
-    if (c.message && !seen) return complete(data)
+    ensure(
+      Array.isArray(data.choices) && data.choices.length === 1 && (c.index ?? 0) === 0,
+      '响应必须只有一项',
+    )
+    if (c.message) {
+      if (seen || c.delta) return invalidHarnessReply
+      received()
+      fullMessage = c.message
+      finish = c.finish_reason
+      continue
+    }
     seen = true
     const delta = c.delta ?? {}
     if (delta.tool_calls != null && !Array.isArray(delta.tool_calls)) return harnessRejected
@@ -1491,14 +1542,18 @@ async function readCompletionMulti(
     reasoning += textOf(delta.reasoning_content) || textOf(delta.reasoning)
     if (delta.tool_calls?.length) {
       if (!allowed) return harnessRejected
+      const indices = new Set<number>()
       for (const call of delta.tool_calls) {
-        const idx = typeof call.index === 'number' ? call.index : 0
-        if (idx < 0 || idx >= maxCalls) return harnessRejected
-        const cur = acc.get(idx) ?? { type: 'function', id: '', name: '', arguments: '' }
-        if (call.id && cur.id && cur.id !== call.id) return harnessRejected
-        if (call.type && call.type !== 'function') return harnessRejected
-        cur.id = call.id || cur.id
-        cur.type = call.type || cur.type
+        const idx = call.index
+        if (!Number.isInteger(idx) || idx < 0 || idx >= maxCalls || indices.has(idx))
+          return harnessRejected
+        indices.add(idx)
+        const cur = acc.get(idx) ?? { type: '', id: '', name: '', arguments: '' }
+        if (call.id != null && (typeof call.id !== 'string' || (cur.id && cur.id !== call.id)))
+          return harnessRejected
+        if (call.type != null && call.type !== 'function') return harnessRejected
+        cur.id = call.id ?? cur.id
+        cur.type = call.type ?? cur.type
         const f = call.function ?? {}
         if (typeof (f.name ?? '') !== 'string' || typeof (f.arguments ?? '') !== 'string')
           return harnessRejected
@@ -1506,7 +1561,7 @@ async function readCompletionMulti(
         cur.arguments += f.arguments ?? ''
         if (
           (cur.name && !allowedNames.some((tool) => tool.startsWith(cur.name))) ||
-          cur.arguments.length > 196736
+          cur.arguments.length > maxArgumentLength
         )
           return harnessRejected
         acc.set(idx, cur)
@@ -1515,13 +1570,15 @@ async function readCompletionMulti(
     }
     finish = c.finish_reason ?? finish
   }
-  ensure(seen && (done || finish), '流提前断开')
+  if (!done || !finish) return invalidHarnessReply
+  if (fullMessage) return finalize(fullMessage, finish)
+  if ([...acc.keys()].some((idx) => idx >= acc.size)) return harnessRejected
   const toolCalls =
     acc.size > 0
       ? [...acc.entries()]
           .sort((a, b) => a[0] - b[0])
           .map(([, v]) => ({
-            type: v.type || 'function',
+            type: v.type,
             id: v.id,
             function: { name: v.name, arguments: v.arguments },
           }))
@@ -1538,17 +1595,34 @@ async function readResponsesMulti(
 ): Promise<HarnessReply> {
   const allowed = allowedNames.length > 0 && maxCalls > 0
   function complete(resp: Record<string, any>): HarnessReply {
-    ensure(!resp.error && Array.isArray(resp.output), '无有效回答')
     setUsage(attempt, resp.usage?.input_tokens, resp.usage?.output_tokens)
-    const calls: Record<string, any>[] = []
+    const truncated =
+      resp.status === 'incomplete' && resp.incomplete_details?.reason === 'max_output_tokens'
+    if (resp.error || (!truncated && resp.status !== 'completed')) return invalidHarnessReply
+    if (!Array.isArray(resp.output))
+      return truncated ? harnessText('', '', true) : invalidHarnessReply
+    const calls: RawToolCall[] = []
+    const itemIds = new Set<string>()
     let text = ''
     let reasoning = ''
     for (const item of resp.output) {
-      if (!item || typeof item !== 'object') continue
-      if (typeof item.type === 'string' && item.type.endsWith('_call') && item.type !== 'function_call')
-        return harnessRejected
-      if (item.type === 'function_call') calls.push(item)
-      else if (item.type === 'reasoning') {
+      if (!item || typeof item !== 'object') return invalidHarnessReply
+      if (!truncated && item.status != null && item.status !== 'completed')
+        return invalidHarnessReply
+      if (item.id != null) {
+        if (typeof item.id !== 'string' || !item.id.trim() || itemIds.has(item.id))
+          return harnessRejected
+        itemIds.add(item.id)
+      }
+      if (item.type === 'function_call') {
+        // The output item id ("fc_…") is not the tool's call_id ("call_…").
+        calls.push({
+          id: item.call_id,
+          wireId: item.call_id,
+          name: item.name,
+          arguments: item.arguments,
+        })
+      } else if (item.type === 'reasoning') {
         if (Array.isArray(item.summary)) {
           for (const s of item.summary) if (typeof s?.text === 'string') reasoning += s.text
         } else if (typeof item.text === 'string') {
@@ -1556,59 +1630,44 @@ async function readResponsesMulti(
         }
       } else if (item.type === 'message' && Array.isArray(item.content)) {
         for (const part of item.content) {
-          if ((part?.type === 'output_text' || part?.type === 'text') && typeof part.text === 'string')
+          if (
+            (part?.type === 'output_text' || part?.type === 'text') &&
+            typeof part.text === 'string'
+          )
             text += part.text
+          else return invalidHarnessReply
         }
-      }
+      } else return harnessRejected
     }
-    if (calls.length > 0) {
-      if (!allowed || calls.length > maxCalls || (resp.status != null && resp.status !== 'completed'))
-        return harnessRejected
-      const rawCalls: RawToolCall[] = []
-      for (const c of calls) {
-        const callId = typeof c.call_id === 'string' && c.call_id ? c.call_id : c.id
-        if (typeof callId !== 'string' || typeof c.name !== 'string' || typeof c.arguments !== 'string')
-          return harnessRejected
-        rawCalls.push({ id: callId, wireId: callId, name: c.name, arguments: c.arguments })
-      }
-      const raw = resp.output.filter((it: any) =>
-        ['reasoning', 'message', 'function_call'].includes(it?.type),
-      )
-      return validateHarnessCalls(rawCalls, allowedNames, maxCalls, text, reasoning, raw)
-    }
-    if (text.length > 1000000)
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    if (resp.status === 'incomplete') {
-      if (resp.incomplete_details?.reason === 'max_output_tokens')
-        return {
-          status: !text.trim() ? 'empty_response' : 'truncated',
-          response: text,
-          ...(reasoning ? { reasoning } : {}),
-        }
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    }
-    if (resp.status != null && resp.status !== 'completed')
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    return {
-      status: !text.trim() ? 'empty_response' : 'ok',
-      response: text,
-      ...(reasoning ? { reasoning } : {}),
-    }
+    if (truncated || !calls.length) return harnessText(text, reasoning, truncated)
+    return validateHarnessCalls(calls, allowedNames, maxCalls, text, reasoning, resp.output)
   }
   if (!res.headers.get('content-type')?.includes('text/event-stream')) {
     received()
     return complete(await res.json())
   }
-  let seen = false
   let finalResp: Record<string, any> | null = null
   let text = ''
   let fnCount = 0
   const items = new Map<number, Record<string, any>>()
+  const finished = new Set<number>()
+  function matches(item: Record<string, any>, next: Record<string, any>) {
+    return (
+      item.type === next?.type &&
+      (item.id == null || item.id === next.id) &&
+      (item.type !== 'function_call' ||
+        (item.call_id === next.call_id &&
+          item.name === next.name &&
+          (!item.arguments || item.arguments === next.arguments)))
+    )
+  }
   for await (const line of sse(res)) {
     if (line === '[DONE]') break
     const ev = JSON.parse(line)
-    ensure(ev.type !== 'error' && ev.type !== 'response.failed' && !ev.error, '流错误')
-    seen = true
+    if (finalResp || ev.type === 'error' || ev.type === 'response.failed' || ev.error)
+      return invalidHarnessReply
+    const idx = ev.output_index
+    if (idx != null && (!Number.isInteger(idx) || idx < 0)) return invalidHarnessReply
     if (ev.type === 'response.output_text.delta') {
       if (typeof ev.delta === 'string') {
         if (ev.delta) received()
@@ -1621,42 +1680,63 @@ async function readResponsesMulti(
       received()
     } else if (ev.type === 'response.output_item.added') {
       const item = ev.item
-      const idx = typeof ev.output_index === 'number' ? ev.output_index : items.size
-      if (typeof item?.type === 'string' && item.type.endsWith('_call') && item.type !== 'function_call')
-        return harnessRejected
+      if (idx == null || items.has(idx) || !item?.type) return invalidHarnessReply
       if (item?.type === 'function_call') {
         received()
         fnCount++
         if (!allowed || fnCount > maxCalls) return harnessRejected
-        items.set(idx, {
-          ...item,
-          arguments: typeof item.arguments === 'string' ? item.arguments : '',
-        })
-      } else if (item && typeof item === 'object') {
-        items.set(idx, structuredClone(item))
+        if (item.arguments != null && typeof item.arguments !== 'string') return harnessRejected
+        item.arguments ??= ''
       }
-    } else if (ev.type === 'response.function_call_arguments.delta') {
+      items.set(idx, item)
+    } else if (
+      ev.type === 'response.function_call_arguments.delta' ||
+      ev.type === 'response.function_call_arguments.done'
+    ) {
       received()
-      const idx = typeof ev.output_index === 'number' ? ev.output_index : 0
       const cur = items.get(idx)
-      if (!allowed || !cur || cur.type !== 'function_call' || typeof ev.delta !== 'string')
+      if (
+        !allowed ||
+        cur?.type !== 'function_call' ||
+        finished.has(idx) ||
+        (ev.item_id != null && cur.id !== ev.item_id)
+      )
         return harnessRejected
-      cur.arguments += ev.delta
-      if (cur.arguments.length > 196736) return harnessRejected
-    } else if (ev.type === 'response.function_call_arguments.done') {
-      const idx = typeof ev.output_index === 'number' ? ev.output_index : 0
-      const cur = items.get(idx)
-      if (cur?.type === 'function_call' && typeof ev.arguments === 'string')
+      if (ev.type === 'response.function_call_arguments.delta') {
+        if (typeof ev.delta !== 'string') return harnessRejected
+        cur.arguments += ev.delta
+      } else {
+        if (typeof ev.arguments !== 'string' || (cur.arguments && cur.arguments !== ev.arguments))
+          return harnessRejected
         cur.arguments = ev.arguments
+      }
+      if (cur.arguments.length > maxArgumentLength) return harnessRejected
     } else if (ev.type === 'response.output_item.done') {
-      const idx = typeof ev.output_index === 'number' ? ev.output_index : items.size
-      if (ev.item && typeof ev.item === 'object') items.set(idx, structuredClone(ev.item))
+      const cur = items.get(idx)
+      if (idx == null || finished.has(idx) || !ev.item?.type || (cur && !matches(cur, ev.item)))
+        return invalidHarnessReply
+      items.set(idx, ev.item)
+      finished.add(idx)
     } else if (ev.type === 'response.completed' || ev.type === 'response.incomplete') {
-      finalResp = ev.response ?? ev
+      const status = ev.type === 'response.completed' ? 'completed' : 'incomplete'
+      const response = ev.response ?? ev
+      if (response.status && response.status !== status) return invalidHarnessReply
+      finalResp = { ...response, status }
     }
   }
-  ensure(seen && finalResp, '流提前断开')
-  if (!Array.isArray(finalResp.output)) {
+  if (!finalResp) return invalidHarnessReply
+  if (finalResp.status === 'incomplete') return complete(finalResp)
+  if (Array.isArray(finalResp.output)) {
+    for (const [idx, item] of items) {
+      if (!matches(item, finalResp.output[idx])) return invalidHarnessReply
+    }
+  } else {
+    if (
+      finalResp.output != null ||
+      finished.size !== items.size ||
+      [...items.keys()].some((i) => i >= items.size)
+    )
+      return invalidHarnessReply
     const reconstructed = [...items.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
     finalResp = {
       ...finalResp,
@@ -1689,60 +1769,75 @@ async function readGeminiMulti(
       .filter((p) => typeof p?.text === 'string' && p.thought)
       .map((p) => p.text)
       .join('')
+    if (finishReason === 'MAX_TOKENS') return harnessText(text, reasoning, true)
+    if (finishReason !== 'STOP') return invalidHarnessReply
+    if (
+      parts.some(
+        (p) => !p || (!p.functionCall && typeof p.text !== 'string' && !p.thoughtSignature),
+      )
+    )
+      return invalidHarnessReply
     if (calls.length > 0) {
       if (!allowed || calls.length > maxCalls) return harnessRejected
       const rawCalls: RawToolCall[] = []
       for (const item of calls) {
         const fc = item.functionCall
-        if (typeof fc?.name !== 'string') return harnessRejected
-        const argsObj = fc.args ?? {}
+        if (
+          typeof fc.name !== 'string' ||
+          (fc.id !== undefined && typeof fc.id !== 'string') ||
+          fc.partialArgs != null ||
+          fc.willContinue
+        )
+          return harnessRejected
+        const argsObj = fc.args === undefined ? {} : fc.args
         if (!argsObj || typeof argsObj !== 'object' || Array.isArray(argsObj))
           return harnessRejected
-        const wireId = typeof fc.id === 'string' && fc.id.trim() ? fc.id : undefined
+        const wireId = fc.id
         const id = wireId ?? 'gemini_' + crypto.randomUUID()
         rawCalls.push({ id, wireId, name: fc.name, arguments: JSON.stringify(argsObj) })
       }
       return validateHarnessCalls(rawCalls, allowedNames, maxCalls, text, reasoning, parts)
     }
-    if (text.length > 1000000)
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    if (finishReason != null && finishReason !== 'STOP' && finishReason !== 'MAX_TOKENS')
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    return {
-      status: !text.trim() ? 'empty_response' : finishReason === 'MAX_TOKENS' ? 'truncated' : 'ok',
-      response: text,
-      ...(reasoning ? { reasoning } : {}),
-    }
+    return harnessText(text, reasoning)
   }
   if (!res.headers.get('content-type')?.includes('text/event-stream')) {
     received()
     const data = await res.json()
-    ensure(!data.error && Array.isArray(data.candidates) && data.candidates.length === 1, '无有效回答')
+    ensure(
+      !data.error && Array.isArray(data.candidates) && data.candidates.length === 1,
+      '无有效回答',
+    )
     measureGemini(attempt, data.usageMetadata)
     const c = data.candidates[0]
-    const parts = Array.isArray(c?.content?.parts) ? c.content.parts : []
-    return complete(parts, c?.finishReason ?? null)
+    if ((c?.index ?? 0) !== 0 || (c?.content?.parts != null && !Array.isArray(c.content.parts)))
+      return invalidHarnessReply
+    return complete(c?.content?.parts ?? [], c?.finishReason ?? null)
   }
   const parts: Record<string, any>[] = []
   let finish: string | null = null
-  let seen = false
+  let fnCount = 0
   for await (const line of sse(res)) {
     if (line === '[DONE]') break
     const data = JSON.parse(line)
     ensure(!data.error, '流错误')
     measureGemini(attempt, data.usageMetadata)
     if (!data.candidates?.length) continue
-    ensure(data.candidates.length === 1, '响应必须只有一项')
-    seen = true
+    if (finish != null || !Array.isArray(data.candidates) || data.candidates.length !== 1)
+      return invalidHarnessReply
     const c = data.candidates[0]
-    const chunkParts = Array.isArray(c?.content?.parts) ? c.content.parts : []
+    const chunkParts = c?.content?.parts ?? []
+    if (
+      (c.index ?? 0) !== 0 ||
+      !Array.isArray(chunkParts) ||
+      chunkParts.some((p) => !p || typeof p !== 'object')
+    )
+      return invalidHarnessReply
     if (chunkParts.some((p: any) => p?.text || p?.functionCall)) received()
     appendGeminiParts(parts, chunkParts)
-    const fnCount = parts.filter((p) => p?.functionCall).length
+    fnCount += chunkParts.filter((p) => p.functionCall).length
     if (fnCount > 0 && (!allowed || fnCount > maxCalls)) return harnessRejected
     if (c?.finishReason) finish = c.finishReason
   }
-  ensure(seen && finish, '流提前断开')
   return complete(parts, finish)
 }
 
@@ -1753,11 +1848,7 @@ async function readAnthropicMulti(
   attempt: Attempt,
   received: () => void,
 ): Promise<HarnessReply> {
-  const allowed = allowedNames.length > 0 && maxCalls > 0
   function complete(blocks: Record<string, any>[], stopReason: string | null): HarnessReply {
-    if (blocks.some((b) => b?.type === 'server_tool_use' || b?.type === 'mcp_tool_use'))
-      return harnessRejected
-    const toolUses = blocks.filter((b) => b?.type === 'tool_use')
     const text = blocks
       .filter((b) => b?.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)
@@ -1766,54 +1857,24 @@ async function readAnthropicMulti(
       .filter((b) => b?.type === 'thinking' && typeof b.thinking === 'string')
       .map((b) => b.thinking)
       .join('')
-    if (stopReason === 'tool_use' || toolUses.length > 0) {
-      if (!allowed || stopReason !== 'tool_use' || !toolUses.length || toolUses.length > maxCalls)
-        return harnessRejected
-      const rawCalls: RawToolCall[] = []
-      const parsedMap = new Map<Record<string, any>, unknown>()
-      for (const tu of toolUses) {
-        if (typeof tu.id !== 'string' || typeof tu.name !== 'string') return harnessRejected
-        let rawArgs: string
-        let parsedInput: unknown
-        if (typeof tu._rawJson === 'string' && tu._rawJson.length > 0) {
-          rawArgs = tu._rawJson
-          try {
-            parsedInput = JSON.parse(rawArgs)
-          } catch {
-            return harnessRejected
-          }
-        } else {
-          parsedInput = tu.input ?? {}
-          if (!parsedInput || typeof parsedInput !== 'object' || Array.isArray(parsedInput))
-            return harnessRejected
-          rawArgs = JSON.stringify(parsedInput)
-        }
-        parsedMap.set(tu, parsedInput)
-        rawCalls.push({ id: tu.id, wireId: tu.id, name: tu.name, arguments: rawArgs })
-      }
-      const cleanBlocks = blocks.map((b) => {
-        if (b?.type !== 'tool_use') return b
-        const copy: Record<string, any> = { ...b, input: parsedMap.get(b) ?? b.input ?? {} }
-        delete copy._rawJson
-        return copy
-      })
-      return validateHarnessCalls(rawCalls, allowedNames, maxCalls, text, reasoning, cleanBlocks)
-    }
-    if (text.length > 1000000)
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
     if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded')
-      return {
-        status: !text.trim() ? 'empty_response' : 'truncated',
-        response: text,
-        ...(reasoning ? { reasoning } : {}),
+      return harnessText(text, reasoning, true)
+    if (!stopReason) return invalidHarnessReply
+    const calls: RawToolCall[] = []
+    for (const b of blocks) {
+      if (b?.type === 'tool_use') {
+        if (!b.input || typeof b.input !== 'object' || Array.isArray(b.input))
+          return harnessRejected
+        calls.push({ id: b.id, wireId: b.id, name: b.name, arguments: JSON.stringify(b.input) })
+      } else if (!['text', 'thinking', 'redacted_thinking'].includes(b?.type)) {
+        return harnessRejected
       }
-    if (stopReason != null && stopReason !== 'end_turn' && stopReason !== 'stop_sequence')
-      return { status: 'invalid_response', response: '', ...(reasoning ? { reasoning } : {}) }
-    return {
-      status: !text.trim() ? 'empty_response' : 'ok',
-      response: text,
-      ...(reasoning ? { reasoning } : {}),
     }
+    if (stopReason === 'tool_use')
+      return validateHarnessCalls(calls, allowedNames, maxCalls, text, reasoning, blocks)
+    if (calls.length) return harnessRejected
+    if (stopReason !== 'end_turn' && stopReason !== 'stop_sequence') return invalidHarnessReply
+    return harnessText(text, reasoning)
   }
   if (!res.headers.get('content-type')?.includes('text/event-stream')) {
     received()
@@ -1822,61 +1883,110 @@ async function readAnthropicMulti(
     measureAnthropic(attempt, data.usage)
     return complete(data.content, data.stop_reason ?? null)
   }
-  const blocks = new Map<number, Record<string, any>>()
+  const blocks: Record<string, any>[] = []
+  let active: Record<string, any> | null = null
+  const inputs = new Map<number, string>()
   let stopReason: string | null = null
-  let seen = false
-  let done = false
+  let started = false
   let toolCount = 0
   for await (const line of sse(res)) {
     const ev = JSON.parse(line)
-    ensure(ev.type !== 'error' && !ev.error, '流错误')
+    if (ev.type === 'error' || ev.error) return invalidHarnessReply
     if (ev.type === 'ping') continue
-    seen = true
+    if (ev.type === 'message_stop') {
+      if (!stopReason || active) return invalidHarnessReply
+      return complete(blocks, stopReason)
+    }
+    if (stopReason) return invalidHarnessReply
     if (ev.type === 'message_start') {
+      if (started || blocks.length || active) return invalidHarnessReply
+      started = true
       measureAnthropic(attempt, ev.message?.usage)
     } else if (ev.type === 'content_block_start') {
-      const idx = typeof ev.index === 'number' ? ev.index : blocks.size
-      const b = structuredClone(ev.content_block ?? {})
-      if (b.type === 'server_tool_use' || b.type === 'mcp_tool_use') return harnessRejected
+      if (active || ev.index !== blocks.length || !ev.content_block?.type)
+        return invalidHarnessReply
+      const b = ev.content_block
       if (b.type === 'tool_use') {
         received()
         toolCount++
-        if (!allowed || toolCount > maxCalls) return harnessRejected
-        if (typeof b.name === 'string' && !allowedNames.includes(b.name)) return harnessRejected
-        b._rawJson = ''
+        if (!allowedNames.includes(b.name) || toolCount > maxCalls) return harnessRejected
       } else if (b.text || b.thinking || b.data) {
         received()
       }
-      blocks.set(idx, b)
+      active = b
     } else if (ev.type === 'content_block_delta') {
-      const b = blocks.get(typeof ev.index === 'number' ? ev.index : 0)
+      if (!active || ev.index !== blocks.length) return invalidHarnessReply
       const d = ev.delta ?? {}
-      if (!b) continue
-      if (d.type === 'text_delta' && typeof d.text === 'string') {
+      if (d.type === 'text_delta' && active.type === 'text' && typeof d.text === 'string') {
         if (d.text) received()
-        b.text = (b.text ?? '') + d.text
-      } else if (d.type === 'thinking_delta' && typeof d.thinking === 'string') {
+        active.text = (active.text ?? '') + d.text
+      } else if (
+        d.type === 'thinking_delta' &&
+        active.type === 'thinking' &&
+        typeof d.thinking === 'string'
+      ) {
         if (d.thinking) received()
-        b.thinking = (b.thinking ?? '') + d.thinking
-      } else if (d.type === 'signature_delta' && typeof d.signature === 'string') {
-        b.signature = (b.signature ?? '') + d.signature
-      } else if (d.type === 'input_json_delta' && typeof d.partial_json === 'string') {
-        if (!allowed || b.type !== 'tool_use') return harnessRejected
+        active.thinking = (active.thinking ?? '') + d.thinking
+      } else if (
+        d.type === 'signature_delta' &&
+        active.type === 'thinking' &&
+        typeof d.signature === 'string'
+      ) {
+        active.signature = (active.signature ?? '') + d.signature
+      } else if (
+        d.type === 'input_json_delta' &&
+        active.type === 'tool_use' &&
+        typeof d.partial_json === 'string'
+      ) {
         if (d.partial_json) received()
-        b._rawJson = (b._rawJson ?? '') + d.partial_json
-        if (b._rawJson.length > 196736) return harnessRejected
-      }
+        const inputJson = (inputs.get(ev.index) ?? '') + d.partial_json
+        if (inputJson.length > maxArgumentLength) return harnessRejected
+        inputs.set(ev.index, inputJson)
+      } else return invalidHarnessReply
+    } else if (ev.type === 'content_block_stop') {
+      if (!active || ev.index !== blocks.length) return invalidHarnessReply
+      blocks.push(active)
+      active = null
     } else if (ev.type === 'message_delta') {
+      if (active) return invalidHarnessReply
       measureAnthropic(attempt, ev.usage)
-      if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason
-    } else if (ev.type === 'message_stop') {
-      done = true
-      break
+      stopReason = ev.delta?.stop_reason ?? null
+      // A truncated tool can end in the middle of a JSON value. Check the stop reason first.
+      if (stopReason === 'tool_use') {
+        for (const [i, json] of inputs) if (json) blocks[i].input = JSON.parse(json)
+      }
     }
   }
-  ensure(seen && (done || stopReason), '流提前断开')
-  const ordered = [...blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b)
-  return complete(ordered, stopReason)
+  return invalidHarnessReply
+}
+
+function redactHarnessReply(out: HarnessReply, key: string): HarnessReply {
+  if (!key) return out
+  const clean = (s: string) => s.replaceAll(key, '[REDACTED]')
+  // Protocol-specific history is also replayed, so sanitizing only the display text is insufficient.
+  function cleanRaw(value: unknown): unknown {
+    if (typeof value === 'string') return clean(value)
+    if (Array.isArray(value)) return value.map(cleanRaw)
+    if (value && typeof value === 'object')
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [clean(k), cleanRaw(v)]))
+    return value
+  }
+  if (out.status !== 'tool_calls')
+    return {
+      ...out,
+      response: clean(out.response),
+      ...(out.reasoning ? { reasoning: clean(out.reasoning) } : {}),
+    }
+  // Replacing an identifier could break the wire pairing or merge two different calls.
+  if (out.calls.some((c) => c.id.includes(key) || c.wireId?.includes(key) || c.name.includes(key)))
+    return harnessRejected
+  return {
+    ...out,
+    content: clean(out.content),
+    reasoning: clean(out.reasoning),
+    calls: out.calls.map((c) => ({ ...c, arguments: clean(c.arguments) })),
+    ...(out.raw ? { raw: cleanRaw(out.raw) } : {}),
+  }
 }
 
 export async function requestHarnessTurn(
@@ -1890,32 +2000,38 @@ export async function requestHarnessTurn(
   received: () => void,
   send: typeof fetch = fetch,
 ): Promise<HarnessReply> {
-  const res = await postProvider(
-    url,
-    prepared.api,
-    prepared.model,
-    prepared.stream,
-    key,
-    prepared.body,
-    signal,
-    send,
-  )
-  let out: HarnessReply
-  if (prepared.api === 'openai-responses')
-    out = await readResponsesMulti(res, allowedNames, maxCalls, attempt, received)
-  else if (prepared.api === 'gemini')
-    out = await readGeminiMulti(res, allowedNames, maxCalls, attempt, received)
-  else if (prepared.api === 'anthropic')
-    out = await readAnthropicMulti(res, allowedNames, maxCalls, attempt, received)
-  else out = await readCompletionMulti(res, allowedNames, maxCalls, attempt, received)
-  const clean = (s: string) => (key ? s.replaceAll(key, '[REDACTED]') : s)
-  if (out.status === 'tool_calls') {
-    out.content = clean(out.content)
-    out.reasoning = clean(out.reasoning)
-    out.calls = out.calls.map((c) => ({ ...c, arguments: clean(c.arguments) }))
-  } else {
-    out.response = clean(out.response)
-    if (out.reasoning) out.reasoning = clean(out.reasoning)
+  signal.throwIfAborted()
+  let res: Response
+  try {
+    res = await postProvider(
+      url,
+      prepared.api,
+      prepared.model,
+      prepared.stream,
+      key,
+      prepared.body,
+      signal,
+      send,
+    )
+  } catch (e) {
+    signal.throwIfAborted()
+    if (e instanceof RequestError) throw e
+    throw new Error('模型接口请求失败')
   }
-  return out
+  const read = {
+    'openai-chat': readCompletionMulti,
+    'openai-responses': readResponsesMulti,
+    gemini: readGeminiMulti,
+    anthropic: readAnthropicMulti,
+  }[prepared.api]
+  const names = prepared.allow && Number.isSafeInteger(maxCalls) && maxCalls > 0 ? allowedNames : []
+  try {
+    const result = await read(res, names, maxCalls, attempt, received)
+    signal.throwIfAborted()
+    return redactHarnessReply(result, key)
+  } catch {
+    // JSON errors may quote untrusted response fragments, including echoed credentials.
+    signal.throwIfAborted()
+    return invalidHarnessReply
+  }
 }

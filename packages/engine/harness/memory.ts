@@ -33,13 +33,17 @@ export interface MemoryLimits {
 export class MemoryStore {
   readonly limits: MemoryLimits
   readonly data: Map<string, unknown>
-  private opCount = 0
+  private opCount: number
 
-  constructor(limits: MemoryLimits, initial: Record<string, unknown> = {}) {
+  constructor(limits: MemoryLimits, initial: Record<string, unknown> = {}, initialOperations = 0) {
     this.limits = limits
+    this.opCount = initialOperations
     this.data = new Map()
     for (const [k, v] of Object.entries(initial)) {
       this.data.set(validateMemoryKey(k), normalizeJsonValue(v))
+    }
+    if (this.data.size > limits.maxKeys || this.measureMap(this.data) > limits.maxBytes) {
+      throw new Error('初始记忆超出上限')
     }
   }
 
@@ -65,9 +69,7 @@ export class MemoryStore {
     next.set(k, normalized)
     const totalBytes = this.measureMap(next)
     if (totalBytes > this.limits.maxBytes) {
-      throw new Error(
-        `结构化记忆体积超出上限（${totalBytes} > ${this.limits.maxBytes} 字节）`,
-      )
+      throw new Error(`结构化记忆体积超出上限（${totalBytes} > ${this.limits.maxBytes} 字节）`)
     }
     this.data.set(k, normalized)
     this.opCount++
@@ -89,14 +91,13 @@ export class MemoryStore {
     return { op: 'delete', key: k, before, source }
   }
 
-  keys(): string[] {
-    return [...this.data.keys()].sort()
+  keys(prefix = ''): string[] {
+    if (typeof prefix !== 'string') throw new Error('记忆键前缀必须为字符串')
+    return [...this.data.keys()].filter((key) => key.startsWith(prefix)).sort()
   }
 
   snapshot(): Record<string, unknown> {
-    const out: Record<string, unknown> = {}
-    for (const k of this.keys()) out[k] = structuredClone(this.data.get(k))
-    return out
+    return Object.fromEntries(this.keys().map((key) => [key, structuredClone(this.data.get(key))]))
   }
 
   stats() {
@@ -108,23 +109,22 @@ export class MemoryStore {
     }
   }
 
-  summary(maxPreviewChars = 120) {
-    return this.keys().map((key) => {
+  summary(maxPreviewChars = 120, prefix = '') {
+    return this.keys(prefix).map((key) => {
       const val = this.data.get(key)
       const json = JSON.stringify(val) ?? 'null'
+      const end = /[\ud800-\udbff]/.test(json.charAt(maxPreviewChars - 1))
+        ? maxPreviewChars - 1
+        : maxPreviewChars
       return {
         key,
         bytes: encoder.encode(json).length,
-        preview: json.length > maxPreviewChars ? json.slice(0, maxPreviewChars) + '…' : json,
+        preview: json.length > maxPreviewChars ? json.slice(0, end) + '…' : json,
       }
     })
   }
 
   private measureMap(map: Map<string, unknown>): number {
-    let total = 2
-    for (const [k, v] of map) {
-      total += encoder.encode(k).length + byteLength(v) + 4
-    }
-    return total
+    return byteLength(Object.fromEntries(map))
   }
 }
