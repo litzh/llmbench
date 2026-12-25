@@ -121,7 +121,7 @@ async function project(t: TestContext) {
   return { db, repo, admission, make, add, list, preview, publish, read }
 }
 
-test('逐条复判收录，公开白名单、分片、快照、重复冲突与预览确认', async (t) => {
+test('v0.5 · 逐条复判收录，公开白名单、分片、快照、重复冲突与预览确认', async (t) => {
   const { db, repo, admission, make, add, list, preview, publish, read } = await project(t)
   const entry = await make()
   entry.record.evaluations[0].grade!.score = 0
@@ -148,10 +148,28 @@ test('逐条复判收录，公开白名单、分片、快照、重复冲突与�
   assert.equal(response.warning, '')
   assert.ok(db.backups().includes(response.backup))
   assert.equal(db.load(id).evaluations.at(-1)?.grade?.score, 1)
-  assert.equal(read('catalog.json').count, 1)
-  assert.equal(read('questions/Q0001.json')[0].current, true)
-  assert.equal(read('models/example.json')[0].id, id)
-  assert.equal(read('profiles.json')[0].modelId, 'example')
+  // 固定 v0.5 的公开输出。每次生成的 ID、时间与作答摘要只和本次记录核对。
+  const baseline = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'fixtures/v0.5/publishing.json'), 'utf8'),
+  )
+  const { id: publicationId, created } = review.manifest
+  const { digest, startedAt, elapsedSeconds } = entry.record.attempt
+  const row = {
+    ...baseline.result,
+    id,
+    publicationId,
+    digest,
+    startedAt,
+    elapsedSeconds,
+    evaluation: { ...baseline.result.evaluation, attemptId: id },
+  }
+  assert.deepEqual(read('catalog.json'), {
+    ...baseline.catalog,
+    publications: [{ id: publicationId, created, count: 1 }],
+  })
+  assert.deepEqual(read('questions/Q0001.json'), [row])
+  assert.deepEqual(read('models/example.json'), [row])
+  assert.deepEqual(read('profiles.json'), baseline.profiles)
   assert.equal((await list()).items.find((a) => a.id === id)!.reason, '已收录')
   await assert.rejects(publish(token), /预览/)
   await assert.rejects(preview(id), /已收录/)

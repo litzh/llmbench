@@ -16,6 +16,7 @@ import { scoreOne, grade, score, verify, usage } from '../packages/engine/score.
 import { feedback, parseTool, payload, readChat } from '../packages/engine/chat.ts'
 import { runExperiment, createRun, type Host } from '../packages/engine/runner.ts'
 import {
+  bankHash,
   endpoint,
   requestUrl,
   optionsSchema,
@@ -70,17 +71,28 @@ const prediction = (extra: Partial<Prediction> = {}): Prediction => ({
   ...extra,
 })
 
-test('锁定的 v1 题库逐题可验证，包含四个非镜像等价的重建结构', async () => {
-  const raw = readFileSync('content/benchmarks/mrbench/benchmark.yaml', 'utf8')
-  const cfg = parse(raw)
+test('v0.5 · MRBench v1 题库与图片摘要固定，包含四个非镜像等价的重建结构', async () => {
+  const { mrbench } = JSON.parse(
+    readFileSync(new URL('./fixtures/v0.5/domains.json', import.meta.url), 'utf8'),
+  )
+  const root = 'content/benchmarks/mrbench'
+  const { dataset } = parse(readFileSync(`${root}/benchmark.yaml`, 'utf8'))
+  assert.deepEqual(dataset, { id: mrbench.dataset, hash: mrbench.datasetHash })
+  const config = parse(readFileSync(`${root}/datasets/${dataset.id}/config.yaml`, 'utf8'))
+  assert.deepEqual(config, mrbench.config)
   const images = new Map<string, Uint8Array>()
-  const result = await generate(20261217, 4, (name, bytes) => images.set(name, bytes))
-  assert.equal(await sha(result), cfg.dataset.hash)
+  const result = await generate(config.seed, config.groups, (name, bytes) =>
+    images.set(name, bytes),
+  )
+  assert.equal(await sha(result), dataset.hash)
+  assert.equal(await bankHash('mrbench', dataset.id, result), mrbench.bankHash)
   assert.equal(result.questions.length, 48)
   assert.equal(images.size, 48)
   let n = 0
+  const hashes: Record<string, string> = {}
   for (const q of result.questions) {
-    assert.equal(await sha(images.get(q.image!)), q.imageHash)
+    hashes[q.image!] = await sha(images.get(q.image!))
+    assert.equal(hashes[q.image!], q.imageHash)
     assert.ok(!('answer' in q))
     const k = result.keys[q.id]
     assert.ok(grade(k, k.answer).correct)
@@ -90,6 +102,7 @@ test('锁定的 v1 题库逐题可验证，包含四个非镜像等价的重建�
       assert.equal(reconstruct(mirror(k.points), k.answer).status, 'mirror_error')
     }
   }
+  assert.equal(await sha(hashes), mrbench.imagesHash)
   assert.equal(n, 4)
 })
 test('24 种旋转和平移保持同一形状，拒绝非法锚点和重叠', () => {

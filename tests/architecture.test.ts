@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+import { compareMigration, inspectArchitecture } from '../tools/architecture.ts'
+
+function project(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), 'llmbench-architecture-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  function write(file: string, value: string | object) {
+    const path = join(root, file)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value))
+  }
+  write('package.json', { workspaces: ['packages/*', 'apps/*'] })
+  mkdirSync(join(root, 'node_modules/@llmbench'), { recursive: true })
+  function workspace(dir: string, source: string, deps: string[] = []) {
+    const name = '@llmbench/' + dir.split('/').at(-1)
+    write(dir + '/package.json', {
+      name,
+      type: 'module',
+      exports: { '.': './index.ts', './node': './node.ts' },
+      dependencies: Object.fromEntries(deps.map((d) => ['@llmbench/' + d, '*'])),
+    })
+    write(dir + '/index.ts', source)
+    symlinkSync(join(root, dir), join(root, 'node_modules', name), 'junction')
+  }
+  return { workspace, write, scan: () => inspectArchitecture(root) }
+}
+
+test('允许公开入口和独立的 Node 入口，拒绝跨包路径与未导出子路径', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace('packages/model', 'export type Message = string')
+  write('packages/model/node.ts', "import 'node:fs'")
+  write('packages/model/private.ts', 'export const raw = 1')
+  workspace('packages/harness', "export type { Message } from '@llmbench/model'", ['model'])
+  workspace('apps/cli', "import '@llmbench/model/node'", ['model'])
+  write('apps/cli/dist/bundle.js', "import '../../hidden.ts'")
+  assert.deepEqual(scan(), [])
+  write(
+    'packages/harness/lazy.ts',
+    `
+    const name = 'model'
+    import(\`@llmbench/\${name}/private\`)
+    export * from '../model/private.ts'
+    type Alias = import('../model/index.ts').Message
+    import(apiPath)
+  `,
+  )
+  const issues = scan().sort((a, b) => a.line - b.line)
+  assert.deepEqual(
+    issues.map((i) => [i.kind, i.rules]),
+    [
+      ['dynamic', ['deep']],
+      ['export', ['deep']],
+      ['type', ['deep']],
+    ],
+  )
+})
+
+test('类型引用、拼接路径和重新导出均参与包级循环与方向检查', (t) => {
+  const { workspace, scan } = project(t)
+  workspace('packages/model', "import type { X } from '@llmbench/harness'")
+  workspace('packages/harness', "export { type Y } from '@llmbench/questions'", ['questions'])
+  workspace('packages/questions', "import('@llmbench/' + 'model')", ['model'])
+  const issues = scan()
+  assert.deepEqual(
+    issues
+      .filter((i) => i.kind === 'workspace')
+      .map((i) => i.caller)
+      .sort(),
+    ['@llmbench/harness', '@llmbench/model', '@llmbench/questions'],
+  )
+  assert.deepEqual(issues.find((i) => i.kind === 'type')?.rules, ['undeclared', 'reverse'])
+  assert.deepEqual(issues.find((i) => i.kind === 'export type')?.rules, ['reverse'])
+})
+
+test('通用模块禁止依赖 Node 专属入口、应用、内置模块或直接加载仓库内容', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace('packages/model', "export * from './runtime.ts'")
+  write(
+    'packages/model/runtime.ts',
+    `
+    import { readFile } from 'fs/promises'
+    import('node:crypto')
+    import './node.ts'
+    import '../../content/questions/Q0001/data.ts'
+    const file = new URL('../../content/data.json', import.meta.url)
+    readFile(join(root, 'content', 'questions'))
+    import '@llmbench/cli'
+  `,
+  )
+  workspace('apps/cli', '')
+  const issues = scan()
+  assert.equal(issues.filter((i) => i.rules.includes('node')).length, 4)
+  assert.equal(issues.filter((i) => i.rules.includes('content')).length, 3)
+  assert.ok(issues.some((i) => i.rules.includes('reverse')))
+})
+
+test('Node 入口仍隔离仓库内容，块级路径常量不会逃出包边界', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace('packages/harness', '')
+  write(
+    'packages/harness/node.ts',
+    `
+    import 'node:fs'
+    import '../../content/questions/Q0001/question.yaml'
+    const path = './helper.ts'
+    function load() {
+      const path = '../../tools/poker-rogue/engine/src/server/index.ts' as const
+      return import(path)
+    }
+    import(path)
+  `,
+  )
+  const issues = scan()
+  assert.deepEqual(
+    issues.map((i) => i.rules),
+    [['content'], ['outside']],
+  )
+  assert.equal(issues[1].target, 'tools/poker-rogue/engine/src/server/index.ts')
+})
+
+test('迁移清单逐次匹配，不能掩盖重复新增的引用或保留过期例外', () => {
+  const item = { caller: 'a.ts', target: 'b.ts', rules: ['deep'], kind: 'type', line: 1 }
+  const list = '| `a.ts` | type | `b.ts` | deep | 公共入口 |'
+  assert.deepEqual(compareMigration([item], list), [])
+  assert.match(compareMigration([item], list.replace('公共入口', ''))[0], /缺少字段/)
+  assert.match(compareMigration([item, { ...item, line: 2 }], list)[0], /新增违规 a.ts:2/)
+  assert.match(compareMigration([], list)[0], /失效例外/)
+  assert.equal(compareMigration([{ ...item, kind: 'import' }], list).length, 2)
+})

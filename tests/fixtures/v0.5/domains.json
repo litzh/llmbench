@@ -1,0 +1,45 @@
+{
+  "mrbench": {
+    "dataset": "diagnostic-v1",
+    "config": { "seed": 20261217, "groups": 4 },
+    "imagesHash": "597d9a77913914e9e7f1d6d2b8d8ad29ba369d8339c178a238995b46344a0b9a",
+    "datasetHash": "23fe480bd4d488e97e6cdc7ab2d52acb591b27c2ea2139b12f8e6dfd396a1132",
+    "bankHash": "7d1aa6968423752e77fcb1be4896eb89cd28557c005db0da1e4d3d4c574faa0b"
+  },
+  "poker": {
+    "seed": "DEMO296",
+    "actions": [
+      { "type": "SELECT_BLIND" },
+      { "type": "PLAY_HAND", "indices": [0, 1, 3, 5, 6] },
+      { "type": "CASH_OUT" },
+      { "type": "BUY_SHOP_CARD", "index": 0 },
+      { "type": "NEXT_ROUND" },
+      { "type": "SELECT_BLIND" },
+      { "type": "DISCARD", "indices": [6, 7] },
+      { "type": "PLAY_HAND", "indices": [0, 1, 2, 3, 4] },
+      { "type": "PLAY_HAND", "indices": [0, 1, 2] },
+      { "type": "PLAY_HAND", "indices": [0, 1] },
+      { "type": "PLAY_HAND", "indices": [0] }
+    ],
+    "observationsHash": "d2f4c354b98146f58cad3e48471f4645ba0bbd5552986576e0d74c0face1640a",
+    "legalActionsHash": "54578f3c4c095d01570c45229826c0fb13d42dbd1aee11f4de17964425939eed",
+    "handScores": [308, 52, 48, 15, 13],
+    "stats": {
+      "seed": "DEMO296",
+      "ante": 1,
+      "round": 2,
+      "steps": 11,
+      "handsPlayed": 5,
+      "cardsPlayed": 16,
+      "cardsDiscarded": 2,
+      "bossesDefeated": 0,
+      "bestHandScore": 308,
+      "moneySpent": 3,
+      "shopRerolls": 0,
+      "invalidActions": 0,
+      "won": false,
+      "terminal": true,
+      "terminationReason": "BLIND_FAILED"
+    }
+  }
+}

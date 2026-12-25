@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      docker:
+        description: Run isolated project tests with Docker and uv
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,9 +39,19 @@ jobs:
           key: datasets-ts-${{ hashFiles('package-lock.json', 'packages/generator/*.ts', 'packages/engine/geometry.ts', 'packages/engine/types.ts', 'content/benchmarks/*/datasets/*/config.yaml') }}
 
       - run: npm run check
+      - run: npm run build:console
       - run: npm test
+      - name: Verify isolated project runners
+        if: inputs.docker
+        run: |
+          pipx install uv
+          docker pull node:24-slim
+          LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:console
+        env:
+          CHROMIUM_BIN: /usr/bin/google-chrome
       - run: npm run test:browser
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

@@ -77,6 +77,10 @@ function toolsReply(...calls: Array<[string, Record<string, unknown>]>) {
 
 const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click()
+function assertHosted(resources: Set<string>, base: string) {
+  expect(resources.size).toBeGreaterThan(0)
+  for (const url of resources) expect(url.startsWith(base), url).toBe(true)
+}
 async function project(page: Page, name: RegExp) {
   await click(page, '从测试项目新建')
   await page.getByRole('button', { name }).click()
@@ -87,10 +91,20 @@ test('首页进入 Harness，预设项目离线执行、轨迹回放、对照、
   await page.locator('nav a', { hasText: 'Harness' }).click()
   await page.locator('astro-island:not([ssr])').waitFor()
   await expect(page.getByRole('textbox', { name: '消息' })).toBeVisible()
+  const workers = new Set<string>()
+  const wasm = new Set<string>()
+  page.on('worker', (worker) => workers.add(worker.url()))
+  page.on('response', (response) => {
+    if (response.ok() && new URL(response.url()).pathname.endsWith('.wasm'))
+      wasm.add(response.url())
+  })
   await project(page, /有状态黑盒/)
   await click(page, '离线演示')
   await click(page, '运行离线演示')
   await expect(page.locator('.wh-grade-banner.ok')).toBeVisible({ timeout: 15000 })
+  const base = new URL('../', page.url()).href
+  assertHosted(workers, base)
+  assertHosted(wasm, base)
   const checks = page.locator('.wh-self-test.ok')
   await expect(checks).toHaveJSProperty('open', false)
   await checks.locator('summary').click()

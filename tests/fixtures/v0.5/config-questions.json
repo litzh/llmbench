@@ -1,0 +1,176 @@
+{
+  "configuration": {
+    "defaults": {
+      "api": "openai-chat",
+      "model": "offline",
+      "protocol": "strict",
+      "timeout": 600,
+      "concurrency": 1,
+      "retries": 0,
+      "rpm": 0,
+      "effort": "",
+      "thinking": "default",
+      "stream": true,
+      "streamUsage": true,
+      "maxTokens": 0,
+      "tokenField": "max_completion_tokens"
+    },
+    "config": {
+      "capabilities": {
+        "contextControl": false,
+        "status": true,
+        "checkpoint": true,
+        "memory": true,
+        "facts": true,
+        "javascript": true,
+        "workspace": true
+      },
+      "submission": {
+        "mode": "auto",
+        "recoverOnTimeout": true
+      },
+      "context": {
+        "strategy": "full",
+        "keepLastTurns": 4,
+        "maxInputBytes": 0,
+        "memoryInjection": "index",
+        "pinnedKeys": [],
+        "budgetFeedback": "automatic"
+      },
+      "limits": {
+        "timeoutSeconds": 180,
+        "maxTurns": 24,
+        "maxToolCallsPerTurn": 4,
+        "maxToolCalls": 64,
+        "maxTurnOutputBytes": 24576,
+        "maxSummaryBytes": 4096,
+        "maxToolOutputBytes": 8192,
+        "memoryMaxKeys": 64,
+        "memoryMaxBytes": 32768,
+        "sandboxMaxCalls": 16,
+        "sandboxTimeoutMs": 1000,
+        "sandboxMemoryBytes": 16777216,
+        "sandboxMaxOutputBytes": 8192,
+        "vfsMaxFiles": 40,
+        "vfsMaxBytes": 1048576,
+        "maxConsecutiveErrors": 4,
+        "toolLimits": {
+          "query": 3
+        }
+      }
+    },
+    "harnessFingerprint": "a021e99e8d383dfe",
+    "identities": [
+      {
+        "api": "openai-chat",
+        "modelFingerprint": "53800594b486c3f5",
+        "profileId": "a22fd50beb6bc9ecc34a8a74304d5a28c6183642d04a08a0e29615b4e1a3e464"
+      },
+      {
+        "api": "openai-responses",
+        "modelFingerprint": "73c7443e962c70e2",
+        "profileId": "0987656b8729c38ad69595e97bd40d44060b169b96717a802e6ec47ed9f32724"
+      },
+      {
+        "api": "anthropic",
+        "modelFingerprint": "48040b72d35c2084",
+        "profileId": "f545e6a6e356598f422154d101349f95c05b5c73d8075f78d95e347261a89fc8"
+      },
+      {
+        "api": "gemini",
+        "modelFingerprint": "bf4b0d58c2f86279",
+        "profileId": "6a84e2c0f5a54d2c74f3e7569fae52b1e84bbded26fcf03250212cd9f4ca6105"
+      }
+    ]
+  },
+  "questions": {
+    "legacyHash": "0e4b6b59fe73518cd39374d525587840c101bdba9d8c3299ac04268e3bc6afef",
+    "versions": [
+      {
+        "id": "Q0001",
+        "version": 1,
+        "contentHash": "c8681a96c66de17823579d94408e0c7df4d122aef096d9b1c06e3482635cf175",
+        "gradingHash": "62ed136310803a7e6a569a701fc0b32edea6ff466d6d89a1ecbc78aa00c33fa0"
+      },
+      {
+        "id": "Q0002",
+        "version": 1,
+        "contentHash": "638f0a24071801a0589e0eb7fbf18a7532ea00e25748bdc07a0051cdd941f1d3",
+        "gradingHash": "170b97699d0237c18be8ce6a82a87ef13f974bd1154d773b9f670dd6bbdb53f4"
+      },
+      {
+        "id": "Q0003",
+        "version": 1,
+        "contentHash": "f6e02abfe1fb8119536ed3fd643ac25e90a3a04f33bb092b72c5c58b1f25e8fa",
+        "gradingHash": "f6a295d5a29328b8642372f1c97e01272e72b5e7310bd7cb74d8f73fd60e2d56"
+      },
+      {
+        "id": "Q0004",
+        "version": 1,
+        "contentHash": "e3da080ee0aea9ca22afba8ce766c112baf2bc4a51107f2e5614defbbedff4c1",
+        "gradingHash": "65ad8eb9c094e3ea0717160c1a2a38c65bca1865d7f7e5312066186a1adff9ff"
+      },
+      {
+        "id": "Q0005",
+        "version": 1,
+        "contentHash": "0ef27712c8ed593fbf49a37331c8924a4ca8252e3a841d496ed1633f22eec4c5",
+        "gradingHash": "fde10924a26baca464df9466de69dde9f3ffe5cb9b86ef2032c68d21caf94f8f"
+      },
+      {
+        "id": "Q0006",
+        "version": 1,
+        "contentHash": "4c7caad20169e3e00e1f7038dc99ebbb8df11030c98692b56c0579c449040a62",
+        "gradingHash": "fde10924a26baca464df9466de69dde9f3ffe5cb9b86ef2032c68d21caf94f8f"
+      }
+    ],
+    "papers": [
+      {
+        "id": "Q0005",
+        "log": [
+          {
+            "input": 10086,
+            "output": 5
+          },
+          {
+            "input": 1,
+            "output": 0
+          }
+        ],
+        "tests": [80903, 987654321, 666999, 123578],
+        "hiddenHash": "9b3c8871af92124267d307b9e0431cbe29763fe97cdb16638728654c275b7126",
+        "score": 2,
+        "maxScore": 4,
+        "metrics": {
+          "accuracy": 0.5,
+          "queries": 2
+        }
+      },
+      {
+        "id": "Q0006",
+        "log": [
+          {
+            "input": [3, 3, 1],
+            "output": [3, 2, 2]
+          },
+          {
+            "input": [9],
+            "output": [1, 1, 1, 1, 1, 1, 1, 1, 1]
+          }
+        ],
+        "tests": [
+          [2, 4, 2],
+          [1, 4, 2, 2, 5],
+          [6, 2, 2, 2],
+          [1, 1, 1, 1, 7]
+        ],
+        "hiddenHash": "1f9d757e23300022f119e246a23d448e06da8b36acb2a9576f5f26fbef13da42",
+        "score": 2,
+        "maxScore": 4,
+        "metrics": {
+          "accuracy": 0.5,
+          "queries": 2
+        }
+      }
+    ]
+  }
+}

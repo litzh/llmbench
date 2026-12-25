@@ -1,0 +1,107 @@
+{
+  "catalog": {
+    "version": 1,
+    "count": 1,
+    "models": [
+      {
+        "id": "example",
+        "count": 1,
+        "current": 1
+      }
+    ],
+    "questions": [
+      {
+        "id": "Q0001",
+        "count": 1,
+        "current": 1
+      }
+    ]
+  },
+  "result": {
+    "profileId": "ba43726c7747a8552a7ec1317c239f5220286bfab9c309f041b20c0be07d4e85",
+    "executionId": "57ae52c0e2dc90716c40c99f26c5abb20819768a546c79e5ac37fc44fe72e448",
+    "questionId": "Q0001",
+    "version": 1,
+    "contentHash": "c8681a96c66de17823579d94408e0c7df4d122aef096d9b1c06e3482635cf175",
+    "source": "managed",
+    "usage": {
+      "input": null,
+      "output": null,
+      "turns": 1,
+      "toolCalls": 0
+    },
+    "status": "submitted",
+    "answer": 233168,
+    "modelId": "example",
+    "current": true,
+    "evaluation": {
+      "graderVersion": "exact-62ed136310803a7e6a569a701fc0b32edea6ff466d6d89a1ecbc78aa00c33fa0",
+      "source": "verified",
+      "score": 1,
+      "maxScore": 1,
+      "passed": true
+    }
+  },
+  "profiles": [
+    {
+      "id": "ba43726c7747a8552a7ec1317c239f5220286bfab9c309f041b20c0be07d4e85",
+      "engine": 4,
+      "modelId": "example",
+      "options": {
+        "api": "openai-chat",
+        "model": "model-name",
+        "effort": "",
+        "thinking": "default",
+        "stream": false,
+        "streamUsage": true,
+        "maxTokens": 0,
+        "tokenField": "max_completion_tokens",
+        "timeout": 600
+      },
+      "config": {
+        "capabilities": {
+          "contextControl": false,
+          "status": true,
+          "checkpoint": true,
+          "memory": true,
+          "facts": true,
+          "javascript": true,
+          "workspace": false
+        },
+        "submission": {
+          "mode": "auto",
+          "recoverOnTimeout": true
+        },
+        "context": {
+          "strategy": "full",
+          "keepLastTurns": 4,
+          "maxInputBytes": 0,
+          "memoryInjection": "index",
+          "pinnedKeys": [],
+          "budgetFeedback": "automatic"
+        },
+        "limits": {
+          "timeoutSeconds": 180,
+          "maxTurns": 24,
+          "maxToolCallsPerTurn": 4,
+          "maxToolCalls": 64,
+          "maxTurnOutputBytes": 24576,
+          "maxSummaryBytes": 4096,
+          "maxToolOutputBytes": 8192,
+          "memoryMaxKeys": 64,
+          "memoryMaxBytes": 32768,
+          "sandboxMaxCalls": 16,
+          "sandboxTimeoutMs": 1000,
+          "sandboxMemoryBytes": 16777216,
+          "sandboxMaxOutputBytes": 8192,
+          "vfsMaxFiles": 40,
+          "vfsMaxBytes": 1048576,
+          "maxConsecutiveErrors": 4,
+          "toolLimits": {}
+        }
+      },
+      "endpointHash": "6d01a6fecb490c57f22b1263f8748ad4967ef1ebbeca6b83e3109762e79e0f09",
+      "promptHash": "bb4d6be22d046f3f0a95a6e520f725c7f9fb4f64619da2ca6d5a220326802120"
+    }
+  ]
+}
