@@ -1,0 +1,195 @@
+:root {
+  --accent: #205dc5;
+  --brand: var(--accent);
+  --cta: #1f58b7;
+  --tag: #e5efff;
+  --ink: #1d2a41;
+  --muted: #63718a;
+  --minor: #6a7790;
+  --paper: #f6f8fc;
+  --line: #dfe5ee;
+  --soft: #f2f5fa;
+  --hover: #eaf0f9;
+}
+.lc-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lc-top,
+.lc-top a,
+.lc-top span,
+.lc-actions,
+.lc-error,
+.lc-connecting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lc-top {
+  flex: none;
+  padding: 0 20px;
+  height: 53px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.lc-top a {
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--ink);
+  letter-spacing: -0.4px;
+  text-decoration: none;
+}
+.lc-top a svg {
+  background: var(--cta);
+  color: white;
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 8px;
+}
+.lc-top b {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--brand);
+  background: var(--tag);
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+.lc-top span {
+  font-size: 13px;
+  gap: 6px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.lc-top span svg {
+  color: #178459;
+}
+.lc-top .ghost {
+  font-size: 13px;
+}
+.lc-shell .wh-desk-links,
+.lc-shell .wh-side-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.lc-shell .wh-sidebar {
+  overflow: auto;
+}
+.lc-shell .wh-history {
+  min-height: 86px;
+}
+.lc-shell .wh-desk-links .ghost,
+.lc-shell .wh-side-bottom .ghost {
+  padding: 8px 6px;
+  gap: 7px;
+  justify-content: start;
+}
+.lc-shell .wh-desk-links b {
+  border-radius: 8px;
+  font-size: 11px;
+  padding: 0 4px;
+  color: white;
+  background: var(--cta);
+}
+.lc-module {
+  overflow: hidden;
+}
+.lc-module > .wh-chat-head {
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.lc-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  background: var(--paper);
+}
+.lc-system {
+  width: min(780px, 100%);
+  margin: auto;
+  padding: 24px;
+  display: grid;
+  gap: 18px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.lc-system h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.lc-system .panel {
+  min-width: 0;
+  padding: 22px;
+}
+.lc-system p,
+.lc-system dt {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.lc-system dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px;
+}
+.lc-system dd {
+  margin: 0;
+}
+.lc-actions {
+  flex-wrap: wrap;
+  margin: 16px 0;
+  gap: 20px;
+}
+.lc-actions label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lc-error {
+  padding: 6px 14px;
+  color: var(--bad);
+  background: var(--badbg);
+  justify-content: space-between;
+  font-size: 13px;
+}
+.lc-connecting {
+  height: 100dvh;
+  justify-content: center;
+}
+@media (max-width: 540px) {
+  .lc-top {
+    height: 44px;
+    padding: 0 10px;
+  }
+  .lc-top a {
+    font-size: 16px;
+  }
+  .lc-top span {
+    display: none;
+  }
+  .lc-top button {
+    margin-left: auto;
+  }
+  .lc-system {
+    padding: 12px;
+  }
+  .lc-system .panel {
+    padding: 16px;
+  }
+  .lc-shell .wh-ex .wh-chat-head {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .lc-shell .wh-ex .wh-chat-actions {
+    flex-wrap: wrap;
+  }
+}
+.lc-shell .wh-halo > div {
+  background: linear-gradient(145deg, #387beb, #194caa);
+  border-color: #2257af;
+}
+.lc-shell .wh-sidebar button[aria-pressed='true'] {
+  background: var(--tag);
+  color: var(--accent);
+}

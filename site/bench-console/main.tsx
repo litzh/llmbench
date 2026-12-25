@@ -58,7 +58,11 @@ type Project = {
   filename: string
   options?: { id: string; title: string }[]
 }
-type Setup = { projects: Project[]; mode: 'local' | 'docker' }
+type Setup = {
+  projects: Project[]
+  mode: 'local' | 'docker'
+  capabilities?: { docker: boolean; disabled: string[] }
+}
 type ModelInfo = { id: string; name: string }
 type BenchmarkInfo = { id: string; title: string; scoring: string; topic: string; category: string }
 
@@ -94,12 +98,6 @@ const icons: Record<string, typeof Box> = {
   judge: Scale,
 }
 const keyName = 'bench-console'
-const fragment = new URLSearchParams(location.hash.slice(1))
-const login = fragment.get('key')
-if (login) {
-  sessionStorage.setItem(keyName, login)
-  history.replaceState(null, '', '/')
-}
 const statuses = {
   running: '执行中',
   queued: '排队中',
@@ -2122,7 +2120,7 @@ function App() {
   const [metaError, setMetaError] = useState('')
   const [error, setError] = useState('')
   const [message, notify] = useState('')
-  const [token, setToken] = useState(sessionStorage.getItem(keyName) ?? '')
+  const token = sessionStorage.getItem(keyName) ?? ''
   const [nonce, refresh] = useState(0)
   const [metaNonce, reloadMeta] = useState(0)
 
@@ -2190,7 +2188,9 @@ function App() {
           </a>
           <div className="am-local">
             {sessions ? (
-              setup.mode === 'docker' ? (
+              setup.mode === 'docker' && !setup.capabilities?.docker ? (
+                '部分项目停用'
+              ) : setup.mode === 'docker' ? (
                 <>
                   <ShieldCheck />
                   Docker 隔离
@@ -2207,6 +2207,9 @@ function App() {
           </div>
           {sessions && (
             <div className="lm-header-tools">
+              <button className="am-secondary" onClick={() => location.assign('/')}>
+                通用工作台
+              </button>
               <button
                 className="am-secondary"
                 aria-pressed={drawer === 'models'}
@@ -2237,6 +2240,12 @@ function App() {
           )}
         </div>
       </header>
+      {sessions && !!setup.capabilities?.disabled.length && (
+        <p className="shell am-error">
+          当前运行环境缺少部分依赖，已停用 {setup.capabilities.disabled.join('、')}
+          。请在通用工作台的「系统与数据」查看环境。
+        </p>
+      )}
       {(error || metaError) && (
         <p role="alert" className="shell am-error">
           {error || metaError}
@@ -2270,7 +2279,7 @@ function App() {
                   const value = (await file.text()).trim()
                   if (!/^[a-f0-9]{64}$/.test(value)) return setError('请选择有效的 admin.key 文件')
                   sessionStorage.setItem(keyName, value)
-                  setToken(value)
+                  location.reload()
                 }
               }}
             />

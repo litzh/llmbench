@@ -39,7 +39,7 @@ export interface AgentHost extends Omit<HarnessRunHost, 'mode' | 'chat'> {
   onRunUpdate?: (session: AgentSession) => void | Promise<void>
 }
 
-const inputSchema = z
+export const agentInputSchema = z
   .array(
     z.discriminatedUnion('type', [
       z.strictObject({ type: z.literal('text'), text: z.string() }),
@@ -146,7 +146,7 @@ export async function sendAgentMessage(
     const current = structuredClone(session)
     const config = harnessConfigSchema.parse(input.config ?? current.config)
     const options = optionsSchema.parse(host.options)
-    const content = inputSchema.parse(input.content)
+    const content = agentInputSchema.parse(input.content)
     const systemPrompt = input.systemPrompt ?? host.systemPrompt ?? current.chat.systemPrompt
     const key = host.apiKey
     if (key) {

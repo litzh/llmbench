@@ -41,7 +41,7 @@ import { createBrowserSandbox } from '../components/harness/browserSandbox'
 import { blankSetup, publicSetup, restoreSetup, type SavedSetup } from './chatSetup'
 import { connection, defaults, profileStorage } from './connections'
 import { BrowserExperiments } from './experimentStore'
-import type { Experiments } from './experimentTypes'
+import type { Experiments, BrowserExperimentLibrary } from './experimentTypes'
 export type { Experiments } from './experimentTypes'
 
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/questions/'
@@ -53,7 +53,7 @@ const read = async (path: string) => {
   return new Uint8Array(await res.arrayBuffer())
 }
 
-function download(name: string, data: BlobPart, type: string) {
+export function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }))
   const link = document.createElement('a')
   link.href = url
@@ -102,7 +102,7 @@ async function recover(db: BrowserExperiments) {
 type Library = Awaited<ReturnType<BrowserExperiments['library']>>
 type Operation = { controller: AbortController; pause: boolean }
 
-export function useExperiments(): Experiments {
+export function useExperiments(): BrowserExperimentLibrary {
   const [catalog, setCatalog] = useState<QuestionCatalog>()
   const [library, setLibrary] = useState<Library>({ runs: [], rows: [], plans: [], sets: [] })
   const [error, setError] = useState('')
@@ -199,31 +199,9 @@ export function useExperiments(): Experiments {
     }
   }
   function preflight(ids: string[], setup: ChatSetup) {
-    const errors = validateHarnessConfig(setup.config)
-    if (!ids.length || new Set(ids).size !== ids.length) errors.push('请选择不重复的题号')
-    for (const id of ids) {
-      const q = catalog?.questions.find((item) => item.id === id)
-      if (setup.mode === 'live' && setup.unsupported?.images && q?.hasImages)
-        errors.push(id + ' 需要图片输入，请更换模型或移除此题')
-      if (setup.mode === 'live' && setup.unsupported?.tools && q?.requirements?.tools?.length)
-        errors.push(id + ' 需要调用题目工具，请更换模型或移除此题')
-      if (!q || q.status !== 'active') errors.push(id + ' 不可用')
-      else errors.push(...questionConfigErrors(q, setup.config).map((issue) => id + ' · ' + issue))
-    }
-    if (setup.mode === 'live') {
-      if (
-        setup.unsupported?.tools &&
-        (setup.config.submission.mode !== 'text' ||
-          Object.values(setup.config.capabilities).some(Boolean))
-      )
-        errors.push('当前模型不支持工具，请切换到 L0 和文本交卷')
-      try {
-        hostFor(setup, new AbortController().signal)
-      } catch (e) {
-        errors.push(problem(e))
-      }
-    }
-    return errors
+    return preflightQuestions(catalog, ids, setup, () =>
+      hostFor(setup, new AbortController().signal),
+    )
   }
   async function bind(id: string, setup: ChatSetup) {
     const saved = publicSetup(setup)
@@ -428,58 +406,7 @@ export function useExperiments(): Experiments {
       op.current?.controller.abort()
     },
     async loadDetail(id) {
-      const { attempt: a, trace, snapshot, evaluations, frozen } = await db().load(id)
-      const r = getRun(a.runId)
-      const p = r.profile
-      const q = r.questions.find((q) => q.id === a.questionId)!
-      const evaluation = currentEvaluation(evaluations)
-      const c: HarnessCaseRun = trace ?? {
-        caseId: q.id,
-        title: q.title,
-        state: 'completed',
-        startedAt: a.startedAt,
-        finishedAt: a.finishedAt,
-        elapsedSeconds: a.elapsedSeconds,
-        phase: '结束',
-        turns: [],
-        usage: a.usage,
-        submission: frozen.answer,
-        answerSource: a.answerSource,
-        termination: a.termination,
-        error: a.error,
-        memory: {},
-        vfs: {},
-        facts: [],
-      }
-      c.grade = evaluation?.grade
-      c.gradingError = evaluation?.error
-      const record: HarnessRunRecord = {
-        id,
-        name: r.title,
-        kind: 'harness',
-        version: p.engine,
-        created: a.startedAt,
-        updated: a.finishedAt ?? Date.now(),
-        mode: p.mode,
-        model: p.model,
-        effort: p.options?.effort ?? '',
-        api: p.options?.api ?? 'openai-chat',
-        endpointHash: p.endpointHash ?? p.mode,
-        scenarioId: q.id,
-        scenarioTitle: q.title,
-        scenarioHash: q.contentHash,
-        config: p.config,
-        budgets: p.config.limits,
-        systemPrompt: p.systemPrompt,
-        harnessFingerprint: await computeHarnessFingerprint(p.config),
-        manifest: manifestForConfig(p.config),
-        state: c.state === 'timeout' ? 'failed' : c.state,
-        cases: [c],
-        passedCases: c.grade?.passed ? 1 : 0,
-        score: c.grade?.score ?? 0,
-        maxScore: c.grade?.maxScore ?? 0,
-      }
-      return { record, frozen, evaluations, snapshot }
+      return experimentDetail(await db().load(id), getRun)
     },
     async regrade(id) {
       const record = await db().load(id, false)
@@ -586,4 +513,100 @@ export function useExperiments(): Experiments {
       }
     },
   }
+}
+
+export function preflightQuestions(
+  catalog: QuestionCatalog | undefined,
+  ids: string[],
+  setup: ChatSetup,
+  check: () => void,
+) {
+  const errors = validateHarnessConfig(setup.config)
+  if (!ids.length || new Set(ids).size !== ids.length) errors.push('请选择不重复的题号')
+  for (const id of ids) {
+    const q = catalog?.questions.find((item) => item.id === id)
+    if (setup.mode === 'live' && setup.unsupported?.images && q?.hasImages)
+      errors.push(id + ' 需要图片输入，请更换模型或移除此题')
+    if (setup.mode === 'live' && setup.unsupported?.tools && q?.requirements?.tools?.length)
+      errors.push(id + ' 需要调用题目工具，请更换模型或移除此题')
+    if (!q || q.status !== 'active') errors.push(id + ' 不可用')
+    else errors.push(...questionConfigErrors(q, setup.config).map((issue) => id + ' · ' + issue))
+  }
+  if (setup.mode === 'live') {
+    if (
+      setup.unsupported?.tools &&
+      (setup.config.submission.mode !== 'text' ||
+        Object.values(setup.config.capabilities).some(Boolean))
+    )
+      errors.push('当前模型不支持工具，请切换到 L0 和文本交卷')
+    try {
+      check()
+    } catch (e) {
+      errors.push(problem(e))
+    }
+  }
+  return errors
+}
+
+export async function experimentDetail(
+  {
+    attempt: a,
+    trace,
+    snapshot,
+    evaluations,
+    frozen,
+  }: import('../../../packages/engine/experiments/types.ts').AttemptRecord,
+  getRun: (id: string) => TestRun,
+) {
+  const r = getRun(a.runId)
+  const p = r.profile
+  const q = r.questions.find((q) => q.id === a.questionId)!
+  const evaluation = currentEvaluation(evaluations)
+  const c: HarnessCaseRun = trace ?? {
+    caseId: q.id,
+    title: q.title,
+    state: 'completed',
+    startedAt: a.startedAt,
+    finishedAt: a.finishedAt,
+    elapsedSeconds: a.elapsedSeconds,
+    phase: '结束',
+    turns: [],
+    usage: a.usage,
+    submission: frozen.answer,
+    answerSource: a.answerSource,
+    termination: a.termination,
+    error: a.error,
+    memory: {},
+    vfs: {},
+    facts: [],
+  }
+  c.grade = evaluation?.grade
+  c.gradingError = evaluation?.error
+  const record: HarnessRunRecord = {
+    id: a.id,
+    name: r.title,
+    kind: 'harness',
+    version: p.engine,
+    created: a.startedAt,
+    updated: a.finishedAt ?? Date.now(),
+    mode: p.mode,
+    model: p.model,
+    effort: p.options?.effort ?? '',
+    api: p.options?.api ?? 'openai-chat',
+    endpointHash: p.endpointHash ?? p.mode,
+    scenarioId: q.id,
+    scenarioTitle: q.title,
+    scenarioHash: q.contentHash,
+    config: p.config,
+    budgets: p.config.limits,
+    systemPrompt: p.systemPrompt,
+    harnessFingerprint: await computeHarnessFingerprint(p.config),
+    manifest: manifestForConfig(p.config),
+    state: c.state === 'timeout' ? 'failed' : c.state,
+    cases: [c],
+    passedCases: c.grade?.passed ? 1 : 0,
+    score: c.grade?.score ?? 0,
+    maxScore: c.grade?.maxScore ?? 0,
+  }
+  return { record, frozen, evaluations, snapshot }
 }

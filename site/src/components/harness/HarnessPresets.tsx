@@ -1,3 +1,4 @@
+import { useWorkbench } from '../../lib/workbenchHost'
 import { useEffect, useState } from 'react'
 import { Copy, Download, Save, Trash2, Upload } from 'lucide-react'
 import {
@@ -130,6 +131,7 @@ export default function HarnessPresets({
   apiKey: string
   download: (name: string, bytes: Uint8Array, mime: string) => void
 }) {
+  const local = useWorkbench()
   const [items, setItems] = useState<HarnessPreset[]>([])
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
@@ -152,6 +154,10 @@ export default function HarnessPresets({
   }, [baseline])
 
   useEffect(() => {
+    if (local) {
+      setItems(local.presets)
+      return
+    }
     function refresh(event?: StorageEvent) {
       if (event && event.key !== null && event.key !== presetStorageKey) return
       try {
@@ -163,7 +169,7 @@ export default function HarnessPresets({
     refresh()
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
-  }, [])
+  }, [local?.presets])
 
   function select(value: string) {
     const saved = value.startsWith('saved:')
@@ -188,7 +194,7 @@ export default function HarnessPresets({
         download('harness-config.json', exportPreset(value), 'application/json')
         return
       }
-      const entries = readPresets()
+      const entries = local?.presets ?? readPresets()
       const current = entries.find((p) => p.name === baseline.name)
       const editing = update && action !== 'copy'
       if (editing && (!current || canonical(current.config) !== canonical(baseline.config)))
@@ -200,7 +206,8 @@ export default function HarnessPresets({
         )
           return
         const next = entries.filter((entry) => entry.name !== baseline.name)
-        writePresets(next)
+        if (local) await local.savePresets(next)
+        else writePresets(next)
         setItems(next)
         setNotice('已删除本机配置。')
         return
@@ -218,7 +225,8 @@ export default function HarnessPresets({
         editing ? current : undefined,
       )
       const next = [preset, ...entries.filter((entry) => entry.name !== target)]
-      writePresets(next)
+      if (local) await local.savePresets(next)
+      else writePresets(next)
       setItems(next)
       onLoad({ ...preset, source: 'saved' })
     } catch (e) {

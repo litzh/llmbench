@@ -1,33 +1,13 @@
 import type { SavedSetup } from './chatSetup'
 import Dexie, { type Table } from 'dexie'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { HarnessRunRecord, HarnessTier } from '../../../packages/engine/harness/types.ts'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import type { HarnessRunRecord } from '../../../packages/engine/harness/types.ts'
 
-export interface HarnessRunSummary {
-  id: string
-  chat: boolean
-  name: string
-  created: number
-  updated: number
-  mode: HarnessRunRecord['mode']
-  scenarioId: string
-  scenarioTitle: string
-  scenarioHash: string
-  model: string
-  api: string
-  effort: string
-  tier: HarnessTier | 'custom'
-  maxToolCallsPerTurn: number
-  harnessFingerprint: string
-  state: HarnessRunRecord['state']
-  score: number
-  maxScore: number
-  passedCases: number
-  totalCases: number
-  turns: number
-  toolCalls: number
-  mergedFrom?: string[]
-}
+import {
+  summarizeRunRow,
+  type HarnessRunSummary,
+} from '../../../packages/engine/harness/summary.ts'
+export { summarizeRunRow, type HarnessRunSummary }
 
 interface PayloadRow {
   id: string
@@ -35,36 +15,6 @@ interface PayloadRow {
 }
 
 const BACKUP_TS_KEY = 'llmbench-harness-last-backup-v3'
-
-export function summarizeRunRow(r: HarnessRunRecord): HarnessRunSummary {
-  const turns = r.cases.reduce((acc, c) => acc + c.usage.turns, 0)
-  const toolCalls = r.cases.reduce((acc, c) => acc + c.usage.toolCalls, 0)
-  return {
-    id: r.id,
-    chat: 'chat' in r && !!r.chat,
-    name: r.name,
-    created: r.created,
-    updated: r.updated,
-    mode: r.mode,
-    scenarioId: r.scenarioId,
-    scenarioTitle: r.scenarioTitle,
-    scenarioHash: r.scenarioHash,
-    model: r.model,
-    api: r.api,
-    effort: r.effort,
-    tier: r.manifest.tier,
-    maxToolCallsPerTurn: r.budgets.maxToolCallsPerTurn,
-    harnessFingerprint: r.harnessFingerprint,
-    state: r.state,
-    score: r.score,
-    maxScore: r.maxScore,
-    passedCases: r.passedCases,
-    totalCases: r.cases.length,
-    turns,
-    toolCalls,
-    ...(r.mergedFrom?.length ? { mergedFrom: r.mergedFrom } : {}),
-  }
-}
 
 function readBackupTs(): number {
   try {
@@ -87,7 +37,8 @@ export function useHarnessStore() {
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [lastBackupAt, setLastBackupAt] = useState<number>(readBackupTs)
 
-  useEffect(() => {
+  // Attach the repository before HarnessShell's initial effect restores the current conversation.
+  useLayoutEffect(() => {
     const db = new Dexie('llmbench-harness-v3')
     db.version(1).stores({
       runs: 'id,updated,created,scenarioId,harnessFingerprint',

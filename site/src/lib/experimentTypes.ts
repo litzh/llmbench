@@ -30,6 +30,7 @@ export interface Experiments {
   sets: QuestionSet[] // personal only
   busy: boolean
   active?: { runId: string; attemptId?: string; pausing: boolean }
+  activityFor?: (id: string) => Pick<Experiments, 'pending' | 'active' | 'pause' | 'stop'>
   pending: ReturnType<typeof useManualDriver>['pending']
   error: string
   clearError(): void
@@ -51,6 +52,8 @@ export interface Experiments {
   exportCsv(attemptIds: string[]): void
   inspect(file: File): Promise<ImportReport>
   confirm(): Promise<void>
+}
+export interface BrowserExperimentLibrary extends Experiments {
   backup(): Promise<{ library: Uint8Array; results?: Uint8Array }>
   inspectBackup(
     library: Uint8Array,

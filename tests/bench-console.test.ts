@@ -58,7 +58,7 @@ test(
         },
       })
     }, app.db.admin)
-    await page.goto(app.origin)
+    await page.goto(app.origin + '/?special=1')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     async function readPrompt() {
       await button('复制发题提示词').click()
@@ -177,7 +177,7 @@ test(
     const page = await browser.newPage()
     page.setDefaultTimeout(8000)
     await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
-    await page.goto(app.origin)
+    await page.goto(app.origin + '/?special=1')
     const forge = page.getByRole('heading', { name: /BlackBox 工坊 · 审题与收录/ })
     const metrics = page.getByRole('heading', { name: '测试信息与用量记录' })
     await forge.waitFor()
@@ -247,7 +247,7 @@ test(
         value: { writeText: async (text: string) => sessionStorage.setItem('copied', text) },
       })
     }, app.db.admin)
-    await page.goto(app.origin)
+    await page.goto(app.origin + '/?special=1')
     await page.getByRole('button', { name: /出题批次/ }).click()
     await page.getByRole('button', { name: '选择自测与导出题目' }).click()
     const panel = page.getByRole('region', { name: '选择自测与导出题目' })
@@ -360,7 +360,7 @@ test(
     const page = await browser.newPage()
     page.setDefaultTimeout(12000)
     await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
-    await page.goto(app.origin)
+    await page.goto(app.origin + '/?special=1')
     await page.getByLabel('测试范围').selectOption('custom')
     const tracks = page.getByRole('group', { name: '选择考核曲目' })
     await tracks.getByLabel(/track-03/).check()

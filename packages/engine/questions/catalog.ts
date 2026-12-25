@@ -1,6 +1,8 @@
 import { canonical, ensure, sha } from '../types.ts'
 import { blackboxFingerprint, blackboxRequirements, blackboxGraderVersion } from './blackbox.ts'
 import { validateStatic } from './static.ts'
+import { compileRule } from './custom-rule.ts'
+import type { JsSandboxExecutor } from '../harness/types.ts'
 import {
   gradingSchema,
   questionId,
@@ -53,6 +55,7 @@ export async function materializeQuestion(
   text: string,
   grading: unknown,
   read: Read,
+  sandbox?: JsSandboxExecutor,
 ): Promise<Question> {
   const prompt = text.replaceAll('\r\n', '\n').trim()
   ensure(prompt, '题面为空')
@@ -91,9 +94,15 @@ export async function materializeQuestion(
     content = { template: 1, answer: q.answer, assets: assets.map(({ data: _, ...meta }) => meta) }
     q.gradingHash = await sha({ version: 1, config })
   } else {
+    let implementation = spec.implementation
+    if (typeof implementation !== 'string' && implementation.type === 'custom') {
+      ensure(sandbox, '请在本地控制台或 CLI 中编译自定义规则')
+      implementation = await compileRule(implementation, sandbox)
+    }
     q = {
       ...spec,
       ...common,
+      implementation,
       recommended: spec.recommended ?? 'L3',
       requirements: blackboxRequirements(spec),
       minQueries: spec.exploration.minQueries,

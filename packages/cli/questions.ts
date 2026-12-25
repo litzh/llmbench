@@ -55,43 +55,72 @@ function file(root: string, relative: string) {
 function yaml(root: string, path: string): unknown {
   return parse(file(root, path).toString('utf8'), { maxAliasCount: 0 })
 }
-function published(contentDir: string) {
+export function published(contentDir: string) {
   const path = join(contentDir, 'question-versions.json')
   return existsSync(path)
     ? versions.parse(JSON.parse(file(contentDir, 'question-versions.json').toString('utf8')))
     : {}
 }
 
-async function readSource(contentDir: string, id: string, output?: string) {
+export function questionFiles(contentDir: string, id: string) {
   const dir = join(contentDir, 'questions', questionId.parse(id))
   ensure(!lstatSync(dir).isSymbolicLink(), '题库不允许符号链接 ' + dir)
-  const definition = questionSourceSchema.parse(yaml(dir, 'question.yaml'))
+  const source = file(dir, 'question.yaml').toString('utf8')
+  const definition = questionSourceSchema.parse(parse(source, { maxAliasCount: 0 }))
+  ensure(
+    definition.type !== 'blackbox' ||
+      typeof definition.implementation === 'string' ||
+      definition.implementation.type === 'custom',
+    '源文件请使用自定义规则，不能直接写入编译结果',
+  )
   ensure(definition.id === id, '目录应与题号一致')
   const prompt = file(dir, definition.prompt).toString('utf8')
-  const grading = definition.type === 'static' ? yaml(dir, definition.grading.source) : undefined
+
+  const grading =
+    definition.type === 'static' ? file(dir, definition.grading.source).toString('utf8') : ''
+  const fixtures = file(dir, 'fixtures.yaml').toString('utf8')
+  return { source, prompt, grading, fixtures, definition, read: (path: string) => file(dir, path) }
+}
+
+async function readSource(contentDir: string, id: string, output?: string) {
+  const { definition, prompt, grading: raw, fixtures, read } = questionFiles(contentDir, id)
+  const grading = definition.type === 'static' ? parse(raw, { maxAliasCount: 0 }) : undefined
   const dest = output && definition.status === 'active' ? join(output, id) : undefined
   if (dest) mkdirSync(dest, { recursive: true })
-  const q = await materializeQuestion(definition, prompt, grading, async (path) => {
-    const data = file(dir, path)
-    if (dest) {
-      mkdirSync(dirname(join(dest, path)), { recursive: true })
-      writeFileSync(join(dest, path), data, { flag: 'wx' })
-    }
-    return data
-  })
+  const q = await materializeQuestion(
+    definition,
+    prompt,
+    grading,
+    async (path) => {
+      const data = read(path)
+      if (dest) {
+        mkdirSync(dirname(join(dest, path)), { recursive: true })
+        writeFileSync(join(dest, path), data, { flag: 'wx' })
+      }
+      return data
+    },
+    createNodeSandbox(),
+  )
+  await validateQuestion(q, parse(fixtures, { maxAliasCount: 0 }))
+  if (dest) {
+    json(join(dest, 'question.json'), {
+      definition:
+        q.type === 'blackbox' ? { ...definition, implementation: q.implementation } : definition,
+      prompt: q.prompt,
+    })
+    if (q.type === 'static') json(join(dest, 'grading.json'), grading)
+  }
+  return q
+}
+
+export async function validateQuestion(q: Question, fixtures: unknown) {
   const task = createQuestionTask(q)
   const session = task.createSession(presetForTier(q.recommended).capabilities)
   const tools = new Set(session.tools?.map((t) => t.name))
   for (const name of q.requirements?.tools ?? [])
     ensure(tools.has(name), '题目缺少专属工具 ' + name)
-  const fixtures = yaml(dir, 'fixtures.yaml')
   if (q.type === 'static') validateStaticFixtures(q, fixtures)
   else await validateBlackbox(q, fixtures)
-  if (dest) {
-    json(join(dest, 'question.json'), { definition, prompt: q.prompt })
-    if (q.type === 'static') json(join(dest, 'grading.json'), grading)
-  }
-  return q
 }
 
 export async function readQuestions(contentDir: string, output?: string) {
@@ -147,30 +176,72 @@ const staticExample = {
   },
 }
 
-export function newQuestion(contentDir: string, type = 'static', title = '新题目') {
-  ensure(type === 'static' || type === 'blackbox', '仅支持 static 和 blackbox')
+export function nextQuestionId(contentDir: string, reserved: string[] = []) {
   const dir = join(contentDir, 'questions')
-  const used = [...names(dir), ...Object.keys(published(contentDir))]
+  const used = [...reserved, ...names(dir), ...Object.keys(published(contentDir))]
   const next = used.reduce((max, id) => Math.max(max, Number(questionId.parse(id).slice(1))), 0) + 1
-  const id = questionId.parse('Q' + String(next).padStart(4, '0'))
-  const folder = join(dir, id)
-  const example = type === 'static' ? staticExample : blackboxExample
+  return questionId.parse('Q' + String(next).padStart(4, '0'))
+}
+const customExample = {
+  fields: {
+    ...blackboxExample.fields,
+    implementation: {
+      type: 'custom',
+      input: { type: 'integer', min: 0, max: 999 },
+      output: 'integer',
+      description: '输入 0 至 999 的整数。',
+      examples: [
+        { input: 0, output: 0 },
+        { input: 9, output: 2 },
+      ],
+      seed: 123,
+      solve: 'function solve(input) { return input % 7 }',
+    },
+  },
+  prompt: blackboxExample.prompt,
+  fixtures: {
+    queries: [10],
+    cases: [
+      { answer: { answers: [3, 0, 4, 6] }, score: 4 },
+      { answer: { answers: [1, 1, 1, 1] }, score: 0 },
+      { answer: { answers: [] }, valid: false },
+    ],
+  },
+}
+
+export function questionTemplate(id: string, type: string, title: string) {
+  ensure(['static', 'blackbox', 'custom'].includes(type), '仅支持 static、blackbox 和 custom')
+  const example =
+    type === 'static' ? staticExample : type === 'custom' ? customExample : blackboxExample
   const source = {
     id,
     version: 1,
     title,
-    type,
+    type: type === 'custom' ? 'blackbox' : type,
     status: 'draft',
     prompt: 'prompt.md',
     ...example.fields,
   }
   questionSourceSchema.parse(source)
+  return {
+    source: stringify(source),
+    prompt: example.prompt + '\n',
+    fixtures: stringify(example.fixtures),
+    grading: type === 'static' ? stringify({ expected: 5 }) : '',
+  }
+}
+
+export function newQuestion(contentDir: string, type = 'static', title = '新题目') {
+  const dir = join(contentDir, 'questions'),
+    id = nextQuestionId(contentDir)
+  const folder = join(dir, id)
+  const { source, prompt, fixtures, grading } = questionTemplate(id, type, title)
   mkdirSync(dir, { recursive: true })
   mkdirSync(folder)
-  writeFileSync(join(folder, 'question.yaml'), stringify(source))
-  writeFileSync(join(folder, 'prompt.md'), example.prompt + '\n')
-  writeFileSync(join(folder, 'fixtures.yaml'), stringify(example.fixtures))
-  if (type === 'static') writeFileSync(join(folder, 'grading.yaml'), stringify({ expected: 5 }))
+  writeFileSync(join(folder, 'question.yaml'), source)
+  writeFileSync(join(folder, 'prompt.md'), prompt)
+  writeFileSync(join(folder, 'fixtures.yaml'), fixtures)
+  if (type === 'static') writeFileSync(join(folder, 'grading.yaml'), grading)
   return { id, folder }
 }
 
@@ -193,7 +264,7 @@ export async function questionCommand(
   }
   ensure(
     ['list', 'inspect', 'check', 'test', 'lock'].includes(cmd),
-    '用法：questions list | inspect <题号> | new --type static|blackbox | check | test [题号] | lock | regrade <结果包>',
+    '用法：questions list | inspect <题号> | new --type static|blackbox|custom | check | test [题号] | lock | regrade <结果包>',
   )
   const { catalog, questions } = await readQuestions(contentDir)
   if (cmd === 'lock') {
@@ -222,31 +293,39 @@ export async function questionCommand(
     return
   }
   for (const q of selected) {
-    // Build a compatible offline test environment. A recommendation is only a
-    // starting point (some capability combinations have no matching tier).
-    const config = presetForTier(q.recommended)
-    for (const key of q.requirements?.capabilities ?? []) config.capabilities[key] = true
-    for (const key of q.restrictions?.capabilities ?? []) config.capabilities[key] = false
-    if (!config.capabilities.checkpoint) config.submission.recoverOnTimeout = false
-    if (q.requirements?.submission) config.submission.mode = q.requirements.submission
-    config.limits.maxTurns = Math.max(config.limits.maxTurns, q.requirements?.minTurns ?? 1)
-    config.limits.timeoutSeconds = Math.min(
-      config.limits.timeoutSeconds,
-      q.restrictions?.maxSeconds ?? Infinity,
-    )
-    const errors = questionConfigErrors(q, config)
-    ensure(!errors.length, errors.join('，'))
-    const result = await runHarnessCase(createQuestionTask(q), config, {
-      mode: 'demo',
-      options: optionsSchema.parse({ model: 'demo' }),
-      signal: new AbortController().signal,
-      sandbox: createNodeSandbox(),
-    })
-    ensure(
-      result.grade?.passed && result.selfTest?.passed,
-      q.id + ' 验证失败 ' + (result.error ?? result.gradingError ?? result.grade?.summary ?? ''),
-    )
+    await testQuestion(q)
     console.log(q.id, q.title, '用例与离线交卷通过')
   }
   console.log(selected.length, '道题目校验通过')
+}
+
+export async function testQuestion(q: Question) {
+  // Build a compatible offline test environment. A recommendation is only a
+  // starting point (some capability combinations have no matching tier).
+  const config = presetForTier(q.recommended)
+  for (const key of q.requirements?.capabilities ?? []) config.capabilities[key] = true
+  for (const key of q.restrictions?.capabilities ?? []) config.capabilities[key] = false
+  if (!config.capabilities.checkpoint) config.submission.recoverOnTimeout = false
+  if (config.capabilities.status && config.context.budgetFeedback === 'hidden')
+    config.context.budgetFeedback = 'automatic'
+  if (q.requirements?.submission) config.submission.mode = q.requirements.submission
+  config.limits.maxTurns = Math.max(config.limits.maxTurns, q.requirements?.minTurns ?? 1)
+  config.limits.timeoutSeconds = Math.min(
+    config.limits.timeoutSeconds,
+    q.restrictions?.maxSeconds ?? Infinity,
+  )
+  const errors = questionConfigErrors(q, config)
+  ensure(!errors.length, errors.join('，'))
+  const result = await runHarnessCase(createQuestionTask(q), config, {
+    mode: 'demo',
+    options: optionsSchema.parse({ model: 'demo' }),
+    signal: new AbortController().signal,
+    sandbox: createNodeSandbox(),
+  })
+  ensure(
+    result.grade?.passed && result.selfTest?.passed,
+    q.id + ' 验证失败 ' + (result.error ?? result.gradingError ?? result.grade?.summary ?? ''),
+  )
+
+  return result
 }

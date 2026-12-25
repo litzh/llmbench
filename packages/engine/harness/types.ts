@@ -272,6 +272,8 @@ export interface TurnTrace {
   phaseAfter?: string
   factCount?: number
   manualWaitMs?: number
+  /** First-turn queueing is outside the task deadline. Later throttling consumes task time. */
+  requestWaitMs?: number
   index: number
   startedAt: number
   durationMs: number

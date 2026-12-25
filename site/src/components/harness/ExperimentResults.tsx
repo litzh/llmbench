@@ -102,7 +102,8 @@ export function BatchPage({
   repeat: (ids?: string[]) => void
   compare: () => void
 }) {
-  const active = ex.active?.runId === run.id ? ex.active : undefined
+  const controls = ex.activityFor?.(run.id) ?? ex
+  const active = controls.active?.runId === run.id ? controls.active : undefined
   const rows = ex.rows.filter((r) => r.runId === run.id)
   const byId = new Map<string, ResultRow[]>()
   for (const row of rows) {
@@ -119,7 +120,7 @@ export function BatchPage({
   const failed = ids.filter((id) =>
     ['unavailable', 'interrupted', 'aborted'].includes(byId.get(id)?.[0]?.status ?? ''),
   )
-  const pending = active && ex.pending
+  const pending = active && controls.pending
   const tokens = done.filter((r) => r.usage.input != null && r.usage.output != null)
   const live = active && rows.find((row) => row.id === active.attemptId)
   const [history, setHistory] = useState(false)
@@ -129,11 +130,11 @@ export function BatchPage({
   }, [pending?.view.caseId])
   const batchControls = active ? (
     <>
-      <button className="compact" disabled={active.pausing} onClick={ex.pause}>
+      <button className="compact" disabled={active.pausing} onClick={controls.pause}>
         <Pause size={14} />
         {active.pausing ? '本题结束后暂停' : '暂停'}
       </button>
-      <button className="danger compact" onClick={ex.stop}>
+      <button className="danger compact" onClick={controls.stop}>
         <Square size={14} />
         中止
       </button>

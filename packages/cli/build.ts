@@ -25,6 +25,7 @@ import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { loadBlackbox } from './blackbox.ts'
 import { readQuestions } from './questions.ts'
+import { readPublications } from './question-results.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -58,7 +59,7 @@ const children = (path: string) =>
     : []
 const desc = z.string().trim().min(1)
 const model = z.strictObject({ name: desc, example: z.boolean().default(false) })
-function modelRegistry(content: string) {
+export function modelRegistry(content: string) {
   const folder = join(content, 'models')
   const models = new Map<string, z.infer<typeof model> & { id: string }>()
   for (const file of children(folder).filter((file) => file.endsWith('.yaml'))) {
@@ -508,9 +509,16 @@ async function buildData(repoRoot: string) {
     for (const name of children(join(content, 'benchmarks')))
       benchmarks.push(await compile(name, next, models, content))
     ensure(benchmarks.length, '没有评测')
-    if (existsSync(join(content, 'questions'))) {
+    if (existsSync(join(content, 'questions')) || existsSync(join(content, 'question-results'))) {
       ensure(!existsSync(join(next, 'questions')), 'questions 为通用题库保留目录')
-      await readQuestions(content, join(next, 'questions'))
+      ensure(!existsSync(join(next, 'question-results')), 'question-results 为通用成绩保留目录')
+      const { catalog } = await readQuestions(content, join(next, 'questions'))
+      await readPublications(
+        content,
+        new Set([...models.values()].filter((m) => !m.example).map((m) => m.id)),
+        catalog,
+        join(next, 'question-results'),
+      )
     }
     benchmarks.sort(
       (a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'),

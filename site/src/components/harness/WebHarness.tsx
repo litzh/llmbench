@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useWorkbench, fromLocalSetup } from '../../lib/workbenchHost'
+import { Suspense, useState, useRef, useEffect } from 'react'
 import {
   Columns2,
   Ellipsis,
@@ -33,8 +34,8 @@ import {
 import { Dialog } from '../ui'
 import { connection, defaults, profileStorage } from '../../lib/connections'
 import type { Library } from '../../lib/local'
-import { useHarnessStore } from '../../lib/harnessStore'
-import { useExperiments } from '../../lib/experiments'
+import { useHarnessStore, type HarnessStore } from '../../lib/harnessStore'
+import { useExperiments, type Experiments } from '../../lib/experiments'
 import ExperimentDesk, { type DeskView } from './ExperimentDesk'
 import {
   blankSetup,
@@ -112,10 +113,30 @@ async function startProject(
 export default function WebHarness({ lib }: { lib: Library }) {
   const store = useHarnessStore()
   const experiments = useExperiments()
+  return (
+    <HarnessShell browser={{ lib, store, experiments }} store={store} experiments={experiments} />
+  )
+}
+
+export type SessionStore = Pick<
+  HarnessStore,
+  'summaries' | 'loadRun' | 'loadSetup' | 'saveSetup' | 'saveRun' | 'deleteRun' | 'error'
+>
+export function HarnessShell({
+  browser,
+  store,
+  experiments,
+}: {
+  browser?: { lib: Library; store: HarnessStore; experiments: ReturnType<typeof useExperiments> }
+  store: SessionStore
+  experiments: Experiments
+}) {
+  const local = useWorkbench()
+  const defaultsForHost = () => local?.defaults() ?? defaultsForChat()
   const [desk, setDesk] = useState<DeskView>()
   const [setup, setSetup] = useState(blankSetup)
   const [run, setRun] = useState<HarnessRunRecord>()
-  const [running, setRunning] = useState(false)
+  const [working, setRunning] = useState(false)
   const [stream, setStream] = useState('')
   const [error, setError] = useState('')
   const [writeFailed, setWriteFailed] = useState(false)
@@ -130,12 +151,29 @@ export default function WebHarness({ lib }: { lib: Library }) {
   const [draftId, setDraftId] = useState(0)
   const [loading, setLoading] = useState(false)
   const { popup, setPopup, toggle } = usePopup()
-  const { manual, pending } = useManualDriver()
+  const { manual, pending: browserPending } = useManualDriver()
+  const activity = run && local?.activity(run.id)
+  const pending = activity?.pending ?? browserPending
+  const running = working || !!activity
+  const latest = run && local && store.summaries.find((s) => s.id === run.id)?.updated
+  useEffect(() => {
+    if (!local || !run || !latest || run.updated === latest) return
+    let stale = false
+    void store
+      .loadRun(run.id)
+      .then((next) => {
+        if (!stale && next) setRun(next)
+      })
+      .catch((e) => setError(problem(e)))
+    return () => {
+      stale = true
+    }
+  }, [latest, run?.id, run?.updated, !!activity])
   const operation = useRef<AbortController | null>(null)
   const liveOperation = useRef(false)
   const scroll = useRef<HTMLDivElement>(null)
   const temporaryKeys = useRef(new Map<string, { base: string; key: string }>())
-  const busy = running || loading || experiments.busy
+  const busy = working || loading || experiments.busy
   const { draft, config, mode, systemPrompt } = setup
   const scenario = getScenario(setup.scenarioId)
   const project = !!setup.scenarioId
@@ -150,8 +188,9 @@ export default function WebHarness({ lib }: { lib: Library }) {
       const batch = sessionStorage.getItem(batchKey)
       if (batch) setDesk({ page: 'run', id: batch })
     } catch {}
-    setSetup(defaultsForChat())
+    setSetup(defaultsForHost())
     if (id) void load(id, true)
+    if (local) return
     function invalidate(e: StorageEvent) {
       if (e.key !== profileStorage && e.key !== null) return
       temporaryKeys.current.clear()
@@ -176,6 +215,14 @@ export default function WebHarness({ lib }: { lib: Library }) {
   }, [inspect, mobile])
 
   function navigate(view?: DeskView) {
+    if (
+      desk?.page === 'local' &&
+      desk.section === 'workshop' &&
+      !(view?.page === 'local' && view.section === 'workshop') &&
+      local &&
+      !local.canLeave()
+    )
+      return false
     setPopup('')
     setMobile(false)
     setInspect(false)
@@ -187,7 +234,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     } catch {}
   }
   function switchTo(next: ChatSetup, record?: HarnessRunRecord, restore = false) {
-    if (!restore) navigate()
+    if (!restore && navigate() === false) return
     setSetup(next)
     setRun(record)
     remember(record?.id)
@@ -201,7 +248,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     setDraftId((n) => n + 1)
   }
   function create(id = '') {
-    switchTo({ ...defaultsForChat(), scenarioId: id })
+    switchTo({ ...defaultsForHost(), scenarioId: id })
   }
   function cacheKey(id: string, setup: ChatSetup) {
     const { key, base } = setup.draft
@@ -211,6 +258,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
   async function getSetup(record: HarnessRunRecord) {
     const saved = await store.loadSetup(record.id)
     if (!saved) return setupFromRecord(record)
+    if (local) return fromLocalSetup(saved)
     const setup = restoreSetup(saved)
     const cached = temporaryKeys.current.get(record.id)
     if (cached?.base === setup.draft.base) setup.draft.key = cached.key
@@ -244,17 +292,37 @@ export default function WebHarness({ lib }: { lib: Library }) {
       await store.saveSetup(run.id, saved)
       cacheKey(run.id, next)
     }
-    if (asDefault) saveDefaults(next)
+    if (asDefault) {
+      if (local) await local.saveDefaults(publicSetup({ ...next, mode: 'live', scenarioId: '' }))
+      else saveDefaults(next)
+    }
     setSetup(next)
     setError('')
     setSettings(undefined)
   }
 
   function start(content?: TaskContent[]) {
-    if (operation.current || loading) return false
+    if (operation.current || loading || running) return false
     try {
       const saved = publicSetup(setup)
       if (violations.length) throw new Error(violations.join('。'))
+      if (local) {
+        setRunning(true)
+        setError('')
+        return local
+          .chat(saved, content, run)
+          .then((record) => {
+            setRun(record)
+            remember(record.id)
+            setFocus(undefined)
+            return true
+          })
+          .catch((e) => {
+            setError(problem(e))
+            return false
+          })
+          .finally(() => setRunning(false))
+      }
       const text =
         content
           ?.map((p) => (p.type === 'text' ? p.text : ''))
@@ -353,6 +421,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
       scenarioId: s.id,
       systemPrompt: '',
     }
+    if (local) return local.selfTest(publicSetup(self), signal)
     return startProject(s, self, signal, async (record) => {
       if (!(await store.saveRun(record, publicSetup(self)))) throw new Error(saveError)
     })
@@ -400,9 +469,11 @@ export default function WebHarness({ lib }: { lib: Library }) {
       }
       const check = canMergeHarnessRuns(runs)
       if (!check.ok) throw new Error(check.reason)
-      const combined = mergeCompatibleHarnessRuns(runs)
       const next = await getSetup(runs.at(-1)!)
-      if (!(await store.saveRun(combined, publicSetup(next)))) throw new Error(saveError)
+      const combined = local
+        ? await local.merge(ids, publicSetup(next))
+        : mergeCompatibleHarnessRuns(runs)
+      if (!local && !(await store.saveRun(combined, publicSetup(next)))) throw new Error(saveError)
       switchTo(next, combined)
     } catch (e) {
       setError(problem(e))
@@ -415,7 +486,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     setInspect(true)
     setFocus(item)
   }
-  const stop = () => operation.current?.abort()
+  const stop = () => (local && run ? local.stop(run.id) : operation.current?.abort())
   const toggleSidebar = () =>
     matchMedia('(max-width: 820px)').matches ? setMobile(true) : setSidebar(!sidebar)
   const needsConnection = !draft.options.model || !draft.base
@@ -452,13 +523,45 @@ export default function WebHarness({ lib }: { lib: Library }) {
         action={action}
         manage={() => {
           setMobile(false)
-          setBackup(true)
+          if (local) navigate({ page: 'local', section: 'system' })
+          else setBackup(true)
         }}
         compare={(ids) => bulk(ids)}
         merge={(ids) => bulk(ids, true)}
         settings={() => openSettings('model')}
+        presets={() => openSettings('presets')}
       />
-      {desk && (
+      {desk?.page === 'local' && local && (
+        <section className="wh-main lc-module">
+          <div className="wh-chat-head">
+            <button
+              className="square ghost"
+              aria-label="展开或收起对话列表"
+              onClick={toggleSidebar}
+            >
+              <PanelLeft size={17} />
+            </button>
+            <h1>
+              {
+                {
+                  system: '系统与数据',
+                  matrix: '测试任务',
+                  connections: '模型连接',
+                  workshop: '题目工坊',
+                  admission: '成绩收录',
+                }[desk.section]
+              }
+            </h1>
+            <button className="ghost compact" onClick={() => navigate()}>
+              回到对话 <ArrowRight size={15} />
+            </button>
+          </div>
+          <Suspense key={desk.section} fallback={<p className="wh-muted">正在加载…</p>}>
+            {local.render(desk, (id) => navigate({ page: 'run', id }))}
+          </Suspense>
+        </section>
+      )}
+      {desk && desk.page !== 'local' && (
         <ExperimentDesk
           ex={experiments}
           view={desk}
@@ -630,7 +733,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
             run={run}
             running={running}
             waiting={!!pending}
-            stream={stream}
+            stream={activity?.text ?? stream}
             scrollRef={scroll}
             selected={inspect ? focus : undefined}
             inspect={showTurn}
@@ -694,12 +797,10 @@ export default function WebHarness({ lib }: { lib: Library }) {
           onChooseQuestions={() => navigate({ page: 'bank' })}
         />
       )}
-      {backup && (
+      {backup && browser && (
         <Dialog title="数据管理" kind="wide" close={() => setBackup(false)}>
           <BackupPanel
-            experiments={experiments}
-            lib={lib}
-            store={store}
+            {...browser}
             onImport={() => {
               temporaryKeys.current.clear()
               if (run) void load(run.id)

@@ -102,7 +102,7 @@ async function main() {
     console.log(
       [
         'npm run bench -- list | inspect <id> | generate',
-        '  questions list | inspect <题号> | new --type static|blackbox [--title <标题>]',
+        '  questions list | inspect <题号> | new --type static|blackbox|custom [--title <标题>]',
         '  questions check | test [题号] | lock | regrade <结果包>',
         '  run <id> --model <model> | resume <file> | score <file> | compare <file> <file>',
         '  models | models add <id> <name>',

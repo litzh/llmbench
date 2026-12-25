@@ -14,7 +14,7 @@ import {
 } from '../../../../packages/engine/harness/index.ts'
 import type { Library, Local } from '../../lib/local'
 import type { HarnessStore } from '../../lib/harnessStore'
-import type { Experiments } from '../../lib/experimentTypes'
+import type { BrowserExperimentLibrary as Experiments } from '../../lib/experimentTypes'
 
 function downloadBytes(name: string, bytes: Uint8Array, mime: string) {
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime })

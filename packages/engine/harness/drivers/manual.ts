@@ -6,7 +6,7 @@ import { snapshot } from '../environment.ts'
 import { permissions, type Runtime } from '../tools.ts'
 import type { ManualView, TurnTrace } from '../types.ts'
 
-const decision = z.union([
+export const manualDecisionSchema = z.union([
   z.strictObject({ text: z.string().refine((text) => text.trim().length > 0) }),
   z.strictObject({
     calls: z
@@ -43,7 +43,7 @@ export async function manualReply(
       turn.manualWaitMs = ms
     },
   )
-  const parsed = decision.safeParse(raw)
+  const parsed = manualDecisionSchema.safeParse(raw)
   if (!parsed.success) throw new Stop('protocol_error', '请填写最终文本或一个有序调用批次')
   if ('text' in parsed.data) return { status: 'ok', response: parsed.data.text }
   return {

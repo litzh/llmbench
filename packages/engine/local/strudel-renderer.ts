@@ -52,7 +52,7 @@ async function ensureHarnessBundle() {
   return buildPromise
 }
 
-function findChromeExecutable() {
+export function findChromeExecutable() {
   if (process.env.CHROMIUM_BIN && existsSync(process.env.CHROMIUM_BIN))
     return process.env.CHROMIUM_BIN
   for (const candidate of [

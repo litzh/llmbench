@@ -1,3 +1,13 @@
+import { useWorkbench } from '../../lib/workbenchHost'
+import {
+  Layers,
+  PenTool,
+  BookCheck,
+  Plug,
+  SlidersHorizontal,
+  Library,
+  PanelsTopLeft,
+} from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   ChevronDown,
@@ -103,6 +113,7 @@ export default function SessionSidebar({
   compare,
   merge,
   settings,
+  presets,
   desk,
   experiments,
   navigate,
@@ -118,10 +129,12 @@ export default function SessionSidebar({
   compare: (ids: string[]) => void
   merge: (ids: string[]) => void
   settings: () => void
+  presets: () => void
   desk?: DeskView
   experiments: Experiments
   navigate: (view?: DeskView) => void
 }) {
+  const local = useWorkbench()
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[] | null>(null)
   const { popup, setPopup, toggle } = usePopup()
@@ -221,6 +234,17 @@ export default function SessionSidebar({
           <LibraryBig size={16} />
           题库
         </button>
+        {local && (
+          <button
+            className="ghost"
+            disabled={busy}
+            aria-pressed={desk?.page === 'local' && desk.section === 'matrix'}
+            onClick={() => open({ page: 'local', section: 'matrix' })}
+          >
+            <Layers size={16} />
+            测试任务{local.count > 0 && <b>{local.count}</b>}
+          </button>
+        )}
         <button
           className="ghost"
           disabled={busy}
@@ -230,6 +254,36 @@ export default function SessionSidebar({
           <ChartNoAxesColumn size={16} />
           成绩与比较
         </button>
+        {local && (
+          <>
+            <button
+              className="ghost"
+              disabled={busy}
+              aria-pressed={desk?.page === 'local' && desk.section === 'workshop'}
+              onClick={() => open({ page: 'local', section: 'workshop' })}
+            >
+              <PenTool size={16} />
+              题目工坊
+            </button>
+            <button
+              className="ghost"
+              disabled={busy}
+              aria-pressed={desk?.page === 'local' && desk.section === 'admission'}
+              onClick={() => open({ page: 'local', section: 'admission' })}
+            >
+              <BookCheck size={16} />
+              成绩收录
+            </button>
+            <button
+              className="ghost"
+              disabled={busy}
+              onClick={() => location.assign('/?special=1')}
+            >
+              <PanelsTopLeft size={16} />
+              专项评测
+            </button>
+          </>
+        )}
       </div>
       <div className="wh-search">
         <Search size={16} />
@@ -396,13 +450,30 @@ export default function SessionSidebar({
         </div>
       ) : (
         <div className="wh-side-bottom">
+          {local && (
+            <>
+              <button
+                className="ghost"
+                disabled={busy}
+                aria-pressed={desk?.page === 'local' && desk.section === 'connections'}
+                onClick={() => open({ page: 'local', section: 'connections' })}
+              >
+                <Plug size={16} />
+                模型连接
+              </button>
+              <button className="ghost" disabled={busy} onClick={presets}>
+                <Library size={16} />
+                配置库
+              </button>
+            </>
+          )}
           <button className="ghost" disabled={busy} onClick={settings}>
             <Settings2 size={16} />
             对话设置
           </button>
           <button className="ghost" disabled={busy} onClick={manage}>
-            <Database size={16} />
-            数据管理
+            {local ? <SlidersHorizontal size={16} /> : <Database size={16} />}
+            {local ? '系统与数据' : '数据管理'}
           </button>
         </div>
       )}

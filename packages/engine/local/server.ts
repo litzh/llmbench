@@ -5,6 +5,8 @@ import { once } from 'node:events'
 import { parse } from 'yaml'
 import { listRegisteredModels, registerModel, scaffoldBenchmark } from '../../cli/publish.ts'
 import { evidenceZip } from './evidence.ts'
+import { Workbench, type Capabilities } from './workbench.ts'
+import { Workspace } from './workspace.ts'
 import { Store, type Session } from './store.ts'
 import { Problem, type Payload, type Project, type Mode } from './types.ts'
 
@@ -103,7 +105,13 @@ function listBenchmarks(repo: string) {
       return spec
     })
 }
-async function route(req: IncomingMessage, res: ServerResponse, db: Store, origin: string) {
+async function route(
+  req: IncomingMessage,
+  res: ServerResponse,
+  db: Store,
+  origin: string,
+  work: Workbench,
+) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -143,10 +151,43 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
   let s: Session | undefined
   if (admin) {
     if (bearer !== db.admin) throw unauthorized()
+    const route = path.match(/^\/admin\/workspace\/(core|matrix|workshop|admission)\/([\w-]+)$/)
+    if (route) {
+      const [, scope, action] = route
+      if (get && scope === 'core' && action === 'events') return work.watch(res)
+      if (!post) throw missing()
+      try {
+        if (scope === 'core' && ['inspect', 'import'].includes(action))
+          return json(
+            res,
+            await work.import(await body(req, 128 * 1024 * 1024), action === 'import'),
+          )
+        const result = await work.handle(scope, action, await object(req, 32 * 1024 * 1024))
+        if (result instanceof Uint8Array)
+          return send(res, {
+            body: result,
+            type: 'application/zip',
+            filename: 'llmbench-results.zip',
+          })
+        work.db.assertPublic(result)
+        return json(res, result ?? null)
+      } catch (e) {
+        if (e instanceof Problem) throw e
+        const message = e instanceof Error ? e.message : '操作失败'
+        try {
+          work.db.assertPublic(message)
+        } catch {
+          throw new Problem('操作失败，凭据已隐藏')
+        }
+        throw new Problem(message.slice(0, 4000))
+      }
+    }
     if (get && path === '/admin/projects')
       return json(res, {
         mode: db.mode,
+        capabilities: work.capabilities,
         projects: db.projects
+          .filter((p) => !work.capabilities.disabled.includes(p.id))
           .filter((p) => !['judge', 'blackbox-reimpl', 'blackbox-selftest'].includes(p.id))
           .map(({ id, title, options, filename }) => ({
             id,
@@ -181,6 +222,8 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
           db.sessions.map((s) => db.view(s, origin)),
         )
       const { name, project, option, model, tool, effort, benchmark } = await object(req)
+      if (work.capabilities.disabled.includes(project ?? db.projects[0]?.id))
+        throw new Problem('专项运行环境不可用', 503)
       return json(
         res,
         db.view(db.create(name, project, option, { model, tool, effort, benchmark }), origin),
@@ -192,6 +235,12 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
     s = db.sessions.find((s) => s.meta.id === target[1])
     if (!s) throw missing()
     path = target[2]
+    if (
+      post &&
+      work.capabilities.disabled.includes(s.meta.project) &&
+      !['/close', '/metadata'].includes(path)
+    )
+      throw new Problem('专项运行环境不可用', 503)
     if (post && path === '/close') {
       db.close(s)
       return json(res, db.view(s, origin))
@@ -284,6 +333,8 @@ async function route(req: IncomingMessage, res: ServerResponse, db: Store, origi
     s = db.sessions.find((s) => s.meta.token === token && !s.meta.closedAt)
     if (!s) throw unauthorized()
   }
+  if (post && work.capabilities.disabled.includes(s.meta.project))
+    throw new Problem('专项运行环境不可用', 503)
   const p = db.project(s.meta.project)
   const ctx = db.context(s)
   const query = url.searchParams
@@ -358,11 +409,19 @@ export async function serve(
   projects?: Project[],
   mode?: Mode,
   repo?: string,
+  capabilities: Capabilities = {
+    docker: mode === 'docker',
+    chromium: true,
+    trusted: mode !== 'docker',
+    disabled: [],
+  },
 ) {
   let db: Store
   let origin: string
+  let work: Workbench
   const server = createServer({ requestTimeout: 15000 }, (req, res) => {
-    route(req, res, db, origin).catch((e) => {
+    if (!work) return json(res, { error: '工作区启动中' }, 503)
+    route(req, res, db, origin, work).catch((e) => {
       if (e instanceof Problem) return json(res, { error: e.message }, e.status)
       console.error(e)
       json(res, { error: e instanceof Error ? e.message : '服务内部错误' }, 500)
@@ -375,6 +434,15 @@ export async function serve(
     if (!address || typeof address === 'string') throw Error('本地服务启动失败')
     origin = 'http://127.0.0.1:' + address.port
     db = new Store(root, projects, mode, repo)
+    const workspace = new Workspace(join(root, 'workspace'), db.repo)
+    workspace.protect(db.admin)
+    try {
+      await workspace.recover()
+      work = new Workbench(workspace, capabilities)
+    } catch (e) {
+      workspace.close()
+      throw e
+    }
   } catch (e) {
     server.close()
     throw e
@@ -383,7 +451,7 @@ export async function serve(
     for (const s of db.sessions) s.busy?.abort()
     server.close()
     server.closeAllConnections()
-    return db.queue
+    return Promise.all([db.queue, work.close()]).then(() => {})
   }
-  return { origin, db, close }
+  return { origin, db, work, close }
 }

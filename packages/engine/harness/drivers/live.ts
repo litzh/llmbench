@@ -13,6 +13,39 @@ export async function liveReply(
 ) {
   const url = endpoint(host.baseUrl ?? '', host.options.api, host.options.model)
   budget.guard()
+  const acquire = host.acquireRequest
+  let release: (() => void) | undefined
+  try {
+    if (acquire) {
+      const queued = performance.now()
+      const reserve = async () => {
+        const done = await acquire(budget.signal)
+        // A cancelled wait can finish before an injected gate resolves its lease.
+        if (budget.signal.aborted) done()
+        else release = done
+      }
+      try {
+        if (turn.index === 1) await budget.waitForInput(reserve, () => {})
+        else await budget.wait(reserve())
+      } finally {
+        turn.requestWaitMs = Math.round(performance.now() - queued)
+      }
+      budget.guard()
+    }
+    return await sendReply(url, budget, host, request, names, turn)
+  } finally {
+    release?.()
+  }
+}
+
+async function sendReply(
+  url: string,
+  budget: Budget,
+  host: HarnessRunHost,
+  request: PreparedRequest,
+  names: string[],
+  turn: TurnTrace,
+) {
   const start = budget.elapsedMs
   const timeout = Math.min(budget.remainingMs, host.options.timeout * 1000)
   const signal = AbortSignal.any([budget.signal, AbortSignal.timeout(timeout)])

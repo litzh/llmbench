@@ -2,7 +2,8 @@ import { z } from 'zod'
 import holes from '../../../content/benchmarks/blackbox/puzzles/001-holes.ts'
 import histogram from '../../../content/benchmarks/blackbox/puzzles/002-histogram.ts'
 import { issueExamples } from '../blackbox/protocol.ts'
-import { editors, question, type Example } from '../blackbox/puzzles.ts'
+import { editors, type Example } from '../blackbox/puzzles.ts'
+import { customPuzzle, customRuleSchema } from './custom-rule.ts'
 import type {
   DemoScriptStep,
   HarnessTask,
@@ -14,8 +15,7 @@ import { canonical, ensure } from '../types.ts'
 import type { BlackboxQuestion, FrozenSubmission, QuestionGrade } from './types.ts'
 import { verifyProgram } from './blackbox-program.ts'
 
-// Only repository-reviewed implementations can be selected. The original puzzle
-// IDs seed the candidate pools independently of the new question catalog.
+// The original puzzle IDs seed these repository-reviewed candidate pools.
 const rules = {
   holes: holes('01'),
   histogram: histogram('02'),
@@ -23,7 +23,7 @@ const rules = {
 
 export const blackboxGraderVersion = 'blackbox-1'
 export const blackboxFields = {
-  implementation: z.enum(Object.keys(rules) as (keyof typeof rules)[]),
+  implementation: z.union([z.enum(Object.keys(rules) as (keyof typeof rules)[]), customRuleSchema]),
   exploration: z
     .strictObject({
       minQueries: z.int().min(0).max(60).default(0),
@@ -39,6 +39,22 @@ export const blackboxFields = {
     language: z.literal('javascript'),
     optional: z.literal(true),
   }),
+}
+
+function puzzle(q: BlackboxQuestion) {
+  if (typeof q.implementation !== 'string')
+    return customPuzzle(
+      q.implementation,
+      q.paper.predictions,
+      q.paper.verification,
+      q.exploration.maxQueries,
+    )
+  const p = rules[q.implementation]
+  return {
+    ...p,
+    outputSchema: editors[p.kind][1],
+    outputLabel: p.kind === 'number' ? '非负整数' : '非负整数数组',
+  }
 }
 
 export const blackboxExample = {
@@ -76,7 +92,7 @@ export function blackboxRequirements(
 }
 
 export function blackboxFingerprint(q: BlackboxQuestion) {
-  const p = rules[q.implementation]
+  const p = puzzle(q)
   return {
     template: 1,
     implementation: q.implementation,
@@ -95,7 +111,7 @@ export function blackboxFingerprint(q: BlackboxQuestion) {
 }
 
 function submissionSchema(q: BlackboxQuestion) {
-  const output = editors[rules[q.implementation].kind][1]
+  const output = puzzle(q).outputSchema
   return z.strictObject({
     answers: z.array(output).length(q.paper.predictions),
     program: z.string().trim().min(1).max(32768).optional(),
@@ -103,7 +119,7 @@ function submissionSchema(q: BlackboxQuestion) {
 }
 
 function issue(q: BlackboxQuestion, log: Example[]) {
-  const pool = issueExamples(rules[q.implementation], log)
+  const pool = issueExamples(puzzle(q), log)
   return {
     tests: pool.tests.slice(0, q.paper.predictions).map((x) => x.input),
     hidden: pool.hidden.slice(0, q.paper.verification).map((x) => x.input),
@@ -127,13 +143,11 @@ function issuePaper(q: BlackboxQuestion, state: Evidence, reason: 'tool' | 'auto
 }
 
 function verifyEvidence(q: BlackboxQuestion, evidence: unknown) {
-  const p = rules[q.implementation]
+  const p = puzzle(q)
   const input = z.fromJSONSchema(p.parameters)
   const state = z
     .strictObject({
-      log: z
-        .array(z.strictObject({ input, output: editors[p.kind][1] }))
-        .max(q.exploration.maxQueries),
+      log: z.array(z.strictObject({ input, output: p.outputSchema })).max(q.exploration.maxQueries),
       paper: z
         .strictObject({
           tests: z.array(input).length(q.paper.predictions),
@@ -161,7 +175,7 @@ export async function evaluateBlackbox(
   sandbox?: JsSandboxExecutor,
   options?: { verifyProgram?: boolean },
 ): Promise<QuestionGrade> {
-  const p = rules[q.implementation]
+  const p = puzzle(q)
   const { log, paper } = verifyEvidence(q, frozen.evidence)
   const maxScore = q.paper.predictions
   if (frozen.answer === undefined)
@@ -208,13 +222,18 @@ export async function evaluateBlackbox(
 }
 
 function createSession(q: BlackboxQuestion): TaskSession {
-  const p = rules[q.implementation]
+  const p = puzzle(q)
   const { minQueries, maxQueries } = q.exploration
   const closed = q.paper.policy === 'closed'
   const state: Evidence = { log: [] }
   const instructions = [
     q.prompt,
-    question(p),
+    [
+      p.description,
+      ...p.examples.map(
+        ({ input, output }) => 'F(' + JSON.stringify(input) + ') = ' + JSON.stringify(output),
+      ),
+    ].join('\n'),
     '使用 query 查询单个输入，每次有效查询（含重复）计一次。最多查询 ' +
       maxQueries +
       ' 次，至少查询 ' +
@@ -227,7 +246,8 @@ function createSession(q: BlackboxQuestion): TaskSession {
     '答案为 JSON 对象。answers 字段是按顺序排列的 ' +
       q.paper.predictions +
       ' 个预测输出，每项为' +
-      (p.kind === 'number' ? '非负整数。' : '非负整数数组。'),
+      p.outputLabel +
+      '。',
     '可选的 program 字段是定义同步 JavaScript 函数 solve(input) 的源码字符串。程序单独复测 ' +
       q.paper.verification +
       ' 项，不影响预测得分。',
@@ -291,7 +311,7 @@ function createSession(q: BlackboxQuestion): TaskSession {
 }
 
 export function createBlackboxTask(q: BlackboxQuestion): HarnessTask {
-  const p = rules[q.implementation]
+  const p = puzzle(q)
   return {
     id: q.id,
     version: String(q.version),
@@ -342,8 +362,22 @@ export function createBlackboxTask(q: BlackboxQuestion): HarnessTask {
   }
 }
 
+export function previewPaper(q: BlackboxQuestion, inputs: unknown) {
+  const p = puzzle(q)
+  const queries = z
+    .array(z.json())
+    .min(q.exploration.minQueries)
+    .max(q.exploration.maxQueries)
+    .parse(inputs)
+  const state: Evidence = { log: queries.map(p.evaluate) }
+  issuePaper(q, state, state.log.length === q.exploration.maxQueries ? 'auto' : 'tool')
+  return {
+    state,
+    expected: { answers: state.paper!.tests.map((input) => p.evaluate(input).output) },
+  }
+}
+
 export async function validateBlackbox(q: BlackboxQuestion, fixtures: unknown) {
-  const p = rules[q.implementation]
   const { queries, cases } = z
     .strictObject({
       queries: z.array(z.json()).min(q.exploration.minQueries).max(q.exploration.maxQueries),
@@ -358,8 +392,7 @@ export async function validateBlackbox(q: BlackboxQuestion, fixtures: unknown) {
         .min(3),
     })
     .parse(fixtures)
-  const state: Evidence = { log: queries.map(p.evaluate) }
-  issuePaper(q, state, state.log.length === q.exploration.maxQueries ? 'auto' : 'tool')
+  const { state } = previewPaper(q, queries)
   for (const [i, fixture] of cases.entries()) {
     const label = '黑盒用例 ' + (i + 1) + ' '
     const parsed = submissionSchema(q).safeParse(fixture.answer)

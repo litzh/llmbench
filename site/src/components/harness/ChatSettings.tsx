@@ -1,3 +1,4 @@
+import { useWorkbench } from '../../lib/workbenchHost'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Blocks,
@@ -362,6 +363,7 @@ export default function ChatSettings({
   onChooseQuestions,
 }: Props) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
+  const local = useWorkbench()
   const [setup, setSetup] = useState<ChatSetup>(value)
   const [baseline, setBaseline] = useState(() => initialSource(value.config))
   const [asDefault, setAsDefault] = useState(false)
@@ -626,7 +628,53 @@ export default function ChatSettings({
             aria-labelledby={'wh-settings-tab-' + tab}
           >
             <h3>{tabs.find(([key]) => key === tab)![1]}</h3>
-            {tab === 'model' && (
+            {tab === 'model' && local && (
+              <>
+                <p className="wh-settings-note">
+                  请求由本地服务发送，密钥保留在服务端。请在侧栏的「模型连接」中管理服务商、模型参数和连接检测。
+                </p>
+                <label>
+                  本地模型
+                  <select
+                    value={draft.profile}
+                    disabled={disabled}
+                    onChange={(e) => {
+                      const model = local.models.find((m) => m.id === e.target.value)
+                      if (model)
+                        change({
+                          draft: {
+                            options: model.options,
+                            profile: model.id,
+                            key: '',
+                            base: model.base,
+                          },
+                          unsupported: model.unsupported,
+                        })
+                    }}
+                  >
+                    <option value="" disabled>
+                      选择已配置的模型
+                    </option>
+                    {local.models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                        {m.ready ? '' : ' · 不可用'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {draft.profile && (
+                  <div className="wh-alert info">
+                    {draft.options.api} · {draft.options.model} ·{' '}
+                    {draft.options.stream ? '流式' : '非流式'} · {draft.options.timeout} 秒
+                  </div>
+                )}
+                {!local.models.length && (
+                  <p className="wh-alert info">还没有模型连接。离线演示和手动调试可以直接使用。</p>
+                )}
+              </>
+            )}
+            {tab === 'model' && !local && (
               <>
                 <p className="wh-settings-note">
                   浏览器直连模型服务，发送消息可能产生费用。手填密钥只在当前页面有效，修改服务地址会清空密钥。

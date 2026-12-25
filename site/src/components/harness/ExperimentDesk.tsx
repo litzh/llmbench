@@ -1,3 +1,4 @@
+import { useWorkbench, type LocalView } from '../../lib/workbenchHost'
 import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -34,6 +35,7 @@ import { QuestionBank } from './QuestionBank'
 import './experiments.css'
 
 export type DeskView =
+  | LocalView
   | { page: 'bank' | 'plan' }
   | { page: 'scores'; ids?: string[]; mode?: ChatSetup['mode'] }
   | { page: 'run'; id: string }
@@ -253,10 +255,11 @@ export default function ExperimentDesk({
   navigate: (view?: DeskView) => void
   toggleSidebar: () => void
 }) {
+  const local = useWorkbench()
   const [ids, setIds] = useState<string[]>([])
   const [title, setTitle] = useState('')
   const [setup, setSetup] = useState(() => {
-    const defaults = defaultsForChat()
+    const defaults = local?.defaults() ?? defaultsForChat()
     return defaults.draft.options.model ? defaults : { ...defaults, mode: 'manual' as const }
   })
   const [settings, setSettings] = useState<SettingsTab>()
@@ -270,9 +273,13 @@ export default function ExperimentDesk({
   const run = view.page === 'run' ? ex.runs.find((r) => r.id === view.id) : undefined
   const row = ex.rows.find((r) => r.id === attempt)
   const attemptRun = row && ex.runs.find((r) => r.id === row.runId)
-  const pageTitle = { bank: '题库', plan: '测试方案', scores: '成绩与比较', run: '测试批次' }[
-    view.page
-  ]
+  const pageTitle = {
+    local: '本地工作台',
+    bank: '题库',
+    plan: '测试方案',
+    scores: '成绩与比较',
+    run: '测试批次',
+  }[view.page]
   function go(target?: DeskView) {
     setNotice('')
     clear()
@@ -305,6 +312,7 @@ export default function ExperimentDesk({
       const resumeSetup = runSetup(item)
       if (
         resumeSetup.mode === 'live' &&
+        !local &&
         !resumeSetup.draft.key &&
         !/^http[s]?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(resumeSetup.draft.base)
       ) {
@@ -342,6 +350,15 @@ export default function ExperimentDesk({
         </button>
         <h1>{pageTitle}</h1>
         <div className="wh-chat-actions">
+          {local && (view.page === 'bank' || view.page === 'plan') && (
+            <button
+              className="compact"
+              disabled={busy}
+              onClick={() => go({ page: 'local', section: 'matrix', selected: ids })}
+            >
+              矩阵测试{ids.length ? ' · ' + ids.length : ''}
+            </button>
+          )}
           {view.page === 'scores' || view.page === 'bank' ? (
             <button className="compact" disabled={busy} onClick={() => setImporting(true)}>
               <Upload size={15} />

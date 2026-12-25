@@ -19,9 +19,15 @@ npm run dev
 
 进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/engine/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/engine/questions/README.md)。
 
+## 使用本地工作台
+
+安装依赖后，在仓库根目录执行 `npm run bench:serve`，打开生成的 `runs/bench/console.html`。通用工作台只需要 Node.js 24 和项目依赖。侧栏可以新建对话、选题、比较成绩、编辑题目和收录结果。「模型连接」和「测试任务」支持在本地服务中执行多模型、多配置、多次重复的实验，关闭浏览器后任务继续运行。
+
+操作与数据恢复见[本地工作台](packages/engine/local/README.md)。模型连接与限额见[矩阵测试](packages/engine/local/MATRIX.md)。将成绩写入项目的流程见[成绩收录](packages/engine/local/ADMISSION.md)。
+
 ## 用一条链接给 AI 发题
 
-仅组织者需要本仓库、Node.js 24、npm 和 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
+进入本地工作台的「专项评测」。需要运行外部求解器或策略的项目要求 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
 
 ```sh
 npm ci --ignore-scripts
@@ -29,7 +35,7 @@ docker pull node:24-slim
 npm run bench:serve
 ```
 
-打开本机生成的 `runs/bench/console.html`，或访问[本地控制台](http://127.0.0.1:6101/)并选择 `runs/bench/admin.key`。为每个参测 AI 选择项目、创建会话，点击「复制发题提示词」。只给 AI 独立空目录和对应的任务链接。保管好控制台入口、密钥、仓库和其他会话数据。
+打开本机生成的 `runs/bench/console.html`，或访问[本地控制台](http://127.0.0.1:6101/)并选择 `runs/bench/admin.key`。点击「专项评测」，为每个参测 AI 选择项目、创建会话，点击「复制发题提示词」。只给 AI 独立空目录和对应的任务链接。保管好控制台入口、密钥、仓库和其他会话数据。
 
 **参测 AI 和裁判 AI 各用一个仓库外的独立空目录**，只需能访问组织者的本机服务。不要把管理密钥、其他会话链接或项目目录提供给 AI。
 

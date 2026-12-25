@@ -29,6 +29,8 @@ export interface HarnessRunHost {
   sandbox: JsSandboxExecutor
   signal: AbortSignal
   send?: typeof fetch
+  /** Reserve a transport slot per live model turn. Release after reading the full response. */
+  acquireRequest?: (signal: AbortSignal) => Promise<() => void>
   clock?: { now: () => number }
   supportsImages?: boolean
   supportsTools?: boolean

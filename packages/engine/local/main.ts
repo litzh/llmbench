@@ -1,4 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+import { findChromeExecutable } from './strudel-renderer.ts'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { root as repo } from '../../cli/build.ts'
@@ -21,14 +23,16 @@ const { values } = parseArgs({
 const port = Number(values.port)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('无效的端口')
 const mode = values.local ? 'local' : 'docker'
+let docker = false
 if (mode === 'docker') {
   try {
     execFileSync('docker', ['image', 'inspect', 'node:24-slim'], {
       timeout: 15000,
       stdio: 'ignore',
     })
+    docker = true
   } catch {
-    throw Error('请先启动 Docker 并执行 docker pull node:24-slim。服务不会自动切换到宿主机执行。')
+    console.warn('Docker 或 node:24-slim 不可用，依赖容器的专项评测已停用。通用工作台仍可使用。')
   }
 }
 const root = join(
@@ -51,7 +55,27 @@ const projects = [
   htmlProject,
   judgeProject,
 ]
-const app = await serve(root, port, projects, mode, repo)
+const browser = !!findChromeExecutable() || existsSync(chromium.executablePath())
+const disabled =
+  mode === 'docker' && !docker
+    ? [
+        'switchrun',
+        'switchrun-designer',
+        'arena',
+        'poker-rogue',
+        'blackbox',
+        'blackbox-author',
+        'blackbox-reimpl',
+        'blackbox-selftest',
+      ]
+    : []
+if (!browser) disabled.push('strudel-ear')
+const app = await serve(root, port, projects, mode, repo, {
+  docker,
+  chromium: browser,
+  trusted: !!values.local,
+  disabled,
+})
 const entry = join(root, 'console.html')
 writeFileSync(
   entry,
