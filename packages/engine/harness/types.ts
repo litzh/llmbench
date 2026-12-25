@@ -321,6 +321,8 @@ export interface Checkpoint {
 }
 
 export interface HarnessCaseRun {
+  /** Serializable observations from the task, independent of the mutable environment. */
+  evidence?: unknown
   artifacts?: Record<string, unknown>
   initialFiles?: Record<string, string>
   selfTest?: { passed: boolean; checks: SelfTestAssertion[] }
@@ -511,6 +513,7 @@ export interface TaskEnvironment {
 }
 export interface TaskSession {
   input: TaskInput
+  evidence?: () => unknown
   readonly phase: TaskPhase
   initialFiles?: Record<string, VfsFile>
   tools?: DomainToolSpec[]
@@ -523,6 +526,7 @@ export interface TaskSession {
   grade: (
     input: TaskEnvironment & {
       submission: unknown
+      sandbox?: JsSandboxExecutor
       runJs: (code: string) => Promise<JsExecResult>
     },
   ) => Promise<HarnessGrade> | HarnessGrade

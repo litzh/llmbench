@@ -15,6 +15,8 @@ import type {
 } from './types.ts'
 
 export interface HarnessRunHost {
+  /** Hosts with durable submission storage can grade after the final case write. */
+  deferGrading?: boolean
   mode: HarnessRunRecord['mode']
   systemPrompt?: string
   chat?: { history: AgentHistory[]; summary?: string }
@@ -29,6 +31,7 @@ export interface HarnessRunHost {
   send?: typeof fetch
   clock?: { now: () => number }
   supportsImages?: boolean
+  supportsTools?: boolean
   onCaseUpdate?: (caseRun: HarnessCaseRun) => void | Promise<void>
 }
 

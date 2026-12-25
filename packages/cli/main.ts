@@ -88,6 +88,7 @@ const {
     topic: string,
     category: string,
     kind: string,
+    type: string,
   },
 })
 const num = (s?: string) => (s === undefined ? undefined : Number(s))
@@ -101,6 +102,8 @@ async function main() {
     console.log(
       [
         'npm run bench -- list | inspect <id> | generate',
+        '  questions list | inspect <题号> | new --type static|blackbox [--title <标题>]',
+        '  questions check | test [题号] | lock | regrade <结果包>',
         '  run <id> --model <model> | resume <file> | score <file> | compare <file> <file>',
         '  models | models add <id> <name>',
         '  new-benchmark <id> --title <标题> --kind html|exact|metrics [--topic agent] [--category formal|fun]',
@@ -111,6 +114,10 @@ async function main() {
       ].join('\n'),
     )
     return
+  }
+  if (cmd === 'questions') {
+    const { questionCommand } = await import('./questions.ts')
+    return questionCommand(content, target, other, f)
   }
   if (cmd === 'models') {
     if (target === 'add') {

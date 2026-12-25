@@ -148,7 +148,10 @@ export function manifestForConfig(config: HarnessConfig): CapabilityManifest {
   }
 }
 
-export function taskConfigErrors(config: HarnessConfig, task: HarnessTask) {
+export function taskConfigErrors(
+  config: HarnessConfig,
+  task: Pick<HarnessTask, 'title' | 'requirements'>,
+) {
   const errors: string[] = []
   const req = task.requirements
   for (const name of req?.capabilities ?? []) {
@@ -186,6 +189,12 @@ export async function computeHarnessFingerprint(
   const config = harnessConfigSchema.parse(
     typeof input === 'string' ? configFromManifest(legacy!, budgets) : input,
   )
+  return (
+    await sha(canonical({ engine: HARNESS_ENGINE_VERSION, ...effectiveHarnessConfig(config) }))
+  ).slice(0, 16)
+}
+
+export function effectiveHarnessConfig(config: HarnessConfig) {
   const { capabilities: c, limits } = config
   const effective = Object.fromEntries(
     Object.entries(limits).filter(([key]) => {
@@ -202,16 +211,7 @@ export async function computeHarnessFingerprint(
     ...(context.strategy === 'window' ? { keepLastTurns } : {}),
     ...(context.memoryInjection === 'pinned' ? { pinnedKeys: pinnedKeys.toSorted() } : {}),
   }
-  return (
-    await sha(
-      canonical({
-        engine: HARNESS_ENGINE_VERSION,
-        ...config,
-        context: contextKey,
-        limits: effective,
-      }),
-    )
-  ).slice(0, 16)
+  return { ...config, context: contextKey, limits: effective }
 }
 
 function experiment(

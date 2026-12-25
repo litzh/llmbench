@@ -1,0 +1,11 @@
+id: Q0001
+version: 1
+title: 三与五的倍数
+type: static
+tags: [math, arithmetic]
+difficulty: 1
+prompt: prompt.md
+answer:
+  type: integer
+grading:
+  type: exact

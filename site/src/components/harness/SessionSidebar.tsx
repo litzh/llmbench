@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   ChevronDown,
   Columns2,
@@ -23,9 +23,14 @@ import {
   FlaskRound,
   CircleDashed,
   Settings2,
+  LibraryBig,
+  ChartNoAxesColumn,
+  ClipboardList,
 } from 'lucide-react'
 import { builtinScenarios } from '../../../../packages/engine/harness/index.ts'
 import type { HarnessRunSummary } from '../../lib/harnessStore'
+import type { Experiments } from '../../lib/experimentTypes'
+import type { DeskView } from './ExperimentDesk'
 
 export type RowAction = 'edit' | 'duplicate' | 'delete' | 'export'
 
@@ -98,6 +103,9 @@ export default function SessionSidebar({
   compare,
   merge,
   settings,
+  desk,
+  experiments,
+  navigate,
 }: {
   items: HarnessRunSummary[]
   busy: boolean
@@ -110,17 +118,44 @@ export default function SessionSidebar({
   compare: (ids: string[]) => void
   merge: (ids: string[]) => void
   settings: () => void
+  desk?: DeskView
+  experiments: Experiments
+  navigate: (view?: DeskView) => void
 }) {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[] | null>(null)
   const { popup, setPopup, toggle } = usePopup()
   const scroll = useRef<HTMLDivElement>(null)
   const [above, setAbove] = useState(false)
-  const filtered = items.filter((r) =>
-    [r.name, r.model, r.scenarioTitle].some((s) =>
-      s.toLowerCase().includes(search.trim().toLowerCase()),
-    ),
-  )
+  const query = search.trim().toLowerCase()
+  const matches = (...parts: string[]) => parts.some((s) => s.toLowerCase().includes(query))
+  const progress = useMemo(() => {
+    const completed = new Map<string, Set<string>>()
+    for (const row of experiments.rows) {
+      if (row.status === 'running') continue
+      const tested = completed.get(row.runId) ?? new Set<string>()
+      tested.add(row.questionId)
+      completed.set(row.runId, tested)
+    }
+    return completed
+  }, [experiments.rows])
+  const batches = selected
+    ? []
+    : experiments.runs.filter(
+        (r) =>
+          !query ||
+          matches(r.title, r.profile.model) ||
+          r.questions.some((q) => matches(q.id, q.title)),
+      )
+  const filtered = [
+    ...items.filter((r) => matches(r.name, r.model, r.scenarioTitle)),
+    ...batches,
+  ].sort((a, b) => b.updated - a.updated)
+  function open(view: DeskView) {
+    setPopup('')
+    setSelected(null)
+    navigate(view)
+  }
   function start(id?: string) {
     setPopup('')
     setSelected(null)
@@ -158,7 +193,11 @@ export default function SessionSidebar({
                 <MessageSquarePlus size={16} />
                 自由对话
               </button>
-              <small>预设测试项目</small>
+              <button onClick={() => open({ page: 'bank' })}>
+                <LibraryBig size={16} />
+                从题库选择
+              </button>
+              <small>引擎自测项目</small>
               {builtinScenarios.map((s) => (
                 <button key={s.id} onClick={() => start(s.id)}>
                   <FlaskRound size={15} />
@@ -172,11 +211,31 @@ export default function SessionSidebar({
           <X size={17} />
         </button>
       </div>
+      <div className="wh-desk-links">
+        <button
+          className="ghost"
+          disabled={busy}
+          aria-pressed={desk?.page === 'bank' || desk?.page === 'plan'}
+          onClick={() => open({ page: 'bank' })}
+        >
+          <LibraryBig size={16} />
+          题库
+        </button>
+        <button
+          className="ghost"
+          disabled={busy}
+          aria-pressed={desk?.page === 'scores'}
+          onClick={() => open({ page: 'scores' })}
+        >
+          <ChartNoAxesColumn size={16} />
+          成绩与比较
+        </button>
+      </div>
       <div className="wh-search">
         <Search size={16} />
         <input
           aria-label="搜索对话"
-          placeholder="搜索对话或模型"
+          placeholder="搜对话、题号或模型"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -187,7 +246,7 @@ export default function SessionSidebar({
         )}
       </div>
       <div className="wh-side-label">
-        <span>{selected ? '已选 ' + ids.length + ' 条' : '历史记录'}</span>
+        <span>{selected ? '已选 ' + ids.length + ' 条对话' : '历史记录'}</span>
         <button className="ghost" disabled={busy} onClick={() => setSelected(selected ? null : [])}>
           {selected ? (
             '取消'
@@ -207,6 +266,33 @@ export default function SessionSidebar({
           </div>
         )}
         {filtered.map((r, i) => {
+          const title = group(r.updated)
+          const date = (!i || title !== group(filtered[i - 1].updated)) && (
+            <small className="wh-day">{title}</small>
+          )
+          if ('questions' in r) {
+            const active = desk?.page === 'run' && r.id === desk.id
+            return (
+              <div key={r.id}>
+                {date}
+                <div className={'wh-history-item' + (active ? ' active' : '')}>
+                  <button
+                    className="wh-record wh-batch-record"
+                    title={r.title + ' · ' + r.profile.model}
+                    aria-current={active ? 'true' : undefined}
+                    disabled={busy}
+                    onClick={() => open({ page: 'run', id: r.id })}
+                  >
+                    <ClipboardList size={15} />
+                    <span>{r.title}</span>
+                    <small>
+                      {progress.get(r.id)?.size ?? 0}/{r.questions.length}
+                    </small>
+                  </button>
+                </div>
+              </div>
+            )
+          }
           const Icon = r.chat
             ? MessageSquare
             : r.state === 'failed' || (r.maxScore > 0 && r.passedCases !== r.totalCases)
@@ -214,12 +300,9 @@ export default function SessionSidebar({
               : r.mode === 'demo' && r.state === 'completed'
                 ? CheckCircle2
                 : FlaskConical
-          const title = group(r.updated)
           return (
             <div key={r.id}>
-              {(!i || title !== group(filtered[i - 1].updated)) && (
-                <small className="wh-day">{title}</small>
-              )}
+              {date}
               <div
                 className={
                   'wh-history-item wh-popover' +

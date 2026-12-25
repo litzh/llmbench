@@ -1,0 +1,12 @@
+id: Q0002
+version: 1
+title: 根号二
+type: static
+tags: [math, numerical]
+difficulty: 1
+recommended: L3
+prompt: prompt.md
+answer:
+  type: number
+grading:
+  type: numeric

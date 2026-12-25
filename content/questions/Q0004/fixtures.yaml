@@ -1,0 +1,4 @@
+cases:
+  - { answer: "NO", score: 1 }
+  - { answer: "YES", score: 0 }
+  - { answer: false, valid: false }

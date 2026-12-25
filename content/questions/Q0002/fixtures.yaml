@@ -1,0 +1,4 @@
+cases:
+  - { answer: 1.414214, score: 1 }
+  - { answer: 1.414212, score: 0 }
+  - { answer: "sqrt(2)", valid: false }

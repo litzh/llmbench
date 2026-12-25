@@ -14,6 +14,7 @@ import {
 } from '../../../../packages/engine/harness/index.ts'
 import type { Library, Local } from '../../lib/local'
 import type { HarnessStore } from '../../lib/harnessStore'
+import type { Experiments } from '../../lib/experimentTypes'
 
 function downloadBytes(name: string, bytes: Uint8Array, mime: string) {
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime })
@@ -42,10 +43,12 @@ export function downloadRun(record: HarnessRunRecord) {
 export default function BackupPanel({
   lib,
   store,
+  experiments,
   onImport,
 }: {
   lib: Library
   store: HarnessStore
+  experiments: Experiments
   onImport: () => void
 }) {
   const [busy, setMerging] = useState(false)
@@ -55,6 +58,12 @@ export default function BackupPanel({
   const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('keep_newer')
   const [backupNotice, setBackupNotice] = useState('')
   const [backupError, setBackupError] = useState('')
+  const [extra, setExtra] = useState<Awaited<ReturnType<Experiments['inspectBackup']>>>()
+  const hasQuestions = !!(
+    experiments.sets.length ||
+    experiments.plans.length ||
+    experiments.rows.length
+  )
 
   async function handleExportZip() {
     setBackupError('')
@@ -64,16 +73,21 @@ export default function BackupPanel({
       const localRecords = includeLocalInBackup
         ? (lib.records as unknown as Record<string, unknown>[])
         : []
-      if (!harnessRuns.length && !localRecords.length) {
+      if (!harnessRuns.length && !localRecords.length && !hasQuestions) {
         setBackupError('当前浏览器没有任何可导出的实验记录。')
         return
       }
-      const { bytes, manifest: mf } = await exportBackupZip({ harnessRuns, localRecords })
+      const questions = hasQuestions ? await experiments.backup() : undefined
+      const { bytes, manifest: mf } = await exportBackupZip({
+        harnessRuns,
+        localRecords,
+        questions,
+      })
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
       downloadBytes(`llmbench-backup-${stamp}.zip`, bytes, 'application/zip')
       store.markBackedUp()
       setBackupNotice(
-        `已导出备份包（共 ${mf.count} 条：Harness ${mf.harnessCount} 条、我的实验 ${mf.localCount} 条，已脱敏并压缩）。`,
+        `已导出备份包，包含 Harness ${mf.harnessCount} 条、我的实验 ${mf.localCount} 条和题库作答 ${experiments.rows.length} 条。请保管好私人备份。`,
       )
     } catch (e) {
       setBackupError(e instanceof Error ? e.message : '导出备份失败')
@@ -86,7 +100,10 @@ export default function BackupPanel({
     setBackupNotice('')
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
-      const incoming = await parseBackupBytes(bytes, file.name)
+      setExtra(undefined)
+      const incoming = await parseBackupBytes(bytes, file.name, async (library, results) => {
+        setExtra(await experiments.inspectBackup(library, results))
+      })
       const [existingHarness, existingLocal] = await Promise.all([
         store.loadAllRuns().then((list) => Promise.all(list.map(wrapHarnessRecord))),
         Promise.all((lib.records as unknown as Record<string, unknown>[]).map(wrapLocalRecord)),
@@ -122,8 +139,10 @@ export default function BackupPanel({
           localApplied++
         }
       }
+      if (extra) await extra.apply()
       setBackupNotice(
-        `合并完成：写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，跳过 ${skipped} 条${renamed ? `，保留副本 ${renamed} 条` : ''}。`,
+        `合并完成，写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，跳过 ${skipped} 条${renamed ? `，保留副本 ${renamed} 条` : ''}。` +
+          (extra?.message ?? ''),
       )
     } catch (e) {
       const reason = e instanceof Error ? e.message : '应用合并失败。'
@@ -167,6 +186,13 @@ export default function BackupPanel({
         </div>
 
         <div className="wh-backup-controls">
+          {hasQuestions && (
+            <p className="wh-muted">
+              包含 {experiments.rows.length} 次题库作答、{experiments.plans.length} 个测试方案和{' '}
+              {experiments.sets.length}{' '}
+              个题组。私人备份含完整轨迹、提示词和程序，不含模型连接绑定。对外分享请在题库导出测试结果。
+            </p>
+          )}
           <label className="wh-inline-check">
             <input
               type="checkbox"
@@ -212,6 +238,7 @@ export default function BackupPanel({
 
         {mergePlan && (
           <div className="wh-merge-preview">
+            {extra && <p>{extra.message}</p>}
             <div className="wh-merge-bar">
               <div className="wh-run-tags">
                 <span className="wh-pill accent">新增 {mergePlan.newCount}</span>

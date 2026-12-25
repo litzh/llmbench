@@ -1,0 +1,15 @@
+id: Q0003
+version: 1
+title: 积木计数
+type: static
+tags: [vision, spatial, count]
+difficulty: 1
+source: mrbench/diagnostic-v1/03ceb6e55301e1a95772
+prompt: prompt.md
+assets:
+  - { path: assets/blocks.png, type: image, delivery: model }
+answer:
+  type: choice
+  options: [A, B, C, D]
+grading:
+  type: exact

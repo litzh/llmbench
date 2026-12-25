@@ -24,6 +24,7 @@ import { strudelSuite } from '../engine/strudel/results.ts'
 import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
 import { loadBlackbox } from './blackbox.ts'
+import { readQuestions } from './questions.ts'
 import { generate } from '../generator/index.ts'
 import {
   slug,
@@ -507,6 +508,10 @@ async function buildData(repoRoot: string) {
     for (const name of children(join(content, 'benchmarks')))
       benchmarks.push(await compile(name, next, models, content))
     ensure(benchmarks.length, '没有评测')
+    if (existsSync(join(content, 'questions'))) {
+      ensure(!existsSync(join(next, 'questions')), 'questions 为通用题库保留目录')
+      await readQuestions(content, join(next, 'questions'))
+    }
     benchmarks.sort(
       (a, b) => Number(a.execution === 'external') - Number(b.execution === 'external'),
     )

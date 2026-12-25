@@ -20,9 +20,17 @@ export function publicSetup({
   scenarioId,
   systemPrompt,
   mode,
+  unsupported,
 }: ChatSetup): SavedSetup {
   const { profile, base, options } = draft
-  const saved = { draft: { profile, base, options }, config, scenarioId, systemPrompt, mode }
+  const saved = {
+    draft: { profile, base, options },
+    config,
+    scenarioId,
+    systemPrompt,
+    mode,
+    unsupported,
+  }
   if (
     draft.key &&
     [

@@ -15,6 +15,10 @@ npm run dev
 
 [SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
+## 用 Web Harness 跑通用答题
+
+进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/engine/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/engine/questions/README.md)。
+
 ## 用一条链接给 AI 发题
 
 仅组织者需要本仓库、Node.js 24、npm 和 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。

@@ -41,7 +41,7 @@ export function useManualDriver() {
   return { pending, manual }
 }
 
-function Content({ parts }: { parts: TaskContent[] }) {
+export function Content({ parts }: { parts: TaskContent[] }) {
   return parts.map((part, index) =>
     part.type === 'image' ? (
       <img
@@ -60,9 +60,11 @@ function Content({ parts }: { parts: TaskContent[] }) {
 export function TaskPreview({
   scenario,
   capabilities,
+  expanded,
 }: {
   scenario: HarnessScenario
   capabilities: HarnessConfig['capabilities']
+  expanded?: boolean
 }) {
   const tasks = useMemo(
     () =>
@@ -81,7 +83,7 @@ export function TaskPreview({
     [scenario, capabilities],
   )
   return (
-    <details className="wh-advanced wh-task-preview">
+    <details className="wh-advanced wh-task-preview" open={expanded}>
       <summary>查看题面 · {tasks.map((t) => t.id).join('、')}</summary>
       {tasks.map((task) => (
         <div key={task.id}>

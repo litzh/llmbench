@@ -103,6 +103,7 @@ export async function wrapLocalRecord(rec: Record<string, unknown>): Promise<Bac
 export async function exportBackupZip(input: {
   harnessRuns: HarnessRunRecord[]
   localRecords?: Record<string, unknown>[]
+  questions?: { library: Uint8Array; results?: Uint8Array }
 }): Promise<{ bytes: Uint8Array; manifest: BackupManifest }> {
   const wrapped: BackupRecord[] = []
   for (const r of input.harnessRuns) wrapped.push(await wrapHarnessRecord(r))
@@ -113,6 +114,10 @@ export async function exportBackupZip(input: {
   }
 
   const files: Record<string, Uint8Array> = {}
+  if (input.questions) {
+    files['questions/library.json'] = input.questions.library
+    if (input.questions.results) files['questions/results.zip'] = input.questions.results
+  }
   const entries: BackupEntryMeta[] = []
   for (const rec of wrapped) {
     const safeId = rec.id.replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -145,6 +150,7 @@ export async function exportBackupZip(input: {
 export async function parseBackupBytes(
   bytes: Uint8Array,
   filename = '',
+  questions?: (library: Uint8Array, results?: Uint8Array) => Promise<void>,
 ): Promise<BackupRecord[]> {
   // Support both ZIP archive and raw JSON (single HarnessRunRecord, array, or bundle JSON)
   const isZip =
@@ -156,7 +162,12 @@ export async function parseBackupBytes(
     const manifestBytes = entries['manifest.json']
     ensure(manifestBytes, '备份 ZIP 缺少 manifest.json')
     const manifest = JSON.parse(strFromU8(manifestBytes)) as BackupManifest
-    ensure(manifest?.format === BACKUP_FORMAT && Array.isArray(manifest.entries), '不支持的备份包格式')
+    ensure(
+      manifest?.format === BACKUP_FORMAT && Array.isArray(manifest.entries),
+      '不支持的备份包格式',
+    )
+    if (entries['questions/library.json'] && questions)
+      await questions(entries['questions/library.json'], entries['questions/results.zip'])
     const out: BackupRecord[] = []
     for (const meta of manifest.entries) {
       const fileBytes = entries[meta.file]
@@ -177,7 +188,8 @@ export async function parseBackupBytes(
     for (const item of parsed) {
       if (!item || typeof item !== 'object') continue
       const obj = item as Record<string, unknown>
-      if (obj.kind === 'harness') out.push(await wrapHarnessRecord(obj as unknown as HarnessRunRecord))
+      if (obj.kind === 'harness')
+        out.push(await wrapHarnessRecord(obj as unknown as HarnessRunRecord))
       else if (typeof obj.id === 'string') out.push(await wrapLocalRecord(obj))
     }
     return out
@@ -193,10 +205,7 @@ export async function parseBackupBytes(
   throw new Error('无法识别的备份文件内容，请选择 LLMBench 备份 ZIP 或 JSON 文件')
 }
 
-export function planLibraryMerge(
-  existing: BackupRecord[],
-  incoming: BackupRecord[],
-): MergePlan {
+export function planLibraryMerge(existing: BackupRecord[], incoming: BackupRecord[]): MergePlan {
   const byKey = new Map(existing.map((e) => [`${e.scope}:${e.id}`, e]))
   const items: MergePlanItem[] = []
   let newCount = 0

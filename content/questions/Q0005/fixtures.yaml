@@ -1,0 +1,10 @@
+queries: [1986]
+cases:
+  - answer: { answers: [5, 4, 6, 2] }
+    score: 4
+  - answer: { answers: [0, 4, 6, 2] }
+    score: 3
+  - answer: { answers: [0, 0, 0, 0] }
+    score: 0
+  - answer: { answers: [5, 4, 6] }
+    valid: false

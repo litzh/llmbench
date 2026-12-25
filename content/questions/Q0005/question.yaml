@@ -1,0 +1,19 @@
+id: Q0005
+version: 1
+title: 奇怪的数字
+type: blackbox
+tags: [reasoning, induction, interactive, blackbox]
+difficulty: 2
+source: blackbox/001-holes
+prompt: prompt.md
+implementation: holes
+exploration:
+  minQueries: 1
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

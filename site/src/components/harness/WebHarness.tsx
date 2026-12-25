@@ -34,6 +34,8 @@ import { Dialog } from '../ui'
 import { connection, defaults, profileStorage } from '../../lib/connections'
 import type { Library } from '../../lib/local'
 import { useHarnessStore } from '../../lib/harnessStore'
+import { useExperiments } from '../../lib/experiments'
+import ExperimentDesk, { type DeskView } from './ExperimentDesk'
 import {
   blankSetup,
   defaultsForChat,
@@ -56,6 +58,7 @@ import './harness.css'
 import './chat.css'
 
 const activeKey = 'llmbench-harness-current-v3'
+const batchKey = 'llmbench-experiment-current-v1'
 const saveError = '运行记录写入失败，已停止运行。请检查浏览器存储空间。'
 const problem = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试。')
 function remember(id?: string) {
@@ -108,6 +111,8 @@ async function startProject(
 
 export default function WebHarness({ lib }: { lib: Library }) {
   const store = useHarnessStore()
+  const experiments = useExperiments()
+  const [desk, setDesk] = useState<DeskView>()
   const [setup, setSetup] = useState(blankSetup)
   const [run, setRun] = useState<HarnessRunRecord>()
   const [running, setRunning] = useState(false)
@@ -130,7 +135,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
   const liveOperation = useRef(false)
   const scroll = useRef<HTMLDivElement>(null)
   const temporaryKeys = useRef(new Map<string, { base: string; key: string }>())
-  const busy = running || loading
+  const busy = running || loading || experiments.busy
   const { draft, config, mode, systemPrompt } = setup
   const scenario = getScenario(setup.scenarioId)
   const project = !!setup.scenarioId
@@ -142,9 +147,11 @@ export default function WebHarness({ lib }: { lib: Library }) {
     let id: string | null = null
     try {
       id = sessionStorage.getItem(activeKey)
+      const batch = sessionStorage.getItem(batchKey)
+      if (batch) setDesk({ page: 'run', id: batch })
     } catch {}
     setSetup(defaultsForChat())
-    if (id) void load(id)
+    if (id) void load(id, true)
     function invalidate(e: StorageEvent) {
       if (e.key !== profileStorage && e.key !== null) return
       temporaryKeys.current.clear()
@@ -168,7 +175,19 @@ export default function WebHarness({ lib }: { lib: Library }) {
     return () => window.removeEventListener('keydown', key)
   }, [inspect, mobile])
 
-  function switchTo(next: ChatSetup, record?: HarnessRunRecord) {
+  function navigate(view?: DeskView) {
+    setPopup('')
+    setMobile(false)
+    setInspect(false)
+    setSettings(undefined)
+    setDesk(view)
+    try {
+      if (view?.page === 'run') sessionStorage.setItem(batchKey, view.id)
+      else sessionStorage.removeItem(batchKey)
+    } catch {}
+  }
+  function switchTo(next: ChatSetup, record?: HarnessRunRecord, restore = false) {
+    if (!restore) navigate()
     setSetup(next)
     setRun(record)
     remember(record?.id)
@@ -197,7 +216,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     if (cached?.base === setup.draft.base) setup.draft.key = cached.key
     return setup
   }
-  async function load(id: string) {
+  async function load(id: string, restore = false) {
     if (operation.current || loading) return
     setLoading(true)
     try {
@@ -206,7 +225,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
         remember()
         throw new Error('找不到这条记录。')
       }
-      switchTo(await getSetup(record), record)
+      switchTo(await getSetup(record), record, restore)
     } catch (e) {
       setError(problem(e))
     } finally {
@@ -397,6 +416,8 @@ export default function WebHarness({ lib }: { lib: Library }) {
     setFocus(item)
   }
   const stop = () => operation.current?.abort()
+  const toggleSidebar = () =>
+    matchMedia('(max-width: 820px)').matches ? setMobile(true) : setSidebar(!sidebar)
   const needsConnection = !draft.options.model || !draft.base
   const title = run?.name || scenario?.title || '新对话'
   return (
@@ -421,7 +442,10 @@ export default function WebHarness({ lib }: { lib: Library }) {
       <SessionSidebar
         items={store.summaries}
         busy={busy}
-        current={run?.id}
+        current={desk ? undefined : run?.id}
+        desk={desk}
+        navigate={navigate}
+        experiments={experiments}
         close={() => setMobile(false)}
         create={create}
         load={load}
@@ -434,15 +458,17 @@ export default function WebHarness({ lib }: { lib: Library }) {
         merge={(ids) => bulk(ids, true)}
         settings={() => openSettings('model')}
       />
-      <section className="wh-main" aria-label="Agent 对话">
+      {desk && (
+        <ExperimentDesk
+          ex={experiments}
+          view={desk}
+          navigate={navigate}
+          toggleSidebar={toggleSidebar}
+        />
+      )}
+      <section className="wh-main" aria-label="Agent 对话" hidden={!!desk}>
         <div className="wh-chat-head">
-          <button
-            className="square ghost"
-            aria-label="展开或收起对话列表"
-            onClick={() =>
-              matchMedia('(max-width: 820px)').matches ? setMobile(true) : setSidebar(!sidebar)
-            }
-          >
+          <button className="square ghost" aria-label="展开或收起对话列表" onClick={toggleSidebar}>
             <PanelLeft size={17} />
           </button>
           <button
@@ -624,7 +650,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
             send={async (content) => start(content)}
             stop={stop}
             settings={openSettings}
-            project={() => openSettings('project')}
+            project={() => navigate({ page: 'bank' })}
           />
         )}
         {project && run && (
@@ -665,11 +691,13 @@ export default function WebHarness({ lib }: { lib: Library }) {
           onClose={() => setSettings(undefined)}
           runSelfTest={selfTest}
           onOpenRun={load}
+          onChooseQuestions={() => navigate({ page: 'bank' })}
         />
       )}
       {backup && (
         <Dialog title="数据管理" kind="wide" close={() => setBackup(false)}>
           <BackupPanel
+            experiments={experiments}
             lib={lib}
             store={store}
             onImport={() => {

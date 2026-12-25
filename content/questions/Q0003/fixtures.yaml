@@ -1,0 +1,4 @@
+cases:
+  - { answer: C, score: 1 }
+  - { answer: B, score: 0 }
+  - { answer: 7, valid: false }

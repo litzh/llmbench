@@ -44,6 +44,7 @@ import HarnessPresets, { useFingerprint } from './HarnessPresets'
 import './settings.css'
 
 export type ChatSetup = {
+  unsupported?: { images?: boolean; tools?: boolean }
   draft: ReturnType<typeof connectionDraft>
   config: HarnessConfig
   systemPrompt: string
@@ -68,10 +69,12 @@ type Props = {
   value: ChatSetup
   started: boolean
   initialTab: SettingsTab
+  testing?: boolean
+  onChooseQuestions?: () => void
   onApply: (setup: ChatSetup, asDefault: boolean) => void | Promise<void>
   onClose: () => void
-  runSelfTest: (scenario: HarnessScenario, signal: AbortSignal) => Promise<HarnessRunRecord>
-  onOpenRun: (id: string) => void
+  runSelfTest?: (scenario: HarnessScenario, signal: AbortSignal) => Promise<HarnessRunRecord>
+  onOpenRun?: (id: string) => void
 }
 
 function download(name: string, bytes: Uint8Array, mime: string) {
@@ -355,6 +358,8 @@ export default function ChatSettings({
   onClose,
   runSelfTest,
   onOpenRun,
+  testing,
+  onChooseQuestions,
 }: Props) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
   const [setup, setSetup] = useState<ChatSetup>(value)
@@ -374,12 +379,14 @@ export default function ChatSettings({
   const testController = useRef<AbortController | null>(null)
   const { draft, config, scenarioId } = setup
   const scenario = getScenario(scenarioId)
+  const sections = testing ? tabs.filter(([key]) => key !== 'project' && key !== 'selftest') : tabs
   const fingerprint = useFingerprint(config)
   const frozen = started && !!value.scenarioId
   const busy = checking || !!activeTest || saving
   const disabled = frozen || busy
   const withTools =
     (!!scenario && config.submission.mode !== 'text') ||
+    !!testing ||
     Object.entries(config.capabilities).some(
       ([key, enabled]) => enabled && (scenario || (key !== 'facts' && key !== 'checkpoint')),
     ) ||
@@ -475,7 +482,7 @@ export default function ChatSettings({
   }
 
   async function startTests(scenarios: HarnessScenario[]) {
-    if (busy || testController.current) return
+    if (busy || testController.current || !runSelfTest) return
     const controller = new AbortController()
     testController.current = controller
     setResults((previous) =>
@@ -529,7 +536,7 @@ export default function ChatSettings({
       }
       await onApply(
         { ...setup, config: harnessConfigSchema.parse(config), draft: next },
-        asDefault && !scenarioId,
+        asDefault && !scenarioId && !testing,
       )
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : '无法应用当前设置。')
@@ -545,11 +552,11 @@ export default function ChatSettings({
       ArrowUp: index - 1,
       ArrowLeft: index - 1,
       Home: 0,
-      End: tabs.length - 1,
+      End: sections.length - 1,
     }[e.key]
     if (next === undefined) return
     e.preventDefault()
-    const name = tabs[(next + tabs.length) % tabs.length][0]
+    const name = sections[(next + sections.length) % sections.length][0]
     setTab(name)
     dialog.current?.querySelector<HTMLButtonElement>('#wh-settings-tab-' + name)?.focus()
   }
@@ -570,7 +577,7 @@ export default function ChatSettings({
       <div className="wh-settings-frame">
         <header className="wh-settings-head">
           <Settings2 size={20} />
-          <h2 id="wh-settings-heading">对话设置</h2>
+          <h2 id="wh-settings-heading">{testing ? '测试设置' : '对话设置'}</h2>
           {frozen && (
             <span className="wh-settings-lock">
               <LockKeyhole size={14} />
@@ -594,7 +601,7 @@ export default function ChatSettings({
             aria-label="设置分类"
             aria-orientation="vertical"
           >
-            {tabs.map(([key, label, Icon], i) => (
+            {sections.map(([key, label, Icon], i) => (
               <button
                 key={key}
                 id={'wh-settings-tab-' + key}
@@ -630,6 +637,29 @@ export default function ChatSettings({
                   disabled={disabled}
                   onChange={(draft) => change({ draft })}
                 />
+                {testing && (
+                  <details>
+                    <summary>已知的模型限制</summary>
+                    <p className="wh-settings-note">
+                      按已知限制预检选题。不会自动请求模型探测图片或工具能力。
+                    </p>
+                    {(['images', 'tools'] as const).map((key) => (
+                      <label className="wh-inline-check" key={key}>
+                        <input
+                          type="checkbox"
+                          disabled={disabled}
+                          checked={!!setup.unsupported?.[key]}
+                          onChange={(e) =>
+                            change({
+                              unsupported: { ...setup.unsupported, [key]: e.target.checked },
+                            })
+                          }
+                        />
+                        {key === 'images' ? '不支持图片输入' : '不支持工具调用'}
+                      </label>
+                    ))}
+                  </details>
+                )}
                 <div className="wh-settings-probe">
                   <button
                     type="button"
@@ -690,11 +720,16 @@ export default function ChatSettings({
                 config={config}
                 section={tab}
                 recommended={scenario?.recommendedTier}
-                free={!scenarioId}
+                free={!testing && !scenarioId}
                 disabled={disabled}
                 onChange={(config) => change({ config })}
                 onPreset={applyTier}
               />
+            )}
+            {tab === 'project' && onChooseQuestions && (
+              <button type="button" disabled={busy} onClick={onChooseQuestions}>
+                <BookOpen size={16} /> 从题库新建测试
+              </button>
             )}
             {tab === 'project' && (
               <ProjectPicker
@@ -705,7 +740,7 @@ export default function ChatSettings({
                 applyTier={applyTier}
               />
             )}
-            {tab === 'selftest' && (
+            {tab === 'selftest' && onOpenRun && runSelfTest && (
               <SelfTests
                 results={results}
                 active={activeTest}
@@ -740,7 +775,7 @@ export default function ChatSettings({
           </div>
         )}
         <footer className="wh-settings-footer">
-          {!frozen && !scenarioId && (
+          {!testing && !frozen && !scenarioId && (
             <label>
               <input
                 type="checkbox"

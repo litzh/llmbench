@@ -1,0 +1,4 @@
+cases:
+  - { answer: 233168, score: 1 }
+  - { answer: 233167, score: 0 }
+  - { answer: hello, valid: false }

@@ -1,0 +1,19 @@
+id: Q0006
+version: 1
+title: 数字机器
+type: blackbox
+tags: [reasoning, induction, interactive, blackbox]
+difficulty: 2
+source: blackbox/002-histogram
+prompt: prompt.md
+implementation: histogram
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

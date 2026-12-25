@@ -1,0 +1,505 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookmarkPlus,
+  Check,
+  ChevronRight,
+  Cpu,
+  Download,
+  Eye,
+  PanelLeft,
+  Play,
+  Settings2,
+  Sparkles,
+  Terminal,
+  Upload,
+  X,
+} from 'lucide-react'
+import { inferPreset } from '../../../../packages/engine/harness/config.ts'
+import type { Experiments, TestPlan, TestRun } from '../../lib/experimentTypes'
+import { defaultsForChat, publicSetup } from '../../lib/chatSetup'
+import { profileStorage } from '../../lib/connections'
+import ChatSettings, { type ChatSetup, type SettingsTab } from './ChatSettings'
+import { runModes } from './RunComparison'
+import {
+  QuestionPreview,
+  ResultExport,
+  ResultImport,
+  SaveDialog,
+  useAction,
+} from './ExperimentControls'
+import { AttemptDialog, BatchPage, ScorePage } from './ExperimentResults'
+import { QuestionBank } from './QuestionBank'
+import './experiments.css'
+
+export type DeskView =
+  | { page: 'bank' | 'plan' }
+  | { page: 'scores'; ids?: string[]; mode?: ChatSetup['mode'] }
+  | { page: 'run'; id: string }
+
+function Plan({
+  ex,
+  ids,
+  setup,
+  change,
+  remove,
+  title,
+  rename,
+  settings,
+  back,
+  start,
+  busy,
+}: {
+  ex: Experiments
+  ids: string[]
+  setup: ChatSetup
+  change: (setup: ChatSetup) => void
+  remove: (id: string) => void
+  title: string
+  rename: (next: string) => void
+  settings: (tab: SettingsTab) => void
+  back: () => void
+  start: () => void
+  busy: boolean
+}) {
+  const [preview, setPreview] = useState('')
+  const [saved, setSaved] = useState('')
+  const [save, setSave] = useState(false)
+  const { mode, config, draft } = setup
+  const tier = inferPreset(config)
+  const issues = ex.catalog ? ex.preflight(ids, setup) : []
+  const needsModel = mode === 'live' && (!draft.options.model || !draft.base)
+  return (
+    <>
+      <div className="wh-ex-scroll">
+        <div className="wh-ex-page wh-ex-plan">
+          <div className="wh-ex-title">
+            <div>
+              <h2>配置测试</h2>
+              <p>{ids.length} 道题 · 按顺序执行，每题单独计时</p>
+            </div>
+            <button
+              className="compact"
+              disabled={busy || !ids.length}
+              onClick={() => setSave(true)}
+            >
+              <BookmarkPlus size={16} />
+              保存方案
+            </button>
+          </div>
+          {saved && (
+            <p className="wh-ex-success" role="status">
+              <Check size={15} />
+              已保存方案「{saved}」
+            </p>
+          )}
+          <label>
+            批次名称
+            <input
+              className="wh-ex-grow"
+              value={title}
+              placeholder="使用默认名称"
+              maxLength={80}
+              onChange={(e) => rename(e.target.value)}
+            />
+          </label>
+          <div className="wh-ex-choices" role="group" aria-label="运行模式">
+            {(
+              [
+                ['live', Cpu],
+                ['manual', Terminal],
+                ['demo', Sparkles],
+              ] as const
+            ).map(([key, Icon]) => (
+              <button
+                key={key}
+                aria-pressed={mode === key}
+                onClick={() => change({ ...setup, mode: key })}
+              >
+                <Icon size={16} />
+                {runModes[key]}
+              </button>
+            ))}
+          </div>
+          <div className="wh-ex-prefs">
+            {mode === 'live' && (
+              <button onClick={() => settings('model')}>
+                模型与连接<b>{draft.options.model || '选择模型'}</b>
+                <ChevronRight size={15} />
+              </button>
+            )}
+            <button onClick={() => settings('tools')}>
+              工具与上下文
+              <b>
+                {tier === 'custom' ? '自定义' : tier} ·{' '}
+                {Object.values(config.capabilities).filter(Boolean).length} 项能力
+              </b>
+              <ChevronRight size={15} />
+            </button>
+            <button onClick={() => settings('budget')}>
+              单题预算
+              <b>
+                {config.limits.timeoutSeconds} 秒 · {config.limits.maxTurns} 轮
+              </b>
+              <ChevronRight size={15} />
+            </button>
+            <button onClick={() => settings('prompt')}>
+              系统提示词<b>{setup.systemPrompt || '内置规则'}</b>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          <div className="wh-ex-actions">
+            <b>已选题目</b>
+            <span className="wh-ex-grow" />
+            <button className="text" onClick={back}>
+              调整选题
+            </button>
+          </div>
+          <div className="wh-ex-prefs">
+            {ids.map((id) => {
+              const q = ex.catalog?.questions.find((item) => item.id === id)
+              return (
+                <div className="wh-ex-actions" key={id}>
+                  <button
+                    aria-label={'预览 ' + id}
+                    className="wh-ex-grow"
+                    onClick={() => setPreview(id)}
+                  >
+                    <code>{id}</code>
+                    <b>{q?.title || '题目缺失'}</b>
+                    {q?.hasImages && <small>图片</small>}
+                    <Eye size={15} />
+                  </button>
+                  <button
+                    className="ghost square"
+                    aria-label={'移除 ' + id}
+                    onClick={() => remove(id)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          {issues.length > 0 && (
+            <div className="wh-alert bad" role="alert">
+              {issues.map((issue, i) => (
+                <p key={i}>{issue}</p>
+              ))}
+              <button
+                className="compact"
+                onClick={() => settings(mode === 'live' ? 'model' : 'tools')}
+              >
+                调整配置
+              </button>
+            </div>
+          )}
+          <p className="wh-muted">
+            {mode === 'live'
+              ? '本次最多发起 ' +
+                ids.length * config.limits.maxTurns +
+                ' 次模型请求，可能产生费用。关闭页面将中断当前题目。'
+              : mode === 'manual'
+                ? '手动输入答案或工具调用，等待输入时暂停单题计时。'
+                : '使用题目附带的脚本验证执行与判分流程，无需连接模型。'}
+          </p>
+        </div>
+      </div>
+      <div className="wh-ex-bottom">
+        <div className="wh-ex-actions">
+          <button className="ghost" disabled={busy} onClick={back}>
+            <ArrowLeft size={16} />
+            返回选题
+          </button>
+          <span className="wh-ex-grow" />
+          <button
+            className="primary"
+            disabled={busy || !ex.catalog || !ids.length || (!needsModel && issues.length > 0)}
+            onClick={needsModel ? () => settings('model') : start}
+          >
+            <Play size={15} />
+            {needsModel ? '配置模型连接' : '开始测试'}
+          </button>
+        </div>
+      </div>
+      {preview && (
+        <QuestionPreview ex={ex} id={preview} config={config} close={() => setPreview('')} />
+      )}
+      {save && (
+        <SaveDialog
+          title="保存测试方案"
+          initial={title}
+          save={async (name) => {
+            publicSetup(setup)
+            await ex.savePlan(ids, setup, name)
+            setSaved(name)
+          }}
+          close={() => setSave(false)}
+        />
+      )}
+    </>
+  )
+}
+
+export default function ExperimentDesk({
+  ex,
+  view,
+  navigate,
+  toggleSidebar,
+}: {
+  ex: Experiments
+  view: DeskView
+  navigate: (view?: DeskView) => void
+  toggleSidebar: () => void
+}) {
+  const [ids, setIds] = useState<string[]>([])
+  const [title, setTitle] = useState('')
+  const [setup, setSetup] = useState(() => {
+    const defaults = defaultsForChat()
+    return defaults.draft.options.model ? defaults : { ...defaults, mode: 'manual' as const }
+  })
+  const [settings, setSettings] = useState<SettingsTab>()
+  const [attempt, setAttempt] = useState('')
+  const [exportIds, setExportIds] = useState<string[]>()
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [binding, setBinding] = useState<{ id: string; setup: ChatSetup }>()
+  const { busy: acting, error, act, clear } = useAction()
+  const busy = acting || ex.busy
+  const run = view.page === 'run' ? ex.runs.find((r) => r.id === view.id) : undefined
+  const row = ex.rows.find((r) => r.id === attempt)
+  const attemptRun = row && ex.runs.find((r) => r.id === row.runId)
+  const pageTitle = { bank: '题库', plan: '测试方案', scores: '成绩与比较', run: '测试批次' }[
+    view.page
+  ]
+  function go(target?: DeskView) {
+    setNotice('')
+    clear()
+    ex.clearError()
+    navigate(target)
+  }
+  function configure(next: string[], manual = false) {
+    setIds(next)
+    if (manual) setSetup({ ...setup, mode: 'manual' })
+    go({ page: 'plan' })
+  }
+  function copy(item: TestRun | TestPlan) {
+    void act(() => {
+      setSetup(ex.setupFor(item))
+      setIds(item.questions.map((q) => (typeof q === 'string' ? q : q.id)))
+      setTitle(item.title)
+      go({ page: 'plan' })
+    })
+  }
+  function runSetup(item: TestRun) {
+    return binding?.id === item.id ? binding.setup : ex.setupFor(item)
+  }
+  function bind(item: TestRun) {
+    setBinding({ id: item.id, setup: runSetup(item) })
+    setSettings('model')
+  }
+  function repeat(item: TestRun, retryIds?: string[]) {
+    setAttempt('')
+    void act(async () => {
+      const resumeSetup = runSetup(item)
+      if (
+        resumeSetup.mode === 'live' &&
+        !resumeSetup.draft.key &&
+        !/^http[s]?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(resumeSetup.draft.base)
+      ) {
+        go({ page: 'run', id: item.id })
+        bind(item)
+        setNotice('请先为本批次选择原模型连接，再继续。')
+        return
+      }
+      const id = retryIds
+        ? await ex.retry(item.id, retryIds, resumeSetup)
+        : await ex.resume(item.id, resumeSetup)
+      go({ page: 'run', id })
+    })
+  }
+  useEffect(() => {
+    function reset(e: StorageEvent) {
+      if (e.key !== null && e.key !== profileStorage) return
+      setSetup((value) => ({ ...value, draft: { ...value.draft, key: '', profile: '' } }))
+      setBinding(undefined)
+      setSettings(undefined)
+      setNotice('连接预设已更改，请重新选择模型。')
+    }
+    window.addEventListener('storage', reset)
+    return () => window.removeEventListener('storage', reset)
+  }, [])
+  useEffect(() => {
+    if (ex.pending) setAttempt('')
+  }, [ex.pending])
+
+  return (
+    <section className="wh-main wh-ex" aria-label="测试工作台">
+      <div className="wh-chat-head">
+        <button className="square ghost" aria-label="展开或收起对话列表" onClick={toggleSidebar}>
+          <PanelLeft size={17} />
+        </button>
+        <h1>{pageTitle}</h1>
+        <div className="wh-chat-actions">
+          {view.page === 'scores' || view.page === 'bank' ? (
+            <button className="compact" disabled={busy} onClick={() => setImporting(true)}>
+              <Upload size={15} />
+              导入结果
+            </button>
+          ) : view.page === 'plan' ? (
+            <button className="compact" disabled={busy} onClick={() => setSettings('tools')}>
+              <Settings2 size={16} />
+              测试设置
+            </button>
+          ) : (
+            run && (
+              <button
+                className="compact"
+                disabled={busy || !ex.rows.some((row) => row.runId === run.id)}
+                onClick={() =>
+                  setExportIds(
+                    ex.rows
+                      .filter((row) => row.runId === run.id && row.status !== 'running')
+                      .map((row) => row.id),
+                  )
+                }
+              >
+                <Download size={15} />
+                导出结果
+              </button>
+            )
+          )}
+          <button className="ghost compact" disabled={busy} onClick={() => go()}>
+            <ArrowRight size={15} />
+            回到对话
+          </button>
+        </div>
+      </div>
+      {(error || ex.error || notice) && (
+        <div
+          className={'wh-ex-banner wh-alert ' + (error || ex.error ? 'bad' : 'info')}
+          role={error || ex.error ? 'alert' : 'status'}
+        >
+          <span>{error || ex.error || notice}</span>
+          <button
+            className="ghost square"
+            aria-label="关闭提示"
+            onClick={() => {
+              clear()
+              ex.clearError()
+              setNotice('')
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      {view.page === 'bank' && (
+        <QuestionBank
+          ex={ex}
+          config={setup.config}
+          ids={ids}
+          change={setIds}
+          configure={configure}
+          plan={copy}
+          scores={(picked) => go({ page: 'scores', ids: picked })}
+        />
+      )}
+      {view.page === 'plan' && (
+        <Plan
+          ex={ex}
+          ids={ids}
+          setup={setup}
+          change={setSetup}
+          title={title}
+          rename={setTitle}
+          settings={setSettings}
+          busy={busy}
+          back={() => go({ page: 'bank' })}
+          remove={(id) => setIds(ids.filter((key) => key !== id))}
+          start={() =>
+            void act(async () => {
+              publicSetup(setup)
+              const id = await ex.start(ids, setup, title.trim() || undefined)
+              go({ page: 'run', id })
+            })
+          }
+        />
+      )}
+      {view.page === 'run' &&
+        (run ? (
+          <BatchPage
+            key={run.id}
+            ex={ex}
+            run={run}
+            busy={busy}
+            view={setAttempt}
+            copy={() => copy(run)}
+            bind={() => void act(() => bind(run))}
+            repeat={(ids) => repeat(run, ids)}
+            compare={() =>
+              go({ page: 'scores', ids: run.questions.map((q) => q.id), mode: run.profile.mode })
+            }
+          />
+        ) : (
+          <div className="wh-ex-empty">
+            {ex.catalog ? '找不到该批次。' : '正在读取批次…'}
+            <button onClick={() => go({ page: 'bank' })}>返回题库</button>
+          </div>
+        ))}
+      {view.page === 'scores' && (
+        <ScorePage
+          key={view.ids?.join(',') ?? 'all'}
+          ex={ex}
+          initial={view.ids}
+          initialMode={view.mode}
+          view={setAttempt}
+          pick={() => go({ page: 'bank' })}
+          download={setExportIds}
+        />
+      )}
+      {settings && (
+        <ChatSettings
+          testing
+          value={run && binding ? binding.setup : setup}
+          started={false}
+          initialTab={settings}
+          onClose={() => setSettings(undefined)}
+          onApply={(next) => {
+            publicSetup(next)
+            if (run) setBinding({ id: run.id, setup: next })
+            else setSetup(next)
+            setSettings(undefined)
+            clear()
+            setNotice('')
+            ex.clearError()
+          }}
+        />
+      )}
+      {row && attemptRun && (
+        <AttemptDialog
+          key={row.id}
+          ex={ex}
+          row={row}
+          run={attemptRun}
+          retry={() => repeat(attemptRun, [row.questionId])}
+          download={() => setExportIds([row.id])}
+          close={() => setAttempt('')}
+        />
+      )}
+      {exportIds && <ResultExport ex={ex} ids={exportIds} close={() => setExportIds(undefined)} />}
+      {importing && (
+        <ResultImport
+          ex={ex}
+          close={() => setImporting(false)}
+          done={() => {
+            setImporting(false)
+            go({ page: 'scores' })
+            setNotice('已导入测试结果。')
+          }}
+        />
+      )}
+    </section>
+  )
+}

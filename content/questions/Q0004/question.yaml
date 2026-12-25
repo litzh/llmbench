@@ -1,0 +1,15 @@
+id: Q0004
+version: 1
+title: 心理旋转
+type: static
+tags: [vision, spatial, rotation]
+difficulty: 2
+source: mrbench/diagnostic-v1/5cff3ffdc671b0f4ae47
+prompt: prompt.md
+assets:
+  - { path: assets/blocks.png, type: image, delivery: model }
+answer:
+  type: choice
+  options: ["YES", "NO"]
+grading:
+  type: exact

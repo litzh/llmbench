@@ -54,7 +54,11 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
     buildHarnessRequest(host.options, undefined, content, undefined, [], [], false)
   } else if (host.mode === 'manual') ensure(host.manual, '手动调试需要输入回调')
   else ensure(task.demoScript, '该题没有演示脚本')
-  return prepareSession({ kind: 'task', task, session }, config, host)
+  const prepared = prepareSession({ kind: 'task', task, session }, config, host)
+  if (host.mode === 'live' && host.supportsTools === false) {
+    ensure(!activeTools(prepared.rt, prepared.registry).size, '当前配置需要支持工具调用的模型')
+  }
+  return prepared
 }
 
 interface ChatTurn {
@@ -309,24 +313,34 @@ async function runPrepared(prepared: ReturnType<typeof prepare>, host: HarnessRu
   sync()
   result.finishedAt = Date.now()
   const answer = submissions?.accepted
+  if (rt.kind === 'task' && rt.session.evidence)
+    result.evidence = structuredClone(rt.session.evidence())
   if (answer && rt.kind === 'task') {
     if (answer.source === 'checkpoint') result.recoveredEnvironment = answer.environment
     result.answerSource = answer.source
     result.submission = answer.value
-    try {
-      result.grade = await rt.session.grade({
-        submission: structuredClone(answer.value),
-        ...structuredClone(answer.environment),
-        runJs: gradingSandbox(answer.environment, host.sandbox, host.signal),
-      })
-    } catch (e) {
-      result.gradingError = errorMessage(e)
-      result.state = 'failed'
+    if (!host.deferGrading) {
+      try {
+        result.grade = await rt.session.grade({
+          submission: structuredClone(answer.value),
+          sandbox: host.sandbox,
+          ...structuredClone(answer.environment),
+          runJs: gradingSandbox(answer.environment, host.sandbox, host.signal),
+        })
+      } catch (e) {
+        result.gradingError = errorMessage(e)
+        result.state = 'failed'
+      }
     }
   }
   result.contentHash = await computeCaseHash(result)
   await host.onCaseUpdate?.(structuredClone(result))
   return result
+}
+
+/** Preflight without starting a timer, sending requests or retaining task state. */
+export function preflightCase(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost) {
+  prepare(task, config, host)
 }
 
 export function runHarnessCase(
