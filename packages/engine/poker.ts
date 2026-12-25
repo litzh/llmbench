@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ensure } from './types.ts'
+import { ensure } from '@llmbench/common'
 
 // Versioned public benchmark. No engine modules are needed to validate or score a file.
 // Instructions and development quota can change independently of the public seed set.

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
+    "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "fflate": "^0.8.4"
   }

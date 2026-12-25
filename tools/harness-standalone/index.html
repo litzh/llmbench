@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Standalone Harness</title>
+<script type="module">
+  import { createBrowserSandbox } from '@llmbench/harness/browser'
+  import { exercise } from './exercise.ts'
+
+  window.runHarness = () => exercise(createBrowserSandbox())
+</script>

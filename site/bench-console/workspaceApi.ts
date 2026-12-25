@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { WorkbenchState } from '../../packages/engine/local/workbench'
-import type { HarnessRunRecord } from '../../packages/engine/harness/types'
+import type { HarnessRunRecord } from '@llmbench/harness'
 import type { SavedSetup } from '../src/lib/chatSetup'
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : '请求失败')

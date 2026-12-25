@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { canonical, ensure, type Bank } from '../types.ts'
+import { canonical, ensure } from '@llmbench/common'
+import type { Bank } from '../types.ts'
 
 export { z }
 export type Tiles = { a: string[]; b: string[] }

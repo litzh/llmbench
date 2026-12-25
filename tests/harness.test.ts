@@ -2,11 +2,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   applyLibraryMerge,
-  builtinScenarios,
   canMergeHarnessRuns,
   createHarnessRun,
   exportBackupZip,
-  getScenario,
   manifestForTier,
   MemoryStore,
   mergeCompatibleHarnessRuns,
@@ -17,15 +15,16 @@ import {
   wrapHarnessRecord,
   wrapLocalRecord,
   type HarnessRunRecord,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+} from '@llmbench/harness'
+import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import {
-  buildHarnessRequest,
-  requestHarnessTurn,
-  type HarnessTurn,
+  buildModelRequest,
+  requestModelTurn,
+  type ModelTurn,
   type ToolDefinition,
-} from '../packages/engine/chat.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+  optionsSchema,
+} from '@llmbench/model'
 
 describe('Web Harness L2 MemoryStore', () => {
   it('supports KV set/get/delete, deltas, and enforces key and byte limits', () => {
@@ -166,7 +165,7 @@ describe('Multi-tool-call chat protocol across all 4 APIs', () => {
     { name: 'a', description: 'tool a', parameters: { type: 'object', properties: {} } },
     { name: 'b', description: 'tool b', parameters: { type: 'object', properties: {} } },
   ]
-  const sampleTurns: HarnessTurn[] = [
+  const sampleTurns: ModelTurn[] = [
     {
       reasoning: 'plan',
       content: 'batching',
@@ -180,7 +179,7 @@ describe('Multi-tool-call chat protocol across all 4 APIs', () => {
   it('builds valid multi-call payloads for all 4 protocols', () => {
     for (const api of ['openai-chat', 'openai-responses', 'gemini', 'anthropic'] as const) {
       const opts = optionsSchema.parse({ api, model: 'test-model', stream: false })
-      const req = buildHarnessRequest(opts, 'sys prompt', 'user prompt', undefined, sampleTurns, tools, true)
+      const req = buildModelRequest(opts, 'sys prompt', 'user prompt', undefined, sampleTurns, tools, true)
       assert.equal(req.api, api)
       if (api === 'openai-chat') {
         assert.equal(req.body.messages[0].role, 'system')
@@ -203,7 +202,7 @@ describe('Multi-tool-call chat protocol across all 4 APIs', () => {
 
   it('parses concurrent SSE tool calls and enforces maxCalls cap', async () => {
     const opts = optionsSchema.parse({ api: 'openai-chat', model: 'm', stream: true })
-    const prep = buildHarnessRequest(opts, 'sys', 'hi', undefined, [], tools, true)
+    const prep = buildModelRequest(opts, 'sys', 'hi', undefined, [], tools, true)
     const sseBody = [
       'data: {"choices":[{"index":0,"delta":{"reasoning_content":"think","tool_calls":[{"index":0,"id":"t1","type":"function","function":{"name":"a","arguments":"{\\"k\\":"}}]}}]}',
       'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}},{"index":1,"id":"t2","type":"function","function":{"name":"b","arguments":"{}"}}]}}]}',
@@ -216,7 +215,7 @@ describe('Multi-tool-call chat protocol across all 4 APIs', () => {
       new Response(sseBody, { headers: { 'content-type': 'text/event-stream' } })
 
     const attempt = { input: null, output: null }
-    const okReply = await requestHarnessTurn(
+    const okReply = await requestModelTurn(
       'http://127.0.0.1:9999/v1/chat/completions',
       '',
       prep,
@@ -232,7 +231,7 @@ describe('Multi-tool-call chat protocol across all 4 APIs', () => {
     assert.equal(okReply.reasoning, 'think')
     assert.equal(attempt.input, 10)
 
-    const rejected = await requestHarnessTurn(
+    const rejected = await requestModelTurn(
       'http://127.0.0.1:9999/v1/chat/completions',
       '',
       prep,

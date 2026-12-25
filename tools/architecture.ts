@@ -126,6 +126,8 @@ function imports(file: string): Edge[] {
     } else if (ts.isCallExpression(node)) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword)
         add(node, node.arguments[0], 'dynamic')
+      else if (node.expression.getText() === 'import.meta.resolve')
+        add(node, node.arguments[0], 'resolve')
       else if (ts.isIdentifier(node.expression) && node.expression.text === 'require')
         add(node, node.arguments[0], 'require')
       else if (
@@ -147,6 +149,7 @@ function imports(file: string): Edge[] {
 const layers: Record<string, string[]> = {
   common: [],
   model: ['common'],
+  legacy: ['common', 'model'],
   harness: ['common', 'model'],
   'harness-ui': ['common', 'model', 'harness'],
   questions: ['common', 'model', 'harness'],
@@ -156,9 +159,8 @@ const layers: Record<string, string[]> = {
 function layer(pkg: Workspace, file: string) {
   if (pkg.name === '@llmbench/engine') {
     const part = file.slice(pkg.dir.length + 1).split('/')[0]
-    if (part === 'chat.ts') return 'model'
-    if (part === 'types.ts') return 'common'
-    if (['harness', 'questions', 'experiments', 'local'].includes(part)) return part
+    if (part === 'chat.ts' || part === 'types.ts') return 'legacy'
+    if (['questions', 'experiments', 'local'].includes(part)) return part
   }
   return pkg.name.replace(/^@llmbench\//, '')
 }

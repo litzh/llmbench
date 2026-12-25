@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { blackboxBank, registerPuzzles, type Puzzle } from '../engine/blackbox/puzzles.ts'
-import { canonical, ensure, sha } from '../engine/types.ts'
+import { canonical, ensure, sha } from '@llmbench/common'
 
 function snapshot(p: Puzzle) {
   return {

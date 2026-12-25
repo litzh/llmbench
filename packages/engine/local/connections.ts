@@ -1,17 +1,20 @@
 import { z } from 'zod'
 import { ProxyAgent } from 'undici'
 import { listRegisteredModels } from '../../cli/publish.ts'
-import { apiProtocolSchema, endpoint, ensure, optionsSchema, slug, type Options } from '../types.ts'
 import {
-  buildHarnessRequest,
-  requestHarnessTurn,
+  apiProtocolSchema,
+  endpoint,
+  optionsSchema,
+  type Options,
+  buildModelRequest,
+  requestModelTurn,
   type ChatExchange,
-  type HarnessTurn,
+  type ModelTurn,
   type ToolDefinition,
-} from '../chat.ts'
-import type { HarnessRunHost } from '../harness/context.ts'
-import { createNodeSandbox } from '../harness/node-sandbox.ts'
-import { Stop } from '../harness/budget.ts'
+} from '@llmbench/model'
+import { ensure, slug } from '@llmbench/common'
+import { type HarnessRunHost, Stop } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import type { Workspace } from './workspace.ts'
 
 const name = z.string().trim().min(1).max(120)
@@ -417,10 +420,10 @@ export class Connections {
         : prompt
     let streamed = false
     let count = 0
-    async function ask(turns: HarnessTurn[]) {
+    async function ask(turns: ModelTurn[]) {
       const release = await host.acquireRequest!(host.signal)
       try {
-        const request = buildHarnessRequest(
+        const request = buildModelRequest(
           options,
           undefined,
           content,
@@ -431,7 +434,7 @@ export class Connections {
           history,
         )
         count++
-        return await requestHarnessTurn(
+        return await requestModelTurn(
           endpoint(host.baseUrl!, options.api, options.model),
           host.apiKey!,
           request,
@@ -451,7 +454,7 @@ export class Connections {
     }
     let reply = await ask([])
     if (kind === 'feedback' && reply.status === 'tool_calls') {
-      const turn: HarnessTurn = {
+      const turn: ModelTurn = {
         raw: reply.raw,
         reasoning: reply.reasoning,
         content: reply.content,

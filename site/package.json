@@ -13,7 +13,10 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.10",
+    "@llmbench/common": "*",
     "@llmbench/engine": "*",
+    "@llmbench/harness": "*",
+    "@llmbench/model": "*",
     "astro": "7.5.3",
     "dexie": "^4.2.1",
     "fflate": "^0.8.4",

@@ -3,10 +3,9 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { strFromU8, unzipSync, zipSync } from 'fflate'
 import { readQuestions } from '../packages/cli/questions.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
-import { presetForTier } from '../packages/engine/harness/config.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import type { HarnessRunHost } from '../packages/engine/harness/context.ts'
+import { optionsSchema } from '@llmbench/model'
+import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import type {
   AttemptRecord,
   ResultBundle,
@@ -247,7 +246,7 @@ test('export can omit submitted programs, import never runs them, explicit regra
   const r = bundle.records[0]
   const a = r.frozen.answer as { program: string }
   a.program = 'function solve(input) { return 999 /* test-only */ }'
-  const { sha } = await import('../packages/engine/types.ts')
+  const { sha } = await import('@llmbench/common')
   r.attempt.programHash = await sha(a.program)
   r.attempt.digest = await attemptDigest(r)
   const omitted = await readResults(await exportResults(bundle, { traces: true }))

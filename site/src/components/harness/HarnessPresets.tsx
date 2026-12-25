@@ -1,12 +1,8 @@
 import { useWorkbench } from '../../lib/workbenchHost'
 import { useEffect, useState } from 'react'
 import { Copy, Download, Save, Trash2, Upload } from 'lucide-react'
-import {
-  computeHarnessFingerprint,
-  experimentPresets,
-  type HarnessConfig,
-} from '../../../../packages/engine/harness/index.ts'
-import { canonical } from '../../../../packages/engine/types.ts'
+import { computeHarnessFingerprint, experimentPresets, type HarnessConfig } from '@llmbench/harness'
+import { canonical } from '@llmbench/common'
 import {
   exportPreset,
   importPreset,

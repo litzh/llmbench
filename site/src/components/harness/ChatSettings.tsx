@@ -24,9 +24,8 @@ import {
   Terminal,
   X,
 } from 'lucide-react'
+import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
 import {
-  builtinScenarios,
-  getScenario,
   harnessConfigSchema,
   inferPreset,
   presetForTier,
@@ -35,8 +34,9 @@ import {
   type HarnessRunRecord,
   type HarnessScenario,
   type HarnessTier,
-} from '../../../../packages/engine/harness/index.ts'
-import { canonical, optionsSchema } from '../../../../packages/engine/types.ts'
+} from '@llmbench/harness'
+import { canonical } from '@llmbench/common'
+import { optionsSchema } from '@llmbench/model'
 import { connection, profileStorage, profiles } from '../../lib/connections'
 import type { ConfigurationSource } from '../../lib/harnessPresets'
 import HarnessConfigPanel, { ScenarioRequirements } from './HarnessConfigPanel'

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  buildHarnessRequest,
-  requestHarnessTurn,
+  buildModelRequest,
+  requestModelTurn,
   RequestError,
-  type HarnessTurn,
-} from '../packages/engine/chat.ts'
-import type { TaskContent } from '../packages/engine/harness/types.ts'
-import { optionsSchema, type ApiProtocol } from '../packages/engine/types.ts'
+  type ModelTurn,
+  type ModelContent,
+  optionsSchema,
+  type ApiProtocol,
+} from '@llmbench/model'
 
 const protocols: ApiProtocol[] = ['openai-chat', 'openai-responses', 'gemini', 'anthropic']
 const tools = ['probe', 'submit'].map((name) => ({
@@ -23,12 +24,12 @@ const url = 'https://example.invalid/v1'
 function request(
   api: ApiProtocol,
   stream = false,
-  turns: HarnessTurn[] = [],
-  prompt: string | TaskContent[] = '题面',
+  turns: ModelTurn[] = [],
+  prompt: string | ModelContent[] = '题面',
   image?: string,
 ) {
   const options = optionsSchema.parse({ api, model: 'mock', stream })
-  return buildHarnessRequest(options, undefined, prompt, image, turns, tools, true)
+  return buildModelRequest(options, undefined, prompt, image, turns, tools, true)
 }
 
 function read(api: ApiProtocol, data: unknown, max = 2, allowed = names, key = '') {
@@ -41,7 +42,7 @@ function read(api: ApiProtocol, data: unknown, max = 2, allowed = names, key = '
         )
         .join('')
     : JSON.stringify(data)
-  return requestHarnessTurn(
+  return requestModelTurn(
     url,
     key,
     request(api, stream),
@@ -208,7 +209,7 @@ function userContent(api: ApiProtocol, body: Record<string, any>) {
 for (const api of protocols)
   describe(api, () => {
     it('preserves the order and native wire formats of text, images and JSON', () => {
-      const prompt: TaskContent[] = [
+      const prompt: ModelContent[] = [
         { type: 'text', text: '图片一' },
         { type: 'image', mimeType: 'image/png', data: 'YQ==' },
         { type: 'json', value: { label: 2 } },
@@ -420,7 +421,7 @@ it('rejects missing or contradictory termination reasons and unclosed content bl
 it('keeps HTTP status and abort distinct from malformed provider data without echoing credentials', async () => {
   const abort = new AbortController()
   const send = (mock: typeof fetch) =>
-    requestHarnessTurn(
+    requestModelTurn(
       url,
       secret,
       request('openai-chat'),

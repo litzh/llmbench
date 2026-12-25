@@ -1,6 +1,6 @@
 # Web Harness 通用题库
 
-题目源文件在 [content/questions](../../../content/questions/)，预设题组在 [content/question-sets](../../../content/question-sets/)。题库构建、手动试玩、离线验证和复判均无需模型连接。实际测试及结果管理见 [Harness 工作台](../harness/README.md)。
+题目源文件在 [content/questions](../../../content/questions/)，预设题组在 [content/question-sets](../../../content/question-sets/)。题库构建、手动试玩、离线验证和复判均无需模型连接。实际测试及结果管理见 [Harness 工作台](../../harness/README.md)。
 
 ## 从本地控制台出题
 

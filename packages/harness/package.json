@@ -1,0 +1,19 @@
+{
+  "name": "@llmbench/harness",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./browser": "./browserSandbox.ts",
+    "./node": "./node-sandbox.ts",
+    "./testing": "./scenarios.ts"
+  },
+  "dependencies": {
+    "@llmbench/common": "*",
+    "@llmbench/model": "*",
+    "fflate": "^0.8.4",
+    "quickjs-wasi": "3.6.2",
+    "zod": "4.6.7"
+  }
+}

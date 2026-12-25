@@ -16,8 +16,8 @@ import {
   ArrowRight,
   ShieldCheck,
 } from 'lucide-react'
+import { getScenario } from '@llmbench/harness/testing'
 import {
-  getScenario,
   createHarnessRun,
   runHarnessScenario,
   validateHarnessConfig,
@@ -30,7 +30,7 @@ import {
   type HarnessScenario,
   type HarnessRunRecord,
   type TaskContent,
-} from '../../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 import { Dialog } from '../ui'
 import { connection, defaults, profileStorage } from '../../lib/connections'
 import type { Library } from '../../lib/local'
@@ -46,7 +46,7 @@ import {
   saveDefaults,
   setupFromRecord,
 } from '../../lib/chatSetup'
-import { createBrowserSandbox } from './browserSandbox'
+import { createBrowserSandbox } from '@llmbench/harness/browser'
 import ManualDriver, { TaskPreview, useManualDriver } from './ManualDriver'
 import ChatSettings, { type SettingsTab, type ChatSetup } from './ChatSettings'
 import { ScenarioRequirements } from './HarnessConfigPanel'

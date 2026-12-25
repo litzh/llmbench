@@ -2,8 +2,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { content } from './build.ts'
 import { readQuestions } from './questions.ts'
 import { inspectResults, readResults } from '../engine/experiments/archive.ts'
-import { createNodeSandbox } from '../engine/harness/node-sandbox.ts'
-import { ensure } from '../engine/types.ts'
+import { createNodeSandbox } from '@llmbench/harness/node'
+import { ensure } from '@llmbench/common'
 
 export async function regrade(path: string) {
   ensure((await stat(path)).size <= 128 * 1024 * 1024, '结果包超过 128 MiB')

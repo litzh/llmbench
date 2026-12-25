@@ -27,17 +27,8 @@ import { loadBlackbox } from './blackbox.ts'
 import { readQuestions } from './questions.ts'
 import { readPublications } from './question-results.ts'
 import { generate } from '../generator/index.ts'
-import {
-  slug,
-  sha,
-  bankHash,
-  digest,
-  ENGINE,
-  ensure,
-  type Bank,
-  type Dataset,
-  type Experiment,
-} from '../engine/types.ts'
+import { slug, sha, digest, ensure } from '@llmbench/common'
+import { bankHash, ENGINE, type Bank, type Dataset, type Experiment } from '@llmbench/engine/types'
 import { verify, score, usage } from '../engine/score.ts'
 
 export const root = resolve(import.meta.dirname, '../..')
@@ -211,7 +202,7 @@ async function diagnostic(folder: string, spec: Spec, out: string) {
     'packages/generator/index.ts',
     'packages/generator/render.ts',
     'packages/engine/geometry.ts',
-    'packages/engine/types.ts',
+    'packages/common/index.ts',
     'package-lock.json',
   ]
   const cache = join(

@@ -17,7 +17,7 @@ import { root as repoRoot, withBuildLock } from '../packages/cli/build.ts'
 import { forgeExampleBatch } from '../packages/engine/blackbox/forge.ts'
 import { isSameAuthor, puzzleScopes } from '../packages/engine/blackbox/puzzles.ts'
 import { runPuzzle } from '../packages/engine/blackbox/protocol.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+import { optionsSchema } from '@llmbench/model'
 import { blackbox, updateBlackboxCatalog } from '../packages/engine/local/blackbox.ts'
 import {
   blackboxAuthor,

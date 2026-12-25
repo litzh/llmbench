@@ -22,7 +22,7 @@ import type {
   ResultRow,
 } from '../../lib/experimentTypes'
 import { compareResults } from '../../../../packages/engine/experiments/results.ts'
-import { inferPreset } from '../../../../packages/engine/harness/config.ts'
+import { inferPreset } from '@llmbench/harness'
 import { Dialog } from '../ui'
 import { ChatThread } from './ChatThread'
 import TraceViewer, { Code, type FocusTurn } from './TraceViewer'

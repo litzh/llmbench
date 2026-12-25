@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
-import type { ToolDefinition } from '../../../../packages/engine/chat.ts'
+import type { ToolDefinition } from '@llmbench/model'
 import type {
   HarnessConfig,
   HarnessScenario,
   ManualDecision,
   ManualView,
   TaskContent,
-} from '../../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 
 interface PendingInput {
   view: ManualView

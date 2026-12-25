@@ -1,5 +1,5 @@
 import { parse, type Expression } from 'acorn'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 
 // Interpret only musical expressions. A Strudel module also exports controls for
 // the REPL itself, so its exports must never become an implicit allowlist.

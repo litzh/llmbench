@@ -1,8 +1,8 @@
-import { canonical, ensure, sha } from '../types.ts'
+import { canonical, ensure, sha } from '@llmbench/common'
 import { blackboxFingerprint, blackboxRequirements, blackboxGraderVersion } from './blackbox.ts'
 import { validateStatic } from './static.ts'
 import { compileRule } from './custom-rule.ts'
-import type { JsSandboxExecutor } from '../harness/types.ts'
+import type { JsSandboxExecutor } from '@llmbench/harness'
 import {
   gradingSchema,
   questionId,

@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { zipSync } from 'fflate'
 import { loadBlackbox } from '../../cli/blackbox.ts'
 import { withBuildLock } from '../../cli/build.ts'
-import { canonical } from '../types.ts'
+import { canonical } from '@llmbench/common'
 import {
   checkBehaviorDuplicate,
   checkSourceSafety,

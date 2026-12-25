@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { canonical, ensure } from '../types.ts'
+import { canonical, ensure } from '@llmbench/common'
 import {
   editors,
   puzzleTagLabels,

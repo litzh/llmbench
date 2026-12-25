@@ -1,6 +1,10 @@
-import { taskConfigErrors } from '../harness/config.ts'
-import type { HarnessConfig, HarnessTask, JsSandboxExecutor } from '../harness/types.ts'
-import { ensure } from '../types.ts'
+import {
+  taskConfigErrors,
+  type HarnessConfig,
+  type HarnessTask,
+  type JsSandboxExecutor,
+} from '@llmbench/harness'
+import { ensure } from '@llmbench/common'
 import { createBlackboxTask, evaluateBlackbox } from './blackbox.ts'
 import { createStaticTask, evaluateStatic } from './static.ts'
 import type { FrozenSubmission, Question, QuestionGrade, QuestionSummary } from './types.ts'

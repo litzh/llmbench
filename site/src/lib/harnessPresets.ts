@@ -4,7 +4,7 @@ import {
   harnessConfigSchema,
   type HarnessConfig,
   type HarnessRunRecord,
-} from '../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 
 export interface HarnessPreset {
   name: string

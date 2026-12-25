@@ -1,5 +1,5 @@
 import { runExperiment } from '../../../packages/engine/runner.ts'
-import type { Experiment, Question, Dataset } from '../../../packages/engine/types.ts'
+import type { Experiment, Question, Dataset } from '@llmbench/engine/types'
 
 let paused = false
 let ack: (() => void) | undefined

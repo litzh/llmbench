@@ -15,7 +15,8 @@ let buildPromise: Promise<string> | null = null
 async function ensureHarnessBundle() {
   const sourcePaths = [
     harnessEntry,
-    ...['pattern.worker', 'pattern', 'dsl', 'expression', '../types'].map((name) =>
+    fileURLToPath(import.meta.resolve('@llmbench/common')),
+    ...['pattern.worker', 'pattern', 'dsl', 'expression'].map((name) =>
       fileURLToPath(new URL('../strudel/' + name + '.ts', import.meta.url)),
     ),
     fileURLToPath(new URL('../strudel/browser-engine.ts', import.meta.url)),

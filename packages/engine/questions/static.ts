@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { canonical, ensure } from '../types.ts'
-import type { HarnessTask, TaskInput, VfsFile } from '../harness/types.ts'
+import { canonical, ensure } from '@llmbench/common'
+import type { HarnessTask, TaskInput, VfsFile } from '@llmbench/harness'
 import type { AnswerSpec, FrozenSubmission, QuestionGrade, StaticQuestion } from './types.ts'
 
 export function answerSchema(spec: AnswerSpec): z.ZodType {

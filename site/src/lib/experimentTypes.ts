@@ -1,4 +1,4 @@
-import type { HarnessRunRecord, HarnessScenario } from '../../../packages/engine/harness/types.ts'
+import type { HarnessRunRecord, HarnessScenario } from '@llmbench/harness'
 import type {
   QuestionCatalog,
   QuestionSet,
@@ -17,7 +17,7 @@ import type { useManualDriver } from '../components/harness/ManualDriver'
 
 export type { TestRun, TestPlan, ResultRow, Evaluation, ExportOptions, ImportReport }
 export interface ExperimentDetail {
-  snapshot?: import('../../../packages/engine/harness/types.ts').TaskInput
+  snapshot?: import('@llmbench/harness').TaskInput
   record: HarnessRunRecord // single-case record for ChatThread/TraceViewer
   frozen: FrozenSubmission
   evaluations: Evaluation[] // oldest first

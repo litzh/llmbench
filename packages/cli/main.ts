@@ -23,14 +23,9 @@ import {
 import { readStrudelReport } from './strudel-ear.ts'
 import { providerKey } from './credentials.ts'
 import { runId } from './run.ts'
-import {
-  apiProtocolSchema,
-  ensure,
-  endpoint,
-  optionsSchema,
-  slug,
-  type Experiment,
-} from '../engine/types.ts'
+import { apiProtocolSchema, endpoint, optionsSchema } from '@llmbench/model'
+import { ensure, slug } from '@llmbench/common'
+import type { Experiment } from '@llmbench/engine/types'
 import { createRun, runExperiment } from '../engine/runner.ts'
 import { verify, score, usage } from '../engine/score.ts'
 

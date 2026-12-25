@@ -10,8 +10,8 @@ import type {
   JsSandboxExecutor,
   TaskRequirements,
   TaskSession,
-} from '../harness/types.ts'
-import { canonical, ensure } from '../types.ts'
+} from '@llmbench/harness'
+import { canonical, ensure } from '@llmbench/common'
 import type { BlackboxQuestion, FrozenSubmission, QuestionGrade } from './types.ts'
 import { verifyProgram } from './blackbox-program.ts'
 

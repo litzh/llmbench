@@ -23,7 +23,7 @@ import {
   testQuestion,
   validateQuestion,
 } from '../../cli/questions.ts'
-import { ensure, canonical } from '../types.ts'
+import { ensure, canonical } from '@llmbench/common'
 import {
   createQuestionTask,
   evaluateQuestion,
@@ -36,8 +36,8 @@ import {
 } from '../questions/index.ts'
 import { previewPaper } from '../questions/blackbox.ts'
 import { sameQuestion } from '../experiments/results.ts'
-import { createNodeSandbox } from '../harness/node-sandbox.ts'
-import { presetForTier } from '../harness/config.ts'
+import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier } from '@llmbench/harness'
 import type { Workspace } from './workspace.ts'
 
 const fields = z.strictObject({

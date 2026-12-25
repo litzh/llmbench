@@ -1,10 +1,11 @@
 import {
-  buildHarnessRequest,
-  requestHarnessTurn,
-  type HarnessTurn,
+  buildModelRequest,
+  requestModelTurn,
+  type ModelTurn,
   type ToolDefinition,
-} from '../../../../packages/engine/chat.ts'
-import type { ApiProtocol, Options } from '../../../../packages/engine/types.ts'
+  type ApiProtocol,
+  type Options,
+} from '@llmbench/model'
 import { defaults, type Profile, type connection } from '../../lib/connections'
 
 const apiLabels: Record<ApiProtocol, string> = {
@@ -48,9 +49,9 @@ export async function checkHarnessConnection(
       ]
     : []
   const prompt = withTools ? '先调用一次 harness_probe，收到工具返回值后只回复 OK。' : '只回复 OK。'
-  const history: HarnessTurn[] = []
+  const history: ModelTurn[] = []
   async function request(allowed: ToolDefinition[]) {
-    const prepared = buildHarnessRequest(
+    const prepared = buildModelRequest(
       options,
       undefined,
       prompt,
@@ -59,7 +60,7 @@ export async function checkHarnessConnection(
       allowed,
       allowed.length > 0,
     )
-    return requestHarnessTurn(
+    return requestModelTurn(
       url,
       key,
       prepared,

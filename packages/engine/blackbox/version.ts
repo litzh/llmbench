@@ -1,4 +1,4 @@
-import { ensure, sha } from '../types.ts'
+import { ensure, sha } from '@llmbench/common'
 
 // The record format and the puzzle release evolve independently.
 export const schemaVersion = 1

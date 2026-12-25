@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 import { attemptDigest, makeProfile } from '../experiments/attempt.ts'
 import { prepareJob } from '../experiments/queue.ts'
 import type { TestRun, ResultRow } from '../experiments/types.ts'
-import type { HarnessConfig } from '../harness/types.ts'
+import type { HarnessConfig } from '@llmbench/harness'
 import type { Workspace } from './workspace.ts'
 import { Connections, type RequestStats } from './connections.ts'
 import {

@@ -1,6 +1,6 @@
 import { parseStrudel } from './expression.ts'
 import { tokenizer } from 'acorn'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 
 export const STRUDEL_SAMPLE_RATE = 22050
 export const STRUDEL_PROTOCOL = 'strudel-ear-2'

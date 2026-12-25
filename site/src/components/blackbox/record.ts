@@ -1,4 +1,4 @@
-import { canonical, ensure } from '../../../../packages/engine/types.ts'
+import { canonical, ensure } from '@llmbench/common'
 import { advance, decode, fresh, hiddenFor } from '../../../../packages/engine/blackbox/protocol.ts'
 import { compatible } from '../../../../packages/engine/blackbox/version.ts'
 import {

@@ -1,6 +1,6 @@
 import * as core from '@strudel/core'
 import { mini, m } from '@strudel/mini'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 import { STRUDEL_SOUNDS } from './dsl.ts'
 import { parseStrudel } from './expression.ts'
 

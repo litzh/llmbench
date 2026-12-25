@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { canonical, ensure } from '../types.ts'
-import type { JsSandboxExecutor } from '../harness/types.ts'
+import { canonical, ensure } from '@llmbench/common'
+import type { JsSandboxExecutor } from '@llmbench/harness'
 import type { Example } from '../blackbox/puzzles.ts'
 
 // Enumerate the finite domain once at build time. Only the table, never author

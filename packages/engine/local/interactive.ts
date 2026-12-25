@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { ensure, optionsSchema, canonical } from '../types.ts'
+import { ensure, canonical } from '@llmbench/common'
+import { optionsSchema } from '@llmbench/model'
 import {
   createAgentSession,
   createHarnessRun,
-  getScenario,
   harnessConfigSchema,
   isAgentSession,
   runHarnessScenario,
@@ -13,9 +13,10 @@ import {
   type ManualDecision,
   type ManualView,
   type TaskContent,
-} from '../harness/index.ts'
-import { summarizeRunRow } from '../harness/summary.ts'
-import { createNodeSandbox } from '../harness/node-sandbox.ts'
+  summarizeRunRow,
+} from '@llmbench/harness'
+import { getScenario } from '@llmbench/harness/testing'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import { createRun, makeProfile } from '../experiments/attempt.ts'
 import { prepareQueue } from '../experiments/queue.ts'
 import type { TestRun } from '../experiments/types.ts'

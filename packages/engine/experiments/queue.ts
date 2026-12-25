@@ -1,5 +1,5 @@
-import { ensure, sha } from '../types.ts'
-import { preflightCase, runHarnessCase, type HarnessRunHost } from '../harness/runner.ts'
+import { ensure, sha } from '@llmbench/common'
+import { preflightCase, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
 import { createQuestionTask, questionConfigErrors, type Question } from '../questions/index.ts'
 import { checkpoint, executionIdentity, gradeRecord, makeProfile } from './attempt.ts'
 import { sameQuestion } from './results.ts'

@@ -15,7 +15,7 @@ import {
   ScanSearch,
 } from 'lucide-react'
 import type { Experiments, TestPlan } from '../../lib/experimentTypes'
-import type { HarnessConfig } from '../../../../packages/engine/harness/types.ts'
+import type { HarnessConfig } from '@llmbench/harness'
 import { QuestionPreview, SaveDialog, useAction } from './ExperimentControls'
 
 const pageSize = 50

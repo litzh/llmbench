@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
 import {
-  builtinScenarios,
   createHarnessRun,
-  getScenario,
   presetForTier,
   runHarnessCase,
   runHarnessScenario,
   type DemoScriptStep,
   type HarnessRunHost,
   type HarnessTask,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
+import { optionsSchema } from '@llmbench/model'
 
 const host: HarnessRunHost = {
   options: optionsSchema.parse({ model: 'offline' }),

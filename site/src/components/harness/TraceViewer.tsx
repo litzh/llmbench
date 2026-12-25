@@ -11,19 +11,20 @@ import {
   ArrowRight,
   X,
 } from 'lucide-react'
-import { resolveContext } from '../../../../packages/engine/harness/context.ts'
-import { fileVersion, replayFiles } from '../../../../packages/engine/harness/trace/index.ts'
-import type {
-  ContextSnapshot,
-  HarnessCaseRun,
-  HarnessRunRecord,
-  ResolvedContext,
-  SelfTestAssertion,
-  TaskContent,
-  Termination,
-  TurnTrace,
-  VfsFile,
-} from '../../../../packages/engine/harness/types.ts'
+import {
+  resolveContext,
+  fileVersion,
+  replayFiles,
+  type ContextSnapshot,
+  type HarnessCaseRun,
+  type HarnessRunRecord,
+  type ResolvedContext,
+  type SelfTestAssertion,
+  type TaskContent,
+  type Termination,
+  type TurnTrace,
+  type VfsFile,
+} from '@llmbench/harness'
 import './trace.css'
 
 const terminationLabels: Record<Termination, string> = {

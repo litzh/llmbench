@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import { ensure } from '../../../packages/engine/types.ts'
+import { ensure } from '@llmbench/common'
 import { pack, unpack, type Packed } from '../../../packages/engine/experiments/artifacts.ts'
 import { currentEvaluation } from '../../../packages/engine/experiments/results.ts'
 import type { ExperimentWriter } from '../../../packages/engine/experiments/queue.ts'

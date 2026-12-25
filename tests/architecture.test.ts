@@ -45,6 +45,7 @@ test('允许公开入口和独立的 Node 入口，拒绝跨包路径与未导�
     import(\`@llmbench/\${name}/private\`)
     export * from '../model/private.ts'
     type Alias = import('../model/index.ts').Message
+    import.meta.resolve('@llmbench/model/private')
     import(apiPath)
   `,
   )
@@ -55,6 +56,7 @@ test('允许公开入口和独立的 Node 入口，拒绝跨包路径与未导�
       ['dynamic', ['deep']],
       ['export', ['deep']],
       ['type', ['deep']],
+      ['resolve', ['deep']],
     ],
   )
 })

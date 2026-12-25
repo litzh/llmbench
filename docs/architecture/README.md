@@ -2,21 +2,31 @@
 
 [实施方案](v0.5.x.md)列出六个里程碑和最终验收场景。v0.5.1 以 `8c11c96` 的行为为基线，分支起点 `8788a66` 仅增加规划文档。这个里程碑增加检查、样本和测试入口，保持 Harness 执行语义版本 4、Poker 引擎版本 0.1.0 以及已发布的内容身份。
 
+v0.5.2 将通用能力拆为三个 TypeScript 工作区包。浏览器和 Node.js 通过公开入口使用同一套协议、工具和运行记录。独立验收脚本及开发命令见[开发与验证](../development/README.md#独立验证-harness)。
+
+| 包 | 公开能力 | 依赖的工作区包 |
+| --- | --- | --- |
+| [Common](../../packages/common/index.ts) | 标识符、断言、规范化序列化和摘要 | 无 |
+| [Model](../../packages/model/README.md) | 配置与指纹、消息、四种模型协议、请求与流式响应 | Common |
+| [Harness](../../packages/harness/README.md) | Agent、任务、工具、记忆、虚拟文件、运行记录与回放 | Common、Model |
+
+Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过 `/testing` 按需引入。旧版题库和实验类型由 `@llmbench/engine/types` 提供，传统答题的提示、候选答案和计时反馈留在 `@llmbench/engine/checkpoint`。执行语义版本仍为 4。
+
 ## 当前运行路径
 
 | 宿主 | 入口与运行环境 | 数据 |
 | --- | --- | --- |
-| 静态网站 | Astro 和 React 调用 Engine，浏览器 Worker 执行 QuickJS | 构建产物只读，会话和实验保存在 IndexedDB |
+| 静态网站 | Astro 和 React 通过公开入口调用 Harness 和 Model，浏览器 Worker 执行 QuickJS | 构建产物只读，会话和实验保存在 IndexedDB |
 | 本地控制台 | Vite 构建前端，Node.js HTTP 服务执行任务，Node Worker 执行 QuickJS | 工作区使用 SQLite 与文件系统，模型凭据留在服务端 |
 | CLI | Node.js 读取内容、编译题库、复判和发布 | 从 `content/` 生成 `site/public/data/`，复判读取作答 ZIP |
 
-题目由编号、版本和内容摘要定位，评分规则单独记录摘要。实验固定题目和 Profile，每次作答有独立的 Attempt。答案、题面和附件在交卷时冻结，同一作答的 Evaluation 按次追加。比较时按选择的题目和配置计算，不改写历史。详见[数据模型](v0.5.x.md#63-实验数据模型)、[会话与交换](../../packages/engine/harness/README.md)及[收录规则](../../packages/engine/local/ADMISSION.md)。
+题目由编号、版本和内容摘要定位，评分规则单独记录摘要。实验固定题目和 Profile，每次作答有独立的 Attempt。答案、题面和附件在交卷时冻结，同一作答的 Evaluation 按次追加。比较时按选择的题目和配置计算，不改写历史。详见[数据模型](v0.5.x.md#63-实验数据模型)、[会话与交换](../../packages/harness/README.md)及[收录规则](../../packages/engine/local/ADMISSION.md)。
 
 ## 依赖方向
 
 通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker 引擎保持独立。
 
-[迁移清单](migration.md)按调用方记录旧依赖。Engine 仍向 CLI 引用 21 次，Local 占 19 次，SwitchRun 占 2 次。另有站点对 CLI 的类型引用、Local 指向站点目录的资源路径，以及 CLI、Generator、Engine 和站点间的包级循环。拆分时先提供公共入口，再改调用方、删除旧转发和对应例外。每次变动都运行[开发验证](../development/README.md)。
+[迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项已迁移的例外，剩余 199 项。Engine 仍向 CLI 引用 21 次，Local 占 19 次，SwitchRun 占 2 次。另有站点对 CLI 的类型引用、Local 指向站点目录的资源路径，以及 CLI、Generator、Engine 和站点间的包级循环。拆分时先提供公共入口，再改调用方、删除旧转发和对应例外。每次变动都运行[开发验证](../development/README.md)。
 
 ## 回归样本
 
@@ -31,6 +41,24 @@
 | `domains.json` | Poker 固定种子 DEMO296 的 11 步动作、观察、得分和结局，MRBench diagnostic-v1 的生成配置、48 张图片与数据集身份 |
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
+
+## v0.5.2 验证记录
+
+沿用 v0.5.1 的 Node.js、Chromium 和离线模型环境。静态站与控制台均构建成功。迁移过程中未修改题目源文件、评分样本、存档格式或游戏时限。
+
+| 检查 | 结果 |
+| --- | --- |
+| 架构、TypeScript、Astro | 199 项遗留依赖，无新增或过期例外。检查器覆盖 `import.meta.resolve`，5 项测试通过 |
+| `test:model` | 61 项通过。覆盖四种协议、流式片段、取消、超时、用量、跨协议历史和调用标识冲突 |
+| `test:harness` | 138 项通过。覆盖运行时、沙箱、自测、上下文和回放 |
+| `test:harness:standalone` | 只复制三个核心包及其运行依赖。Node.js 与浏览器使用同一脚本，工具对话、QuickJS 读写文件、ZIP 恢复与续聊、自定义任务和五个自测结果一致。浏览器从 `/llmbench/` 加载 Worker 与 WASM |
+| `test:baseline`、`test:integration` | 基线 8 项通过，含 48 张 MRBench 图片与数据集身份。集成 37 项通过，3 项浏览器用例由控制台套件执行 |
+| `test:console`、`test:browser` | 控制台 21 项通过。静态站 85 项通过，3 项因缺少符合条件的 SwitchRun 正式提交或回放跳过 |
+
+最终的 `npm test` 共 416 项，通过 402 项，失败 2 项，跳过 12 项。9 个浏览器用例由控制台套件另行验证。本轮未启用 2 个 Docker 用例和 Poker 完整千局。各套件有重叠。
+
+- QuickJS 记忆隔离用例与其他检查并行时首次执行返回失败。首轮全量测试通过，停止其他任务后单独复测 3 次均通过，重新运行 Harness 全套 138 项通过。保留原有 800 ms 限制。最终构建的 11 项 Harness 浏览器用例也全部通过。
+- SwitchRun Arena 提交冻结用例在 `bridges` 地图上遇到内置对手 Racer 单次决策超过 30 ms。单独复测仍超时，原始基线也曾复现同类失败。未调整判定或时限。
 
 ## v0.5.1 验证记录
 

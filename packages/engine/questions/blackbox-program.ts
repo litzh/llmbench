@@ -1,6 +1,6 @@
 import type { Example } from '../blackbox/puzzles.ts'
-import type { JsSandboxExecutor } from '../harness/types.ts'
-import { canonical } from '../types.ts'
+import type { JsSandboxExecutor } from '@llmbench/harness'
+import { canonical } from '@llmbench/common'
 
 // The guest only gets inputs. Compare on the host, outside the disposable VM.
 // A broken optional program must not invalidate the prediction submission.

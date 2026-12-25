@@ -20,7 +20,7 @@ import {
   type QuestionSummary,
   type QuestionSource,
 } from '../../packages/engine/questions/types'
-import type { TaskInput } from '../../packages/engine/harness/types'
+import type { TaskInput } from '@llmbench/harness'
 import './workshop.css'
 
 type Call = <T>(action: string, payload?: unknown) => Promise<T>

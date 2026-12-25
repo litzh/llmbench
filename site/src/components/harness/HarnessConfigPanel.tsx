@@ -8,7 +8,7 @@ import {
   type HarnessConfig,
   type HarnessScenario,
   type HarnessTier,
-} from '../../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 
 const capabilityLabels: Record<Capability, [string, string]> = {
   status: ['状态查询', '按需查询剩余时间和工具额度'],

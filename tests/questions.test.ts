@@ -6,12 +6,8 @@ import { join } from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
 import { parse, stringify } from 'yaml'
 import { newQuestion, questionCommand, readQuestions } from '../packages/cli/questions.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
-import {
-  presetForTier,
-  runHarnessCase,
-  type HarnessRunHost,
-} from '../packages/engine/harness/index.ts'
+import { optionsSchema } from '@llmbench/model'
+import { presetForTier, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
 import {
   createQuestionTask,
   evaluateQuestion,

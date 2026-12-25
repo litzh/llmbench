@@ -1,10 +1,5 @@
-import {
-  endpoint,
-  ensure,
-  optionsSchema,
-  validateGeminiModel,
-  type Options,
-} from '../../../packages/engine/types.ts'
+import { endpoint, optionsSchema, validateGeminiModel, type Options } from '@llmbench/model'
+import { ensure } from '@llmbench/common'
 
 export const profileStorage = 'llmbench-connections-v1'
 

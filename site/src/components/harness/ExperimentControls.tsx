@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileArchive, FileSpreadsheet, Upload } from 'lucide-react'
-import type { HarnessScenario, HarnessConfig } from '../../../../packages/engine/harness/types.ts'
+import type { HarnessScenario, HarnessConfig } from '@llmbench/harness'
 import type { Experiments, ExportOptions, ImportReport } from '../../lib/experimentTypes'
 import { Dialog } from '../ui'
 import { TaskPreview } from './ManualDriver'

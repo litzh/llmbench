@@ -2,13 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 import { parse } from 'yaml'
-import { optionsSchema } from '../packages/engine/types.ts'
-import {
-  presetForTier,
-  runHarnessCase,
-  type HarnessRunHost,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+import { optionsSchema } from '@llmbench/model'
+import { presetForTier, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import {
   createQuestionTask,
   evaluateQuestion,

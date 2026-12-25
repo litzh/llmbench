@@ -4,8 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
+    "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "@llmbench/generator": "*",
+    "@llmbench/harness": "*",
+    "@llmbench/model": "*",
     "fflate": "^0.8.4",
     "satteri": "0.11.7",
     "yaml": "2.9.1",

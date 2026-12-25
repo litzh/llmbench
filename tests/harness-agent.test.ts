@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { optionsSchema } from '../packages/engine/types.ts'
+import { optionsSchema } from '@llmbench/model'
 import {
   canMergeHarnessRuns,
   createAgentSession,
   createHarnessRun,
-  getScenario,
   mergeCompatibleHarnessRuns,
   presetForTier,
   resolveContext,
@@ -15,8 +14,9 @@ import {
   type AgentHost,
   type AgentInput,
   type AgentSession,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+} from '@llmbench/harness'
+import { getScenario } from '@llmbench/harness/testing'
+import { createNodeSandbox } from '@llmbench/harness/node'
 
 const options = optionsSchema.parse({ model: 'model-a', api: 'openai-chat', stream: false })
 const apiKey = 'mock-credential-for-agent'

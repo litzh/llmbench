@@ -1,8 +1,7 @@
 import { reconstruct } from './geometry.ts'
+import { ensure, sha } from '@llmbench/common'
 import {
-  ensure,
   experimentSchema,
-  sha,
   type Bank,
   type Key,
   type Grade,

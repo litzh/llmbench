@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { optionsSchema } from '../packages/engine/types.ts'
-import { resolveContext } from '../packages/engine/harness/context.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import { runHarnessCase } from '../packages/engine/harness/runner.ts'
-import { getScenario } from '../packages/engine/harness/scenarios.ts'
+import { optionsSchema } from '@llmbench/model'
 import {
+  resolveContext,
+  runHarnessCase,
   createTraceStore,
   fileVersion,
   replayFiles,
-} from '../packages/engine/harness/trace/index.ts'
-import {
   manifestForTier,
   type HarnessCaseRun,
   type ToolCallTrace,
   type TurnTrace,
   type VfsDelta,
-} from '../packages/engine/harness/types.ts'
-import { VirtualFS } from '../packages/engine/harness/vfs.ts'
+  VirtualFS,
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
+import { getScenario } from '@llmbench/harness/testing'
 
 function emptyCase(): HarnessCaseRun {
   return {

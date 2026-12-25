@@ -7,11 +7,11 @@ import { readQuestions } from '../packages/cli/questions.ts'
 import { advance, fresh } from '../packages/engine/blackbox/protocol.ts'
 import { selectionVersion } from '../packages/engine/blackbox/version.ts'
 import { makeProfile } from '../packages/engine/experiments/attempt.ts'
-import { computeHarnessFingerprint, presetForTier } from '../packages/engine/harness/index.ts'
-import { modelFingerprint } from '../packages/engine/harness/records.ts'
+import { computeHarnessFingerprint, presetForTier } from '@llmbench/harness'
 import { previewPaper } from '../packages/engine/questions/blackbox.ts'
 import { evaluateQuestion } from '../packages/engine/questions/index.ts'
-import { optionsSchema, sha } from '../packages/engine/types.ts'
+import { modelFingerprint, optionsSchema } from '@llmbench/model'
+import { sha } from '@llmbench/common'
 
 const baseline = JSON.parse(
   readFileSync(join(import.meta.dirname, 'fixtures/v0.5/config-questions.json'), 'utf8'),

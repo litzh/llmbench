@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canonical, optionsSchema } from '../packages/engine/types.ts'
+import { canonical } from '@llmbench/common'
+import { optionsSchema } from '@llmbench/model'
 import {
   advance,
   count,

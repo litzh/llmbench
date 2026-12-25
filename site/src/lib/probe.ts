@@ -1,5 +1,6 @@
-import { payload, request, type History } from '../../../packages/engine/chat.ts'
-import { ensure, type Options } from '../../../packages/engine/types.ts'
+import { payload, request, type History } from '@llmbench/engine/checkpoint'
+import { ensure } from '@llmbench/common'
+import type { Options } from '@llmbench/model'
 import { probeTools } from '../../../packages/engine/blackbox/protocol.ts'
 
 export async function probe(

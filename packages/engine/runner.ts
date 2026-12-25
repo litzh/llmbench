@@ -1,17 +1,14 @@
 import {
   ENGINE,
-  ensure,
-  optionsSchema,
-  sha,
-  endpoint,
   type Dataset,
   type Experiment,
-  type Options,
   type Question,
   type Progress,
   type Prediction,
 } from './types.ts'
-import { request, RequestError, payload, type History, type Reply } from './chat.ts'
+import { ensure, sha } from '@llmbench/common'
+import { optionsSchema, endpoint, type Options, RequestError } from '@llmbench/model'
+import { request, payload, type History, type Reply } from './chat.ts'
 import { verify } from './score.ts'
 
 export async function createRun(

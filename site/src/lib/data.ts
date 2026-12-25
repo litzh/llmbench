@@ -16,7 +16,7 @@ export interface Suite {
   ids: string[]
 }
 interface RunBase {
-  config?: import('../../../packages/engine/types.ts').Options
+  config?: import('@llmbench/model').Options
   local?: ScoredRun
   ids?: string[]
   id: string

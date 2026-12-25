@@ -1,5 +1,6 @@
 import { dirs, mirror, parseVox, plus, rotations, shape, type Vec } from '../engine/geometry.ts'
-import { ensure, sha, type Bank, type Key } from '../engine/types.ts'
+import { ensure, sha } from '@llmbench/common'
+import type { Bank, Key } from '@llmbench/engine/types'
 import { render, visible, type Figure } from './render.ts'
 
 const directions = Object.values(dirs)

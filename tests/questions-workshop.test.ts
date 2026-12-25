@@ -11,11 +11,11 @@ import { newQuestion, readQuestions, testQuestion } from '../packages/cli/questi
 import { loadQuestion, evaluateQuestion } from '../packages/engine/questions/index.ts'
 import { compileRule, customPuzzle } from '../packages/engine/questions/custom-rule.ts'
 import { previewPaper } from '../packages/engine/questions/blackbox.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import { makeProfile, createRun } from '../packages/engine/experiments/attempt.ts'
 import { prepareQueue } from '../packages/engine/experiments/queue.ts'
-import { presetForTier } from '../packages/engine/harness/config.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+import { presetForTier } from '@llmbench/harness'
+import { optionsSchema } from '@llmbench/model'
 
 async function project(t: TestContext) {
   const repo = mkdtempSync(join(tmpdir(), 'llmbench-workshop-'))

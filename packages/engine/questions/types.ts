@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { digest, slug } from '../types.ts'
-import { harnessTiers, type HarnessGrade } from '../harness/types.ts'
+import { digest, slug } from '@llmbench/common'
+import { harnessTiers, type HarnessGrade } from '@llmbench/harness'
 import { blackboxFields } from './blackbox.ts'
 
 export const questionId = z

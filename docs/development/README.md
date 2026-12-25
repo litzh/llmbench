@@ -9,6 +9,9 @@
 | `npm run check:architecture` | 对照[迁移清单](../architecture/migration.md)检查依赖 |
 | `npm run check` | 架构检查、根目录 TypeScript、数据生成和 Astro 检查 |
 | `npm run test:baseline` | [v0.5 回归样本](../architecture/README.md#回归样本)，包含完整的 MRBench 生成 |
+| `npm run test:model` | 四种模型协议的消息、工具调用和响应处理 |
+| `npm run test:harness` | Agent 对话、上下文、任务、沙箱、自测和轨迹回放 |
+| `npm run test:harness:standalone` | 在独立目录比较 Node.js 与 Chromium 的执行结果，验证 Vite 构建后的 Worker 和 WASM |
 | `npm run test:integration` | 题库、实验、ZIP、复判、本地工作台和收录 |
 | `npm test` | Node 全套测试，按环境跳过未启用的专项 |
 | `npm run build:console` 和 `npm run test:console` | 先构建 Vite 控制台，再串行执行启用 `LLMBENCH_BROWSER=1` 的控制台、矩阵、工坊、HTML 取证和收录测试 |
@@ -22,6 +25,14 @@ Docker 专项需要可用的 Docker、`node:24-slim`、uv 和 Python 3.10+，并
 docker pull node:24-slim
 LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts
 ```
+
+## 独立验证 Harness
+
+完成依赖和浏览器安装后，在根目录执行 `npm run test:harness:standalone`。该命令在临时目录中复制 `@llmbench/common`、`@llmbench/model`、`@llmbench/harness` 和已安装的 Zod、fflate、quickjs-wasi。三个工作区链接都指向临时目录内的副本。验证无需生成题库、构建网站或配置模型。
+
+[同一份离线脚本](../../tools/harness-standalone/exercise.ts)在两个环境中使用模拟模型，执行 QuickJS、读写虚拟文件、导出并恢复 ZIP、回放后继续对话，再运行自定义任务和内置自测。Node.js 使用 `@llmbench/harness/node`，浏览器使用 `@llmbench/harness/browser`。Playwright 从 `/llmbench/` 加载 Vite 构建产物，检查 Worker 和 WASM 请求。命令结束后清理临时目录。
+
+接入自己的宿主时，从 `@llmbench/harness` 导入 Agent 和任务接口，按需从 `@llmbench/harness/testing` 加载离线场景。运行示例见 [Harness 指南](../../packages/harness/README.md#独立使用)。
 
 ## 开发工作区包
 

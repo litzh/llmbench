@@ -1,24 +1,23 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { z } from 'zod'
-import { optionsSchema, type ApiProtocol } from '../packages/engine/types.ts'
+import { optionsSchema, type ApiProtocol } from '@llmbench/model'
 import {
   computeHarnessFingerprint,
   experimentPresets,
   harnessConfigSchema,
   presetForTier,
   validateHarnessConfig,
-} from '../packages/engine/harness/config.ts'
-import { resolveContext, type HarnessRunHost } from '../packages/engine/harness/context.ts'
-import { runHarnessCase } from '../packages/engine/harness/runner.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import type {
-  HarnessConfig,
-  HarnessTask,
-  ManualDecision,
-  ManualView,
-  TaskSession,
-} from '../packages/engine/harness/types.ts'
+  resolveContext,
+  type HarnessRunHost,
+  runHarnessCase,
+  type HarnessConfig,
+  type HarnessTask,
+  type ManualDecision,
+  type ManualView,
+  type TaskSession,
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 
 const sandbox = createNodeSandbox()
 function task(extra: Partial<TaskSession> = {}): HarnessTask {

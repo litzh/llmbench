@@ -3,7 +3,7 @@ import {
   harnessConfigSchema,
   type HarnessRunRecord,
   isAgentSession as isChat,
-} from '../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 import { profiles } from './connections'
 import { connectionDraft } from '../components/harness/HarnessConnection'
 import type { ChatSetup } from '../components/harness/ChatSettings'

@@ -11,7 +11,7 @@ import { mrbench, loadMR } from '../packages/engine/local/mrbench.ts'
 import { blackbox } from '../packages/engine/local/blackbox.ts'
 import { arenaProject } from '../packages/engine/local/arena.ts'
 import { poker } from '../packages/engine/local/poker.ts'
-import { sha } from '../packages/engine/types.ts'
+import { sha } from '@llmbench/common'
 
 const upload = (url: string, data: string | Uint8Array) =>
   fetch(url, { method: 'POST', body: typeof data === 'string' ? data : new Uint8Array(data) })

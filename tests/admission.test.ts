@@ -21,13 +21,12 @@ import {
 } from '../packages/engine/local/admission.ts'
 import { build } from '../packages/cli/build.ts'
 import { registerModel, scaffoldBenchmark } from '../packages/cli/publish.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
-import { presetForTier } from '../packages/engine/harness/config.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+import { optionsSchema } from '@llmbench/model'
+import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import { createRun, makeProfile } from '../packages/engine/experiments/attempt.ts'
 import { exportResults, readResults } from '../packages/engine/experiments/archive.ts'
 import { prepareQueue } from '../packages/engine/experiments/queue.ts'
-import type { HarnessRunHost } from '../packages/engine/harness/context.ts'
 import type { AttemptRecord, TestRun } from '../packages/engine/experiments/types.ts'
 
 async function project(t: TestContext) {

@@ -5,8 +5,10 @@ import {
   RequestError,
   type ToolDefinition,
   type Turn,
-} from '../chat.ts'
-import { canonical, ensure, type Attempt, type Options } from '../types.ts'
+  type Usage,
+  type Options,
+} from '@llmbench/model'
+import { canonical, ensure } from '@llmbench/common'
 import { hint, question, type Puzzle, type Example, type Value } from './puzzles.ts'
 
 export interface Session {
@@ -133,7 +135,7 @@ export async function probeTools(
   const turns: Turn[] = []
   async function turn(sealed: boolean) {
     const prepared = buildTurnRequest(
-      { ...options, protocol: 'strict' },
+      options,
       probePrompt,
       undefined,
       turns,
@@ -179,7 +181,7 @@ export interface Check {
 export interface Trial extends Session {
   id: string
   seconds: number
-  attempts: Attempt[]
+  attempts: Usage[]
   submission?: Submission
   error?: string
   code?: Check
@@ -221,7 +223,7 @@ export async function runPuzzle(
   const seconds = () => (performance.now() - started) / 1000
   const deadline = AbortSignal.timeout(o.timeout * 1000)
   const cancel = AbortSignal.any([signal, deadline])
-  const attempts: Attempt[] = []
+  const attempts: Usage[] = []
   const initialPrompt = prompt(p, o.timeout)
   const turns: Turn[] = []
   const ids = new Set<string>()
@@ -230,13 +232,13 @@ export async function runPuzzle(
     return { id: p.id, ...state, seconds: seconds(), attempts, ...extra }
   }
   while (true) {
-    const attempt: Attempt = { input: null, output: null }
+    const attempt: Usage = { input: null, output: null }
     attempts.push(attempt)
     progress({ ...state, requests: attempts.length })
     try {
       cancel.throwIfAborted()
       const prepared = buildTurnRequest(
-        { ...o, protocol: 'strict' },
+        o,
         initialPrompt,
         undefined,
         turns,

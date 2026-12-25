@@ -1,6 +1,6 @@
 import type { StrudelRunDetail, StrudelRunSummary } from '../../../../packages/cli/strudel-ear.ts'
 import { strudelSuite, summarizeStrudelRun } from '../../../../packages/engine/strudel/results.ts'
-import { ensure } from '../../../../packages/engine/types.ts'
+import { ensure } from '@llmbench/common'
 import type { Benchmark, ExternalRun } from '../../lib/data'
 
 type RankedRun = ExternalRun & { strudelEar: StrudelRunSummary }

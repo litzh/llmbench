@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { readQuestions } from '../packages/cli/questions.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+import { optionsSchema } from '@llmbench/model'
 import {
   isAgentSession,
   parseBackupBytes,
@@ -13,8 +13,8 @@ import {
   sendAgentMessage,
   type HarnessRunHost,
   type HarnessRunRecord,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import { createRun, makeProfile } from '../packages/engine/experiments/attempt.ts'
 import {
   exportResults,

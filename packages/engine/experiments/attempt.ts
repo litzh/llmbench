@@ -1,14 +1,15 @@
-import { endpoint, ensure, optionsSchema, sha } from '../types.ts'
-import { effectiveHarnessConfig, harnessConfigSchema } from '../harness/config.ts'
+import { endpoint, modelFingerprint, optionsSchema } from '@llmbench/model'
+import { ensure, sha } from '@llmbench/common'
 import {
+  effectiveHarnessConfig,
+  harnessConfigSchema,
   HARNESS_ENGINE_VERSION,
   type HarnessConfig,
   type HarnessCaseRun,
   type JsSandboxExecutor,
   type Termination,
-} from '../harness/types.ts'
-import type { HarnessRunHost } from '../harness/context.ts'
-import { modelFingerprint } from '../harness/records.ts'
+  type HarnessRunHost,
+} from '@llmbench/harness'
 import { evaluateQuestion, graderVersion, type Question } from '../questions/index.ts'
 import type {
   Attempt,

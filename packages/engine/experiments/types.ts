@@ -1,4 +1,4 @@
-import type { Options } from '../types.ts'
+import type { Options } from '@llmbench/model'
 import type {
   HarnessCaseRun,
   HarnessConfig,
@@ -6,7 +6,7 @@ import type {
   HarnessUsageTotals,
   Termination,
   TaskInput,
-} from '../harness/types.ts'
+} from '@llmbench/harness'
 import type { FrozenSubmission, QuestionGrade, QuestionSummary } from '../questions/types.ts'
 
 export type Mode = HarnessRunRecord['mode']

@@ -15,7 +15,7 @@ import { withBuildLock, root as defaultRoot } from './build.ts'
 import { parseRun, runId, type Execution, type JudgeMeta, type RecordedUsage } from './run.ts'
 import { readStrudelReport } from './strudel-ear.ts'
 import { archiveSolver } from './switchrun-archive.ts'
-import { ensure, slug } from '../engine/types.ts'
+import { ensure, slug } from '@llmbench/common'
 export { evaluatePoker, pickPokerHighlightSeeds } from '../engine/local/poker-formal.ts'
 import { match as runSwitchRunMatch } from '../engine/switchrun/tournament.ts'
 

@@ -9,9 +9,9 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { ensure, sha, type ApiProtocol, type Options } from '../../../packages/engine/types.ts'
+import { ensure, sha } from '@llmbench/common'
+import { type ApiProtocol, type Options, RequestError } from '@llmbench/model'
 import { isSameAuthor } from '../../../packages/engine/blackbox/puzzles.ts'
-import { RequestError } from '../../../packages/engine/chat.ts'
 import {
   connection,
   defaults,

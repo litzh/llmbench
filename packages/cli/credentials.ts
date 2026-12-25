@@ -1,4 +1,5 @@
-import { ensure, type ApiProtocol } from '../engine/types.ts'
+import { ensure } from '@llmbench/common'
+import type { ApiProtocol } from '@llmbench/model'
 
 const keyNames = {
   'openai-chat': ['OPENAI_API_KEY'],

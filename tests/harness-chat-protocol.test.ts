@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildHarnessRequest, requestHarnessTurn } from '../packages/engine/chat.ts'
-import { optionsSchema, type ApiProtocol } from '../packages/engine/types.ts'
-import { presetForTier } from '../packages/engine/harness/config.ts'
-import { resolveContext } from '../packages/engine/harness/context.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import { runAgentTurn } from '../packages/engine/harness/runner.ts'
-import type { AgentHistory, HarnessConfig, TaskContent } from '../packages/engine/harness/types.ts'
+import {
+  buildModelRequest,
+  requestModelTurn,
+  optionsSchema,
+  type ApiProtocol,
+} from '@llmbench/model'
+import {
+  presetForTier,
+  resolveContext,
+  runAgentTurn,
+  type AgentHistory,
+  type HarnessConfig,
+  type TaskContent,
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 
 const apis: ApiProtocol[] = ['openai-chat', 'openai-responses', 'gemini', 'anthropic']
 const apiKey = 'sk-credential-123'
@@ -422,10 +430,10 @@ describe('流式增量', () => {
           controller.close()
         },
       })
-      const response = await requestHarnessTurn(
+      const response = await requestModelTurn(
         baseUrl,
         apiKey,
-        buildHarnessRequest(options(api, true), '中文', '你好', undefined, [], [], false),
+        buildModelRequest(options(api, true), '中文', '你好', undefined, [], [], false),
         [],
         0,
         AbortSignal.timeout(2000),
@@ -446,10 +454,10 @@ describe('流式增量', () => {
   it('断流后不会把已显示的文字当成完整回复', async () => {
     const chunks: string[] = []
     const body = encode([{ choices: [{ delta: { content: '尚未结束' } }] }])
-    const response = await requestHarnessTurn(
+    const response = await requestModelTurn(
       baseUrl,
       '',
-      buildHarnessRequest(
+      buildModelRequest(
         options('openai-chat', true),
         undefined,
         '测试',

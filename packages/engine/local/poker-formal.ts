@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } 
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { parsePoker, type PokerResults } from '../poker.ts'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 import { packSubmission, type Submission } from './poker-runner.ts'
 import { Problem, type Mode } from './types.ts'
 

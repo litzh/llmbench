@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { canonical, ensure } from '../types.ts'
+import { canonical, ensure } from '@llmbench/common'
 import type { Puzzle } from './puzzles.ts'
 import { correct, prompt, testsFor, type Session } from './protocol.ts'
 import { schemaVersion, selectionVersion } from './version.ts'

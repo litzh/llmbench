@@ -21,12 +21,7 @@ import {
   Box,
   FlaskConical,
 } from 'lucide-react'
-import type {
-  HarnessCaseRun,
-  HarnessRunRecord,
-  TaskContent,
-  TurnTrace,
-} from '../../../../packages/engine/harness/index.ts'
+import type { HarnessCaseRun, HarnessRunRecord, TaskContent, TurnTrace } from '@llmbench/harness'
 import { Code, Results, type FocusTurn } from './TraceViewer'
 import type { ChatSetup, SettingsTab } from './ChatSettings'
 import { historyLabels } from './HarnessConfigPanel'

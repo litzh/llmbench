@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { Options } from '../../../packages/engine/types.ts'
-import type { HarnessRunRecord, TaskContent } from '../../../packages/engine/harness/types.ts'
+import type { Options } from '@llmbench/model'
+import type { HarnessRunRecord, TaskContent } from '@llmbench/harness'
 import type { SavedSetup } from './chatSetup'
 import type { SavedHarnessConfig } from './harnessPresets'
 import type { Experiments } from './experimentTypes'

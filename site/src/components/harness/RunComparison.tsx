@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import type { HarnessRunRecord } from '../../../../packages/engine/harness/index.ts'
-import { inferPreset } from '../../../../packages/engine/harness/index.ts'
+import { type HarnessRunRecord, inferPreset } from '@llmbench/harness'
 import { presetFromRun } from '../../lib/harnessPresets'
 import { ConfigDiff } from './HarnessPresets'
 

@@ -17,7 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { inferPreset } from '../../../../packages/engine/harness/config.ts'
+import { inferPreset } from '@llmbench/harness'
 import type { Experiments, TestPlan, TestRun } from '../../lib/experimentTypes'
 import { defaultsForChat, publicSetup } from '../../lib/chatSetup'
 import { profileStorage } from '../../lib/connections'

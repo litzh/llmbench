@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { sha } from '../packages/engine/types.ts'
+import { sha } from '@llmbench/common'
 
 test('v0.5 · Poker 通过 JSON Lines 重放固定动作，保持玩家观察、合法动作、计分和结局', async (t) => {
   const { poker } = JSON.parse(

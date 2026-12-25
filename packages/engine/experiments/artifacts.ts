@@ -1,4 +1,4 @@
-import { ensure, sha } from '../types.ts'
+import { ensure, sha } from '@llmbench/common'
 
 // Only replace long strings. The explicit paths keep arbitrary user JSON round-trippable.
 export interface Packed {

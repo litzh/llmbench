@@ -1,4 +1,4 @@
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 import { STRUDEL_TEST_CATALOG } from './catalog.ts'
 import type { AcousticScore } from './score.ts'
 

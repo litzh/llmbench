@@ -1,10 +1,15 @@
 import type { ServerResponse } from 'node:http'
 import { z } from 'zod'
-import { ensure, canonical } from '../types.ts'
-import { manualDecisionSchema } from '../harness/drivers/manual.ts'
-import { agentInputSchema, harnessConfigSchema, type HarnessRunRecord } from '../harness/index.ts'
-import type { HarnessRunSummary } from '../harness/summary.ts'
-import { createNodeSandbox } from '../harness/node-sandbox.ts'
+import { ensure, canonical } from '@llmbench/common'
+import {
+  manualDecisionSchema,
+  mergeCompatibleHarnessRuns,
+  agentInputSchema,
+  harnessConfigSchema,
+  type HarnessRunRecord,
+  type HarnessRunSummary,
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import { attemptDigest, gradeRecord, makeProfile } from '../experiments/attempt.ts'
 import { exportResults, inspectResults, readResults } from '../experiments/archive.ts'
 import { sameQuestion } from '../experiments/results.ts'
@@ -191,7 +196,6 @@ export class Workbench {
         return interactive.saveChat({ ...item, name: name.parse(p.name), updated: Date.now() })
       }
       case 'merge': {
-        const { mergeCompatibleHarnessRuns } = await import('../harness/archive.ts')
         const records = z
           .array(z.string())
           .min(2)

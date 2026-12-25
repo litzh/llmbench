@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { zipSync } from 'fflate'
 import { z } from 'zod'
-import { ensure } from '../engine/types.ts'
+import { ensure } from '@llmbench/common'
 import { runId } from './run.ts'
 import {
   parsePoker,

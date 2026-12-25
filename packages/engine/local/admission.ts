@@ -29,14 +29,14 @@ import {
 } from '../experiments/attempt.ts'
 import { currentEvaluation, sameQuestion } from '../experiments/results.ts'
 import type { AttemptRecord, Evaluation, TestRun } from '../experiments/types.ts'
-import { createNodeSandbox } from '../harness/node-sandbox.ts'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import {
   createQuestionTask,
   graderVersion,
   questionConfigErrors,
   type Question,
 } from '../questions/index.ts'
-import { canonical, ensure, sha, slug } from '../types.ts'
+import { canonical, ensure, sha, slug } from '@llmbench/common'
 import type { Workspace } from './workspace.ts'
 
 const selection = z.strictObject({

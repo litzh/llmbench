@@ -37,7 +37,7 @@ import {
   ChartNoAxesColumn,
   ClipboardList,
 } from 'lucide-react'
-import { builtinScenarios } from '../../../../packages/engine/harness/index.ts'
+import { builtinScenarios } from '@llmbench/harness/testing'
 import type { HarnessRunSummary } from '../../lib/harnessStore'
 import type { Experiments } from '../../lib/experimentTypes'
 import type { DeskView } from './ExperimentDesk'

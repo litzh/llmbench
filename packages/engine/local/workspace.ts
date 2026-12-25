@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { readQuestions } from '../../cli/questions.ts'
-import { ensure } from '../types.ts'
+import { ensure } from '@llmbench/common'
 import { currentEvaluation } from '../experiments/results.ts'
 import { attemptDigest } from '../experiments/attempt.ts'
 import type {
@@ -24,7 +24,7 @@ import type {
   TestRun,
 } from '../experiments/types.ts'
 import type { QuestionSet } from '../questions/types.ts'
-import type { HarnessRunRecord } from '../harness/types.ts'
+import type { HarnessRunRecord } from '@llmbench/harness'
 
 type Source = 'managed' | 'imported' | 'manual' | 'demo' | 'external'
 type Row = { value: string | null; hash: string | null }

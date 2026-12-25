@@ -36,7 +36,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .generated/datasets/ts
-          key: datasets-ts-${{ hashFiles('package-lock.json', 'packages/generator/*.ts', 'packages/engine/geometry.ts', 'packages/engine/types.ts', 'content/benchmarks/*/datasets/*/config.yaml') }}
+          key: datasets-ts-${{ hashFiles('package-lock.json', 'packages/generator/*.ts', 'packages/engine/geometry.ts', 'packages/common/index.ts', 'content/benchmarks/*/datasets/*/config.yaml') }}
 
       - run: npm run check
       - run: npm run build:console
@@ -49,6 +49,7 @@ jobs:
           LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:harness:standalone
       - run: npm run test:console
         env:
           CHROMIUM_BIN: /usr/bin/google-chrome

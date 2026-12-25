@@ -1,9 +1,14 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
-import { canonical, digest, ensure, optionsSchema, sha } from '../types.ts'
-import { harnessConfigSchema } from '../harness/config.ts'
-import { resolveContext } from '../harness/context.ts'
-import type { HarnessCaseRun, JsSandboxExecutor, TaskInput } from '../harness/types.ts'
+import { canonical, digest, ensure, sha } from '@llmbench/common'
+import { optionsSchema } from '@llmbench/model'
+import {
+  harnessConfigSchema,
+  resolveContext,
+  type HarnessCaseRun,
+  type JsSandboxExecutor,
+  type TaskInput,
+} from '@llmbench/harness'
 import { questionId, type Question } from '../questions/types.ts'
 import {
   attemptDigest,

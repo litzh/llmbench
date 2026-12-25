@@ -26,7 +26,8 @@ import {
   summarizeStrudelRun,
   type StrudelRunSummary,
 } from '../engine/strudel/results.ts'
-import { ensure, type Bank } from '../engine/types.ts'
+import { ensure } from '@llmbench/common'
+import type { Bank } from '@llmbench/engine/types'
 
 export type { StrudelRunSummary }
 

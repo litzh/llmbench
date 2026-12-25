@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { questionSetSchema } from '../../../packages/engine/questions/types.ts'
-import { ensure } from '../../../packages/engine/types.ts'
+import { ensure } from '@llmbench/common'
 import {
   manifestForConfig,
   validateHarnessConfig,
   computeHarnessFingerprint,
-} from '../../../packages/engine/harness/config.ts'
-import type { HarnessRunHost } from '../../../packages/engine/harness/context.ts'
-import type { HarnessRunRecord, HarnessCaseRun } from '../../../packages/engine/harness/types.ts'
+  type HarnessRunHost,
+  type HarnessRunRecord,
+  type HarnessCaseRun,
+} from '@llmbench/harness'
 import {
   createQuestionTask,
   loadQuestion,
@@ -37,7 +38,7 @@ import {
 import type { ResultBundle, TestPlan, TestRun } from '../../../packages/engine/experiments/types.ts'
 import type { ChatSetup } from '../components/harness/ChatSettings'
 import { useManualDriver } from '../components/harness/ManualDriver'
-import { createBrowserSandbox } from '../components/harness/browserSandbox'
+import { createBrowserSandbox } from '@llmbench/harness/browser'
 import { blankSetup, publicSetup, restoreSetup, type SavedSetup } from './chatSetup'
 import { connection, defaults, profileStorage } from './connections'
 import { BrowserExperiments } from './experimentStore'

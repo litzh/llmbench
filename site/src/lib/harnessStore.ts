@@ -1,12 +1,8 @@
 import type { SavedSetup } from './chatSetup'
 import Dexie, { type Table } from 'dexie'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import type { HarnessRunRecord } from '../../../packages/engine/harness/types.ts'
+import { type HarnessRunRecord, summarizeRunRow, type HarnessRunSummary } from '@llmbench/harness'
 
-import {
-  summarizeRunRow,
-  type HarnessRunSummary,
-} from '../../../packages/engine/harness/summary.ts'
 export { summarizeRunRow, type HarnessRunSummary }
 
 interface PayloadRow {

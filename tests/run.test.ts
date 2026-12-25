@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { compilePrompts, parseRun, runId } from '../packages/cli/run.ts'
-import { slug } from '../packages/engine/types.ts'
+import { slug } from '@llmbench/common'
 
 const meta = { model: 'Full-Model-1.2', date: '2026-12-17' }
 

@@ -16,7 +16,7 @@ import { compileStrudelEar, compileStrudelRun } from '../packages/cli/strudel-ea
 import { STRUDEL_PROTOCOL } from '../packages/engine/strudel/dsl.ts'
 import { strudelSuiteId } from '../packages/engine/strudel/results.ts'
 import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '../packages/engine/strudel/tracks.ts'
-import { bankHash } from '../packages/engine/types.ts'
+import { bankHash } from '@llmbench/engine/types'
 
 const official = STRUDEL_TEST_TRACKS.map((t) => t.id)
 

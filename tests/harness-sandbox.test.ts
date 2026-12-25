@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { MemoryStore } from '../packages/engine/harness/memory.ts'
-import { VirtualFS } from '../packages/engine/harness/vfs.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import { runSandboxWorker } from '../packages/engine/harness/sandbox.ts'
-import type { JsExecRequest } from '../packages/engine/harness/types.ts'
+import { MemoryStore, VirtualFS, runSandboxWorker, type JsExecRequest } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 
 const sandbox = createNodeSandbox()
 const request: JsExecRequest = {

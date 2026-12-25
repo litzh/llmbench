@@ -10,10 +10,10 @@ import {
 import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
-import { digest, ensure, optionsSchema } from '../engine/types.ts'
-import { presetForTier } from '../engine/harness/config.ts'
-import { createNodeSandbox } from '../engine/harness/node-sandbox.ts'
-import { runHarnessCase } from '../engine/harness/runner.ts'
+import { digest, ensure } from '@llmbench/common'
+import { optionsSchema } from '@llmbench/model'
+import { presetForTier, runHarnessCase } from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
 import {
   createQuestionTask,
   materializeQuestion,

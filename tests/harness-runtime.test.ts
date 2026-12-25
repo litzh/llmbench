@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { z } from 'zod'
+import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
 import {
-  builtinScenarios,
   computeHarnessFingerprint,
   createHarnessRun,
-  getScenario,
   inferPreset,
   presetForTier,
   runHarnessCase,
@@ -15,9 +14,9 @@ import {
   type HarnessTask,
   type TaskSession,
   type HarnessConfig,
-} from '../packages/engine/harness/index.ts'
-import { createNodeSandbox } from '../packages/engine/harness/node-sandbox.ts'
-import { optionsSchema } from '../packages/engine/types.ts'
+} from '@llmbench/harness'
+import { createNodeSandbox } from '@llmbench/harness/node'
+import { optionsSchema } from '@llmbench/model'
 
 const options = optionsSchema.parse({ model: 'fixture', stream: false })
 const baseUrl = 'http://127.0.0.1:9000/v1'

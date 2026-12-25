@@ -11,7 +11,7 @@ import {
   type ConflictStrategy,
   type MergePlan,
   sanitizeForExport,
-} from '../../../../packages/engine/harness/index.ts'
+} from '@llmbench/harness'
 import type { Library, Local } from '../../lib/local'
 import type { HarnessStore } from '../../lib/harnessStore'
 import type { BrowserExperimentLibrary as Experiments } from '../../lib/experimentTypes'
