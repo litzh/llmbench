@@ -1171,7 +1171,7 @@ function validateHarnessCalls(
   }
 }
 
-function harnessInput(api: ApiProtocol, prompt: string | TaskContent[], image?: string) {
+export function harnessInput(api: ApiProtocol, prompt: string | TaskContent[], image?: string) {
   // Older text-only requests use a string on all protocols except Gemini.
   if (typeof prompt === 'string' && !image && api !== 'gemini') return prompt
   const parts: unknown[] = []

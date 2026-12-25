@@ -27,6 +27,7 @@ export class Budget {
   }
   private readonly clock: { now(): number }
   private started = 0
+  private pausedAt?: number
   private readonly controller = new AbortController()
   private readonly parent: AbortSignal
   private timer?: ReturnType<typeof setTimeout>
@@ -49,7 +50,7 @@ export class Budget {
     clearTimeout(this.timer)
   }
   get elapsedMs() {
-    return Math.floor(this.clock.now() - this.started)
+    return Math.floor((this.pausedAt ?? this.clock.now()) - this.started)
   }
   get remainingMs() {
     return Math.max(0, this.limits.timeoutSeconds * 1000 - this.elapsedMs)
@@ -83,6 +84,27 @@ export class Budget {
       signal.removeEventListener('abort', rejectAbort)
       this.guard()
     }
+  }
+
+  // The manual driver pauses only while waiting for user input. The parent
+  // abort signal stays active and cancels a pending decision immediately.
+  async waitForInput<T>(prompt: () => Promise<T>, recordWait: (ms: number) => void) {
+    this.guard()
+    clearTimeout(this.timer)
+    this.pausedAt = this.clock.now()
+    try {
+      return await this.wait(prompt())
+    } finally {
+      const waited = this.clock.now() - this.pausedAt
+      this.started += waited
+      this.pausedAt = undefined
+      recordWait(Math.floor(waited))
+      this.timer = setTimeout(() => this.controller.abort(), this.remainingMs)
+    }
+  }
+
+  snapshot() {
+    return { ...this.feedback(), remainingJsCalls: this.jsLeft }
   }
 
   restrict(name: string, limit: number) {

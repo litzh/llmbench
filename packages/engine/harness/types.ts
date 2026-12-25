@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import type { HarnessTurn, ToolDefinition } from '../chat.ts'
 import type { ApiProtocol, Attempt } from '../types.ts'
 
-export const HARNESS_ENGINE_VERSION = 2
+export const HARNESS_ENGINE_VERSION = 3
 
 export type TaskContent =
   | { type: 'text'; text: string }
@@ -10,6 +11,7 @@ export type TaskContent =
 
 export interface HarnessConfig {
   capabilities: {
+    contextControl: boolean
     status: boolean
     checkpoint: boolean
     memory: boolean
@@ -18,7 +20,15 @@ export interface HarnessConfig {
     workspace: boolean
   }
   submission: { mode: 'auto' | 'text' | 'tool'; recoverOnTimeout: boolean }
-  context: { strategy: 'full'; budgetFeedback: 'automatic' | 'onDemand' | 'hidden' }
+  context: {
+    strategy: 'full' | 'window' | 'budget' | 'stateless'
+    keepLastTurns: number
+    /** Text and tool definitions in UTF-8. Zero disables the hard limit. */
+    maxInputBytes: number
+    memoryInjection: 'manual' | 'index' | 'pinned' | 'full'
+    pinnedKeys: string[]
+    budgetFeedback: 'automatic' | 'onDemand' | 'hidden'
+  }
   limits: HarnessBudgets
 }
 export type Capability = keyof HarnessConfig['capabilities']
@@ -45,6 +55,8 @@ export interface HarnessBudgets {
   /** Max tool calls allowed in a single assistant turn (1 = strict single call, >1 = ordered batch) */
   maxToolCallsPerTurn: number
   maxToolCalls: number
+  maxTurnOutputBytes: number
+  maxSummaryBytes: number
   maxToolOutputBytes: number
   memoryMaxKeys: number
   memoryMaxBytes: number
@@ -72,6 +84,8 @@ export const harnessBudgetsSchema = z.strictObject({
   maxTurns: z.number().int().min(1).max(120).default(24),
   maxToolCallsPerTurn: z.number().int().min(1).max(16).default(4),
   maxToolCalls: z.number().int().min(0).max(2000).default(64),
+  maxTurnOutputBytes: z.int().min(4096).max(4194304).default(24576),
+  maxSummaryBytes: z.int().min(128).max(65536).default(4096),
   maxToolOutputBytes: z.number().int().min(256).max(1048576).default(8192),
   memoryMaxKeys: z.number().int().min(1).max(256).default(64),
   memoryMaxBytes: z.number().int().min(512).max(262144).default(32768),
@@ -177,6 +191,11 @@ export interface VfsFile {
 export interface VfsDelta {
   op: 'write' | 'patch' | 'delete'
   path: string
+  beforeRef?: string
+  afterRef?: string
+  /** Transient on the worker boundary. Replaced by artifact references before persistence. */
+  before?: VfsFile
+  after?: VfsFile
   beforeSize?: number
   afterSize?: number
 }
@@ -196,7 +215,61 @@ export interface ToolCallTrace {
   vfsDeltas?: VfsDelta[]
 }
 
+export interface BudgetSnapshot {
+  remainingMs: number
+  remainingTurns: number
+  remainingCalls: number
+  remainingJsCalls: number
+  toolLimits: Record<string, number>
+}
+export interface ContextSnapshot {
+  strategy: HarnessConfig['context']['strategy']
+  source: HarnessRunRecord['mode']
+  systemPrompt: string
+  materialRefs: string[]
+  toolRefs: string[]
+  includedTurns: number[]
+  excludedTurns: number[]
+  exclusions: { turn: number; reason: 'reset' | 'compact' | 'window' | 'budget' | 'stateless' }[]
+  memoryRef?: string
+  summary?: string
+  inputBytes: number
+  imageCount: number
+  imageBytes: number
+  requestBytes: number
+  maxInputBytes: number
+  sections: { name: string; bytes: number }[]
+  protocolRef?: string
+  paperId?: string
+}
+export interface ResolvedContext {
+  snapshot: ContextSnapshot
+  content: TaskContent[]
+  tools: ToolDefinition[]
+  memory?: unknown
+  history: HarnessTurn[]
+  protocol?: unknown
+}
+export type ManualDecision =
+  { calls: Array<{ name: string; arguments: Record<string, unknown> }> } | { text: string }
+export interface ManualView {
+  caseId: string
+  title: string
+  turn: number
+  phase: string
+  mode: 'text' | 'tool' | 'auto' | 'none'
+  maxCalls: number
+  budget: BudgetSnapshot
+  context: ResolvedContext
+  environment: TaskEnvironment
+}
 export interface TurnTrace {
+  context?: ContextSnapshot
+  budgetBefore?: BudgetSnapshot
+  budgetAfter?: BudgetSnapshot
+  phaseAfter?: string
+  factCount?: number
+  manualWaitMs?: number
   index: number
   startedAt: number
   durationMs: number
@@ -246,6 +319,9 @@ export interface Checkpoint {
 }
 
 export interface HarnessCaseRun {
+  artifacts?: Record<string, unknown>
+  initialFiles?: Record<string, string>
+  selfTest?: { passed: boolean; checks: SelfTestAssertion[] }
   caseId: string
   title: string
   state: 'running' | 'completed' | 'failed' | 'timeout' | 'aborted'
@@ -279,7 +355,7 @@ export interface HarnessRunRecord {
   name: string
   created: number
   updated: number
-  mode: 'live' | 'demo'
+  mode: 'live' | 'demo' | 'manual'
   scenarioId: string
   scenarioTitle: string
   scenarioHash: string
@@ -377,6 +453,7 @@ export type Termination =
   | 'consecutive_errors'
   | 'demo_exhausted'
   | 'task_error'
+  | 'context_overflow'
 
 export interface TaskInput {
   content: TaskContent[]
@@ -417,7 +494,20 @@ export interface TaskSession {
   ) => Promise<HarnessGrade> | HarnessGrade
 }
 
+export interface SelfTestAssertion {
+  name: string
+  passed: boolean
+  detail?: string
+  turn?: number
+}
+export interface DemoView extends TaskEnvironment {
+  turns: TurnTrace[]
+  facts: HarnessFact[]
+  phase: TaskPhase
+}
 export interface DemoScriptStep {
+  decide?: (view: DemoView) => Partial<DemoScriptStep>
+  check?: (view: DemoView) => SelfTestAssertion[]
   answer?: unknown
   reasoning: string
   content?: string

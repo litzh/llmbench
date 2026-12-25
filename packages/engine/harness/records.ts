@@ -34,11 +34,11 @@ export function summarizeHarnessRun(run: HarnessRunRecord): HarnessRunRecord {
   let score = 0,
     maxScore = 0,
     passedCases = 0
-  for (const { grade } of run.cases) {
+  for (const { grade, selfTest } of run.cases) {
     if (grade) {
       score += grade.score
       maxScore += grade.maxScore
-      if (grade.passed) passedCases++
+      if (grade.passed && selfTest?.passed !== false) passedCases++
     }
   }
   return { ...run, score, maxScore, passedCases }
@@ -79,7 +79,7 @@ export async function modelFingerprint(endpointHash: string, o: Options) {
 export async function createHarnessRun(
   opts: {
     scenario: HarnessScenario
-    mode: 'live' | 'demo'
+    mode: HarnessRunRecord['mode']
     model: string
     api: Options['api']
     options?: Options
@@ -98,8 +98,11 @@ export async function createHarnessRun(
   const manifest = manifestForConfig(config)
   const scenarioHash = await computeScenarioHash(opts.scenario, config.limits.toolLimits)
   const harnessFingerprint = await computeHarnessFingerprint(config)
+  const offline = opts.mode !== 'live'
   const demo = opts.mode === 'demo'
-  const endpointHash = await sha(demo ? 'demo' : endpoint(opts.baseUrl ?? '', opts.api, opts.model))
+  const endpointHash = await sha(
+    offline ? opts.mode : endpoint(opts.baseUrl ?? '', opts.api, opts.model),
+  )
   const now = Date.now()
   return {
     version: HARNESS_ENGINE_VERSION,
@@ -107,19 +110,19 @@ export async function createHarnessRun(
     kind: 'harness',
     name:
       opts.name?.trim() ||
-      `${demo ? '离线演示' : opts.model} · ${manifest.tier} · ${opts.scenario.title}`,
+      `${demo ? '离线演示' : offline ? '手动调试' : opts.model} · ${manifest.tier} · ${opts.scenario.title}`,
     created: now,
     updated: now,
     mode: opts.mode,
     scenarioId: opts.scenario.id,
     scenarioTitle: opts.scenario.title,
     scenarioHash,
-    model: demo ? 'demo-scripted-agent' : opts.model,
+    model: demo ? 'demo-scripted-agent' : offline ? 'manual' : opts.model,
     api: opts.api,
     effort: opts.effort ?? opts.options?.effort ?? '',
     endpointHash,
     modelFingerprint:
-      !demo && opts.options ? await modelFingerprint(endpointHash, opts.options) : undefined,
+      !offline && opts.options ? await modelFingerprint(endpointHash, opts.options) : undefined,
     manifest,
     budgets: config.limits,
     config,

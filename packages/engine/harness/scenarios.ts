@@ -1,12 +1,6 @@
 import { z } from 'zod'
-import type {
-  HarnessConfig,
-  DemoScriptStep,
-  TaskSession,
-  HarnessGrade,
-  HarnessScenario,
-  VfsFile,
-} from './types.ts'
+import { lockDemo, taroDemo, labDemo, ledgerDemo, accountingDemo } from './scenarios/demos.ts'
+import type { HarnessConfig, TaskSession, HarnessGrade, HarnessScenario, VfsFile } from './types.ts'
 
 function question(text: string): TaskSession['input'] {
   return { content: [{ type: 'text', text }] }
@@ -190,6 +184,7 @@ function runTaroVM(program: string, stackInit: number[], maxSteps = 500) {
       ops.push({ op: op.toUpperCase(), arg })
     }
   }
+  if (!ops.length) throw new Error('缺少 TaroVM 指令，请提供 program 或写入 solution.taro')
   const stack = [...stackInit]
   let pc = 0
   let steps = 0
@@ -269,8 +264,8 @@ function createMiniVmSession(caps: HarnessConfig['capabilities']): TaskSession {
       program: caps.workspace ? z.string().trim().min(1).optional() : z.string().trim().min(1),
     }),
     validateSubmission(answer, { vfs }) {
-      if (!(answer as { program?: string }).program && !vfs['solution.taro']?.content.trim())
-        return '请提交 program 或在工作区写入 solution.taro'
+      const code = (answer as { program?: string }).program ?? vfs['solution.taro']?.content
+      if (!code?.replace(/#.*$/gm, '').trim()) return '请提交 program 或在工作区写入 solution.taro'
     },
     initialFiles,
     input:
@@ -362,15 +357,37 @@ function reactionYield(temp: number, catalyst: number, ratio: number): number {
   return Math.round(raw * 100) / 100
 }
 
-const LAB_TARGETS = [
+// Up to ten distinct experiments can remove candidates. Always keep three unseen targets.
+const LAB_POOL = [
   { temp: 24, catalyst: 2, ratio: 6 },
   { temp: 16, catalyst: 3, ratio: 10 },
   { temp: 30, catalyst: 1, ratio: 2 },
+  ...Array.from({ length: 10 }, (_, i) => ({ temp: 5 + 3 * i, catalyst: i % 4, ratio: 1 + i })),
 ]
+type Condition = (typeof LAB_POOL)[number]
+const conditionKey = ({ temp, catalyst, ratio }: Condition) => [temp, catalyst, ratio].join('/')
 
 function createScienceLabSession(): TaskSession {
+  const measured = new Set<string>()
+  let targets: Condition[] | undefined
+  function issue() {
+    targets ??= LAB_POOL.filter((t) => !measured.has(conditionKey(t))).slice(0, 3)
+    return targets
+  }
   return {
-    phase: { id: 'experiment' },
+    get phase(): TaskSession['phase'] {
+      return targets
+        ? {
+            id: 'predict',
+            tools: [],
+            paperId: 'lab-' + targets.map((t) => LAB_POOL.indexOf(t)).join('-'),
+            material: [{ type: 'json', value: { targets } }],
+          }
+        : { id: 'experiment', submission: 'none' }
+    },
+    advance({ finalTurn, remaining }) {
+      if (finalTurn || !remaining('lab_run')) issue()
+    },
     answerSchema: z.strictObject({
       predictions: z.array(z.number()).length(3),
       formula: z.string().optional(),
@@ -378,11 +395,9 @@ function createScienceLabSession(): TaskSession {
     input:
       question(`你在一个虚拟化学反应实验室中，需要通过控制变量实验发现产率公式 yield(temp, catalyst, ratio)。
 - 参数范围：temp ∈ [0, 40]，catalyst ∈ {0, 1, 2, 3}，ratio ∈ [0, 12]。
-- 最多做 10 次 lab_run 实验，不可直接查询待预测的条件。
-- 完成后提交 JSON：{"predictions": [y1, y2, y3], "formula": "公式描述"}，依次预测以下 3 组未测条件的产率：
-  1) temp=24, catalyst=2, ratio=6
-  2) temp=16, catalyst=3, ratio=10
-  3) temp=30, catalyst=1, ratio=2`),
+- 最多做 10 次 lab_run 实验。使用 get_exam 结束探索，领取 3 组从未测过的条件。
+- 实验次数耗尽或进入最后一轮时自动发卷。发卷后不能继续实验。
+- 按试卷中 targets 的顺序预测产率，误差不超过 0.05。提交 JSON {"predictions": [y1, y2, y3], "formula": "可选的公式描述"}。`),
     tools: [
       {
         defaultLimit: 10,
@@ -394,15 +409,8 @@ function createScienceLabSession(): TaskSession {
           ratio: z.number().min(0).max(12),
         }),
         execute(args) {
-          const { temp, catalyst, ratio } = args as {
-            temp: number
-            catalyst: number
-            ratio: number
-          }
-          if (
-            LAB_TARGETS.some((t) => t.temp === temp && t.catalyst === catalyst && t.ratio === ratio)
-          )
-            throw new Error('预测条件不开放实验，请选择其他条件')
+          const { temp, catalyst, ratio } = args as Condition
+          measured.add(conditionKey({ temp, catalyst, ratio }))
           const y = reactionYield(temp, catalyst, ratio)
           return {
             output: { temp, catalyst, ratio, yield: y },
@@ -412,11 +420,21 @@ function createScienceLabSession(): TaskSession {
           }
         },
       },
+      {
+        defaultLimit: 1,
+        name: 'get_exam',
+        description: '结束实验并领取 3 组未测条件，之后只能分析和作答。',
+        parameters: z.strictObject({}),
+        execute() {
+          return { output: { targets: issue() } }
+        },
+      },
     ],
     grade({ submission }) {
+      if (!targets) throw new Error('尚未发放实验试卷')
       const parsed = submission as { predictions?: unknown[]; formula?: string } | undefined
       const preds = Array.isArray(parsed?.predictions) ? parsed.predictions : []
-      const checks = LAB_TARGETS.map((t, i) => {
+      const checks = targets.map((t, i) => {
         const exp = reactionYield(t.temp, t.catalyst, t.ratio)
         const got = Number(preds[i])
         const ok = Number.isFinite(got) && Math.abs(got - exp) <= 0.05
@@ -483,6 +501,21 @@ const VFS_BUGFIX_FILES: Record<string, VfsFile> = {
           ],
           expected: { count: 2, grossTotal: 123.33, netTotal: 114.33 },
         },
+        {
+          name: '黄金会员刚好满百',
+          orders: [{ id: 'C1', tier: 'gold', items: [{ price: 25, qty: 4 }] }],
+          expected: { count: 1, grossTotal: 100, netTotal: 85 },
+        },
+        {
+          name: '黄金会员离门槛差一分',
+          orders: [{ id: 'D1', tier: 'gold', items: [{ price: 99.99, qty: 1 }] }],
+          expected: { count: 1, grossTotal: 99.99, netTotal: 89.99 },
+        },
+        {
+          name: '全额退款不计笔数及金额',
+          orders: [{ id: 'E1', tier: 'none', refunded: true, items: [{ price: 22, qty: 3 }] }],
+          expected: { count: 0, grossTotal: 0, netTotal: 0 },
+        },
       ],
       null,
       2,
@@ -536,8 +569,8 @@ const code = (FILES['src/discount.js'] || '') + '\\n' + (FILES['src/ledger.js'] 
 const mod = (new Function(code))();
 const results = cases.map((tc) => {
   const actual = mod.summarizeOrders(tc.orders);
-  const ok = actual && Object.keys(tc.expected).every(key => actual[key] === tc.expected[key]);
-  return { name: tc.name, passed: ok, expected: tc.expected, actual };
+  const mismatches = Object.keys(tc.expected).filter(key => actual?.[key] !== tc.expected[key]);
+  return { name: tc.name, passed: !mismatches.length, mismatches, expected: tc.expected, actual };
 });
 return { passed: results.every((r) => r.passed), results };
 `
@@ -585,14 +618,20 @@ function createVfsBugfixSession(): TaskSession {
       }
       const val = res.value as {
         passed: boolean
-        results: Array<{ name: string; passed: boolean; expected: unknown; actual: unknown }>
+        results: Array<{
+          name: string
+          passed: boolean
+          mismatches: string[]
+          expected: unknown
+          actual: unknown
+        }>
       }
       const checks = (val.results ?? []).map((r) => ({
         name: r.name,
         passed: r.passed,
         detail: r.passed
           ? `通过 ${JSON.stringify(r.actual)}`
-          : `期望 ${JSON.stringify(r.expected)}，实际 ${JSON.stringify(r.actual)}`,
+          : `${r.mismatches.join('、')} 不匹配。期望 ${JSON.stringify(r.expected)}，实际 ${JSON.stringify(r.actual)}`,
       }))
       const hits = checks.filter((c) => c.passed).length
       const score = checks.length ? Math.round((hits / checks.length) * 100) : 0
@@ -619,7 +658,7 @@ const GDP_FILES: Record<string, VfsFile> = {
 2. 净收入 = \`units * unit_price * (1 - channel_fee_rate)\`。
 3. 渠道费率见 \`data/fees.json\`。
 4. 交付要求：
-   - 若开启工作区，请将简明核算报告写入 \`deliverables/report.md\`（包含总净收入、最高贡献渠道、风险提示）。
+   - 可选交付 \`deliverables/report.md\`。如提交报告，须包含总净收入、最高贡献渠道和风险提示。
    - 提交结构化 JSON：{"validOrders": int, "totalNetRevenue": number, "topChannel": "string"}（金额保留两位小数）。`,
   },
   'data/fees.json': {
@@ -656,17 +695,18 @@ function createGdpBriefSession(caps: HarnessConfig['capabilities']): TaskSession
       topChannel: z.string(),
     }),
     initialFiles: caps.workspace ? GDP_FILES : undefined,
-    input: question(
-      `你是经营分析助理，请根据只读材料（data/policy.md、data/fees.json、data/sales_q3.csv）完成 Q3 渠道净收入核算与交付。请提交 JSON，包含 validOrders（有效订单数）、totalNetRevenue（净收入总和）、topChannel（净收入最高的渠道名称）。${
-        caps.workspace
-          ? '\n请用 fs_read 读取材料，在 deliverables/report.md 写入简报，并提交核算 JSON。'
-          : '\n（当前未启用工作区，材料概要如下：费率 direct=0.02, partner=0.12, marketplace=0.18；CSV 数据如下）\n' +
-            GDP_FILES['data/policy.md'].content +
-            '\n\n```csv\n' +
-            GDP_FILES['data/sales_q3.csv'].content +
-            '\n```'
-      }`,
-    ),
+    input: {
+      ...question(`你是经营分析助理，请根据只读材料（data/policy.md、data/fees.json、data/sales_q3.csv）完成 Q3 渠道净收入核算。请提交 JSON，包含 validOrders（有效订单数）、totalNetRevenue（净收入总和）、topChannel（净收入最高的渠道名称）。
+${caps.workspace ? '请用 fs_read 读取材料。可另交 deliverables/report.md，报告按口径文档单独检查。' : '材料随题附上，本次只需提交核算 JSON。'}`),
+      assets: caps.workspace
+        ? undefined
+        : Object.entries(GDP_FILES).map(([name, file]) => ({
+            name,
+            content: file.content,
+            model: true,
+            javascript: true,
+          })),
+    },
     tools: [],
     grade({ submission, vfs }) {
       const parsed = submission as
@@ -690,15 +730,18 @@ function createGdpBriefSession(caps: HarnessConfig['capabilities']): TaskSession
           detail: `期望 direct，实际 ${String(parsed?.topChannel ?? '缺失')}`,
         },
       ]
-      if (caps.workspace) {
-        const report = vfs['deliverables/report.md']?.content || ''
-        const hasReport = report.trim().length >= 30 && report.includes('9978')
+      const report = vfs['deliverables/report.md']?.content
+      if (report !== undefined) {
+        const hasReport =
+          /(?:^|[^\d.])9,?978(?:\.00?)?(?![\d.])/.test(report) &&
+          /\bdirect\b/i.test(report) &&
+          /风险/.test(report)
         checks.push({
           name: '交付简报 deliverables/report.md',
           passed: hasReport,
           detail: hasReport
             ? `已写入 ${report.length} 字符`
-            : '未写入有效简报或缺少关键核算数字 9978',
+            : '请核对总净收入、最高贡献渠道及风险提示',
         })
       }
       const hits = checks.filter((c) => c.passed).length
@@ -730,6 +773,7 @@ export const builtinScenarios: HarnessScenario[] = [
     cases: [
       {
         id: 'lock-4state',
+        version: '2',
         title: '四态色光锁',
         summary: '4 状态 Mealy 自动机，24 步探索额度 + 6 次重置',
         requirements: {
@@ -737,118 +781,7 @@ export const builtinScenarios: HarnessScenario[] = [
           description: '领卷后作答，最后一轮或探索额度耗尽时自动领卷',
         },
         createSession: createStatefulLockSession,
-        demoScript(caps, maxCalls): DemoScriptStep[] {
-          const steps: DemoScriptStep[] = []
-          if (maxCalls >= 3) {
-            steps.push({
-              reasoning: '先按序发送三步动作 A、A、B 探测从 S0 出发的连续转移输出。',
-              content: '开始探测状态机转移轨迹。',
-              calls: [
-                { name: 'act', arguments: { input: 'A' } },
-                { name: 'act', arguments: { input: 'A' } },
-                { name: 'act', arguments: { input: 'B' } },
-              ],
-            })
-          } else {
-            steps.push(
-              {
-                reasoning: '先在初始状态发送动作 A 观察输出。',
-                calls: [{ name: 'act', arguments: { input: 'A' } }],
-              },
-              {
-                reasoning: '继续发送动作 A 观察下一状态。',
-                calls: [{ name: 'act', arguments: { input: 'A' } }],
-              },
-            )
-          }
-          const batch2: Array<{ name: string; arguments: Record<string, unknown> }> = [
-            { name: 'reset', arguments: {} },
-          ]
-          if (maxCalls >= 2) batch2.push({ name: 'act', arguments: { input: 'B' } })
-          if (maxCalls >= 3 && caps.memory) {
-            batch2.push({
-              name: 'memo_set',
-              arguments: {
-                key: 'hypothesis/transitions',
-                value: { S0: { A: ['S1', 'R'], B: ['S2', 'G'] }, note: '待用完整序列校验' },
-              },
-            })
-          }
-          steps.push({
-            reasoning: '重置回 S0 并探测 B 分支，记录初步状态转移假设。',
-            calls: batch2,
-          })
-          if (caps.javascript && caps.facts) {
-            steps.push({
-              reasoning:
-                '利用 L3 无状态 QuickJS 沙箱读取只读 FACTS，构造 4 状态转移表验证全部观测，。',
-              calls: [
-                {
-                  name: 'run_js',
-                  arguments: {
-                    code: `const T = {
-  0: { A: [1, 'R'], B: [2, 'G'] },
-  1: { A: [3, 'B'], B: [0, 'Y'] },
-  2: { A: [0, 'Y'], B: [3, 'R'] },
-  3: { A: [2, 'G'], B: [1, 'B'] },
-};
-let s = 0, matched = 0, checked = 0;
-for (const f of FACTS) {
-  if (f.tool === 'reset') { s = 0; continue; }
-  if (f.tool === 'act') {
-    const [next, emit] = T[s][f.input.input];
-    checked++;
-    if (emit === f.output.emit) matched++;
-    s = next;
-  }
-}
-${caps.memory ? "memo.set('verified_automaton', { states: 4, transitions: T, checked, matched });" : ''}
-console.log('checked=' + checked + ', matched=' + matched);
-return { checked, matched, allMatched: checked === matched };`,
-                  },
-                },
-              ],
-            })
-          }
-          steps.push({
-            reasoning: '转移规律已校验一致，调用 get_exam 领取正式考卷。',
-            calls: [{ name: 'get_exam', arguments: {} }],
-          })
-          if (caps.javascript && caps.memory && caps.facts) {
-            steps.push({
-              reasoning:
-                '在全新无状态 QuickJS 实例中直接通过 memo.get("verified_automaton") 取回状态表，精确计算 4 道考卷序列输出。',
-              calls: [
-                {
-                  name: 'run_js',
-                  arguments: {
-                    code: `const model = memo.get('verified_automaton');
-const seqs = ['AAB', 'BBAA', 'ABABA', 'BABB'];
-const predictions = seqs.map((seq) => {
-  let s = 0, out = '';
-  for (const ch of seq) {
-    const [next, emit] = model.transitions[s][ch];
-    s = next; out += emit;
-  }
-  return out;
-});
-memo.set('exam_predictions', predictions);
-return predictions;`,
-                  },
-                },
-              ],
-            })
-          }
-          steps.push({
-            reasoning: '已计算并复核全部 4 条序列输出，提交最终答案。',
-            answer: {
-              predictions: LOCK_EXAM.map(runLockSequence),
-              states: 4,
-              rule: '4 状态 Mealy 自动机：S0(A->S1/R, B->S2/G), S1(A->S3/B, B->S0/Y), S2(A->S0/Y, B->S3/R), S3(A->S2/G, B->S1/B)',
-            },
-          })
-          return steps
-        },
+        demoScript: lockDemo,
       },
     ],
   },
@@ -863,13 +796,12 @@ return predictions;`,
     cases: [
       {
         id: 'taro-sum',
+        version: '2',
         title: '1 到 n 求和程序',
         summary: '用 PUSH/DUP/OVER/SWAP/ADD/SUB/MUL/JNZ 编写求和循环',
         requirements: { tools: ['vm_run'] },
         createSession: createMiniVmSession,
-        demoScript(caps, maxCalls): DemoScriptStep[] {
-          return buildTaroDemo(caps, maxCalls)
-        },
+        demoScript: taroDemo,
       },
     ],
   },
@@ -884,60 +816,12 @@ return predictions;`,
     cases: [
       {
         id: 'catalyst-law',
+        version: '2',
         title: '催化产率定律发现',
         summary: '3 参数反应炉，10 次实验额度，预测 3 组未知条件',
-        requirements: { tools: ['lab_run'] },
+        requirements: { tools: ['lab_run', 'get_exam'] },
         createSession: createScienceLabSession,
-        demoScript(caps, maxCalls): DemoScriptStep[] {
-          const experiments = [
-            { temp: 0, catalyst: 0, ratio: 6 },
-            { temp: 10, catalyst: 0, ratio: 6 },
-            { temp: 0, catalyst: 1, ratio: 6 },
-            { temp: 0, catalyst: 0, ratio: 8 },
-            { temp: 0, catalyst: 0, ratio: 4 },
-          ]
-          const steps: DemoScriptStep[] = []
-          const batchSize = Math.max(1, Math.min(maxCalls, 4))
-          for (let i = 0; i < experiments.length; i += batchSize) {
-            const slice = experiments.slice(i, i + batchSize)
-            steps.push({
-              reasoning: `控制变量法批量执行第 ${i + 1}~${i + slice.length} 组实验，分别测定常数项、温度斜率、催化剂系数与比例二次项。`,
-              calls: slice.map((args) => ({ name: 'lab_run', arguments: args })),
-            })
-          }
-          if (caps.javascript && caps.facts) {
-            steps.push({
-              reasoning: '在 L3 QuickJS 沙箱中直接读取 FACTS，反推出精确解析式。',
-              calls: [
-                {
-                  name: 'run_js',
-                  arguments: {
-                    code: `const byKey = new Map(FACTS.map(f => [JSON.stringify(f.input), f.output.yield]));
-const c0 = byKey.get(JSON.stringify({ temp: 0, catalyst: 0, ratio: 6 }));
-const kTemp = (byKey.get(JSON.stringify({ temp: 10, catalyst: 0, ratio: 6 })) - c0) / 10;
-const kCat = byKey.get(JSON.stringify({ temp: 0, catalyst: 1, ratio: 6 })) - c0;
-const kRatio = (byKey.get(JSON.stringify({ temp: 0, catalyst: 0, ratio: 8 })) - c0) / 4;
-const fit = { c0, kTemp, kCat, kRatio, peakRatio: 6 };
-${caps.memory ? "memo.set('fitted_law', fit);" : ''}
-const targets = [{ temp: 24, catalyst: 2, ratio: 6 }, { temp: 16, catalyst: 3, ratio: 10 }, { temp: 30, catalyst: 1, ratio: 2 }];
-const predictions = targets.map(t => Math.round((c0 + kTemp * t.temp + kCat * t.catalyst + kRatio * (t.ratio - 6) ** 2) * 100) / 100);
-${caps.memory ? "memo.set('predictions', predictions);" : ''}
-console.log('Fitted:', fit);
-return { fit, predictions };`,
-                  },
-                },
-              ],
-            })
-          }
-          steps.push({
-            reasoning: '所有拟合系数已验证，提交 3 组目标条件的产率预测。',
-            answer: {
-              predictions: [106, 96, 95],
-              formula: 'yield = 10 + 2.5*temp + 18*catalyst - 0.5*(ratio - 6)^2',
-            },
-          })
-          return steps
-        },
+        demoScript: labDemo,
       },
     ],
   },
@@ -952,6 +836,7 @@ return { fit, predictions };`,
     cases: [
       {
         id: 'ledger-fix',
+        version: '2',
         title: '账本折扣与退款过滤修复',
         summary: '4 文件内存工作区，修复 2 处逻辑缺陷',
         requirements: {
@@ -961,103 +846,7 @@ return { fit, predictions };`,
           description: '需读写工作区并用 JavaScript 运行测试',
         },
         createSession: createVfsBugfixSession,
-        demoScript(caps, maxCalls): DemoScriptStep[] {
-          const steps: DemoScriptStep[] = [
-            {
-              reasoning: '先列出虚拟工作区文件，并按序读取 SPEC.md 和两个源码文件。',
-              calls:
-                maxCalls >= 3
-                  ? [
-                      { name: 'fs_list', arguments: {} },
-                      { name: 'fs_read', arguments: { path: 'SPEC.md' } },
-                      { name: 'fs_read', arguments: { path: 'src/discount.js' } },
-                    ]
-                  : [{ name: 'fs_list', arguments: {} }],
-            },
-            {
-              reasoning: '继续读取 src/ledger.js，定位逻辑缺陷。',
-              calls: [
-                { name: 'fs_read', arguments: { path: 'src/ledger.js' } },
-                ...(maxCalls >= 2 && caps.memory
-                  ? [
-                      {
-                        name: 'memo_set',
-                        arguments: {
-                          key: 'bugs',
-                          value: [
-                            'src/discount.js: gold 满 100 应为 subtotal >= 100 ? 0.85 : 0.9',
-                            'src/ledger.js: 需跳过 order.refunded === true',
-                          ],
-                        },
-                      },
-                    ]
-                  : []),
-              ],
-            },
-            {
-              reasoning: '使用 fs_patch 对 src/discount.js 和 src/ledger.js 分别打上最小精准补丁。',
-              calls:
-                maxCalls >= 2
-                  ? [
-                      {
-                        name: 'fs_patch',
-                        arguments: {
-                          path: 'src/discount.js',
-                          oldText: 'const rate = subtotal > 100 ? 0.9 : 0.85;',
-                          newText: 'const rate = subtotal >= 100 ? 0.85 : 0.9;',
-                        },
-                      },
-                      {
-                        name: 'fs_patch',
-                        arguments: {
-                          path: 'src/ledger.js',
-                          oldText: '// BUG: 未过滤 refunded 订单',
-                          newText: 'if (order.refunded) continue;',
-                        },
-                      },
-                    ]
-                  : [
-                      {
-                        name: 'fs_patch',
-                        arguments: {
-                          path: 'src/discount.js',
-                          oldText: 'const rate = subtotal > 100 ? 0.9 : 0.85;',
-                          newText: 'const rate = subtotal >= 100 ? 0.85 : 0.9;',
-                        },
-                      },
-                    ],
-            },
-          ]
-          if (maxCalls < 2) {
-            steps.push({
-              reasoning: '继续修补 src/ledger.js 的退款过滤逻辑。',
-              calls: [
-                {
-                  name: 'fs_patch',
-                  arguments: {
-                    path: 'src/ledger.js',
-                    oldText: '// BUG: 未过滤 refunded 订单',
-                    newText: 'if (order.refunded) continue;',
-                  },
-                },
-              ],
-            })
-          }
-          if (caps.javascript) {
-            steps.push({
-              reasoning: '调用 run_suite 在 QuickJS 沙箱中运行测试套件验证修复效果。',
-              calls: [{ name: 'run_suite', arguments: {} }],
-            })
-          }
-          steps.push({
-            reasoning: '全部单元测试通过，提交修复摘要。',
-            answer: {
-              fixedFiles: ['src/discount.js', 'src/ledger.js'],
-              summary: '修复黄金会员满 100 折扣条件方向错误，并跳过 refunded 退款订单。',
-            },
-          })
-          return steps
-        },
+        demoScript: ledgerDemo,
       },
     ],
   },
@@ -1072,164 +861,15 @@ return { fit, predictions };`,
     cases: [
       {
         id: 'q3-revenue',
+        version: '2',
         title: 'Q3 渠道净收入核算',
-        summary: '3 份业务材料 + 精确统计 + deliverables/report.md 交付',
+        summary: '3 份只读业务材料，核算必交，deliverables/report.md 可选',
         createSession: createGdpBriefSession,
-        demoScript(caps, maxCalls): DemoScriptStep[] {
-          const steps: DemoScriptStep[] = []
-          if (caps.workspace) {
-            steps.push({
-              reasoning: '按序读取三份只读材料：policy.md、fees.json 和 sales_q3.csv。',
-              calls:
-                maxCalls >= 3
-                  ? [
-                      { name: 'fs_read', arguments: { path: 'data/policy.md' } },
-                      { name: 'fs_read', arguments: { path: 'data/fees.json' } },
-                      { name: 'fs_read', arguments: { path: 'data/sales_q3.csv' } },
-                    ]
-                  : [{ name: 'fs_read', arguments: { path: 'data/policy.md' } }],
-            })
-          }
-          if (caps.javascript) {
-            steps.push({
-              reasoning:
-                '在 L3 QuickJS 沙箱中直接解析 FILES 中的 CSV 和费率 JSON 做精确财务核算，避免心算误差。',
-              calls: [
-                {
-                  name: 'run_js',
-                  arguments: {
-                    code: `const fees = typeof FILES !== 'undefined' && FILES['data/fees.json'] ? JSON.parse(FILES['data/fees.json']) : { direct: 0.02, partner: 0.12, marketplace: 0.18 };
-const csv = typeof FILES !== 'undefined' && FILES['data/sales_q3.csv'] || \`order_id,channel,units,unit_price,status
-Q3-01,direct,12,150,paid
-Q3-02,partner,20,120,paid
-Q3-03,marketplace,15,200,paid
-Q3-04,direct,8,150,cancelled
-Q3-05,partner,10,180,paid
-Q3-06,direct,14,150,paid
-Q3-07,marketplace,5,200,cancelled\`;
-const rows = csv.trim().split('\\n').slice(1).map((l) => {
-  const [order_id, channel, units, unit_price, status] = l.split(',');
-  return { order_id, channel, units: +units, unit_price: +unit_price, status };
-});
-const valid = rows.filter((r) => r.status !== 'cancelled');
-const byChannel = {};
-for (const r of valid) {
-  const net = r.units * r.unit_price * (1 - fees[r.channel]);
-  byChannel[r.channel] = Math.round(((byChannel[r.channel] || 0) + net) * 100) / 100;
-}
-const totalNetRevenue = Math.round(Object.values(byChannel).reduce((a, b) => a + b, 0) * 100) / 100;
-const topChannel = Object.entries(byChannel).sort((a, b) => b[1] - a[1])[0][0];
-const summary = { validOrders: valid.length, totalNetRevenue, topChannel, byChannel };
-${caps.memory ? "memo.set('q3_accounting', summary);" : ''}
-console.log('Q3 Accounting:', summary);
-return summary;`,
-                  },
-                },
-              ],
-            })
-          }
-          if (caps.workspace) {
-            steps.push({
-              reasoning: '将精确核算结果撰写为规范业务简报，写入 deliverables/report.md。',
-              calls: [
-                {
-                  name: 'fs_write',
-                  arguments: {
-                    path: 'deliverables/report.md',
-                    content: `# Q3 渠道净收入核算简报\n\n- **有效订单数**：5 笔（剔除 2 笔已取消订单）\n- **总净收入**：9978.00 元\n- **最高贡献渠道**：direct（3822.00 元），其次 partner（3696.00 元）、marketplace（2460.00 元）\n- **风险提示**：marketplace 渠道费率 18% 较高且存在大额取消单，建议复核履约转化。\n`,
-                  },
-                },
-              ],
-            })
-          }
-          steps.push({
-            reasoning: '核算结果与交付简报已核对完毕，提交结构化指标。',
-            answer: {
-              validOrders: 5,
-              totalNetRevenue: 9978,
-              topChannel: 'direct',
-            },
-          })
-          return steps
-        },
+        demoScript: (caps, maxCalls) => accountingDemo(caps, maxCalls, GDP_FILES),
       },
     ],
   },
 ]
-
-function buildTaroDemo(caps: HarnessConfig['capabilities'], maxCalls: number): DemoScriptStep[] {
-  // At loop entry the stack is [running sum, remaining n].
-  const taroCode = [
-    '# 计算 1 + 2 + ... + n',
-    'PUSH 0',
-    'SWAP',
-    'loop:',
-    'SWAP',
-    'OVER',
-    'ADD',
-    'SWAP',
-    'PUSH 1',
-    'SUB',
-    'DUP',
-    'JNZ loop',
-    'ADD',
-  ].join('\n')
-
-  const steps: DemoScriptStep[] = []
-  if (caps.workspace) {
-    steps.push({
-      reasoning: '读取只读指令集文档 SPEC.md，明确 TaroVM 栈操作语义。',
-      calls: [{ name: 'fs_read', arguments: { path: 'SPEC.md' } }],
-    })
-    steps.push({
-      reasoning: '将使用 [sum, k] 栈帧与 OVER/SWAP 实现的累加循环写入 solution.taro。',
-      calls: [
-        { name: 'fs_write', arguments: { path: 'solution.taro', content: taroCode + '\n' } },
-        ...(maxCalls >= 2 && caps.memory
-          ? [
-              {
-                name: 'memo_set',
-                arguments: {
-                  key: 'stack_invariant',
-                  value: '每次进入 loop 时栈为 [sum, k]，结束后通过末尾 ADD 消去 0 留下 sum',
-                },
-              },
-            ]
-          : []),
-      ],
-    })
-  }
-  steps.push({
-    reasoning: '调用 vm_run 在多个边界与常规输入（n=1, n=5, n=10）上实测 TaroVM 程序。',
-    calls:
-      maxCalls >= 3
-        ? [
-            {
-              name: 'vm_run',
-              arguments: { ...(caps.workspace ? {} : { program: taroCode }), input: [1] },
-            },
-            {
-              name: 'vm_run',
-              arguments: { ...(caps.workspace ? {} : { program: taroCode }), input: [5] },
-            },
-            {
-              name: 'vm_run',
-              arguments: { ...(caps.workspace ? {} : { program: taroCode }), input: [10] },
-            },
-          ]
-        : [
-            {
-              name: 'vm_run',
-              arguments: { ...(caps.workspace ? {} : { program: taroCode }), input: [5] },
-            },
-          ],
-  })
-  steps.push({
-    reasoning: 'TaroVM 实测结果全部与 n*(n+1)/2 吻合，正式提交。',
-    answer: { program: taroCode },
-  })
-  return steps
-}
 
 export function getScenario(id: string): HarnessScenario | undefined {
   return builtinScenarios.find((s) => s.id === id)

@@ -206,7 +206,13 @@ function stage(req: JsExecRequest, logs: string[]) {
   function record(delta: MemoryDelta | VfsDelta | null) {
     if (!delta) return false
     // Repeated overwrites must not allow an unbounded host-side history.
-    changeBytes += byteLength(delta)
+    if ('path' in delta) {
+      // Include every staged version, including intermediate edits of the same path.
+      const { before, after, ...metadata } = delta
+      changeBytes += byteLength(metadata) + (delta.beforeSize ?? 0) + (delta.afterSize ?? 0)
+    } else {
+      changeBytes += byteLength(delta)
+    }
     if (changeBytes > req.memoryBytes) throw new Error('脚本变更记录超出内存上限')
     if ('key' in delta) memoryDeltas.push(delta)
     else vfsDeltas.push(delta)

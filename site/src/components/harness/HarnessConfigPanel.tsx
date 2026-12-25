@@ -2,7 +2,6 @@ import {
   harnessBudgetsSchema,
   harnessTiers,
   inferPreset,
-  presetForTier,
   tierInfo,
   type Capability,
   type HarnessBudgets,
@@ -18,6 +17,20 @@ const capabilityLabels: Record<Capability, [string, string]> = {
   facts: ['事实账本', '查询题目工具产生的只读观测'],
   javascript: ['JavaScript 计算', '每次启动独立的 QuickJS 沙箱'],
   workspace: ['虚拟工作区', '读取素材，编辑本题的工作文件'],
+  contextControl: ['主动管理上下文', '允许重置历史和写入摘要'],
+}
+
+export function activeCapabilities(config: HarnessConfig) {
+  return (Object.keys(capabilityLabels) as Capability[])
+    .filter((key) => config.capabilities[key])
+    .map((key) => capabilityLabels[key][0])
+}
+
+export const historyLabels = {
+  full: '完整历史',
+  window: '最近 N 轮',
+  budget: '按输入容量裁剪',
+  stateless: '仅最近一次交互',
 }
 
 export function ScenarioRequirements({ scenario }: { scenario: HarnessScenario }) {
@@ -46,19 +59,21 @@ type Limit = Exclude<keyof HarnessBudgets, 'toolLimits'>
 export default function HarnessConfigPanel({
   config,
   onChange,
+  onPreset,
   disabled,
   recommended,
 }: {
   config: HarnessConfig
   onChange: (config: HarnessConfig) => void
+  onPreset: (tier: HarnessTier) => void
   disabled: boolean
   recommended: HarnessTier
 }) {
   const preset = inferPreset(config)
   const { capabilities, submission, context, limits } = config
 
-  function applyPreset(tier: HarnessTier) {
-    onChange({ ...presetForTier(tier), limits })
+  function updateContext(patch: Partial<HarnessConfig['context']>) {
+    onChange({ ...config, context: { ...context, ...patch } })
   }
 
   function toggle(key: Capability, value: boolean) {
@@ -66,6 +81,8 @@ export default function HarnessConfigPanel({
     if (key === 'checkpoint' && !value) next.submission = { ...submission, recoverOnTimeout: false }
     if (key === 'status' && context.budgetFeedback !== 'automatic')
       next.context = { ...context, budgetFeedback: value ? 'onDemand' : 'hidden' }
+    if (key === 'memory')
+      next.context = { ...context, memoryInjection: value ? 'index' : 'manual', pinnedKeys: [] }
     onChange(next)
   }
 
@@ -113,9 +130,9 @@ export default function HarnessConfigPanel({
   return (
     <section className="panel wh-card">
       <div className="wh-section-head">
-        <h3>2. 辅助能力与单题预算</h3>
+        <h3>辅助能力</h3>
         <span className="wh-pill accent">当前配置：{preset === 'custom' ? '自定义' : preset}</span>
-        <button type="button" disabled={disabled} onClick={() => applyPreset(recommended)}>
+        <button type="button" disabled={disabled} onClick={() => onPreset(recommended)}>
           应用推荐配置 {recommended}
         </button>
       </div>
@@ -128,7 +145,7 @@ export default function HarnessConfigPanel({
             disabled={disabled}
             aria-pressed={preset === t}
             className={'wh-tier-btn ' + (preset === t ? 'active' : '')}
-            onClick={() => applyPreset(t)}
+            onClick={() => onPreset(t)}
           >
             <b>{tierInfo[t].label}</b>
             <small>{tierInfo[t].short}</small>
@@ -136,7 +153,7 @@ export default function HarnessConfigPanel({
         ))}
       </div>
       <small className="wh-muted">
-        切换场景保留当前配置。应用预设会更新辅助能力、交卷和预算反馈，保留已填额度。题目工具由题目阶段决定。
+        L0～L4 快捷预设会更新辅助能力、交卷和上下文，保留单题预算。
       </small>
       <div className="wh-cap-switches">
         {(Object.keys(capabilityLabels) as Capability[]).map((key) => (
@@ -155,6 +172,7 @@ export default function HarnessConfigPanel({
         ))}
       </div>
 
+      <h3>交卷与上下文</h3>
       <div className="wh-budget-grid">
         <label>
           <span>交卷方式</span>
@@ -201,7 +219,95 @@ export default function HarnessConfigPanel({
         </label>
       </div>
 
-      <small className="wh-muted">上下文保留完整历史。同轮多次调用按模型给出的顺序执行。</small>
+      <div className="wh-budget-grid">
+        <label>
+          <span>历史策略</span>
+          <select
+            disabled={disabled}
+            value={context.strategy}
+            onChange={(e) => {
+              const strategy = e.target.value as typeof context.strategy
+              updateContext({
+                strategy,
+                keepLastTurns: strategy === 'window' ? context.keepLastTurns : 4,
+                maxInputBytes:
+                  strategy === 'budget' && !context.maxInputBytes ? 131072 : context.maxInputBytes,
+              })
+            }}
+          >
+            {Object.entries(historyLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {context.strategy === 'window' && (
+          <label>
+            <span>保留最近轮次</span>
+            <input
+              type="number"
+              min={1}
+              max={120}
+              disabled={disabled}
+              value={Number.isNaN(context.keepLastTurns) ? '' : context.keepLastTurns}
+              onChange={(e) => updateContext({ keepLastTurns: e.target.valueAsNumber })}
+            />
+          </label>
+        )}
+        <label>
+          <span>输入上限（字节）</span>
+          <input
+            type="number"
+            min={context.strategy === 'budget' ? 1 : 0}
+            max={16777216}
+            disabled={disabled}
+            value={Number.isNaN(context.maxInputBytes) ? '' : context.maxInputBytes}
+            onChange={(e) => updateContext({ maxInputBytes: e.target.valueAsNumber })}
+          />
+        </label>
+        <label>
+          <span>记忆注入</span>
+          <select
+            disabled={disabled || !capabilities.memory}
+            value={context.memoryInjection}
+            onChange={(e) =>
+              updateContext({
+                memoryInjection: e.target.value as typeof context.memoryInjection,
+                pinnedKeys: [],
+              })
+            }
+          >
+            <option value="manual">按需读取</option>
+            <option value="index">仅键名和大小</option>
+            <option value="pinned">指定键的值</option>
+            <option value="full">全部内容</option>
+          </select>
+        </label>
+        {context.memoryInjection === 'pinned' && (
+          <label>
+            <span>固定记忆键（逗号分隔）</span>
+            <input
+              type="text"
+              disabled={disabled}
+              placeholder="plan,stats"
+              value={context.pinnedKeys.join(',')}
+              onChange={(e) =>
+                updateContext({
+                  pinnedKeys: e.target.value.split(/[,，]/).map((key) => key.trim()),
+                })
+              }
+            />
+          </label>
+        )}
+      </div>
+      <small className="wh-muted">
+        {context.strategy === 'budget'
+          ? '按 UTF-8 字节从最早的完整轮次开始裁剪。必需内容超限时停止。'
+          : '输入上限为 0 时不限。达到上限会停止，本地字节数不能代替模型的 Token 限制。'}
+      </small>
+      <h3>单题预算</h3>
+      <small className="wh-muted">同轮多次调用按给出的顺序执行。</small>
       <div className="wh-budget-grid">
         {limit('timeoutSeconds', '单题时限（秒）')}
         {limit('maxTurns', '最大轮次')}
@@ -214,6 +320,8 @@ export default function HarnessConfigPanel({
         <div className="wh-budget-grid">
           {limit('maxConsecutiveErrors', '连续失败轮次')}
           {limit('maxToolOutputBytes', '工具返回（字节）')}
+          {limit('maxTurnOutputBytes', '单轮工具返回（字节）')}
+          {limit('maxSummaryBytes', '主动摘要（字节）')}
           {limit('memoryMaxKeys', '记忆键数')}
           {limit('memoryMaxBytes', '记忆容量（字节）')}
           {limit('sandboxMaxCalls', 'JS 调用次数')}

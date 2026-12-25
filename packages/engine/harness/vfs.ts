@@ -121,15 +121,7 @@ export class VirtualFS {
     if (!existing && this.files.size >= this.limits.maxFiles) {
       throw new Error(`文件数量已达上限（最多 ${this.limits.maxFiles} 个）`)
     }
-    const beforeSize = existing ? encoder.encode(existing.content).length : undefined
-    const afterSize = encoder.encode(content).length
-    const totalBytes = this.measureTotal(p, content)
-    if (totalBytes > this.limits.maxBytes) {
-      throw new Error(`工作区总大小超出上限（${totalBytes} > ${this.limits.maxBytes} 字节）`)
-    }
-    this.files.set(p, { content, readonly: false })
-    this.opCount++
-    return { op: 'write', path: p, ...(beforeSize !== undefined ? { beforeSize } : {}), afterSize }
+    return this.replace('write', p, content, existing)
   }
 
   patch(path: string, oldText: string, newText: string): VfsDelta {
@@ -146,15 +138,31 @@ export class VirtualFS {
     }
     const updated =
       existing.content.slice(0, first) + newText + existing.content.slice(first + oldText.length)
-    const beforeSize = encoder.encode(existing.content).length
-    const afterSize = encoder.encode(updated).length
-    const totalBytes = this.measureTotal(p, updated)
+    return this.replace('patch', p, updated, existing)
+  }
+
+  private replace(
+    op: 'write' | 'patch',
+    path: string,
+    content: string,
+    previous?: VfsFile,
+  ): VfsDelta {
+    const totalBytes = this.measureTotal(path, content)
     if (totalBytes > this.limits.maxBytes) {
       throw new Error(`工作区总大小超出上限（${totalBytes} > ${this.limits.maxBytes} 字节）`)
     }
-    this.files.set(p, { content: updated, readonly: false })
+    const next = { content, readonly: false }
+    this.files.set(path, next)
     this.opCount++
-    return { op: 'patch', path: p, beforeSize, afterSize }
+    return {
+      op,
+      path,
+      ...(previous
+        ? { before: { ...previous }, beforeSize: encoder.encode(previous.content).length }
+        : {}),
+      after: { ...next },
+      afterSize: encoder.encode(content).length,
+    }
   }
 
   delete(path: string): VfsDelta {
@@ -165,7 +173,7 @@ export class VirtualFS {
     const beforeSize = encoder.encode(existing.content).length
     this.files.delete(p)
     this.opCount++
-    return { op: 'delete', path: p, beforeSize, afterSize: 0 }
+    return { op: 'delete', path: p, before: { ...existing }, beforeSize, afterSize: 0 }
   }
 
   paths(): string[] {

@@ -39,7 +39,13 @@ function skip(call: RawToolCall, reason: string): ToolCallTrace {
   return { ...call, ok: false, skipped: true, durationMs: 0, error: reason, output: null }
 }
 
-async function execute(rt: Runtime, registry: Registry, call: RawToolCall, trace: ToolCallTrace) {
+async function execute(
+  rt: Runtime,
+  registry: Registry,
+  call: RawToolCall,
+  trace: ToolCallTrace,
+  outputLimit: number,
+) {
   const { budget } = rt
   budget.guard()
   const tool = activeTools(rt, registry).get(call.name)
@@ -80,7 +86,7 @@ async function execute(rt: Runtime, registry: Registry, call: RawToolCall, trace
             output: res.factOutput ?? res.output,
           })
         : undefined
-    trace.output = { ok: true, result: bounded(res.output, budget.limits.maxToolOutputBytes - 24) }
+    trace.output = { ok: true, result: bounded(res.output, outputLimit - 24) }
     tx.commit()
     if (fact) rt.facts.push(fact)
     trace.ok = true
@@ -95,7 +101,7 @@ async function execute(rt: Runtime, registry: Registry, call: RawToolCall, trace
       ok: false,
       code,
       retryable: !(e instanceof Stop),
-      error: bounded(trace.error, budget.limits.maxToolOutputBytes - 100),
+      error: bounded(trace.error, outputLimit - 100),
     }
     if (e instanceof Stop) throw e
   } finally {
@@ -126,11 +132,25 @@ export async function executeBatch(
   for (const call of calls) seen.add(call.id)
   let reason = '本题已交卷'
   try {
+    let remaining = budget.limits.maxTurnOutputBytes
     for (const call of calls) {
       if (rt.submissions.accepted) break
       const trace: ToolCallTrace = { ...call, ok: false, output: null, durationMs: 0 }
       turn.toolCalls.push(trace)
-      await execute(rt, registry, call, trace)
+      // Reserve at least one valid result envelope for every later call.
+      const reserve = 256 * (calls.length - turn.toolCalls.length)
+      try {
+        await execute(
+          rt,
+          registry,
+          call,
+          trace,
+          Math.min(budget.limits.maxToolOutputBytes, remaining - reserve),
+        )
+      } finally {
+        rt.trace.recordFiles(trace)
+      }
+      remaining -= byteLength(trace.output)
     }
   } catch (e) {
     reason = errorMessage(e)

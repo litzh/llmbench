@@ -1,4 +1,4 @@
-import { buildHarnessRequest, type HarnessTurn } from '../chat.ts'
+import { buildHarnessRequest, type HarnessReply } from '../chat.ts'
 import { endpoint, ensure, sha } from '../types.ts'
 import { Budget, Stop } from './budget.ts'
 import {
@@ -7,7 +7,13 @@ import {
   harnessConfigSchema,
   taskConfigErrors,
 } from './config.ts'
-import { requestDecision, taskContent, type HarnessRunHost } from './context.ts'
+import type { HarnessRunHost } from './context.ts'
+import { buildContext, taskContent } from './context/builder.ts'
+import { Conversation } from './context/history.ts'
+import { createTraceStore } from './trace/index.ts'
+import { checkStep, demoReply, prepareStep } from './drivers/demo.ts'
+import { manualReply } from './drivers/manual.ts'
+import { liveReply } from './drivers/live.ts'
 import { gradingSandbox, initialStores, snapshot } from './environment.ts'
 import { executeBatch, errorMessage } from './executor.ts'
 import {
@@ -43,7 +49,8 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
   if (host.mode === 'live') {
     // Check provider-specific input encoding before starting any case in a batch.
     buildHarnessRequest(host.options, undefined, content, undefined, [], [], false)
-  } else ensure(task.demoScript, '该题没有演示脚本')
+  } else if (host.mode === 'manual') ensure(host.manual, '手动调试需要输入回调')
+  else ensure(task.demoScript, '该题没有演示脚本')
   const assets = session.input.assets ?? []
   ensure(new Set(assets.map((a) => a.name)).size === assets.length, '附件名重复')
   const jsAssets = assets.filter((a) => a.javascript)
@@ -64,6 +71,7 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
     vfs: {},
     checkpoints: [],
     usage: budget.usage,
+    ...(host.mode === 'demo' ? { selfTest: { passed: true, checks: [] } } : {}),
   }
   const submissions = new Submissions(session, budget, result)
   const rt: Runtime = {
@@ -76,6 +84,8 @@ function prepare(task: HarnessTask, config: HarnessConfig, host: HarnessRunHost)
     budget,
     facts: [],
     sandbox: host.sandbox,
+    trace: createTraceStore(result, stores.vfs.snapshot()),
+    conversation: new Conversation(),
   }
   return { rt, registry: buildRegistry(rt) }
 }
@@ -88,7 +98,6 @@ async function drive(
 ) {
   const { budget, submissions, config, task } = rt
   const result = submissions.result
-  const history: HarnessTurn[] = []
   const seen = new Set<string>()
   const script =
     host.mode === 'demo'
@@ -113,6 +122,7 @@ async function drive(
       durationMs: 0,
       phase: phase.id,
       availableTools: [...available.keys()],
+      budgetBefore: budget.snapshot(),
       attempt: { input: null, output: null },
       reasoning: '',
       content: '',
@@ -122,22 +132,40 @@ async function drive(
       vfsPaths: [],
     }
     const started = budget.elapsedMs
+    let step
     try {
-      const reply = await requestDecision(
+      const { snapshot: input, request } = buildContext(
         rt,
         host,
         [...available.values()].map((t) => t.definition),
-        history,
-        turn.attempt,
-        script,
       )
+      turn.context = input
+      budget.guard()
+      if (!request)
+        throw new Stop(
+          'context_overflow',
+          '上下文超出限制（' +
+            input.inputBytes +
+            ' / ' +
+            input.maxInputBytes +
+            ' 字节），请查看各部分用量',
+        )
+      let reply: HarnessReply
+      if (host.mode === 'demo') {
+        step = prepareStep(rt, script?.[turn.index - 1])
+        reply = demoReply(rt, step)
+      } else if (host.mode === 'manual') {
+        reply = await manualReply(rt, host, turn)
+      } else {
+        reply = await liveReply(budget, host, request, [...available.keys()], turn.attempt)
+      }
       budget.guard()
       turn.reasoning = reply.reasoning ?? ''
       turn.content = reply.status === 'tool_calls' ? reply.content : reply.response
       if (reply.status === 'tool_calls') {
         turn.status = 'tool_calls'
         await executeBatch(rt, registry, turn, reply.calls, seen)
-        history.push({
+        rt.conversation.complete(turn.index, {
           content: reply.content,
           reasoning: reply.reasoning,
           raw: reply.raw,
@@ -174,7 +202,11 @@ async function drive(
       turn.durationMs = budget.elapsedMs - started
       turn.memorySnapshot = rt.stores.memory.snapshot()
       turn.vfsPaths = rt.stores.vfs.paths()
+      turn.budgetAfter = budget.snapshot()
+      turn.phaseAfter = submissions.accepted ? 'submitted' : rt.session.phase.id
+      turn.factCount = rt.facts.length
       result.turns.push(turn)
+      if (result.selfTest) checkStep(rt, step, turn)
       const { input, output } = turn.attempt
       if (input !== null) budget.usage.input = (budget.usage.input ?? 0) + input
       if (output !== null) budget.usage.output = (budget.usage.output ?? 0) + output
@@ -214,6 +246,7 @@ async function runPrepared(prepared: ReturnType<typeof prepare>, host: HarnessRu
   } catch (e) {
     if (saving) throw e
     const reason = e instanceof Stop ? e.reason : 'task_error'
+    if (result.selfTest) result.selfTest.passed = false
     result.termination = reason
     result.error = errorMessage(e)
     result.state = reason === 'timeout' ? 'timeout' : reason === 'aborted' ? 'aborted' : 'failed'

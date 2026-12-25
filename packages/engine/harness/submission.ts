@@ -7,7 +7,11 @@ import type {
   TaskSession,
 } from './types.ts'
 
-export function submissionMode(task: HarnessTask, session: TaskSession, config: HarnessConfig) {
+export function submissionMode(
+  task: HarnessTask,
+  session: TaskSession,
+  config: HarnessConfig,
+): HarnessConfig['submission']['mode'] | 'none' {
   const phase = session.phase.submission
   if (phase === 'none') return 'none'
   const modes = [config.submission.mode, task.requirements?.submission, phase]

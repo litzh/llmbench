@@ -1,0 +1,204 @@
+.wh-trace-wrap {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.wh-trace-wrap .wh-case {
+  container: trace / inline-size;
+  min-width: 0;
+}
+.wh-trace-wrap .wh-trace-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wh-trace-wrap .wh-timeline {
+  grid-column: 1 / -1;
+}
+.wh-turn-list {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  overflow: auto;
+}
+.wh-turn-list .wh-turn {
+  flex: 0 0 min(13rem, 86%);
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  font-size: 12px;
+  font-weight: 400;
+  padding: 10px;
+  gap: 6px;
+}
+.wh-turn-list .wh-turn.selected {
+  background: var(--tag);
+  box-shadow: none;
+}
+.wh-turn-list .wh-turn-head {
+  width: 100%;
+}
+.wh-trace-call {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+.wh-trace-call .wh-call-head {
+  width: 100%;
+  justify-content: space-between;
+}
+.wh-trace-wrap :is(.wh-delta, .wh-kv-key, .wh-vfs-item, .wh-vfs-meta) {
+  max-width: 100%;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.wh-trace-wrap :is(code, .wh-turn-head span, .wh-vfs-item span, .wh-check-item span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.wh-trace-wrap svg {
+  flex-shrink: 0;
+}
+.wh-trace-wrap .wh-inspector,
+.wh-turn-details {
+  position: static;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  font-size: 13px;
+}
+.wh-turn-phase {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.wh-turn-phase strong {
+  color: var(--accent);
+}
+.wh-turn-body,
+.wh-trace-wrap .wh-inspector-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow: auto;
+  max-height: max(360px, 62vh);
+  padding: 12px;
+}
+.wh-turn-body > *,
+.wh-trace-wrap .wh-inspector-body > * {
+  flex-shrink: 0;
+}
+.wh-trace-wrap summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.wh-trace-wrap details[open] > summary {
+  margin-bottom: 6px;
+}
+.wh-trace-wrap details > details {
+  margin: 6px 0 6px 12px;
+}
+.wh-context-info,
+.wh-file-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wh-context-info {
+  background: var(--soft);
+  padding: 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.wh-byte-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.wh-trace-image {
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.wh-trace-wrap .wh-trace-more {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: var(--soft);
+  color: var(--accent);
+  margin-top: 4px;
+}
+.wh-trace-wrap .wh-budget-table {
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.wh-budget-table :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  padding: 6px 4px;
+}
+.wh-budget-table th:first-child {
+  text-align: left;
+}
+.wh-file-history small {
+  display: block;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.wh-self-test {
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--soft);
+  padding: 10px 12px;
+}
+.wh-self-test.bad {
+  border-color: var(--bad);
+  background: var(--badbg);
+}
+.wh-check-expand {
+  margin-left: auto;
+}
+.wh-self-test[open] .wh-check-expand {
+  transform: rotate(90deg);
+}
+.wh-self-test .wh-check-list {
+  max-height: 12rem;
+  overflow: auto;
+}
+.wh-trace-wrap .wh-check-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+@container trace (min-width: 680px) {
+  .wh-trace-wrap .wh-trace-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+@container trace (min-width: 1020px) {
+  .wh-trace-wrap .wh-trace-grid {
+    grid-template-columns: minmax(210px, 0.62fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .wh-trace-wrap .wh-timeline {
+    grid-column: auto;
+  }
+  .wh-turn-list {
+    flex-direction: column;
+    max-height: max(400px, 67vh);
+  }
+  .wh-turn-list .wh-turn {
+    flex-basis: auto;
+    flex-shrink: 0;
+  }
+}

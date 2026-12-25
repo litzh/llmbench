@@ -333,6 +333,11 @@ describe('Built-in Web Harness Scenarios (L0-L4) & Live Runner', () => {
                       }),
                     },
                   },
+                  {
+                    id: 'exam',
+                    type: 'function',
+                    function: { name: 'get_exam', arguments: '{}' },
+                  },
                 ],
               },
             },
@@ -378,6 +383,8 @@ describe('Built-in Web Harness Scenarios (L0-L4) & Live Runner', () => {
     assert.equal(finished.state, 'completed')
     assert.equal(finished.score, 100)
     assert.equal(finished.cases[0].turns[0].toolCalls.length, 2)
+    assert.equal(finished.cases[0].turns[1].toolCalls[1].ok, true)
+    assert.equal(finished.cases[0].turns[2].phase, 'predict')
     assert.equal(finished.cases[0].memory.seen_facts, 2)
     assert.equal(finished.cases[0].usage.input, 420)
   })

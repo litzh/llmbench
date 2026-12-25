@@ -17,6 +17,7 @@ import {
 export const harnessConfigSchema = z
   .strictObject({
     capabilities: z.strictObject({
+      contextControl: z.boolean().default(false),
       status: z.boolean(),
       checkpoint: z.boolean(),
       memory: z.boolean(),
@@ -29,12 +30,41 @@ export const harnessConfigSchema = z
       recoverOnTimeout: z.boolean(),
     }),
     context: z.strictObject({
-      strategy: z.literal('full'),
+      strategy: z.enum(['full', 'window', 'stateless', 'budget']),
+      keepLastTurns: z.int().min(1).max(120).default(4),
+      maxInputBytes: z.int().min(0).max(16777216).default(0),
+      memoryInjection: z.enum(['manual', 'index', 'pinned', 'full']).default('manual'),
+      pinnedKeys: z
+        .array(z.string().regex(/^[a-zA-Z0-9_.:/-]{1,64}$/))
+        .max(256)
+        .default([]),
       budgetFeedback: z.enum(['automatic', 'onDemand', 'hidden']),
     }),
     limits: harnessBudgetsSchema,
   })
   .superRefine((c, ctx) => {
+    const { strategy, maxInputBytes, memoryInjection, pinnedKeys } = c.context
+    if (strategy === 'budget' && !maxInputBytes)
+      ctx.addIssue({
+        code: 'custom',
+        message: '容量策略需要指定输入上限',
+        path: ['context', 'maxInputBytes'],
+      })
+    if (!c.capabilities.memory && (memoryInjection === 'pinned' || memoryInjection === 'full'))
+      ctx.addIssue({
+        code: 'custom',
+        message: '注入记忆内容需要开启键值记忆',
+        path: ['context', 'memoryInjection'],
+      })
+    if (
+      memoryInjection === 'pinned' &&
+      (!pinnedKeys.length || new Set(pinnedKeys).size !== pinnedKeys.length)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: '请指定至少一个不重复的记忆键',
+        path: ['context', 'pinnedKeys'],
+      })
     if (!c.capabilities.checkpoint && c.submission.recoverOnTimeout)
       ctx.addIssue({
         code: 'custom',
@@ -60,6 +90,11 @@ export const harnessConfigSchema = z
         path: ['limits', 'toolLimits', 'submit'],
       })
   })
+  .transform((config) => {
+    // A preset can be edited by turning off memory alone. Suppress its default index too.
+    if (!config.capabilities.memory) config.context.memoryInjection = 'manual'
+    return config
+  })
 
 // Boundary for callers of the original prototype. No permission checks use the tier label.
 export function configFromManifest(
@@ -68,6 +103,7 @@ export function configFromManifest(
 ): HarnessConfig {
   return {
     capabilities: {
+      contextControl: false,
       status: m.control,
       checkpoint: m.control,
       memory: m.memory,
@@ -76,13 +112,22 @@ export function configFromManifest(
       workspace: m.workspace,
     },
     submission: { mode: m.control ? 'auto' : 'text', recoverOnTimeout: m.control },
-    context: { strategy: 'full', budgetFeedback: m.control ? 'automatic' : 'hidden' },
+    context: {
+      strategy: 'full',
+      keepLastTurns: 4,
+      maxInputBytes: 0,
+      memoryInjection: 'manual',
+      pinnedKeys: [],
+      budgetFeedback: m.control ? 'automatic' : 'hidden',
+    },
     limits: defaultBudgets(limits),
   }
 }
 
 export function presetForTier(tier: HarnessTier): HarnessConfig {
-  return configFromManifest(manifestForTier(tier))
+  const config = configFromManifest(manifestForTier(tier))
+  if (config.capabilities.memory) config.context.memoryInjection = 'index'
+  return config
 }
 
 export function inferPreset(config: HarnessConfig): HarnessTier | 'custom' {
@@ -147,10 +192,50 @@ export async function computeHarnessFingerprint(
       if (key.startsWith('memory')) return c.memory
       if (key.startsWith('sandbox')) return c.javascript
       if (key.startsWith('vfs')) return c.workspace
+      if (key === 'maxSummaryBytes') return c.contextControl
       return key !== 'toolLimits'
     }),
   )
+  const { keepLastTurns, pinnedKeys, ...context } = config.context
+  const contextKey = {
+    ...context,
+    ...(context.strategy === 'window' ? { keepLastTurns } : {}),
+    ...(context.memoryInjection === 'pinned' ? { pinnedKeys: pinnedKeys.toSorted() } : {}),
+  }
   return (
-    await sha(canonical({ engine: HARNESS_ENGINE_VERSION, ...config, limits: effective }))
+    await sha(
+      canonical({
+        engine: HARNESS_ENGINE_VERSION,
+        ...config,
+        context: contextKey,
+        limits: effective,
+      }),
+    )
   ).slice(0, 16)
 }
+
+function experiment(
+  id: string,
+  name: string,
+  tier: HarnessTier,
+  strategy: HarnessConfig['context']['strategy'],
+) {
+  const config = presetForTier(tier)
+  config.context.strategy = strategy
+  if (strategy === 'window') config.context.keepLastTurns = 3
+  if (strategy === 'budget') {
+    config.context.maxInputBytes = 128 * 1024
+    config.capabilities.contextControl = true
+  }
+  if (id === 'memory') config.capabilities.facts = false
+  return { id, name, config }
+}
+
+export const experimentPresets = [
+  experiment('baseline', '完整历史基线', 'L1', 'full'),
+  experiment('short', '短期记忆', 'L1', 'window'),
+  experiment('memory', '外部记忆', 'L2', 'window'),
+  experiment('compute', '外部记忆与计算', 'L3', 'window'),
+  experiment('managed', '自主管理', 'L3', 'budget'),
+  experiment('minimal', '极短上下文', 'L3', 'stateless'),
+]

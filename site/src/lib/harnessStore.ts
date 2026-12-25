@@ -7,7 +7,7 @@ export interface HarnessRunSummary {
   name: string
   created: number
   updated: number
-  mode: 'live' | 'demo'
+  mode: HarnessRunRecord['mode']
   scenarioId: string
   scenarioTitle: string
   scenarioHash: string

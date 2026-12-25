@@ -9,9 +9,8 @@ import {
   Columns2,
   ShieldCheck,
   AlertTriangle,
-  Cpu,
-  Database,
-  FolderTree,
+  PanelLeft,
+  Terminal,
   SlidersHorizontal,
   Sparkles,
   HardDrive,
@@ -39,13 +38,21 @@ import {
 } from '../../../../packages/engine/harness/index.ts'
 import { RequestError } from '../../../../packages/engine/chat.ts'
 import { connection, defaults, profiles, profileStorage, type Profile } from '../../lib/connections'
-import HarnessConfigPanel, { ScenarioRequirements } from './HarnessConfigPanel'
+import HarnessConfigPanel, {
+  activeCapabilities,
+  historyLabels,
+  ScenarioRequirements,
+} from './HarnessConfigPanel'
 import HarnessConnection, { checkHarnessConnection, connectionDraft } from './HarnessConnection'
 import type { Library, Local } from '../../lib/local'
 import { useHarnessStore } from '../../lib/harnessStore'
 import { Intro } from '../ui'
 import { createBrowserSandbox } from './browserSandbox'
 import TraceViewer from './TraceViewer'
+import HarnessPresets, { useFingerprint } from './HarnessPresets'
+import ManualDriver, { TaskPreview, useManualDriver } from './ManualDriver'
+import RunComparison, { runModes } from './RunComparison'
+import { presetFromRun, type ConfigurationSource } from '../../lib/harnessPresets'
 import './harness.css'
 
 type SubTab = 'run' | 'records' | 'backup'
@@ -85,6 +92,14 @@ export default function WebHarness({ lib }: { lib: Library }) {
     [scenarioId],
   )
   const [config, setConfig] = useState<HarnessConfig>(() => presetForTier(scenario.recommendedTier))
+  const [baseline, setBaseline] = useState<ConfigurationSource>(() => ({
+    name: scenario.recommendedTier,
+    config,
+    source: 'tier',
+  }))
+  const [collapsed, setCollapsed] = useState(false)
+  const fingerprint = useFingerprint(config)
+  const { manual, pending } = useManualDriver()
   const configErrors = validateHarnessConfig(config, scenario)
   const withTools =
     config.submission.mode !== 'text' ||
@@ -92,7 +107,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     scenario.cases.some((task) => task.requirements?.tools?.length)
 
   // Execution mode & API connection
-  const [mode, setMode] = useState<'demo' | 'live'>('demo')
+  const [mode, setMode] = useState<HarnessRunRecord['mode']>('demo')
   const [savedProfiles, setSavedProfiles] = useState<Profile[]>([])
   const [draft, setDraft] = useState(() => connectionDraft())
   const [runTitle, setRunTitle] = useState('')
@@ -143,6 +158,23 @@ export default function WebHarness({ lib }: { lib: Library }) {
     setRunError('')
   }
 
+  function applyConfiguration(next: ConfigurationSource) {
+    if (abortRef.current) return
+    resetNotice()
+    setConfig(next.source === 'tier' ? { ...next.config, limits: config.limits } : next.config)
+    setBaseline(next)
+  }
+
+  function restoreConfiguration(run: HarnessRunRecord) {
+    try {
+      applyConfiguration({ ...presetFromRun(run), source: 'history' })
+      setCollapsed(false)
+      setTab('run')
+    } catch {
+      setRecordNotice('此记录中没有可恢复的有效配置。')
+    }
+  }
+
   function validateConnection() {
     return connection(draft.base, draft.key, draft.options, [runTitle, draft.profile])
   }
@@ -179,7 +211,12 @@ export default function WebHarness({ lib }: { lib: Library }) {
   async function handleStart() {
     if (abortRef.current || configErrors.length) return
     resetNotice()
-    if (draft.key && runTitle.includes(draft.key)) {
+    if (
+      draft.key &&
+      [runTitle, ...config.context.pinnedKeys, ...Object.keys(config.limits.toolLimits ?? {})].some(
+        (s) => s.includes(draft.key),
+      )
+    ) {
       setRunError('密钥只可填写在 API Key 栏')
       return
     }
@@ -229,6 +266,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
         sandbox: createBrowserSandbox(),
         signal: controller.signal,
         onRunUpdate: persist,
+        manual: mode === 'manual' ? manual : undefined,
       })
       setLiveRun(finished)
       setSelectedRunId(finished.id)
@@ -394,7 +432,7 @@ export default function WebHarness({ lib }: { lib: Library }) {
     <div className="wh-page">
       <Intro
         title="Web Harness 评测工作台"
-        desc="在浏览器里组合辅助工具、设置单题预算，用离线脚本或真实模型跑题。运行轨迹保存在本机，可以回放、对照和备份。"
+        desc="组合工具和上下文策略，使用离线脚本、手动调试或真实模型运行同一题目。配置与轨迹保存在本机。"
       >
         <div className="wh-top-status">
           {writeFailed ? (
@@ -444,182 +482,242 @@ export default function WebHarness({ lib }: { lib: Library }) {
         ))}
       </div>
 
-      {tab === 'run' && (
-        <div className="wh-run-layout">
-          <section className="panel wh-card">
-            <div className="wh-section-head">
-              <h3>1. 选择内置自测场景</h3>
-              <small className="wh-muted">
-                {builtinScenarios.length} 个场景，切换时保留当前配置
-              </small>
-            </div>
-            <div className="wh-scenarios">
-              {builtinScenarios.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={'wh-scenario-card ' + (s.id === scenario.id ? 'active' : '')}
-                  aria-pressed={s.id === scenario.id}
-                  onClick={() => {
-                    resetNotice()
-                    setScenarioId(s.id)
-                  }}
-                  disabled={busy}
-                >
-                  <div className="wh-scenario-top">
-                    <strong>{s.title}</strong>
-                    <span className="wh-pill accent">推荐 {s.recommendedTier}</span>
-                  </div>
-                  <p>{s.tagline}</p>
-                  <div className="wh-tags">
-                    {s.tags.map((t) => (
-                      <span key={t} className="wh-tag">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              ))}
-            </div>
-            <div className="wh-scenario-desc">
-              {scenario.description}
-              <ScenarioRequirements scenario={scenario} />
-            </div>
-          </section>
-
-          <HarnessConfigPanel
-            config={config}
-            recommended={scenario.recommendedTier}
-            disabled={busy}
-            onChange={(next) => {
-              resetNotice()
-              setConfig(next)
-            }}
-          />
-
-          <section className="panel wh-card">
-            <div className="wh-section-head">
-              <h3>3. 运行驱动与模型连接</h3>
-              <div className="wh-mode-switch" role="group" aria-label="运行模式">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={mode === 'demo' ? 'active' : ''}
-                  onClick={() => {
-                    resetNotice()
-                    setMode('demo')
-                  }}
-                >
-                  <Sparkles size={14} /> 离线演示验证
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={mode === 'live' ? 'active' : ''}
-                  onClick={() => {
-                    resetNotice()
-                    setMode('live')
-                  }}
-                >
-                  <SlidersHorizontal size={14} /> 连接真实模型 API
-                </button>
-              </div>
-            </div>
-
-            {mode === 'demo' ? (
-              <p className="wh-muted">
-                内置脚本模拟模型决策，使用实际的工具、浏览器沙箱和本地存储。无需 API Key。
-              </p>
-            ) : (
-              <>
-                <HarnessConnection
-                  draft={draft}
-                  savedProfiles={savedProfiles}
-                  disabled={busy}
-                  onChange={(value) => {
-                    resetNotice()
-                    setDraft(value)
-                  }}
-                />
-                <div className="wh-launch-row">
-                  <button
-                    type="button"
-                    disabled={running || merging}
-                    onClick={checking ? handleStop : handleProbe}
-                  >
-                    {checking ? '取消检测' : '检测连接'}
-                  </button>
-                  <small className="wh-muted">
-                    检测会单独发送 {withTools ? '1～2' : '1'} 次{withTools ? '工具往返' : '文本'}
-                    请求，不占用题目额度。
-                    {!configErrors.length && (
-                      <>本次运行最多请求 {scenario.cases.length * config.limits.maxTurns} 次。</>
-                    )}
-                    浏览器直连接口，检测和运行均可能产生费用。
-                  </small>
+      {(tab === 'run' || pending) && (
+        <div hidden={tab !== 'run'} className="wh-workspace">
+          <div className="wh-toolbar">
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-controls="wh-settings"
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              <PanelLeft size={15} />
+              {collapsed ? '展开配置' : '收起配置'}
+            </button>
+            <span>
+              {baseline.name} · {historyLabels[config.context.strategy]}
+            </span>
+            <code aria-label="Harness 指纹">指纹 {fingerprint || '计算中…'}</code>
+            <a href="#wh-driver">前往运行区</a>
+          </div>
+          <div className={'wh-run-layout' + (collapsed ? ' collapsed' : '')}>
+            <aside
+              id="wh-settings"
+              className="wh-settings"
+              hidden={collapsed}
+              aria-label="运行配置"
+            >
+              <section className="panel wh-card">
+                <div className="wh-section-head">
+                  <h3>自测场景</h3>
+                  <small className="wh-muted">切换场景保留当前配置</small>
                 </div>
-                {probeNotice && (
-                  <div className="wh-alert info" role="status">
-                    {probeNotice}
+                <div className="wh-scenarios">
+                  {builtinScenarios.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={'wh-scenario-card ' + (s.id === scenario.id ? 'active' : '')}
+                      aria-pressed={s.id === scenario.id}
+                      onClick={() => {
+                        resetNotice()
+                        setScenarioId(s.id)
+                      }}
+                      disabled={busy}
+                    >
+                      <div className="wh-scenario-top">
+                        <strong>{s.title}</strong>
+                        <span className="wh-pill accent">推荐 {s.recommendedTier}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="panel wh-card">
+                <h3>Harness 配置库</h3>
+                <HarnessPresets
+                  config={config}
+                  baseline={baseline}
+                  onLoad={applyConfiguration}
+                  apiKey={draft.key}
+                  disabled={busy}
+                  download={downloadBytes}
+                />
+              </section>
+              <HarnessConfigPanel
+                config={config}
+                recommended={scenario.recommendedTier}
+                onPreset={(tier) =>
+                  applyConfiguration({ name: tier, config: presetForTier(tier), source: 'tier' })
+                }
+                disabled={busy}
+                onChange={(next) => {
+                  resetNotice()
+                  setConfig(next)
+                }}
+              />
+            </aside>
+            <div className="wh-execution" id="wh-driver">
+              <section className="panel wh-card">
+                <div className="wh-section-head">
+                  <h3>{scenario.title}</h3>
+                  <span className="wh-pill">
+                    {scenario.cases.length} 题 · 每题 {config.limits.timeoutSeconds || '—'} 秒
+                  </span>
+                </div>
+                <div className="wh-scenario-desc">
+                  {scenario.description}
+                  <ScenarioRequirements scenario={scenario} />
+                  <TaskPreview scenario={scenario} capabilities={config.capabilities} />
+                </div>
+                <div className="wh-tags" aria-label="已启用的辅助能力">
+                  {activeCapabilities(config).length ? (
+                    activeCapabilities(config).map((name) => (
+                      <span className="wh-tag" key={name}>
+                        {name}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="wh-tag">无辅助工具</span>
+                  )}
+                  <span className="wh-tag">
+                    {
+                      { auto: '自动交卷', text: '文本交卷', tool: '工具交卷' }[
+                        config.submission.mode
+                      ]
+                    }
+                  </span>
+                </div>
+                <div className="wh-mode-switch" role="group" aria-label="运行模式">
+                  {(
+                    [
+                      ['demo', '离线演示验证', Sparkles],
+                      ['manual', '手动调试', Terminal],
+                      ['live', '连接真实模型 API', SlidersHorizontal],
+                    ] as const
+                  ).map(([value, label, Icon]) => (
+                    <button
+                      type="button"
+                      key={value}
+                      disabled={busy}
+                      aria-pressed={mode === value}
+                      className={mode === value ? 'active' : ''}
+                      onClick={() => {
+                        resetNotice()
+                        setMode(value)
+                      }}
+                    >
+                      <Icon size={14} /> {label}
+                    </button>
+                  ))}
+                </div>
+                {mode === 'demo' ? (
+                  <p className="wh-muted">
+                    内置脚本模拟模型决策，使用实际的工具、浏览器沙箱和本地存储。无需 API Key。
+                  </p>
+                ) : mode === 'manual' ? (
+                  <p className="wh-muted">
+                    逐轮选择工具、编辑调用顺序或填写最终文本。等待输入时暂停计时，执行工具照常计时。不会请求模型。
+                  </p>
+                ) : (
+                  <>
+                    <HarnessConnection
+                      draft={draft}
+                      savedProfiles={savedProfiles}
+                      disabled={busy}
+                      onChange={(value) => {
+                        resetNotice()
+                        setDraft(value)
+                      }}
+                    />
+                    <div className="wh-launch-row">
+                      <button
+                        type="button"
+                        disabled={running || merging}
+                        onClick={checking ? handleStop : handleProbe}
+                      >
+                        {checking ? '取消检测' : '检测连接'}
+                      </button>
+                      <small className="wh-muted">
+                        检测会单独发送 {withTools ? '1～2' : '1'} 次
+                        {withTools ? '工具往返' : '文本'}
+                        请求，不占用题目额度。
+                        {!configErrors.length && (
+                          <>
+                            本次运行最多请求 {scenario.cases.length * config.limits.maxTurns} 次。
+                          </>
+                        )}
+                        浏览器直连接口，检测和运行均可能产生费用。
+                      </small>
+                    </div>
+                    {probeNotice && (
+                      <div className="wh-alert info" role="status">
+                        {probeNotice}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {configErrors.length > 0 && (
+                  <div className="wh-alert bad" role="alert">
+                    请调整配置后再运行。
+                    {harnessBudgetsSchema.safeParse(config.limits).success
+                      ? configErrors.join('。')
+                      : '单题预算或资源上限超出允许范围，请检查标红的输入框。'}
                   </div>
                 )}
-              </>
-            )}
 
-            {configErrors.length > 0 && (
-              <div className="wh-alert bad" role="alert">
-                请调整配置后再运行。
-                {harnessBudgetsSchema.safeParse(config.limits).success
-                  ? configErrors.join('。')
-                  : '单题预算或资源上限超出允许范围，请检查标红的输入框。'}
-              </div>
-            )}
+                <div className="wh-launch-row">
+                  <input
+                    type="text"
+                    className="wh-name-input"
+                    aria-label="运行名称"
+                    placeholder="可选：自定义本次运行名称（留空自动命名）"
+                    disabled={busy}
+                    value={runTitle}
+                    onChange={(e) => setRunTitle(e.target.value)}
+                  />
+                  {running ? (
+                    <button type="button" className="wh-stop-btn" onClick={handleStop}>
+                      <Square size={15} /> 中止运行
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy || !!configErrors.length}
+                      onClick={handleStart}
+                    >
+                      <Play size={15} />{' '}
+                      {{ demo: '运行离线演示', live: '启动模型测试', manual: '开始手动调试' }[mode]}
+                    </button>
+                  )}
+                </div>
+                {runError && (
+                  <div className="wh-alert bad" role="alert">
+                    {runError}
+                  </div>
+                )}
+              </section>
 
-            <div className="wh-launch-row">
-              <input
-                type="text"
-                className="wh-name-input"
-                aria-label="运行名称"
-                placeholder="可选：自定义本次运行名称（留空自动命名）"
-                disabled={busy}
-                value={runTitle}
-                onChange={(e) => setRunTitle(e.target.value)}
-              />
-              {running ? (
-                <button type="button" className="wh-stop-btn" onClick={handleStop}>
-                  <Square size={15} /> 中止运行
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy || !!configErrors.length}
-                  onClick={handleStart}
-                >
-                  <Play size={15} /> {mode === 'demo' ? '运行离线演示' : '启动模型测试'}
-                </button>
+              {pending && (
+                <ManualDriver key={pending.view.caseId + ':' + pending.view.turn} {...pending} />
+              )}
+              {liveRun && (
+                <section className="panel wh-card">
+                  {writeFailed && (
+                    <div className="wh-launch-row">
+                      <small>本次最新进度只保留在当前页面。请在重新运行或刷新页面前下载。</small>
+                      <button type="button" onClick={() => downloadRun(liveRun)}>
+                        <Download size={14} /> 下载未保存的记录
+                      </button>
+                    </div>
+                  )}
+                  <TraceViewer run={liveRun} running={running} />
+                </section>
               )}
             </div>
-            {runError && (
-              <div className="wh-alert bad" role="alert">
-                {runError}
-              </div>
-            )}
-          </section>
-
-          {liveRun && (
-            <section className="panel wh-card">
-              {writeFailed && (
-                <div className="wh-launch-row">
-                  <small>本次最新进度只保留在当前页面。请在重新运行或刷新页面前下载。</small>
-                  <button type="button" onClick={() => downloadRun(liveRun)}>
-                    <Download size={14} /> 下载未保存的记录
-                  </button>
-                </div>
-              )}
-              <TraceViewer run={liveRun} running={running} />
-            </section>
-          )}
+          </div>
         </div>
       )}
 
@@ -686,8 +784,8 @@ export default function WebHarness({ lib }: { lib: Library }) {
                             <b>{s.name}</b>
                           </button>
                           <small className="wh-muted block">
-                            {s.model} · 指纹 {s.harnessFingerprint.slice(0, 8)} ·{' '}
-                            {formatDate(s.updated)}
+                            {runModes[s.mode]} · {s.model} · 指纹 {s.harnessFingerprint.slice(0, 8)}{' '}
+                            · {formatDate(s.updated)}
                           </small>
                         </td>
                         <td>{s.scenarioTitle}</td>
@@ -747,77 +845,26 @@ export default function WebHarness({ lib }: { lib: Library }) {
           </section>
 
           {compareRuns && (
-            <section className="panel wh-card">
-              <div className="wh-section-head">
-                <h3>双记录并排对照</h3>
-                <button type="button" onClick={() => setCompareRuns(null)}>
-                  关闭对照
-                </button>
-              </div>
-              <div className="wh-compare-grid">
-                {compareRuns.map((r) => {
-                  const totalTurns = r.cases.reduce((a, c) => a + c.usage.turns, 0)
-                  const totalTools = r.cases.reduce((a, c) => a + c.usage.toolCalls, 0)
-                  const totalJs = r.cases.reduce((a, c) => a + c.usage.jsCalls, 0)
-                  const totalMemo = r.cases.reduce((a, c) => a + c.usage.memoryOps, 0)
-                  const totalVfs = r.cases.reduce((a, c) => a + c.usage.vfsOps, 0)
-                  return (
-                    <div key={r.id} className="wh-compare-col">
-                      <h4>{r.name}</h4>
-                      <div className="wh-run-tags">
-                        <span className="wh-pill accent">
-                          {r.manifest.tier === 'custom' ? '自定义' : r.manifest.tier}
-                        </span>
-                        <span className="wh-pill">
-                          每轮最多 {r.budgets.maxToolCallsPerTurn} 次调用
-                        </span>
-                        <span className="wh-pill">
-                          得分 {r.score}/{r.maxScore || 100}
-                        </span>
-                      </div>
-                      <ul className="wh-compare-stats">
-                        <li>
-                          <span>场景</span>
-                          <b>{r.scenarioTitle}</b>
-                        </li>
-                        <li>
-                          <span>总轮次 / 工具调用</span>
-                          <b>
-                            {totalTurns} 轮 / {totalTools} 次
-                          </b>
-                        </li>
-                        <li>
-                          <span>
-                            <Cpu size={13} /> JS / <Database size={13} /> 记忆 /{' '}
-                            <FolderTree size={13} /> 文件
-                          </span>
-                          <b>
-                            {totalJs} / {totalMemo} / {totalVfs}
-                          </b>
-                        </li>
-                      </ul>
-                      <div className="wh-compare-turns">
-                        {r.cases[0]?.turns.map((t) => (
-                          <div key={t.index} className="wh-mini-turn">
-                            <b>#{t.index}</b>
-                            <span>
-                              {t.toolCalls.length
-                                ? t.toolCalls.map((tc) => tc.name).join(', ')
-                                : t.status}
-                            </span>
-                            <small>{t.durationMs}ms</small>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
+            <RunComparison
+              key={compareRuns.map((r) => r.id).join(':')}
+              runs={compareRuns}
+              onClose={() => setCompareRuns(null)}
+            />
           )}
 
           {inspectedRun && !compareRuns && (
             <section className="panel wh-card">
+              <div className="wh-section-head">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => restoreConfiguration(inspectedRun)}
+                >
+                  <RefreshCw size={14} />
+                  恢复历史配置
+                </button>
+                <small className="wh-muted">只载入 Harness 配置，保留当前场景和模型连接。</small>
+              </div>
               <TraceViewer run={inspectedRun} />
             </section>
           )}

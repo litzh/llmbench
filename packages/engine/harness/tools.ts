@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import type { ToolDefinition } from '../chat.ts'
 import { ensure } from '../types.ts'
+import type { Conversation } from './context/history.ts'
+import { textBytes } from './context/measure.ts'
+import type { TraceStore } from './trace/index.ts'
 import { snapshot, type Environment, type Transaction } from './environment.ts'
 import { submissionMode, type Submissions } from './submission.ts'
 import type {
@@ -16,6 +19,8 @@ export interface Runtime extends Environment {
   session: TaskSession
   config: HarnessConfig
   submissions: Submissions
+  trace: TraceStore
+  conversation: Conversation
 }
 
 export function permissions(rt: Runtime) {
@@ -102,6 +107,30 @@ export function buildRegistry(rt: Runtime) {
       ...(caps.workspace ? { workspace: rt.stores.vfs.stats() } : {}),
     }
   })
+  builtin(
+    'context_reset',
+    'contextControl',
+    '本批结束后清除旧对话和摘要，保留本轮完整交互、题面、试卷和环境。',
+    {},
+    () => {
+      rt.conversation.schedule({ kind: 'reset' })
+      return { scheduled: true, keepLastTurns: 1 }
+    },
+  )
+  builtin(
+    'context_compact',
+    'contextControl',
+    `提供摘要（最多 ${budget.limits.maxSummaryBytes} UTF-8 字节），本批结束后替换旧摘要并保留最近 N 轮，包含本轮，默认为 1。`,
+    {
+      summary: z.string().trim().min(1),
+      keepLastTurns: z.int().min(1).max(budget.limits.maxTurns).optional(),
+    },
+    ({ summary, keepLastTurns = 1 }) => {
+      ensure(textBytes(summary) <= budget.limits.maxSummaryBytes, '摘要字节数超出上限')
+      rt.conversation.schedule({ kind: 'compact', summary, keepLastTurns })
+      return { scheduled: true, keepLastTurns }
+    },
+  )
   const key = z.string().min(1)
   builtin(
     'memo_set',
@@ -194,7 +223,7 @@ export function buildRegistry(rt: Runtime) {
     ({ path, content }, tx) => {
       const d = tx.vfs.write(path, content)
       tx.vfsDeltas.push(d)
-      return d
+      return { op: d.op, path: d.path, beforeSize: d.beforeSize, afterSize: d.afterSize }
     },
   )
   builtin(
@@ -205,7 +234,7 @@ export function buildRegistry(rt: Runtime) {
     ({ path, oldText, newText }, tx) => {
       const d = tx.vfs.patch(path, oldText, newText)
       tx.vfsDeltas.push(d)
-      return d
+      return { op: d.op, path: d.path, beforeSize: d.beforeSize, afterSize: d.afterSize }
     },
   )
   builtin('fs_delete', 'workspace', '删除可写文件。', { path }, ({ path }, tx) => {
