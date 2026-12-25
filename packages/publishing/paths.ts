@@ -17,7 +17,7 @@ export function repositoryPaths(dir: string): RepositoryPaths {
     archive: join(root, 'archive'),
     generated: join(root, '.generated'),
     runs: join(root, 'runs'),
-    publicData: join(root, 'site/public/data'),
+    publicData: join(root, 'apps/site/public/data'),
   }
 }
 

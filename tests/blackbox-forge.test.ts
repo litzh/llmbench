@@ -670,7 +670,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
       )
       assert.ok(group.puzzles.includes(created))
     }
-    const dataPath = join(fakeRepo, 'site/public/data')
+    const dataPath = join(fakeRepo, 'apps/site/public/data')
     const built = JSON.parse(readFileSync(join(dataPath, 'blackbox/questions.json'), 'utf8'))
     assert.deepEqual(built.at(-1), loaded.bank.questions.at(-1))
     assert.equal(built.at(-1).prompt.includes('gemini-2.5-pro'), false)

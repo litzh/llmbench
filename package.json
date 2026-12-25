@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "site",
     "packages/*",
     "domains/*",
     "apps/*"
@@ -12,10 +11,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "npm run dev -w site",
-    "build": "npm run build -w site",
-    "build:console": "npm run console:build -w site",
-    "check": "npm run check:architecture && tsc --noEmit && npm run check -w site",
+    "dev": "npm run dev -w apps/site",
+    "build": "npm run build -w apps/site",
+    "build:console": "npm run build -w apps/console",
+    "check": "npm run check:architecture && tsc --noEmit && tsc -p apps/console && npm run check -w apps/site",
     "check:architecture": "node tools/architecture.ts",
     "test": "node --test tests/*.test.ts",
     "test:baseline": "node --test --test-name-pattern=v0[.]5 tests/baseline-*.test.ts tests/engine.test.ts tests/admission.test.ts",
@@ -28,8 +27,8 @@
     "test:console": "LLMBENCH_BROWSER=1 node --test --test-concurrency=1 tests/bench-console.test.ts tests/html-runtime.test.ts tests/local-workbench.test.ts tests/local-matrix-browser.test.ts tests/questions-workshop.test.ts tests/admission.test.ts",
     "blackbox:check": "node --test tests/blackbox.test.ts",
     "blackbox:kit": "node apps/cli/blackbox-kit.ts",
-    "test:browser": "npm test -w site",
-    "preview": "npm run preview -w site",
+    "test:browser": "npm test -w apps/site",
+    "preview": "npm run preview -w apps/site",
     "bench": "node apps/cli/main.ts",
     "switchrun": "node apps/cli/switchrun.ts",
     "switchrun:serve": "node apps/cli/switchrun.ts serve",
@@ -44,8 +43,10 @@
     "poker": "node tools/poker-rogue/evaluate.mjs",
     "strudel:render-refs": "node -e \"import('@llmbench/publishing/strudel-ear').then(async m => console.table(await m.renderReferenceAudioFiles(process.cwd())))\"",
     "data": "node apps/cli/main.ts generate",
-    "bench:serve": "npm run build:console && node apps/console/main.ts",
-    "test:local": "node --test tests/local-*.test.ts tests/admission.test.ts tests/publication-flow.test.ts tests/publish-and-judge.test.ts"
+    "bench:serve": "npm run build:console && node apps/console/server-main.ts",
+    "test:local": "node --test tests/local-*.test.ts tests/admission.test.ts tests/publication-flow.test.ts tests/publish-and-judge.test.ts",
+    "build:harness": "npm run build -w apps/harness-demo",
+    "test:harness:demo": "npm test -w apps/harness-demo"
   },
   "devDependencies": {
     "@llmbench/blackbox": "*",

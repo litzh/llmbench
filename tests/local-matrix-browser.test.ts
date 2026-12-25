@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { serve } from '../apps/console/server.ts'
 
-// Build site/bench-console first. No real secrets, model services or user workspaces are used.
+// Build apps/console first. No real secrets, model services or user workspaces are used.
 test(
   '本地矩阵在页面关闭后继续执行，重新打开可查看批次',
   {

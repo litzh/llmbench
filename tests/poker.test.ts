@@ -127,7 +127,7 @@ test('Poker 自动收录将匿名回放关联到最终实验 ID，真实重建�
     repoRoot: repo + '/',
     ...source,
   })
-  const data = join(repo, 'site/public/data')
+  const data = join(repo, 'apps/site/public/data')
   const [item] = json(join(data, 'catalog.json')).benchmarks
   const [run] = item.runs
   assert.equal(run.id, id)

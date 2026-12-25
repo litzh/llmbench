@@ -42,7 +42,7 @@ test('不生成网站或配置模型即可登录、读取题库并保存题组�
   const options = fixture(t)
   const app = await startConsole(options)
   try {
-    assert.equal(existsSync(join(options.paths.root, 'site')), false)
+    assert.equal(existsSync(join(options.paths.root, 'apps/site')), false)
     assert.ok(readFileSync(app.entry, 'utf8').includes(app.origin + '/#key=' + app.db.admin))
     if (process.platform !== 'win32') assert.equal(statSync(app.entry).mode & 0o777, 0o600)
     assert.equal(await (await fetch(app.origin)).text(), '<title>Console</title>')
@@ -82,7 +82,7 @@ test('不生成网站或配置模型即可登录、读取题库并保存题组�
     assert.equal(reopened.db.admin, app.db.admin)
     const state = await (await admin(reopened)('workspace/core/state', {})).json()
     assert.equal(state.sets[0].title, '离线题组')
-    assert.equal(existsSync(join(options.paths.root, 'site')), false)
+    assert.equal(existsSync(join(options.paths.root, 'apps/site')), false)
   } finally {
     await reopened.close()
   }

@@ -32,7 +32,7 @@ function sandbox(t: TestContext) {
   writeFileSync(join(repo, 'content/topics/audio.yaml'), 'name: 音频\n')
   mkdirSync(join(repo, 'content/models'), { recursive: true })
   writeFileSync(join(repo, 'content/models/model.yaml'), 'name: Model\n')
-  return { repo, folder, out: join(repo, 'site/public/data/strudel-ear') }
+  return { repo, folder, out: join(repo, 'apps/site/public/data/strudel-ear') }
 }
 
 // Deliberately inconsistent but schema-valid cached numbers must not determine rank.

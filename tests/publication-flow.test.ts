@@ -45,7 +45,7 @@ test('收录使用真实构建，校验失败恢复原成绩、注册表及站�
     resultsData: { metrics: { score: 95, 'pass-rate': 0.95 } },
   }
   const first = await publishRun(base)
-  const catalog = join(repo, 'site/public/data/catalog.json')
+  const catalog = join(repo, 'apps/site/public/data/catalog.json')
   const before = readFileSync(catalog)
   const original = readFileSync(join(first.dir, 'run.yaml'))
   for (const id of ['entry', 'new-entry']) {
@@ -134,7 +134,7 @@ test('冻结后按同一批提交执行复测、盲评、归档和重建，拒�
   const published = await db.publishSession(candidate, input)
   assert.equal(readFileSync(join(published.archived!.dir, 'solver.ts'), 'utf8'), code)
   const before = readFileSync(join(published.dir, 'run.yaml'))
-  const catalog = JSON.parse(readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8'))
+  const catalog = JSON.parse(readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8'))
   assert.equal(catalog.benchmarks[0].runs[0].judge.rubric, 'switchrun-v1')
   assert.equal(catalog.benchmarks[0].runs[0].judge.effort, 'high')
   await db.publishSession(candidate, { ...input, overwrite: true })
@@ -220,7 +220,7 @@ test(
     assert.equal(JSON.parse(readResult('results.json')).strategy, 'example-poker')
     assert.deepEqual(ids(readResult('replays/' + first)), ['example-poker', 'greedy'])
     assert.equal(readResult('strategy.md').trim(), verdict.strategy)
-    const catalog = JSON.parse(readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8'))
+    const catalog = JSON.parse(readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8'))
     assert.equal(catalog.benchmarks[0].runs[0].poker.count, 1000)
   },
 )

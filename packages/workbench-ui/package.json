@@ -1,0 +1,34 @@
+{
+  "name": "@llmbench/workbench-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./ExperimentControls": "./ExperimentControls.tsx",
+    "./ExperimentDesk": "./ExperimentDesk.tsx",
+    "./ExperimentResults": "./ExperimentResults.tsx",
+    "./HarnessShell": "./HarnessShell.tsx",
+    "./QuestionBank": "./QuestionBank.tsx",
+    "./experimentStore": "./experimentStore.ts",
+    "./experimentTypes": "./experimentTypes.ts",
+    "./experiments": "./experiments.ts",
+    "./workbenchHost": "./workbenchHost.ts"
+  },
+  "dependencies": {
+    "@llmbench/catalog": "*",
+    "@llmbench/common": "*",
+    "@llmbench/experiments": "*",
+    "@llmbench/harness": "*",
+    "@llmbench/harness-ui": "*",
+    "@llmbench/model": "*",
+    "@llmbench/questions": "*",
+    "dexie": "^4.2.1",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0"
+  }
+}

@@ -11,7 +11,7 @@ npm run bench:serve
 
 打开终端打印的本机登录文件，默认是 `runs/bench/console.html`。也可访问 [本地工作台](http://127.0.0.1:6101/) 并选择同目录的 `admin.key`。登录文件含管理凭据，应和密钥一起保管。不要将这两个文件、工作区或控制台地址交给参测者。旧项目的外部 Agent 仍使用「专项评测」生成的独立任务链接。
 
-`bench:serve` 只构建控制台并启动 Node，不要求生成静态网站。若需 MRBench 专项，先运行 `npm run data` 准备数据。只调试后端时可直接运行 `node apps/console/main.ts`，改动界面后先运行 `npm run build:console`。用 `--port 6105` 启动另一个工作区，数据目录为 `runs/bench-6105/`。
+`bench:serve` 只构建控制台并启动 Node，不要求生成静态网站。若需 MRBench 专项，先运行 `npm run data` 准备数据。只调试后端时可直接运行 `node apps/console/server-main.ts`，改动界面后先运行 `npm run build:console`。用 `--port 6105` 启动另一个工作区，数据目录为 `runs/bench-6105/`。
 
 通用工作台使用 Node Worker 内的 QuickJS，无需 Docker。专项评测会检测 Docker 和 `node:24-slim` 镜像，缺失时停用相应项目。HTML 截图和 Strudel 渲染需要 Chrome 或 Playwright Chromium，也可用 `CHROMIUM_BIN` 指定路径。只有明确指定 `--local` 才会以受信任模式在宿主机运行专项提交，该模式的数据目录额外带 `-local` 后缀，仅适用于自己的可信样例。
 
@@ -96,7 +96,7 @@ npm run bench -- publish strudel-ear --model MODEL_ID --results /path/to/formal/
 - 自测冻结后，重新导出会附上是否解出、查询次数和代码复测通过数。导出和收录均使用当前额度，未确认的建议不生效。相同选题和出题信息生成的文件内容与收录预览一致。
 - 导出按题库最大编号顺延，不预留题号、不执行题目代码、不改变收录状态。请在题库目录外解压并审核完整源码。若要继续用工坊正式收录，请让工坊在第 5 步写入文件。
 
-**手动添加。** 确认源码可信且编号和短名仍可用后，将审核过的 `.ts` 文件放到 [puzzles](../../../content/benchmarks/blackbox/puzzles/) 第一层，运行 `npm run blackbox:check` 和 `npm run check`。手动放入文件不会回填工坊收录记录。为避免覆盖，工坊会拒绝再次导出或收录同名题目。
+**手动添加。** 确认源码可信且编号和短名仍可用后，将审核过的 `.ts` 文件放到 [puzzles](../../content/benchmarks/blackbox/puzzles/) 第一层，运行 `npm run blackbox:check` 和 `npm run check`。手动放入文件不会回填工坊收录记录。为避免覆盖，工坊会拒绝再次导出或收录同名题目。
 
 **在控制台逐题审核完整源码。** 工坊在 QuickJS 中校验候选题。收录后，规则文件会在本机 Node.js、构建流程及访客浏览器中直接执行，拥有相应环境的权限。仅在确认代码可信后勾选并收录。管理接口先用 `POST /admin/sessions/:id/forge/preview` 获取待收录文件，随后向同路径下的 `/forge/admit` 传入相同选项及 `reviewedSources`，逐题将 slug 映射到已审核的 `sourceSha256`。文件内容变更后必须重新审核。收录会重建数据，静态站点发布前仍需重新构建页面。
 
@@ -106,7 +106,7 @@ npm run bench -- publish strudel-ear --model MODEL_ID --results /path/to/formal/
 
 1. 选择「创建盲评任务」前填写裁判模型，可同时记录工具和推理档位。下载证据包，人工核对代码中的署名、作品截图和日志。自动替换已知标识无法保证截图和自由文本完全匿名。
 2. 复制裁判发题提示词，交给另一位可以访问本机服务的 AI。裁判在独立空目录通过 `GET /evidence.zip` 一次下载 `rubric.md`、`manifest.json` 和证据，无需管理密钥或仓库。也可以逐项获取。SwitchRun 仅提供脱敏分数和公开图回放。
-3. 裁判按[评分细则](rubrics.ts)提交 `verdict.json`，必须有 `summary`、`review`、`scores`、`flags`。各项采用 0 到 100 整数，未发现风险时填空数组。Poker 还须提供 `strategy`。裁判分项独立展示，不参与客观排名。
+3. 裁判按[评分细则](../publishing/rubrics.ts)提交 `verdict.json`，必须有 `summary`、`review`、`scores`、`flags`。各项采用 0 到 100 整数，未发现风险时填空数组。Poker 还须提供 `strategy`。裁判分项独立展示，不参与客观排名。
 4. 返回参测会话选择裁判。可在收录前微调评语，公开元数据会标明经人工修订，原始裁决保留在裁判会话。选择「不关联裁判元数据」后可自行撰写评语。切换参评身份、复测批次或评分版本后需重新发起盲评。
 5. 点击「确认收录并重建数据」。校验失败会恢复原成绩、模型注册和本次新增的求解器归档。使用同一实验 ID 覆盖时，已归档的求解器必须与原源码相同。站点更新只影响本地文件，公开部署仍通过 Git 完成。
 

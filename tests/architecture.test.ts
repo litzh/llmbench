@@ -125,7 +125,13 @@ test('Node 入口仍隔离仓库内容，块级路径常量不会逃出包边界
 })
 
 test('迁移清单逐次匹配，不能掩盖重复新增的引用或保留过期例外', () => {
-  const item = { caller: 'a.ts', target: 'b.ts', rules: ['deep'], kind: 'type', line: 1 }
+  const item = {
+    caller: 'a.ts',
+    target: 'b.ts',
+    rules: ['deep'],
+    kind: 'type',
+    line: 1,
+  }
   const list = '| `a.ts` | type | `b.ts` | deep | 公共入口 |'
   assert.deepEqual(compareMigration([item], list), [])
   assert.match(compareMigration([item], list.replace('公共入口', ''))[0], /缺少字段/)
@@ -147,4 +153,47 @@ test('共享服务不能反向调用控制台或 CLI，Engine 不依赖发布和
   const issues = scan()
   assert.equal(issues.length, 4)
   assert.ok(issues.every((issue) => issue.rules.join() === 'reverse'))
+})
+
+test('应用只能加载已公开、存在且位于所属包内的样式', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace('packages/harness-ui', '')
+  write('packages/harness-ui/package.json', {
+    name: '@llmbench/harness-ui',
+    exports: {
+      './theme.css': './base.css',
+      './missing.css': './missing.css',
+      './other.css': './../private.css',
+    },
+  })
+  write('packages/harness-ui/base.css', '')
+  write('packages/private.css', '')
+  workspace('apps/demo', "import '@llmbench/harness-ui/theme.css'", ['harness-ui'])
+  assert.deepEqual(scan(), [])
+  write(
+    'apps/demo/private.ts',
+    `import '@llmbench/harness-ui/base.css'
+import '@llmbench/harness-ui/missing.css'
+import '@llmbench/harness-ui/other.css'`,
+  )
+  assert.deepEqual(
+    scan().map((entry) => entry.rules),
+    [['deep'], ['deep'], ['deep']],
+  )
+})
+
+test('独立 Agent UI 不能加载评测工作台或题库，各应用不引用其他应用源码', (t) => {
+  const { workspace, scan } = project(t)
+  workspace('packages/questions', '')
+  workspace('packages/workbench-ui', '')
+  workspace(
+    'packages/harness-ui',
+    "export type { Question } from '@llmbench/questions'\nimport('@llmbench/workbench-ui')",
+    ['questions', 'workbench-ui'],
+  )
+  workspace('apps/site', '')
+  workspace('apps/console', "import '../site/index.ts'")
+  const issues = scan()
+  assert.equal(issues.length, 3)
+  assert.ok(issues.every((issue) => issue.rules.includes('reverse')))
 })

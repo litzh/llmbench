@@ -404,7 +404,7 @@ flowchart TD
 
 | 编号 | 原型入口与现状 | 目标改动 |
 | --- | --- | --- |
-| A1 | [types.ts](types.ts) 的 `CapabilityManifest` 只有四个模块，Facts 属于 Memory。[WebHarness.tsx](../../site/src/components/harness/WebHarness.tsx) 的 `toggleCap` 关闭控制会清空其他能力 | 增加独立 Facts、交卷及上下文策略。预设展开与依赖校验共用一套逻辑，切换场景不擅自覆盖配置 |
+| A1 | [types.ts](types.ts) 的 `CapabilityManifest` 只有四个模块，Facts 属于 Memory。[WebHarness.tsx](../../apps/site/src/components/harness/WebHarness.tsx) 的 `toggleCap` 关闭控制会清空其他能力 | 增加独立 Facts、交卷及上下文策略。预设展开与依赖校验共用一套逻辑，切换场景不擅自覆盖配置 |
 | A2 | [runner.ts](runner.ts) 的 `activeTools` 在无控制时直接清空工具。阶段切换主要靠 `probing` 和布尔锁 | 由题目会话声明必需接口、阶段和交卷限制。生成每轮工具表，执行时重验，支持自动领卷和关卷后禁用全部工具 |
 | A3 | [types.ts](types.ts) 的 `DomainSession.prompt` 只有字符串，[runner.ts](runner.ts) 发起请求时图片参数固定为空 | 增加文本、图片、结构化输入与只读附件，区分模型和 JS 的访问授权，校验协议能力 |
 | A4 | [chat.ts](../model/index.ts) 有两套单调用与多调用解析路径。部分多调用路径先接受工具、后判断结束原因 | 统一完整性和结束原因检查，保留四协议的关联字段。流式与非流式均在响应完整后才进入执行器 |
@@ -412,7 +412,7 @@ flowchart TD
 | A6 | [runner.ts](runner.ts) 的超时主要在轮首和请求阶段生效，请求至少给一秒。`runJsInternal` 可被领域工具直接调用 | 将截止时间、轮数和工具额度放到统一执行入口，取消额外宽限，分离评分用量，保留最终作答机会 |
 | A7 | [memory.ts](memory.ts)、[vfs.ts](vfs.ts)、[sandbox.ts](sandbox.ts) 已有 KV、文件工具和 JS 记忆桥。JS 读取只读 `FILES`，按字符估算部分输出大小 | 开关控制授权注入，补充分页、脚本文件执行和 JS 文件变更。统一按字节计量并验证跨 Memory、VFS 的原子提交 |
 | A8 | [node-sandbox.ts](node-sandbox.ts)、[浏览器执行器](browserSandbox.ts) 和 [Worker](sandbox.worker.ts) 分别处理超时和取消 | 两端使用共享请求和结果约定。取消或超时后拒绝迟到结果，覆盖加载、执行和结果提交全过程 |
-| A9 | [WebHarness.tsx](../../site/src/components/harness/WebHarness.tsx) 自行加载连接，修改地址仍保留旧密钥 | 复用 [连接校验](../../site/src/lib/connections.ts) 与 [模型测试表单](../../site/src/components/ModelTest.tsx) 的密钥清理、预设变更和连接检测行为 |
+| A9 | [WebHarness.tsx](../../apps/site/src/components/harness/WebHarness.tsx) 自行加载连接，修改地址仍保留旧密钥 | 复用 [连接校验](../harness-ui/connections.ts) 与 [模型测试表单](../../apps/site/src/components/ModelTest.tsx) 的密钥清理、预设变更和连接检测行为 |
 
 ### v0.2 上下文与调试体验
 
@@ -420,8 +420,8 @@ flowchart TD
 | --- | --- | --- |
 | B1 | [runner.ts](runner.ts) 直接累加并回传 `history` | 增加独立的每轮上下文构建步骤。优先支持完整、窗口、无历史三种策略，再加容量裁剪、可选主动压缩和记忆注入 |
 | B2 | [types.ts](types.ts) 的 `TurnTrace` 只保存记忆快照和文件路径，`VfsDelta` 主要记录大小 | 保存实际请求视图、工具表、选取的历史和可恢复的文件变更，记录每轮前后的预算 |
-| B3 | [TraceViewer.tsx](../../site/src/components/harness/TraceViewer.tsx) 的记忆和事实随轮次切换，文件与提交详情读取最终状态 | 所有面板绑定同一轮，区分轮初请求和轮末环境。旧记录缺版本时标明仅能看最终文件 |
-| B4 | [WebHarness.tsx](../../site/src/components/harness/WebHarness.tsx) 将配置和运行结果纵向排列，并排对照只列第一题轨迹 | 增加可复用配置、差异预览、手动驱动、按题切换。统一将「并发工具数」改为「每轮最多调用数」 |
+| B3 | [TraceViewer.tsx](../harness-ui/TraceViewer.tsx) 的记忆和事实随轮次切换，文件与提交详情读取最终状态 | 所有面板绑定同一轮，区分轮初请求和轮末环境。旧记录缺版本时标明仅能看最终文件 |
+| B4 | [WebHarness.tsx](../../apps/site/src/components/harness/WebHarness.tsx) 将配置和运行结果纵向排列，并排对照只列第一题轨迹 | 增加可复用配置、差异预览、手动驱动、按题切换。统一将「并发工具数」改为「每轮最多调用数」 |
 | B5 | [scenarios.ts](scenarios.ts) 的演示脚本可直接提交预置答案，部分场景允许直接获得待测结果 | 按自测表补上中间断言和失败路径。脚本、手动与真实模型的结果和用量分别标记 |
 
 ### v0.3 独立记录与恢复
@@ -429,14 +429,14 @@ flowchart TD
 | 编号 | 原型入口与现状 | 目标改动 |
 | --- | --- | --- |
 | C1 | [runner.ts](runner.ts) 以整次场景运行保存 `cases`，相同题号更新原项。`computeHarnessFingerprint` 纳入场景摘要，[scenarios.ts](scenarios.ts) 的 `scenarioContentKey` 主要使用标题和摘要 | 单题作答增加独立 ID。分开生成四类指纹，保存实际投入的配置、内容版本、实例和阶段限制 |
-| C2 | [harnessStore.ts](../../site/src/lib/harnessStore.ts) 分别写入摘要和载荷。[WebHarness.tsx](../../site/src/components/harness/WebHarness.tsx) 在启动、保存和导入时忽略部分失败返回值 | 事务写入、错误向上传递、提交前后状态一致。持久化失败停止新请求，按真实成功数反馈 |
+| C2 | [browser.ts](../harness-ui/browser.ts) 分别写入摘要和载荷。[WebHarness.tsx](../../apps/site/src/components/harness/WebHarness.tsx) 在启动、保存和导入时忽略部分失败返回值 | 事务写入、错误向上传递、提交前后状态一致。持久化失败停止新请求，按真实成功数反馈 |
 | C3 | [runner.ts](runner.ts) 的会话状态主要在闭包内，页面只有中止入口 | 增加可恢复状态、已确认轮次、在途标志、原截止时间和独占运行检查。缺少必要信息时仅允许回放 |
-| C4 | [archive.ts](archive.ts) 导入依赖类型断言，未逐项核对清单摘要。副本主要更换外层 ID | 统一校验和脱敏，兼容读取 v1，处理同包重复项与关联 ID。复用[本地实验导入规则](../../site/src/lib/live.ts)，验证失败不写入 |
+| C4 | [archive.ts](archive.ts) 导入依赖类型断言，未逐项核对清单摘要。副本主要更换外层 ID | 统一校验和脱敏，兼容读取 v1，处理同包重复项与关联 ID。复用[本地实验导入规则](../../apps/site/src/lib/live.ts)，验证失败不写入 |
 | C5 | [archive.ts](archive.ts) 的 `rankCase` 按状态及分数择优拼卷，兼容判断未比较端点 | 新记录独立保留，备份只去重，不按分数覆盖。旧拼卷保留来源。按题动态汇总留给上层 |
 
 ## 阶段验收
 
-建议在现有 [Node 测试](../../tests/harness.test.ts) 与 [Playwright 测试](../../site/tests/harness.spec.ts) 上补齐以下用例。协议和异常路径使用本地模拟响应、可控时钟和隔离存储，避免使用真实密钥或产生模型费用。
+建议在现有 [Node 测试](../../tests/harness.test.ts) 与 [Playwright 测试](../../apps/site/tests/harness.spec.ts) 上补齐以下用例。协议和异常路径使用本地模拟响应、可控时钟和隔离存储，避免使用真实密钥或产生模型费用。
 
 | 验收场景 | 可观察的通过条件 | 对应改动 |
 | --- | --- | --- |

@@ -18,9 +18,10 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 | 宿主 | 入口与运行环境 | 数据 |
 | --- | --- | --- |
+| [独立 Agent 示例](../../apps/harness-demo/README.md) | Vite 和 React 仅装配 [Harness UI](../../packages/harness-ui/README.md) | 默认沿用 IndexedDB，也支持内存会话 |
 | 静态网站 | Astro 和 React 通过公开入口调用 Harness 和 Model，浏览器 Worker 执行 QuickJS | 构建产物只读，会话和实验保存在 IndexedDB |
 | 本地控制台 | Vite 构建前端，Node.js HTTP 服务执行任务，Node Worker 执行 QuickJS | 工作区使用 SQLite 与文件系统，模型凭据留在服务端 |
-| CLI | Node.js 读取内容、编译题库、复判和发布 | 从 `content/` 生成 `site/public/data/`，复判读取作答 ZIP |
+| CLI | Node.js 读取内容、编译题库、复判和发布 | 从 `content/` 生成 `apps/site/public/data/`，复判读取作答 ZIP |
 
 题目由编号、版本和内容摘要定位，评分规则单独记录摘要。实验固定题目和 Profile，每次作答有独立的 Attempt。答案、题面和附件在交卷时冻结，同一作答的 Evaluation 按次追加。比较时按选择的题目和配置计算，不改写历史。详见[数据模型](v0.5.x.md#63-实验数据模型)、[会话与交换](../../packages/harness/README.md)及[收录规则](../../packages/local/ADMISSION.md)。
 
@@ -44,6 +45,14 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
 
+## v0.5.5 验证记录
+
+网站、控制台、CLI 和[独立 Demo](../../apps/harness-demo/README.md)由 `apps/` 下各自的入口构建。网站和控制台通过 [Workbench UI](../../packages/workbench-ui/) 装配评测页面，使用 [Arena UI](../../packages/arena-ui/) 共享对战回放。静态站保留 `/llmbench/` 基路径，控制台登录文件与原工作区位置不变。发布编译目录移至 `apps/site/public/data/`。
+
+架构检查无例外，8 项依赖测试通过。TypeScript 和 Astro 检查通过，三个界面均构建成功。独立 Demo 的 3 项 Chromium 测试通过。另在临时目录只复制 4 个通用包及内存宿主所需的运行依赖，不含 Dexie、网站或题库。嵌入式 AgentChat 的 5 个自测场景全部通过。
+
+[共享交互测试](../../tests/agent-workspace.ts)在两个宿主上修改设置，执行手动工具调用，中止后刷新并检查轨迹和配置。控制台 22 项中有 21 项首轮通过。与其他套件同时执行时听音用例等待评分界面超时，原配置单独复测通过。静态站 Playwright 87 项通过，3 项因缺少相应 SwitchRun 正式提交或回放跳过。
+
 ## v0.5.4 验证记录
 
 [CLI](../../apps/cli/main.ts) 和[本地服务](../../packages/local/) 通过 [Publishing](../../packages/publishing/) 共用编译、锁、复判和发布流程。[控制台](../../apps/console/startup.ts) 在启动时装配工作区、题库和专项。未生成网站、未配置模型且缺少隔离和渲染环境时，仍可登录、管理题组及恢复工作区。不可执行的专项保留历史记录并提示原因。
@@ -54,7 +63,7 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 架构检查、TypeScript、Astro 以及站点和控制台构建通过。回归基线 8 项通过。集成测试 44 项通过，3 项需浏览器。题型注册测试还验证了只加载一个题型和自定义类型的宿主，以及未知类型、重复声明和篡改摘要的拒绝行为。
 
-[跨宿主测试](../../site/tests/questions-hosts.spec.ts)在临时目录增加 Q9001，与 Q0005 一同完成手动答题。浏览器使用 IndexedDB，本地使用 SQLite。两个方向的 ZIP 交换、重复导入、复判追加、可选程序独立验证和按题比较均通过。两端程序都通过 64 个检查，按题平均为 75%，首次计分为 50%。已发布的 24 道旧题源码和基线样本未修改。
+[跨宿主测试](../../apps/site/tests/questions-hosts.spec.ts)在临时目录增加 Q9001，与 Q0005 一同完成手动答题。浏览器使用 IndexedDB，本地使用 SQLite。两个方向的 ZIP 交换、重复导入、复判追加、可选程序独立验证和按题比较均通过。两端程序都通过 64 个检查，按题平均为 75%，首次计分为 50%。已发布的 24 道旧题源码和基线样本未修改。
 
 ## v0.5.2 验证记录
 

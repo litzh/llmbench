@@ -121,7 +121,7 @@ async function project(t: TestContext) {
   const publish = (token: string) =>
     admission.handle('publish', { token, confirm: true }) as Promise<AdmissionReceipt>
   const read = (path: string) =>
-    JSON.parse(readFileSync(join(repo, 'site/public/data/question-results', path), 'utf8'))
+    JSON.parse(readFileSync(join(repo, 'apps/site/public/data/question-results', path), 'utf8'))
   return { db, repo, admission, make, add, list, preview, publish, read }
 }
 

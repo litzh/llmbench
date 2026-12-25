@@ -14,10 +14,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 /.generated/
-/site/public/data/
-/site/src/generated/
-/site/test-results/
-/site/playwright-report/
+/apps/site/public/data/
+/apps/site/src/generated/
+/apps/site/test-results/
+/apps/site/playwright-report/
 /runs/
 /saves/
 /tools/poker-rogue/engine/saves/

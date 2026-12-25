@@ -4,21 +4,34 @@
     "target": "ES2023",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "types": [
+      "node",
+      "vite/client"
+    ]
   },
   "include": [
     "packages/**/*.ts",
     "domains/**/*.ts",
-    "apps/**/*.ts",
     "content/benchmarks/blackbox/**/*.ts",
     "tests/**/*.ts",
     "tools/poker-rogue/engine/src/**/*.ts",
     "tools/test-harness-standalone.ts",
-    "tools/harness-standalone/**/*.ts"
+    "tools/harness-standalone/**/*.ts",
+    "apps/cli/**/*.ts",
+    "apps/console/server.ts",
+    "apps/console/startup.ts",
+    "apps/console/server-main.ts",
+    "packages/**/*.tsx"
   ]
 }

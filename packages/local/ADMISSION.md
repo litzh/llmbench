@@ -23,7 +23,7 @@
 
 项目内的正式内容放在 `content/question-results/`。同一个配置复用 `profiles/<profile-id>.json`。每次收录新增 `submissions/YYYY/MM/<publication-id>/`，其中 `manifest.yaml` 记录创建时间、数量、配置与结果摘要。`attempts.jsonl` 和 `evaluations.jsonl` 按相同顺序逐条写入作答与复判结果。自选附件按内容摘要存入 `artifacts/<hash>.json`。
 
-运行 `npm run data` 会检查清单摘要、模型登记、配置身份、作答编号唯一性、评分归属与附件引用，并在 `site/public/data/question-results/` 输出以下文件。
+运行 `npm run data` 会检查清单摘要、模型登记、配置身份、作答编号唯一性、评分归属与附件引用，并在 `apps/site/public/data/question-results/` 输出以下文件。
 
 | 路径 | 用途 |
 | --- | --- |

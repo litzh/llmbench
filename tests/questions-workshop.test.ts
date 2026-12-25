@@ -75,7 +75,7 @@ test('本地私有草稿允许临时错误，校验、试玩、预览与正式�
   assert.equal((await db.question(d.questionId)).prompt, '求 1+4。')
   assert.equal(db.backups().length, 1)
   assert.equal(db.list('drafts').length, 0)
-  assert.ok(existsSync(join(repo, 'site/public/data/questions/Q0001/question.json')))
+  assert.ok(existsSync(join(repo, 'apps/site/public/data/questions/Q0001/question.json')))
   const revision = await create('edit', d.questionId)
   const stale = await create('edit', d.questionId)
   const edit = await save(revision, { prompt: '求 3+2。' })
@@ -164,7 +164,7 @@ test('工坊附件按授权投递，拒绝路径穿越，重建失败时回滚�
   assert.doesNotMatch(JSON.stringify(preview), /example/)
   await publish(valid)
   const previous = readFileSync(join(content, 'question-versions.json'))
-  const baseline = readFileSync(join(repo, 'site/public/data/questions/catalog.json'))
+  const baseline = readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json'))
   const edit = await create('edit', 'Q0001')
   const next = await save(edit, {
     source: stringify({ ...parse(edit.source), version: 2 }),
@@ -173,7 +173,7 @@ test('工坊附件按授权投递，拒绝路径穿越，重建失败时回滚�
   writeFileSync(join(content, 'benchmarks/test/benchmark.yaml'), 'id: invalid\n')
   await assert.rejects(publish(next))
   assert.deepEqual(readFileSync(join(content, 'question-versions.json')), previous)
-  assert.deepEqual(readFileSync(join(repo, 'site/public/data/questions/catalog.json')), baseline)
+  assert.deepEqual(readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json')), baseline)
   assert.equal(readFileSync(join(content, 'questions/Q0001/prompt.md'), 'utf8'), valid.prompt)
   assert.equal(db.list('drafts').length, 1)
 })
@@ -190,7 +190,7 @@ test('自定义规则 CLI 草稿与工坊共用 QuickJS 编译，静态站仅读
   await publish(d)
   const q = await db.question('Q0001')
   assert.equal(q.type, 'blackbox')
-  const output = join(repo, 'site/public/data/questions')
+  const output = join(repo, 'apps/site/public/data/questions')
   const read = async (path: string) => readFileSync(join(output, path))
   const json = (await read('Q0001/question.json')).toString('utf8')
   assert.doesNotMatch(json, /function solve/)
@@ -303,7 +303,7 @@ test(
     await button('发布到题库').click()
     await page.getByText(/Q0001 已写入题库并重建/).waitFor()
     assert.match(
-      readFileSync(join(repo, 'site/public/data/questions/catalog.json'), 'utf8'),
+      readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json'), 'utf8'),
       /加法试题/,
     )
     await page.getByRole('button', { name: /自定义黑盒/ }).click()

@@ -304,6 +304,9 @@ npm run build
 | `packages/common/` | 通用标识符校验、规范化序列化和摘要 |
 | [`packages/model/`](packages/model/README.md) | 四种模型协议、消息与工具调用、传输、流式响应和用量 |
 | `packages/harness/` | Agent 对话、任务执行、上下文、沙箱、轨迹和离线自测 |
+| [`packages/harness-ui/`](packages/harness-ui/README.md) | 通用 Agent 工作区、设置、对话与回放 |
+| `packages/workbench-ui/` | 站点与本地控制台共用的评测工作台 |
+| `packages/arena-ui/` | SwitchRun 对战回放与画布绘制 |
 | [`packages/questions/`](packages/questions/README.md) | 通用题型注册、附件、版本、任务与评分 |
 | `domains/blackbox/` | 黑盒题型、查询、试卷、规则与程序验证 |
 | `packages/catalog/` | 为各宿主装配可信题型和实验服务 |
@@ -311,12 +314,12 @@ npm run build
 | `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
 | `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
 | `apps/cli/` | 命令行参数、调用、输出与退出状态 |
-| `apps/console/` | HTTP 服务入口、运行环境检测和专项注册 |
+| `apps/harness-demo/` | [独立 Agent 示例](apps/harness-demo/README.md)，支持内存与浏览器存储 |
 | `packages/publishing/` | 题库读写、模型登记、发布与归档、静态编译及共享复测 |
 | `packages/local/` | 本机任务、复测、证据包、盲评与会话收录 |
-| `site/bench-console/` | 组织者本地控制台，独立构建，不随静态网站发布 |
-| `site/src/` | Astro、React、Web Worker 和 Dexie |
-| `tests/`、`site/tests/` | 核心测试和使用本地模拟 API 的跨端测试 |
+| `apps/console/` | 本地控制台、HTTP 服务和项目注册，独立构建 |
+| `apps/site/src/` | Astro、React、Web Worker 和 Dexie |
+| `tests/`、`apps/site/tests/` | 核心测试和使用本地模拟 API 的跨端测试 |
 
 可用 `npm run test:model` 和 `npm run test:harness` 分别验证模型协议与 Harness 运行时。完整验证流程见[开发与验证](docs/development/README.md)。
 
@@ -329,4 +332,4 @@ npm run test:browser
 npm run preview
 ```
 
-[GitHub Actions](.github/workflows/pages.yml) 使用 Node.js 安装锁定依赖、缓存生成资源、运行类型检查及自动化测试，默认分支通过后发布 `site/dist/`。测试只使用本机模拟服务，无需设置模型密钥。
+[GitHub Actions](.github/workflows/pages.yml) 使用 Node.js 安装锁定依赖、缓存生成资源、运行类型检查及自动化测试，默认分支通过后发布 `apps/site/dist/`。测试只使用本机模拟服务，无需设置模型密钥。

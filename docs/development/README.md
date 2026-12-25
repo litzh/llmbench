@@ -7,11 +7,12 @@
 | 命令 | 验证范围 |
 | --- | --- |
 | `npm run check:architecture` | 对照[迁移清单](../architecture/migration.md)检查依赖 |
-| `npm run check` | 架构检查、根目录 TypeScript、数据生成和 Astro 检查 |
+| `npm run check` | 架构检查、根目录和控制台 TypeScript、数据生成和 Astro 检查 |
 | `npm run test:baseline` | [v0.5 回归样本](../architecture/README.md#回归样本)，包含完整的 MRBench 生成 |
 | `npm run test:model` | 四种模型协议的消息、工具调用和响应处理 |
 | `npm run test:harness` | Agent 对话、上下文、任务、沙箱、自测和轨迹回放 |
 | `npm run test:harness:standalone` | 在独立目录比较 Node.js 与 Chromium 的执行结果，验证 Vite 构建后的 Worker 和 WASM |
+| `npm run build:harness` 和 `npm run test:harness:demo` | [独立 Agent 工作区](../../packages/harness-ui/README.md)的类型、模块依赖和浏览器交互 |
 | `npm run test:questions` | 通用题型注册、旧版黑盒、试卷、工坊与程序验证 |
 | `npm run test:experiments` | 实验存储、冻结提交、历史 ZIP、复测、比较与重复导入 |
 | `npm run test:local` | 工作区、项目服务、成绩收录、发布与回退 |
@@ -20,7 +21,7 @@
 | `npm run build:console` 和 `npm run test:console` | 先构建 Vite 控制台，再串行执行启用 `LLMBENCH_BROWSER=1` 的控制台、矩阵、工坊、HTML 取证和收录测试 |
 | `npm run build` 和 `npm run test:browser` | 先构建静态站，再通过 Playwright 验证 `/llmbench/` 下的交互及 Worker、WASM 资源加载 |
 
-首次运行浏览器测试前执行 `npx playwright install chromium`，也可通过 `CHROMIUM_BIN` 指向已有的兼容浏览器。控制台取证和渲染要求支持 Chromium 沙箱。网站测试启动本机 4337 端口，服务类测试会临时监听回环端口。
+首次运行浏览器测试前执行 `npx playwright install chromium`，也可通过 `CHROMIUM_BIN` 指向已有的兼容浏览器。控制台取证和渲染要求支持 Chromium 沙箱。网站和独立 Demo 测试分别启动本机 4337 和 4347 端口，服务类测试会临时监听回环端口。
 
 Docker 专项需要可用的 Docker、`node:24-slim`、uv 和 Python 3.10+，并要求绑定挂载的 Worker 与 QuickJS 依赖对容器内的非 root 用户可读。先运行 `npm run data` 准备 MRBench，再执行以下命令。也可在 GitHub Actions 手动启动工作流时勾选 Docker。完整 1,000 局为独立可选项，见[专项运行指南](../../packages/local/README.md)。
 

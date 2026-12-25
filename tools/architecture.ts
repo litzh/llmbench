@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from 'node:fs'
+import { globSync, readFileSync, statSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
@@ -10,7 +10,13 @@ type Workspace = {
   exports?: unknown
 }
 type Edge = { specifier: string; kind: string; line: number }
-type Finding = { caller: string; line: number; target: string; rules: string[]; kind: string }
+type Finding = {
+  caller: string
+  line: number
+  target: string
+  rules: string[]
+  kind: string
+}
 
 const slash = (path: string) => path.split(sep).join('/')
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
@@ -152,6 +158,16 @@ const layers: Record<string, string[]> = {
   legacy: ['common', 'model'],
   harness: ['common', 'model'],
   'harness-ui': ['common', 'model', 'harness'],
+  'workbench-ui': [
+    'common',
+    'model',
+    'harness',
+    'harness-ui',
+    'questions',
+    'experiments',
+    'catalog',
+  ],
+  'arena-ui': ['engine'],
   questions: ['common', 'model', 'harness'],
   experiments: ['common', 'model', 'harness', 'questions'],
   blackbox: ['common', 'model', 'harness', 'questions'],
@@ -164,8 +180,20 @@ function layer(pkg: Workspace, file: string) {
   }
   return pkg.name.replace(/^@llmbench\//, '')
 }
-const app = (pkg: Workspace) =>
-  pkg.dir === 'site' || pkg.dir.startsWith('apps/') || pkg.name === '@llmbench/cli'
+const app = (pkg: Workspace) => pkg.dir.startsWith('apps/')
+
+// TypeScript does not resolve plain stylesheets. Only allow exact, existing CSS exports.
+function exportedStyle(root: string, pkg: Workspace, path: string) {
+  if (!path.endsWith('.css') || !pkg.exports || typeof pkg.exports !== 'object') return false
+  const key = '.' + path.slice(pkg.name.length)
+  const entry = (pkg.exports as Record<string, unknown>)[key]
+  if (typeof entry !== 'string' || !entry.startsWith('./') || !entry.endsWith('.css')) return false
+  const file = resolve(root, pkg.dir, entry)
+  return (
+    file.startsWith(resolve(root, pkg.dir) + sep) &&
+    statSync(file, { throwIfNoEntry: false })?.isFile()
+  )
+}
 
 const nodePath = /\/(?:node(?:[./-]|$)|[^/]+\.node\.)/
 
@@ -230,7 +258,8 @@ export function inspectArchitecture(root: string) {
         const dest = named ?? packages.find((p) => target.startsWith(p.dir + '/'))
         if (dest && dest !== pkg) {
           graph.get(pkg.name)!.add(dest.name)
-          if (!named || !dest.exports || !resolved) rules.push('deep')
+          if (!named || !dest.exports || (!resolved && !exportedStyle(root, dest, path)))
+            rules.push('deep')
           if (!pkg.dependencies.has(dest.name)) rules.push('undeclared')
         }
         if (!named && path.startsWith('@llmbench/')) rules.push('unknown')
@@ -262,7 +291,13 @@ export function inspectArchitecture(root: string) {
   for (const [from, deps] of graph) {
     for (const to of deps)
       if (reaches(graph, to, from))
-        findings.push({ caller: from, line: 0, kind: 'workspace', target: to, rules: ['cycle'] })
+        findings.push({
+          caller: from,
+          line: 0,
+          kind: 'workspace',
+          target: to,
+          rules: ['cycle'],
+        })
   }
   return findings
 }

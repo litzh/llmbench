@@ -15,7 +15,7 @@ import { Workspace } from '@llmbench/local/workspace'
 import { Store, type Session } from '@llmbench/local/store'
 import { Problem, type Payload, type Project, type Mode } from '@llmbench/engine/project'
 
-export const consoleUI = join(repository.root, 'site/bench-console/dist')
+export const consoleUI = join(repository.root, 'apps/console/dist')
 interface ConsoleSetup {
   adminUI?: string
   register: () => Promise<{ projects: Project[]; capabilities: Capabilities }>

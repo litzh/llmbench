@@ -1,0 +1,39 @@
+{
+  "name": "@llmbench/harness-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./AgentWorkspace": "./AgentWorkspace.tsx",
+    "./ChatSettings": "./ChatSettings.tsx",
+    "./ChatThread": "./ChatThread.tsx",
+    "./Dialog": "./Dialog.tsx",
+    "./HarnessConfigPanel": "./HarnessConfigPanel.tsx",
+    "./HarnessConnection": "./HarnessConnection.tsx",
+    "./HarnessPresets": "./HarnessPresets.tsx",
+    "./ManualDriver": "./ManualDriver.tsx",
+    "./RunComparison": "./RunComparison.tsx",
+    "./SessionSidebar": "./SessionSidebar.tsx",
+    "./TraceViewer": "./TraceViewer.tsx",
+    "./agentHost": "./agentHost.ts",
+    "./browser": "./browser.ts",
+    "./chatSetup": "./chatSetup.ts",
+    "./connections": "./connections.ts",
+    "./download": "./download.ts",
+    "./harnessPresets": "./harnessPresets.ts",
+    "./memory": "./memory.ts",
+    "./style.css": "./style.css"
+  },
+  "dependencies": {
+    "@llmbench/common": "*",
+    "@llmbench/harness": "*",
+    "@llmbench/model": "*",
+    "dexie": "^4.2.1",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0"
+  }
+}

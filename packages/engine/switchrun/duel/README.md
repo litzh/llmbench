@@ -2,7 +2,7 @@
 
 ## 使用本地评测控制台
 
-组织者准备 Node.js 24、仓库依赖、Docker 和 `node:24-slim`，运行 `npm run bench:serve`，在[统一控制台](../../local/README.md)中选择「SwitchRun Arena · 双人对战」。默认用两个独立的 Docker 容器运行对战策略。
+组织者准备 Node.js 24、仓库依赖、Docker 和 `node:24-slim`，运行 `npm run bench:serve`，在[统一控制台](../../../local/README.md)中选择「SwitchRun Arena · 双人对战」。默认用两个独立的 Docker 容器运行对战策略。
 
 1. 组织者打开 `runs/bench/console.html`，也可访问[本地控制台](http://127.0.0.1:6101/?project=arena)并选择同目录的 `admin.key`。管理密钥只留在本机。重启后会话保持有效，未完成的测试标为中断。
 2. 在「参测会话」点击加号，按模型和工具版本命名，复制专属任务链接。为每个 AI 分配独立空目录和独立会话，允许它调用本机服务。只分享本次任务链接。参测 AI 的工作环境需要另行限制文件权限，避免访问仓库、管理目录和其他参测者的文件。
@@ -26,7 +26,7 @@
 | POST | `/submit` | 请求体为 `{"testId":"…"}`。选择任一默认种子、全量且完成的版本，校验原文摘要后只冻结一次 |
 | GET | `/submission` | 冻结结果，未提交时返回 `null` |
 
-冻结后参测接口只读，关闭会话会立即撤销任务链接并停止尚未完成的测试。所有本机会话均保存在 Git 忽略的 `runs/` 中，管理页单独构建到 `site/bench-console/dist/`。控制台的「导出归档」包括 `agent.ts`、`submission.json`、`results.json` 和各场地图与按键记录。这里的试跑不会改动静态网站、单人评测或正式排行榜。
+冻结后参测接口只读，关闭会话会立即撤销任务链接并停止尚未完成的测试。所有本机会话均保存在 Git 忽略的 `runs/` 中，管理页单独构建到 `apps/console/dist/`。控制台的「导出归档」包括 `agent.ts`、`submission.json`、`results.json` 和各场地图与按键记录。这里的试跑不会改动静态网站、单人评测或正式排行榜。
 
 ### 运行限制
 

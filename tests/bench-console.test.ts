@@ -144,7 +144,7 @@ test(
     assert.equal(meta().judge.model, 'Judge-Y')
     assert.equal(meta().judge.effort, 'high')
     assert.equal(meta().judge.edited, true)
-    assert.ok(existsSync(join(repo, 'site/public/data/demo-html/runs/candidate-x.json')))
+    assert.ok(existsSync(join(repo, 'apps/site/public/data/demo-html/runs/candidate-x.json')))
     // A fresh capture replaces the static evidence. Old verdicts remain visible but unusable.
     await button('采集运行态').click()
     await page.locator('.lm-eval-box.completed').waitFor()

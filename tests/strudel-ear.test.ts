@@ -327,7 +327,7 @@ test('听音复现会话按选曲检查，冻结后才能评分和收录', async
       assert.ok(archive['formal/audio/track-01.wav'].length > 1000)
       const published = await app.db.publishSession(s)
       assert.match(published.record.id, /track-01/)
-      const catalog = JSON.parse(readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8'))
+      const catalog = JSON.parse(readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8'))
       assert.equal(catalog.benchmarks[0].runs[0].suite, 'track-01')
       writeFileSync(join(ev.replaysDir!, 'track-01.wav'), 'changed')
       await assert.rejects(app.db.publishSession(s), /摘要不符/)

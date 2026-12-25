@@ -1,3 +1,4 @@
+import { exerciseAgentWorkspace } from './agent-workspace.ts'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -254,5 +255,26 @@ test(
     await click('立即备份')
     await page.getByText(/已创建备份/).waitFor()
     assert.deepEqual(issues, [])
+  },
+)
+
+test(
+  '本地 Agent 设置、工具调用、中止与重开回放',
+  {
+    skip: process.env.LLMBENCH_BROWSER !== '1',
+    timeout: 30000,
+  },
+  async (t) => {
+    const { chromium } = await import('@playwright/test')
+    const { app } = await service(t)
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_BIN,
+      chromiumSandbox: true,
+    })
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(6000)
+    await page.goto(app.origin + '/#key=' + app.db.admin)
+    await exerciseAgentWorkspace(page)
   },
 )

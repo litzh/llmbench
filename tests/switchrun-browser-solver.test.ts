@@ -5,7 +5,7 @@ import { TIME_LIMIT } from '../packages/engine/switchrun/arena.ts'
 import { VERSION } from '../packages/engine/switchrun/game.ts'
 import { levels } from '../packages/engine/switchrun/levels.ts'
 import { solutions } from '../packages/engine/switchrun/solutions.ts'
-import { runBaseline } from '../site/src/components/switchrun/browserSolver.ts'
+import { runBaseline } from '../apps/site/src/components/switchrun/browserSolver.ts'
 
 class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null

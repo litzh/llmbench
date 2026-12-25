@@ -139,7 +139,7 @@ test(
       designer,
       poker,
       blackbox,
-      loadMR(resolve('site/public/data')),
+      loadMR(resolve('apps/site/public/data')),
       solo,
       arenaProject,
     ]

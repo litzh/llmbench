@@ -275,7 +275,7 @@ test('本地控制台全流程：HTML 上传冻结 -> 盲评脱敏证据包 -> �
   assert.equal(meta.judge.edited, false)
   assert.equal(meta.judge.evidence_sha256, judge.meta.binding?.evidenceSha256)
   const catalog = () =>
-    JSON.parse(readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8')).benchmarks[0]
+    JSON.parse(readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8')).benchmarks[0]
       .runs[0]
   assert.equal(catalog().judge.model, 'Judge Alpha')
   const second = store.create('other', 'html', 'cast-infinity', { model: 'Secret Model X' })
@@ -408,7 +408,7 @@ test('HTTP 管理接口支持 /admin/models、/admin/benchmarks、/upload 与 /j
     body: JSON.stringify({ judgeSessionId: judgeSession.id }),
   })
   assert.equal(publish.status, 201, await publish.text())
-  const publicData = readFileSync(join(repo, 'site/public/data/catalog.json'), 'utf8')
+  const publicData = readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8')
   assert.match(publicData, /Blind Judge 1/)
   assert.ok(!publicData.includes(created.id))
   assert.ok(!publicData.includes(judgeSession.id))
