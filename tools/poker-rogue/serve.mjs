@@ -46,7 +46,7 @@ function options() {
   })
   if (v.help) {
     console.log(
-      'npm run poker:serve -- [--model <模型 ID>] [--workspace <独立工作目录>] [--engine <引擎根目录>] [--port 0]\n默认使用内置引擎，在 runs/poker-local 准备 local 的任务包。指定其他模型时请同时指定 --workspace，否则只生成连接文件。\n仅监听本机 127.0.0.1。可用 ENGINE_ROOT 指定其他引擎。请保留 runs/poker-dev 中的计数库。',
+      'npm run poker:serve -- [--model <模型 ID>] [--workspace <独立工作目录>] [--engine <引擎根目录>] [--port 0]\n引擎按 --engine、ENGINE_ROOT、锁定依赖的顺序选择。锁定依赖首次使用时在本地编译。\n默认在 runs/poker-local 准备 local 的任务包。指定其他模型时请同时指定 --workspace，否则只生成连接文件。\n仅监听本机 127.0.0.1。请保留 runs/poker-dev 中的计数库。',
     )
     process.exit(0)
   }

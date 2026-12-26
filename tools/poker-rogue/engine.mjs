@@ -2,12 +2,12 @@ import { readFileSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { POKER_ENGINE } from '@llmbench/engine/poker'
+import { installedEngine } from './build-engine.mjs'
 
-const builtin = resolve(import.meta.dirname, '../../games/poker-rogue')
-
-// Select exactly one package. Never replace an invalid external engine with the built-in one.
+// An explicit engine must work on its own, even without the pinned dependency.
 function enginePackage(value) {
-  const root = resolve(value || process.env.ENGINE_ROOT || builtin)
+  const external = value || process.env.ENGINE_ROOT
+  const root = external ? resolve(external) : installedEngine()
   let pkg
   try {
     pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))

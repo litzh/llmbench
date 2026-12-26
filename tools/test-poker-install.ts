@@ -39,7 +39,17 @@ function npm(dir: string, args: string[]) {
 }
 
 function install() {
-  const [pack] = JSON.parse(npm(repo, ['pack', '-w', name, '--pack-destination', temp, '--json']))
+  const manifest = fileURLToPath(import.meta.resolve('poker-rogue-engine/package.json'))
+  const { root: engine, server } = JSON.parse(
+    execFileSync(process.execPath, [join(repo, 'tools/poker-rogue/engine.mjs')], {
+      cwd: temp,
+      env,
+      encoding: 'utf8',
+    }),
+  )
+  assert.equal(join(engine, 'package.json'), manifest, '默认引擎必须来自已安装的依赖')
+  assert.equal(server, join(engine, read(manifest).bin[name]))
+  const [pack] = JSON.parse(npm(engine, ['pack', '--pack-destination', temp, '--json']))
   mkdirSync(cwd)
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   npm(cwd, ['install', '--no-save', '--no-fund', '--no-audit', join(temp, pack.filename)])
@@ -65,7 +75,11 @@ function install() {
     pkg.bin[name],
     'README.md',
     'data/decks.json',
+    'examples/python/benchmark.py',
     'examples/python/client.py',
+    'examples/python/greedy_agent.py',
+    'examples/python/play.py',
+    'examples/python/random_agent.py',
   ])
     assert.ok(statSync(join(installed, path)).size > 0, path)
   return pkg
@@ -212,13 +226,13 @@ try {
   const pkg = install()
   checkTypes()
   await replay(pkg.bin[name])
-  const builtin = evaluate('builtin')
-  assert.deepEqual(evaluate('external', join(temp, 'missing'), installed), builtin)
-  assert.deepEqual(evaluate('configured', installed), builtin)
+  const pinned = evaluate('pinned')
+  assert.deepEqual(evaluate('external', join(temp, 'missing'), installed), pinned)
+  assert.deepEqual(evaluate('configured', installed), pinned)
   writeFileSync(join(installed, 'package.json'), JSON.stringify({ ...pkg, version: '0.2.0' }))
   assert.throws(() => evaluate('wrong', installed), /0\.1\.0/)
   assert.ok(!existsSync(join(temp, 'wrong-state')), '不兼容引擎不能消耗开发额度')
-  console.log('Poker 独立安装验收通过，模块与 JSON Lines 保持 v0.5 回放，外部引擎与内置评测一致。')
+  console.log('Poker 独立安装验收通过，模块与 JSON Lines 保持 v0.5 回放，独立安装与锁定依赖评测一致。')
 } finally {
   rmSync(temp, { recursive: true, force: true })
 }

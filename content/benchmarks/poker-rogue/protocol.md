@@ -4,7 +4,9 @@
 
 ## 开发阶段
 
-从 [GitHub 下载完整仓库](https://github.com/litzh/llmbench)，内含引擎。安装 Node.js 24 或更高版本，在仓库根目录执行 `npm ci`。首次体验可直接运行 `npm run poker:serve`，保持服务运行，在另一个终端从仓库根目录执行 `cd runs/poker-local` 和 `node test.mjs ./examples --games 1`。详见[本地试跑和评测指南](https://github.com/litzh/llmbench/blob/master/tools/poker-rogue/README.md)。
+下载 [LLMBench](https://github.com/litzh/llmbench)，安装 Node.js 24 或更高版本。在仓库根目录执行 `npm ci --ignore-scripts` 下载[锁定的引擎](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)，无需另行克隆。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
+
+运行 `npm run poker:serve` 并保持服务开启。在另一个终端从仓库根目录执行 `cd runs/poker-local` 和 `node test.mjs ./examples --games 1`。详见[本地试跑和评测指南](https://github.com/litzh/llmbench/blob/master/tools/poker-rogue/README.md)。
 
 为参测模型准备独立服务时，改用以下命令并保持服务开启。
 
@@ -20,7 +22,7 @@ npm run poker:serve -- --model demo --workspace runs/demo
 
 ## 运行和导入
 
-在已安装依赖的仓库根目录运行评测，工具默认使用内置引擎。先审查提交的启动命令、源码和依赖，在隔离、离线的环境执行。下列命令假设提交在 `runs/demo/submission/`。每次使用新的输出目录。
+在已安装依赖的仓库根目录运行评测。工具优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，两者均未设置时使用锁定依赖。先审查提交的启动命令、源码和依赖，在隔离、离线的环境执行。下列命令假设提交在 `runs/demo/submission/`。每次使用新的输出目录。
 
 ```sh
 npm run poker:check -- runs/demo/submission

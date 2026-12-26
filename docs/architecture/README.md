@@ -14,7 +14,7 @@ Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过
 
 v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静态题型与 BlackBox 题型，绑定实验调度和复判服务。[Questions](../../packages/questions/README.md) 依照本地可信目录重建版本与评分摘要。[BlackBox](../../domains/blackbox/) 接收原有两项内置规则和自定义规则，旧题仍使用原路径调用 `definePuzzle`。实验核心不读取存储设备。三个宿主使用同一套批次、作答和评价写入规则。
 
-[Poker 引擎](../../games/poker-rogue/README.md)从 v0.5.6 起是独立的私有工作区包，保留游戏版本 `0.1.0`。游戏包包含规则、数据、配置、模拟、存档、模块接口与 JSON Lines 服务。种子、策略校验、额度、隔离、正式批次与收录保留在主仓。[兼容层](../../tools/poker-rogue/engine.mjs)按包清单寻找入口，同时支持以前的源码目录。
+[Poker 引擎](https://github.com/litzh/poker)在独立仓库维护。LLMBench 使用 `poker-rogue-engine` 版本 `0.1.0`，锁定[提交 `6859a11`](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)。游戏包包含规则、数据、配置、模拟、存档、模块接口与 JSON Lines 服务。种子、策略校验、额度、隔离、正式批次与收录保留在主仓。[兼容层](../../tools/poker-rogue/engine.mjs)依次检查 `--engine`、`ENGINE_ROOT` 和锁定依赖，仍支持旧版源码目录。
 
 ## 当前运行路径
 
@@ -47,7 +47,13 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
 
-## v0.5.6 验证记录
+## Poker 拆仓验证
+
+在干净目录执行 `npm ci --ignore-scripts`，安装锁定的源码归档。首次核对图鉴时自动编译，335 条图鉴和离线样例一致。默认依赖、`--engine` 和 `ENGINE_ROOT` 使用同一组种子得到相同成绩。未安装默认依赖时，指定外部目录仍可启动。
+
+示例策略跑完正式 1,000 局，完成回放导出、模拟盲评和临时收录。Docker 隔离与匿名回放另行验证。v0.5 的 8 项基线和 Poker 的 5 项浏览器测试通过。游戏版本仍为 `0.1.0`，协议与评分口径未变。
+
+## v0.5.6 验证记录（拆仓前）
 
 [安装测试](../../tools/test-poker-install.ts)将本地 tarball 离线安装至仓库外的新项目。分发包不含源码或工作区链接。类型声明通过独立消费者检查，模块与命令行服务能在只读访问该临时项目的条件下加载数据并逐步复现 DEMO296。主仓示例策略使用内置引擎、指定外部路径或环境变量得到相同结果。明确传入的路径优先，错误版本在消耗额度前被拒绝。
 

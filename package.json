@@ -5,8 +5,7 @@
   "workspaces": [
     "packages/*",
     "domains/*",
-    "apps/*",
-    "games/*"
+    "apps/*"
   ],
   "engines": {
     "node": ">=24"
@@ -15,7 +14,7 @@
     "dev": "npm run dev -w apps/site",
     "build": "npm run build -w apps/site",
     "build:console": "npm run build -w apps/console",
-    "check": "npm run check:architecture && tsc --noEmit && tsc -p apps/console && tsc -p games/poker-rogue --noEmit && npm run check -w apps/site",
+    "check": "npm run check:architecture && tsc --noEmit && tsc -p apps/console && npm run check -w apps/site",
     "check:architecture": "node tools/architecture.ts",
     "test": "node --test tests/*.test.ts",
     "test:baseline": "node --test --test-name-pattern=v0[.]5 tests/baseline-*.test.ts tests/engine.test.ts tests/admission.test.ts",
@@ -37,6 +36,7 @@
     "switchrun:arena": "node packages/engine/switchrun/duel/league.ts",
     "switchrun:kit": "node apps/cli/switchrun.ts kit",
     "switchrun:designer-kit": "node apps/cli/switchrun.ts designer-kit",
+    "build:poker": "node tools/poker-rogue/build-engine.mjs",
     "poker:kit": "node tools/poker-rogue/pack.mjs",
     "poker:verify": "node tools/poker-rogue/verify-catalog.mjs",
     "poker:serve": "node tools/poker-rogue/serve.mjs",
@@ -48,9 +48,13 @@
     "test:local": "node --test tests/local-*.test.ts tests/admission.test.ts tests/publication-flow.test.ts tests/publish-and-judge.test.ts",
     "build:harness": "npm run build -w apps/harness-demo",
     "test:harness:demo": "npm test -w apps/harness-demo",
-    "test:poker": "npm test -w poker-rogue-engine && node --test tests/poker*.test.ts tests/local-poker.test.ts tests/baseline-domains.test.ts",
-    "test:poker:install": "npm run build -w poker-rogue-engine && node tools/test-poker-install.ts",
+    "test:poker": "npm run test:poker:engine && node --test --test-concurrency=1 tests/poker*.test.ts tests/local-poker.test.ts tests/baseline-domains.test.ts",
+    "test:poker:engine": "npm run build:poker && npm test --ignore-scripts --prefix node_modules/poker-rogue-engine",
+    "test:poker:install": "npm run build:poker && node tools/test-poker-install.ts",
     "test:poker:full": "LLMBENCH_POKER_FULL=1 node --test --test-name-pattern=完整跑完正式千局 tests/publication-flow.test.ts"
+  },
+  "dependencies": {
+    "poker-rogue-engine": "https://codeload.github.com/litzh/poker/tar.gz/6859a118ce285668c8f86bfe5d966ea6409bcf9a"
   },
   "devDependencies": {
     "@llmbench/blackbox": "*",

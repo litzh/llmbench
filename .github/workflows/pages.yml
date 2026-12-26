@@ -45,11 +45,11 @@ jobs:
       - run: npm run check
       - run: npm run build:console
       - run: npm run build:harness
-      - name: Test standalone Poker engine and install its local tarball
+      - name: Verify pinned Poker engine and clean installation
         run: |
-          npm test -w poker-rogue-engine
-          npm run test:poker:install
           npm run poker:verify
+          npm run test:poker:engine
+          npm run test:poker:install
           node tools/poker-rogue/make-fixtures.mjs --check
       - run: npm test
       - name: Prepare Python replay exporter

@@ -274,7 +274,7 @@ async function launch(root: string, args: string[]) {
   }
 }
 
-test('默认服务使用仓库内置引擎，准备本地任务包并完成一局示例', async (t) => {
+test('默认服务使用锁定版本的引擎，准备本地任务包并完成一局示例', async (t) => {
   if (!(await loopback(t))) return
   const root = directory(t)
   const server = await launch(root, [])

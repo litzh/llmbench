@@ -16,7 +16,8 @@
 | `npm run test:questions` | 通用题型注册、旧版黑盒、试卷、工坊与程序验证 |
 | `npm run test:experiments` | 实验存储、冻结提交、历史 ZIP、复测、比较与重复导入 |
 | `npm run test:local` | 工作区、项目服务、成绩收录、发布与回退 |
-| `npm run test:poker` | 私有引擎包和主仓的游戏规则、运行器、服务与发布回归 |
+| `npm run build:poker` | 提前编译锁定的 Poker 引擎 |
+| `npm run test:poker` | 引擎规则、主仓运行器、开发服务与发布回归 |
 | `npm run test:poker:install` | 在新目录离线安装本地 tarball，对照模块、JSON Lines 和主仓评测 |
 | `npm run test:poker:full` | 用可信示例策略执行正式 1,000 局、导出回放、盲评并在临时目录收录。需要 uv 与 Python |
 | `npm run test:integration` | 题库、实验、ZIP、复判、本地工作台和收录 |
@@ -43,18 +44,19 @@ LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker te
 
 ## 独立验证 Poker
 
-[游戏包](../../games/poker-rogue/README.md)保留版本 `0.1.0`。在仓库根目录执行以下命令。手动执行 `npm pack` 会在当前目录保留压缩包。只做临时验收可直接运行最后一条命令。
+在 LLMBench 根目录执行 `npm ci --ignore-scripts` 会下载 [Poker 引擎 0.1.0](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a) 的锁定源码，无需单独克隆。首次使用时自动在本地编译。以下命令可提前构建引擎，验证主仓集成和离线安装。
 
 ```sh
-npm run build -w poker-rogue-engine
-npm test -w poker-rogue-engine
-npm pack -w poker-rogue-engine
+npm run build:poker
+npm run test:poker
 npm run test:poker:install
 ```
 
 [离线安装测试](../../tools/test-poker-install.ts)使用空 npm 缓存和单独的消费者目录，检查声明能否编译、数据和示例是否完整、安装目录是否为实际副本。运行时禁用 TypeScript 源码加载，并限制 Node.js 只读取临时项目。模块和 JSON Lines 逐步重放同一组动作，核对观察、可选动作、事件、得分和结局。
 
-主仓通过[引擎适配器](../../tools/poker-rogue/engine.mjs)按 `--engine`、`ENGINE_ROOT`、内置目录的顺序选定引擎。外部路径指向包含 `package.json` 的安装目录。包清单声明的服务优先，未构建的源码目录仍可直接运行。修改游戏代码后请重新编译，以更新已有的 `dist/`。版本错误时评测会拒绝启动，不会扣减开发额度。详见[开发服务说明](../../tools/poker-rogue/README.md#引擎和连接)。
+主仓通过[引擎适配器](../../tools/poker-rogue/engine.mjs)按 `--engine`、`ENGINE_ROOT`、锁定依赖的顺序选定引擎。外部路径指向包含 `package.json` 的安装目录或源码目录。版本错误时评测会拒绝启动，不会扣减开发额度。详见[开发服务说明](../../tools/poker-rogue/README.md#引擎和连接)。
+
+修改游戏算法、独立构建和打包请在 [Poker 仓库](https://github.com/litzh/poker)进行。修改源码后请重新构建，以更新已有的 `dist/`。两个仓库位于同一父目录时，可在 LLMBench 根目录运行 `npm run poker:verify -- --engine ../poker` 核对图鉴。
 
 ## 开发工作区包
 

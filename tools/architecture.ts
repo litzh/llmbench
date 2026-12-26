@@ -171,7 +171,6 @@ const layers: Record<string, string[]> = {
   questions: ['common', 'model', 'harness'],
   experiments: ['common', 'model', 'harness', 'questions'],
   blackbox: ['common', 'model', 'harness', 'questions'],
-  'poker-rogue-engine': [],
 }
 function layer(pkg: Workspace, file: string) {
   if (pkg.name === '@llmbench/engine') {
@@ -241,7 +240,7 @@ export function inspectArchitecture(root: string) {
       const caller = slash(source)
       const from = layer(pkg, caller)
       const restricted = Object.hasOwn(layers, from)
-      const universal = restricted && from !== 'poker-rogue-engine' && !nodePath.test(caller)
+      const universal = restricted && !nodePath.test(caller)
       for (const { specifier, kind, line } of imports(join(root, source))) {
         const rules: string[] = []
         const path = specifier.split('?')[0]

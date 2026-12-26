@@ -31,7 +31,7 @@ function options() {
   })
   if (v.help) {
     console.log(
-      'npm run poker -- --agent <提交目录> --out <新目录> [--mode smoke|dev|paired] [--workers 1..16] [--engine <引擎根目录>]\n默认使用内置引擎。smoke/dev 需要 --model <模型 ID>，共享 1,000 局开发额度，可设 --games 1..1000、--startup-ms、--timeout-ms、--game-ms。paired 固定为 1,000 局，预算不可变。',
+      'npm run poker -- --agent <提交目录> --out <新目录> [--mode smoke|dev|paired] [--workers 1..16] [--engine <引擎根目录>]\n引擎按 --engine、ENGINE_ROOT、锁定依赖的顺序选择。锁定依赖首次使用时在本地编译。\nsmoke/dev 需要 --model <模型 ID>，共享 1,000 局开发额度，可设 --games 1..1000、--startup-ms、--timeout-ms、--game-ms。paired 固定为 1,000 局，预算不可变。',
     )
     process.exit(0)
   }

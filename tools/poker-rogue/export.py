@@ -508,7 +508,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--engine", type=Path,
-        help="引擎根目录，默认读取 ENGINE_ROOT 或使用内置引擎",
+        help="引擎根目录。未指定时先读取 ENGINE_ROOT，再使用锁定依赖（首次使用时在本地编译）",
     )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--run", type=Path, help="本地冻结实验目录，读取已核对的动作和正式成绩")

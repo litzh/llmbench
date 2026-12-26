@@ -110,7 +110,7 @@ test('Node 入口仍隔离仓库内容，块级路径常量不会逃出包边界
     import '../../content/questions/Q0001/question.yaml'
     const path = './helper.ts'
     function load() {
-      const path = '../../games/poker-rogue/src/index.ts' as const
+      const path = '../../tools/external/index.ts' as const
       return import(path)
     }
     import(path)
@@ -121,7 +121,7 @@ test('Node 入口仍隔离仓库内容，块级路径常量不会逃出包边界
     issues.map((i) => i.rules),
     [['content'], ['outside']],
   )
-  assert.equal(issues[1].target, 'games/poker-rogue/src/index.ts')
+  assert.equal(issues[1].target, 'tools/external/index.ts')
 })
 
 test('迁移清单逐次匹配，不能掩盖重复新增的引用或保留过期例外', () => {

@@ -1,10 +1,10 @@
 # Poker Rogue 评测操作指南
 
-本仓库包含 [Poker Rogue 引擎 0.1.0](../../games/poker-rogue/)、开发服务、示例策略和正式评测工具。下载后可在本地跑真实对局，无需模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
+本仓库提供开发服务、示例策略和正式评测工具。安装依赖时，npm 会下载[锁定的 Poker Rogue 引擎 0.1.0](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)，无需单独克隆或配置模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
 
 ## 通过本地控制台完成评测
 
-组织者准备 Node.js 24、Docker、`node:24-slim` 镜像、uv 和 Python 3.10+，在仓库根目录运行 `npm run bench:serve`。参测 AI 和裁判 AI 分别使用可访问本机服务的独立空目录，不需要仓库、引擎或管理密钥。
+组织者准备 Node.js 24、Docker、`node:24-slim` 镜像、uv 和 Python 3.10+，在仓库根目录执行 `npm ci --ignore-scripts` 安装依赖，再运行 `npm run bench:serve`。参测 AI 和裁判 AI 分别使用可访问本机服务的独立空目录，不需要仓库、引擎或管理密钥。
 
 1. 为参测 AI 创建 Poker Rogue 会话，发送控制台生成的发题提示词。AI 通过自己的链接下载说明和图鉴，上传策略 ZIP 试跑并冻结。
 2. 冻结后点击「正式复测」。协议检查和每局策略都使用独立的禁网容器，默认使用 `node:24-slim`。其他语言可提前用 `POKER_AGENT_IMAGE` 指定包含 Node.js 24 和相应运行时的本地镜像。Docker 不可用时评测会停止。本机示例模式仅接受未改动的示例。
@@ -20,10 +20,10 @@ git clone https://github.com/litzh/llmbench.git
 cd llmbench
 ```
 
-**终端一** 在仓库根目录安装依赖并启动服务。首次下载或锁文件更新时执行 `npm ci`，以后可以直接启动。
+**终端一** 在仓库根目录安装依赖并启动服务。首次下载或锁文件更新时执行第一条命令，以后可以直接启动。
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run poker:serve
 ```
 
@@ -44,10 +44,11 @@ node test.mjs ./examples --games 1
 
 ### 引擎和连接
 
-- 服务、正式评测、图鉴检查和回放导出都优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，默认使用本仓库的 `games/poker-rogue/`。之前配置过外部引擎时，可取消该环境变量恢复默认。正常试跑只需 Node.js，复测随机和贪心基线或导出回放时才需要 uv 和 Python 3.10+。
-- 外部引擎请指向含 `package.json` 的包目录，例如 `npm run poker:serve -- --engine /path/to/node_modules/poker-rogue-engine`。版本必须为 `0.1.0`。指定目录缺少服务入口或版本不符时，工具会在试跑前报错。维护者生成样例和核对图鉴时使用游戏包的模块入口，正式评测仍通过独立 JSON Lines 进程通信。旧版源码目录和未构建的工作区也可使用。
+- 服务、正式评测、图鉴检查和回放导出优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，两者均未设置时使用锁定依赖。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
+- 外部引擎请指向含 `package.json` 的安装目录或源码目录，例如 `npm run poker:serve -- --engine /path/to/node_modules/poker-rogue-engine`。版本必须为 `0.1.0`。指定目录缺少服务入口或版本不符时，工具会在试跑前报错。
+- 复测随机和贪心基线或导出回放时，另需 uv、Python 3.10+ 和引擎包中的 `examples/python/`。
 - 如果提示连接失败，检查终端一是否仍在运行，终端二是否进入了对应的任务目录。服务重启会更换端口和令牌。使用过独立 ZIP 的用户还需检查 `POKER_DEV_CONFIG` 是否指向旧文件。
-- 维护者可在仓库根目录执行 `npm run build -w poker-rogue-engine`，再用 `node games/poker-rogue/dist/server/index.js` 启动底层 JSON Lines 进程，按[接口示例](../../content/benchmarks/poker-rogue/protocol.md#本地通信)逐行输入请求。该进程供评测工具调用。模型试跑统一使用上面的开发服务。
+- 生成样例和核对图鉴使用游戏包的模块入口，正式评测通过独立的 [JSON Lines 进程](../../content/benchmarks/poker-rogue/protocol.md#本地通信)通信。引擎算法修改、独立构建和打包见 [Poker 仓库](https://github.com/litzh/poker)。
 
 ## 1. 给每个模型准备独立的开发环境
 
@@ -67,7 +68,7 @@ npm run poker:serve -- --model "$MODEL" --workspace "$WORK"
 
 **连接条件**　模型运行命令的环境须能访问评测机的本机回环端口。只上传附件给远程聊天窗口可以离线自测，无法直接访问本地引擎。若使用容器或远程编程环境，可由评测方安排受限的端口转发到工作区的回环地址，配置中的端口应与转发后的本地端口一致。不要将服务直接暴露到公网。服务只接受额度查询、开批次和策略回复，不接收可执行命令、脚本或任意引擎请求。开发策略由模型端工具在工作区运行。
 
-**文件和权限**　引擎与评测代码随仓库分发，开发额度由本机计数库记录。工作目录本身不提供系统隔离。请用编程工具的工作区权限、容器或独立账户限制文件访问，只允许开发客户端连接指定的本机服务。不要给模型整个仓库、引擎目录或计数库的读写权限，不要在开发会话中设置 `ENGINE_ROOT`。服务令牌只授权使用对应模型剩余的开发额度，停止服务后失效。
+**文件和权限**　开发额度由本机计数库记录。工作目录本身不提供系统隔离。请用编程工具的工作区权限、容器或独立账户限制文件访问，只允许开发客户端连接指定的本机服务。不要给模型整个仓库、引擎目录或计数库的读写权限，不要在开发会话中设置 `ENGINE_ROOT`。服务令牌只授权使用对应模型剩余的开发额度，停止服务后失效。
 
 ### 任务包的内容
 

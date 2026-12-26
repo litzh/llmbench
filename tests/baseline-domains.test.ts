@@ -11,7 +11,10 @@ test('v0.5 · Poker 通过 JSON Lines 重放固定动作，保持玩家观察、
   const { engineAt } = await import(
     new URL('../tools/poker-rogue/session.mjs', import.meta.url).href
   )
-  const engine = engineAt(join(import.meta.dirname, '../games/poker-rogue'))
+  const { installedEngine } = await import(
+    new URL('../tools/poker-rogue/build-engine.mjs', import.meta.url).href
+  )
+  const engine = engineAt(installedEngine())
   t.after(() => engine.stop())
 
   const observations = [await engine.request('reset', { seed: poker.seed })]
