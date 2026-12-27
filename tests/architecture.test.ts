@@ -34,12 +34,12 @@ test('允许公开入口和独立的 Node 入口，拒绝跨包路径与未导�
   workspace('packages/model', 'export type Message = string')
   write('packages/model/node.ts', "import 'node:fs'")
   write('packages/model/private.ts', 'export const raw = 1')
-  workspace('packages/harness', "export type { Message } from '@llmbench/model'", ['model'])
+  workspace('packages/questions', "export type { Message } from '@llmbench/model'", ['model'])
   workspace('apps/cli', "import '@llmbench/model/node'", ['model'])
   write('apps/cli/dist/bundle.js', "import '../../hidden.ts'")
   assert.deepEqual(scan(), [])
   write(
-    'packages/harness/lazy.ts',
+    'packages/questions/lazy.ts',
     `
     const name = 'model'
     import(\`@llmbench/\${name}/private\`)
@@ -63,8 +63,8 @@ test('允许公开入口和独立的 Node 入口，拒绝跨包路径与未导�
 
 test('类型引用、拼接路径和重新导出均参与包级循环与方向检查', (t) => {
   const { workspace, scan } = project(t)
-  workspace('packages/model', "import type { X } from '@llmbench/harness'")
-  workspace('packages/harness', "export { type Y } from '@llmbench/questions'", ['questions'])
+  workspace('packages/model', "import type { X } from '@llmbench/common'")
+  workspace('packages/common', "export { type Y } from '@llmbench/questions'", ['questions'])
   workspace('packages/questions', "import('@llmbench/' + 'model')", ['model'])
   const issues = scan()
   assert.deepEqual(
@@ -72,7 +72,7 @@ test('类型引用、拼接路径和重新导出均参与包级循环与方向�
       .filter((i) => i.kind === 'workspace')
       .map((i) => i.caller)
       .sort(),
-    ['@llmbench/harness', '@llmbench/model', '@llmbench/questions'],
+    ['@llmbench/common', '@llmbench/model', '@llmbench/questions'],
   )
   assert.deepEqual(issues.find((i) => i.kind === 'type')?.rules, ['undeclared', 'reverse'])
   assert.deepEqual(issues.find((i) => i.kind === 'export type')?.rules, ['reverse'])
@@ -102,9 +102,9 @@ test('通用模块禁止依赖 Node 专属入口、应用、内置模块或直�
 
 test('Node 入口仍隔离仓库内容，块级路径常量不会逃出包边界', (t) => {
   const { workspace, write, scan } = project(t)
-  workspace('packages/harness', '')
+  workspace('packages/common', '')
   write(
-    'packages/harness/node.ts',
+    'packages/common/node.ts',
     `
     import 'node:fs'
     import '../../content/questions/Q0001/question.yaml'
@@ -157,24 +157,24 @@ test('共享服务不能反向调用控制台或 CLI，Engine 不依赖发布和
 
 test('应用只能加载已公开、存在且位于所属包内的样式', (t) => {
   const { workspace, write, scan } = project(t)
-  workspace('packages/harness-ui', '')
-  write('packages/harness-ui/package.json', {
-    name: '@llmbench/harness-ui',
+  workspace('packages/workbench-ui', '')
+  write('packages/workbench-ui/package.json', {
+    name: '@llmbench/workbench-ui',
     exports: {
       './theme.css': './base.css',
       './missing.css': './missing.css',
       './other.css': './../private.css',
     },
   })
-  write('packages/harness-ui/base.css', '')
+  write('packages/workbench-ui/base.css', '')
   write('packages/private.css', '')
-  workspace('apps/demo', "import '@llmbench/harness-ui/theme.css'", ['harness-ui'])
+  workspace('apps/demo', "import '@llmbench/workbench-ui/theme.css'", ['workbench-ui'])
   assert.deepEqual(scan(), [])
   write(
     'apps/demo/private.ts',
-    `import '@llmbench/harness-ui/base.css'
-import '@llmbench/harness-ui/missing.css'
-import '@llmbench/harness-ui/other.css'`,
+    `import '@llmbench/workbench-ui/base.css'
+import '@llmbench/workbench-ui/missing.css'
+import '@llmbench/workbench-ui/other.css'`,
   )
   assert.deepEqual(
     scan().map((entry) => entry.rules),
@@ -182,12 +182,12 @@ import '@llmbench/harness-ui/other.css'`,
   )
 })
 
-test('独立 Agent UI 不能加载评测工作台或题库，各应用不引用其他应用源码', (t) => {
+test('底层包不能加载评测工作台或题库，各应用不引用其他应用源码', (t) => {
   const { workspace, scan } = project(t)
   workspace('packages/questions', '')
   workspace('packages/workbench-ui', '')
   workspace(
-    'packages/harness-ui',
+    'packages/common',
     "export type { Question } from '@llmbench/questions'\nimport('@llmbench/workbench-ui')",
     ['questions', 'workbench-ui'],
   )
@@ -196,4 +196,21 @@ test('独立 Agent UI 不能加载评测工作台或题库，各应用不引用�
   const issues = scan()
   assert.equal(issues.length, 3)
   assert.ok(issues.every((issue) => issue.rules.includes('reverse')))
+})
+
+test('独立 Harness 依赖需声明，通用工作区禁止导入 UI 或服务端入口', (t) => {
+  const { workspace, scan } = project(t)
+  workspace(
+    'packages/questions',
+    "import 'web-harness/ui'\nimport 'web-harness/node'\nimport 'web-harness/build'",
+  )
+  const issues = scan()
+  assert.deepEqual(
+    issues.map((i) => i.rules),
+    [
+      ['undeclared', 'reverse'],
+      ['undeclared', 'node'],
+      ['undeclared', 'node'],
+    ],
+  )
 })

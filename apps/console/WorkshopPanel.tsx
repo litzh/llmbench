@@ -16,7 +16,7 @@ import { diffLines } from 'diff'
 import type { WorkshopDraft } from '@llmbench/local/workshop'
 import { questionSourceSchema, type QuestionSource } from '@llmbench/catalog'
 import type { QuestionGrade, QuestionSummary } from '@llmbench/questions'
-import type { TaskInput } from '@llmbench/harness'
+import type { TaskInput } from 'web-harness'
 import './workshop.css'
 
 type Call = <T>(action: string, payload?: unknown) => Promise<T>

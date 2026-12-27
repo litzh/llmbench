@@ -12,8 +12,8 @@ import {
   ClipboardList,
   Database,
 } from 'lucide-react'
-import type { SidebarSlots } from '@llmbench/harness-ui/SessionSidebar'
-import type { AgentControls } from '@llmbench/harness-ui/AgentWorkspace'
+import type { SidebarSlots } from 'web-harness/ui/SessionSidebar'
+import type { AgentControls } from 'web-harness/ui/AgentWorkspace'
 import type { DeskView } from './ExperimentDesk.tsx'
 import type { Experiments } from './experimentTypes.ts'
 import type { WorkbenchHost } from './workbenchHost.ts'

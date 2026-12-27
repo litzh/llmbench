@@ -13,8 +13,8 @@ import {
   type AgentHistory,
   type HarnessConfig,
   type TaskContent,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 
 const apis: ApiProtocol[] = ['openai-chat', 'openai-responses', 'gemini', 'anthropic']
 const apiKey = 'sk-credential-123'

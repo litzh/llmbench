@@ -35,8 +35,8 @@ import {
 } from '@llmbench/catalog'
 import { questionId, questionSummary } from '@llmbench/questions'
 import { sameQuestion } from '@llmbench/experiments'
-import { createNodeSandbox } from '@llmbench/harness/node'
-import { presetForTier } from '@llmbench/harness'
+import { createNodeSandbox } from 'web-harness/node'
+import { presetForTier } from 'web-harness'
 import type { Workspace } from './workspace.ts'
 
 const fields = z.strictObject({

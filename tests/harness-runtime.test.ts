@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { z } from 'zod'
-import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
+import { builtinScenarios, getScenario } from 'web-harness/testing'
 import {
   computeHarnessFingerprint,
   createHarnessRun,
@@ -14,8 +14,8 @@ import {
   type HarnessTask,
   type TaskSession,
   type HarnessConfig,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import { optionsSchema } from '@llmbench/model'
 
 const options = optionsSchema.parse({ model: 'fixture', stream: false })

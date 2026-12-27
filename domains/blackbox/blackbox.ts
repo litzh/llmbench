@@ -13,7 +13,7 @@ import {
   type Rule,
 } from 'blackbox/exam'
 import { sourceSchema, type QuestionSummary, type QuestionType } from '@llmbench/questions'
-import type { DemoScriptStep, HarnessTask, TaskRequirements, TaskSession } from '@llmbench/harness'
+import type { DemoScriptStep, HarnessTask, TaskRequirements, TaskSession } from 'web-harness'
 import { canonical, ensure } from '@llmbench/common'
 
 function blackboxSource(rules: ReadonlyMap<string, Puzzle>) {

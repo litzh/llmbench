@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { MemoryStore, VirtualFS, runSandboxWorker, type JsExecRequest } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { MemoryStore, VirtualFS, runSandboxWorker, type JsExecRequest } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 
 const sandbox = createNodeSandbox()
 const request: JsExecRequest = {

@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./index.ts" },
+  "exports": {
+    ".": "./index.ts"
+  },
   "dependencies": {
     "@llmbench/common": "*",
-    "@llmbench/harness": "*",
+    "web-harness": "0.1.0",
     "zod": "4.6.7"
   }
 }

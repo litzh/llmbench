@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compareResults } from '@llmbench/experiments'
-import type { ManualDecision } from '@llmbench/harness'
+import type { ManualDecision } from 'web-harness'
 import { readQuestions } from '@llmbench/publishing/questions'
 import { setupSchema } from '@llmbench/local/interactive'
 import type { Workbench } from '@llmbench/local/workbench'

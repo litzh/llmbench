@@ -8,8 +8,8 @@ import {
   harnessConfigSchema,
   type HarnessRunRecord,
   type HarnessRunSummary,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   attemptDigest,
   makeProfile,

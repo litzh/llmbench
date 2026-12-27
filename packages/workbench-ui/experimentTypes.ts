@@ -1,4 +1,4 @@
-import type { HarnessRunRecord, HarnessScenario } from '@llmbench/harness'
+import type { HarnessRunRecord, HarnessScenario } from 'web-harness'
 import type { QuestionCatalog, QuestionSet, FrozenSubmission } from '@llmbench/questions'
 import type {
   TestRun,
@@ -8,12 +8,12 @@ import type {
   ExportOptions,
   ImportReport,
 } from '@llmbench/experiments'
-import type { ChatSetup } from '@llmbench/harness-ui/ChatSettings'
-import type { useManualDriver } from '@llmbench/harness-ui/ManualDriver'
+import type { ChatSetup } from 'web-harness/ui/ChatSettings'
+import type { useManualDriver } from 'web-harness/ui/ManualDriver'
 
 export type { TestRun, TestPlan, ResultRow, Evaluation, ExportOptions, ImportReport }
 export interface ExperimentDetail {
-  snapshot?: import('@llmbench/harness').TaskInput
+  snapshot?: import('web-harness').TaskInput
   record: HarnessRunRecord // single-case record for ChatThread/TraceViewer
   frozen: FrozenSubmission
   evaluations: Evaluation[] // oldest first

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { WorkbenchState } from '@llmbench/local/workbench'
-import type { HarnessRunRecord } from '@llmbench/harness'
-import type { SavedSetup } from '@llmbench/harness-ui/chatSetup'
+import type { HarnessRunRecord } from 'web-harness'
+import type { SavedSetup } from 'web-harness/ui/chatSetup'
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : '请求失败')
 export function logout() {

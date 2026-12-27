@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileArchive, FileSpreadsheet, Upload } from 'lucide-react'
-import type { HarnessScenario, HarnessConfig } from '@llmbench/harness'
+import type { HarnessScenario, HarnessConfig } from 'web-harness'
 import type { Experiments, ExportOptions, ImportReport } from './experimentTypes.ts'
-import { Dialog } from '@llmbench/harness-ui/Dialog'
-import { TaskPreview } from '@llmbench/harness-ui/ManualDriver'
+import { Dialog } from 'web-harness/ui/Dialog'
+import { TaskPreview } from 'web-harness/ui/ManualDriver'
 
 export const problem = (error: unknown) =>
   error instanceof Error ? error.message : '操作失败，请重试。'

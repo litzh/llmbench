@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { canonical, ensure, sha, slug } from '@llmbench/common'
-import type { HarnessTask, JsSandboxExecutor } from '@llmbench/harness'
+import type { HarnessTask, JsSandboxExecutor } from 'web-harness'
 import {
   questionId,
   questionSummarySchema,

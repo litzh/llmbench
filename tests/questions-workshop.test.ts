@@ -10,9 +10,9 @@ import { scaffoldBenchmark } from '@llmbench/publishing/publish'
 import { newQuestion, readQuestions, testQuestion } from '@llmbench/publishing/questions'
 import { loadQuestion, evaluateQuestion, previewPaper, prepareQueue } from '@llmbench/catalog'
 import { compileRule, customPuzzle } from '@llmbench/blackbox'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { createNodeSandbox } from 'web-harness/node'
 import { makeProfile, createRun } from '@llmbench/experiments'
-import { presetForTier } from '@llmbench/harness'
+import { presetForTier } from 'web-harness'
 import { optionsSchema } from '@llmbench/model'
 
 async function project(t: TestContext) {

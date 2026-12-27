@@ -6,7 +6,7 @@ import type {
   HarnessUsageTotals,
   Termination,
   TaskInput,
-} from '@llmbench/harness'
+} from 'web-harness'
 import type { FrozenSubmission, QuestionGrade, QuestionSummary } from '@llmbench/questions'
 
 export type Mode = HarnessRunRecord['mode']

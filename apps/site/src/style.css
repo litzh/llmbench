@@ -1,4 +1,4 @@
-@import '@llmbench/harness-ui/style.css';
+@import 'web-harness/ui/style.css';
 #top {
   background: var(--panel);
   border-bottom: 1px solid var(--line);

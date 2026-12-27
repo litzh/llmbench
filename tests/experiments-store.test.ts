@@ -15,7 +15,7 @@ import {
   type ExperimentStore,
 } from '@llmbench/experiments'
 import { createQuestionRegistry, staticQuestionType } from '@llmbench/questions'
-import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
+import { presetForTier, type HarnessRunHost } from 'web-harness'
 import { modelConfigSchema } from '@llmbench/model'
 import { Workspace } from '@llmbench/local/workspace'
 

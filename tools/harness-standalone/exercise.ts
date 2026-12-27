@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { ensure } from '@llmbench/common'
-import { modelConfigSchema } from '@llmbench/model'
+import { modelConfigSchema } from 'modelkit'
 import {
   createAgentSession,
   exportBackupZip,
@@ -13,8 +12,12 @@ import {
   type HarnessRunRecord,
   type HarnessTask,
   type JsSandboxExecutor,
-} from '@llmbench/harness'
-import { builtinScenarios } from '@llmbench/harness/testing'
+} from 'web-harness'
+import { builtinScenarios } from 'web-harness/testing'
+
+function ensure(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Error(message)
+}
 
 // Only the provider is simulated. Return the real tool result to the conversation.
 function requestTool(name: string, args: object): typeof fetch {

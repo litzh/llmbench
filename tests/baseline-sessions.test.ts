@@ -13,8 +13,8 @@ import {
   sendAgentMessage,
   type HarnessRunHost,
   type HarnessRunRecord,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   createRun,
   makeProfile,

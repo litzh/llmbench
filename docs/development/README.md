@@ -1,8 +1,8 @@
 # 开发与验证
 
-在仓库根目录使用 Node.js 24+ 和 npm。执行 `npm ci --ignore-scripts` 安装锁定依赖，再运行 `npm run build:games` 编译 Poker、Switch、BlackBox 和 Rotation。仓库内直接使用 TypeScript ESM 源码。离线回归无需配置模型密钥。
+在仓库根目录使用 Node.js 24+ 和 npm。执行 `npm ci --ignore-scripts` 安装锁定依赖，再运行 `npm run build:games` 编译 ModelKit、Poker、Switch、BlackBox、Rotation 和 Strudel Ear。仓库内直接使用 TypeScript ESM 源码。离线回归无需配置模型密钥。
 
-项目级 [npm 配置](../../.npmrc)允许 npm 12 获取根项目直接声明的 Poker、Switch、BlackBox 和 Rotation 源码归档。各地址均使用完整的 Git 提交号，锁文件记录归档校验值。
+项目级 [npm 配置](../../.npmrc)允许 npm 12 获取根项目直接声明的 ModelKit、Poker、Switch、BlackBox、Rotation 和 Strudel Ear 源码归档。各地址均使用完整的 Git 提交号，锁文件记录归档校验值。
 
 ## 常用命令
 
@@ -11,14 +11,20 @@
 | `npm run check:architecture` | 对照[迁移清单](../architecture/migration.md)检查依赖 |
 | `npm run check` | 架构检查、根目录和控制台 TypeScript、数据生成和 Astro 检查 |
 | `npm run test:baseline` | [v0.5 回归样本](../architecture/README.md#回归样本)，包含完整的 MRBench 生成 |
+| `npm run build:modelkit` | 编译锁定的 ModelKit 源码 |
+| `npm run test:modelkit` | 独立 SDK、调试记录、连接、探针与本地转发 |
+| `npm run test:modelkit:install` | 空缓存离线安装，验证声明、无 React 运行时和 CLI |
 | `npm run test:model` | 四种模型协议的消息、工具调用和响应处理 |
+| `npm run build:web-harness` | 准备锁定的 ModelKit 与 Web Harness |
+| `npm run test:web-harness` | 独立包的执行器、调试、环境分支、场景和批量 CLI |
+| `npm run test:web-harness:install` | 空缓存安装，验证 SDK 类型、无 React 执行和命令行 |
 | `npm run test:harness` | Agent 对话、上下文、任务、沙箱、自测和轨迹回放 |
 | `npm run test:harness:standalone` | 在独立目录比较 Node.js 与 Chromium 的执行结果，验证 Vite 构建后的 Worker 和 WASM |
 | `npm run build:harness` 和 `npm run test:harness:demo` | [独立 Agent 工作区](../../packages/harness-ui/README.md)的类型、模块依赖和浏览器交互 |
 | `npm run test:questions` | 通用题型注册、旧版黑盒、试卷、工坊与程序验证 |
 | `npm run test:experiments` | 实验存储、冻结提交、历史 ZIP、复测、比较与重复导入 |
 | `npm run test:local` | 工作区、项目服务、成绩收录、发布与回退 |
-| `npm run build:games` | 编译四个游戏包，供直接执行源码脚本和测试 |
+| `npm run build:games` | 编译 ModelKit 和五个游戏包，供直接执行源码脚本和测试 |
 | `npm run build:strudel-ear` | 编译 Strudel Ear、离线渲染脚本和 Worker |
 | `npm run test:strudel-ear` | 游戏包、正式曲库、评分协议、会话与回放归档 |
 | `npm run test:strudel-ear:install` | 新目录离线安装并验证类型、Worker 与 CLI |
@@ -48,13 +54,28 @@ docker pull node:24-slim
 LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts tests/local-blackbox.test.ts
 ```
 
+## 验证 ModelKit
+
+主仓通过完整 Git 提交锁定 [ModelKit 0.1.0](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146)。清空依赖后可从 `npm ci --ignore-scripts` 开始，再运行以下命令。
+
+```sh
+npm run test:modelkit
+npm run test:modelkit:install
+npm run test:model
+npm run test:harness:standalone
+```
+
+SDK 与调试工具的源码、示例和浏览器测试由独立仓库维护。可在 ModelKit 仓库运行 `npm run test:web`，使用本机模拟上游验证浏览器直连和受限服务。主仓的 [Model 兼容层](../../packages/model/README.md)读取 v0.5 预设并保留评测参数，更新依赖时应核对旧配置序列化结果、模型指纹和工具回传。
+
 ## 独立验证 Harness
 
-完成依赖和浏览器安装后，在根目录执行 `npm run test:harness:standalone`。该命令在临时目录中复制 `@llmbench/common`、`@llmbench/model`、`@llmbench/harness` 和已安装的 Zod、fflate、quickjs-wasi。三个工作区链接都指向临时目录内的副本。验证无需生成题库、构建网站或配置模型。
+[Web Harness 0.1.0](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) 与 ModelKit 分别锁定完整 Git 提交。Web Harness 通过 peer dependency 共享主仓的同一份 ModelKit。更新时同步修改根依赖和锁文件，再执行 `npm run test:web-harness` 和 `npm run test:web-harness:install`。工作台浏览器测试在独立仓库运行 `npm run test:web`，主仓的 `apps/harness-demo` 仅验证嵌入式组件。
 
-[同一份离线脚本](../../tools/harness-standalone/exercise.ts)在两个环境中使用模拟模型，执行 QuickJS、读写虚拟文件、导出并恢复 ZIP、回放后继续对话，再运行自定义任务和内置自测。Node.js 使用 `@llmbench/harness/node`，浏览器使用 `@llmbench/harness/browser`。Playwright 从 `/llmbench/` 加载 Vite 构建产物，检查 Worker 和 WASM 请求。命令结束后清理临时目录。
+完成依赖和浏览器安装后，在根目录执行 `npm run test:harness:standalone`。该命令在临时目录中仅复制已编译的 Web Harness、ModelKit 和 Zod、fflate、quickjs-wasi 运行时，不链接工作区源码。验证无需生成题库、构建网站或配置模型。
 
-接入自己的宿主时，从 `@llmbench/harness` 导入 Agent 和任务接口，按需从 `@llmbench/harness/testing` 加载离线场景。运行示例见 [Harness 指南](../../packages/harness/README.md#独立使用)。
+[同一份离线脚本](../../tools/harness-standalone/exercise.ts)在两个环境中使用模拟模型，执行 QuickJS、读写虚拟文件、导出并恢复 ZIP、回放后继续对话，再运行自定义任务和内置自测。Node.js 使用 `web-harness/node`，浏览器使用 `web-harness/browser`。Playwright 从 `/llmbench/` 加载 Vite 构建产物，检查 Worker 和 WASM 请求。命令结束后清理临时目录。
+
+接入自己的宿主时，从 `web-harness` 导入 Agent 和任务接口，按需从 `web-harness/testing` 加载离线场景。运行示例见 [Harness 指南](../../packages/harness/README.md#独立使用)。
 
 ## 验证 Strudel Ear
 

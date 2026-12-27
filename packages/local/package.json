@@ -37,7 +37,6 @@
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "@llmbench/experiments": "*",
-    "@llmbench/harness": "*",
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
@@ -51,6 +50,7 @@
     "strudel-ear": "0.1.0",
     "switch": "0.1.0",
     "undici": "8.14.1",
+    "web-harness": "0.1.0",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   }

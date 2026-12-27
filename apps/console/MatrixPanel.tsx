@@ -10,7 +10,7 @@ import {
   Square,
   SlidersHorizontal,
 } from 'lucide-react'
-import { harnessTiers, type HarnessConfig, presetForTier } from '@llmbench/harness'
+import { harnessTiers, type HarnessConfig, presetForTier } from 'web-harness'
 import type { QuestionCatalog, QuestionSet } from '@llmbench/questions'
 import type { ConnectedModel } from '@llmbench/local/connections'
 import type {

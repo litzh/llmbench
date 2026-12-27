@@ -22,8 +22,8 @@ import {
 import { build } from '@llmbench/publishing/build'
 import { registerModel, scaffoldBenchmark } from '@llmbench/publishing/publish'
 import { optionsSchema } from '@llmbench/model'
-import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier, type HarnessRunHost } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   createRun,
   makeProfile,

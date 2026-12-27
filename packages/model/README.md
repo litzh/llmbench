@@ -1,6 +1,8 @@
-# Model
+# Model 兼容层
 
-`@llmbench/model` 只依赖 Common 和 Zod。浏览器与 Node.js 24+ 使用同一个客户端，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 和 Gemini。运行 `npm run test:model` 可用模拟响应验证四种协议。
+[ModelKit](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) 提供模型 SDK 和独立调试工作台。这里通过 `@llmbench/model` 转出 SDK 的公共入口，并提供 LLMBench 的 `optionsSchema` 和 `Options`。并发、限速、重试、计价和 Strict / Checkpoint 保留在主仓。模型配置与传输、消息和四种协议适配器在 ModelKit 维护。
+
+运行 `npm run test:model` 检查历史配置顺序、模型指纹与 Harness 请求，运行 `npm run test:modelkit` 检查锁定的独立包。调试原始 JSON、探针和本地转发见 [ModelKit 文档](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146/docs)。
 
 ## 单次请求
 

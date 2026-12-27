@@ -14,9 +14,9 @@ import {
   type AgentHost,
   type AgentInput,
   type AgentSession,
-} from '@llmbench/harness'
-import { getScenario } from '@llmbench/harness/testing'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { getScenario } from 'web-harness/testing'
+import { createNodeSandbox } from 'web-harness/node'
 
 const options = optionsSchema.parse({ model: 'model-a', api: 'openai-chat', stream: false })
 const apiKey = 'mock-credential-for-agent'

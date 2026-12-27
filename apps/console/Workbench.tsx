@@ -4,18 +4,18 @@ import { Terminal, LogOut, CheckCircle2, HardDrive, RefreshCw } from 'lucide-rea
 import { ensure } from '@llmbench/common'
 import { type AttemptRecord, type TestRun, resultsCsv } from '@llmbench/experiments'
 import { createQuestionTask, type Question } from '@llmbench/catalog'
-import type { ManualDecision } from '@llmbench/harness'
+import type { ManualDecision } from 'web-harness'
 import type { WorkbenchState } from '@llmbench/local/workbench'
-import '@llmbench/harness-ui/style.css'
+import 'web-harness/ui/style.css'
 import { HarnessShell } from '@llmbench/workbench-ui/HarnessShell'
 import {
   createLocalHost,
   fromLocalSetup,
   type RemoteAgent,
   type SessionStore,
-} from '@llmbench/harness-ui/agentHost'
-import { blankSetup, publicSetup } from '@llmbench/harness-ui/chatSetup'
-import type { ChatSetup } from '@llmbench/harness-ui/ChatSettings'
+} from 'web-harness/ui/agentHost'
+import { blankSetup, publicSetup } from 'web-harness/ui/chatSetup'
+import type { ChatSetup } from 'web-harness/ui/ChatSettings'
 import {
   experimentDetail,
   download,

@@ -9,8 +9,6 @@
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "@llmbench/experiments": "*",
-    "@llmbench/harness": "*",
-    "@llmbench/harness-ui": "*",
     "@llmbench/local": "*",
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
@@ -23,6 +21,7 @@
     "react-dom": "^19.2.0",
     "strudel-ear": "0.1.0",
     "switch": "0.1.0",
+    "web-harness": "0.1.0",
     "yaml": "2.9.1"
   },
   "scripts": {

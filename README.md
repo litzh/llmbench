@@ -17,7 +17,13 @@ npm run dev
 
 [Switch · Run 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
+## 调试模型接口
+
+[ModelKit](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) 提供浏览器和 Node.js 客户端、独立调试工作台和只监听本机的可选服务。进入 ModelKit 仓库后运行 `npm ci` 和 `npm run dev` 即可离线体验。可用浏览器直连或本地预设上游，编辑消息与原始 JSON、检查流式事件、手动回填工具和对比模型。LLMBench 复用同一套请求与解析实现，调试记录独立于正式评测。见[开发与验证](docs/development/README.md#验证-modelkit)。
+
 ## 用 Web Harness 跑通用答题
+
+[Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) 的独立工作台以自由对话为首页，支持模型直连、本地服务、单步调试、工具干预、历史分支和自定义场景。进入该仓库运行 `npm ci` 和 `npm run serve` 即可[离线体验](http://127.0.0.1:4290/)。LLMBench 负责题库、评测隔离、批次调度、复判和成绩管理。
 
 进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
 
@@ -319,9 +325,8 @@ npm run test:rotation
 | 目录 | 分工 |
 | --- | --- |
 | `packages/common/` | 通用标识符校验、规范化序列化和摘要 |
-| [`packages/model/`](packages/model/README.md) | 四种模型协议、消息与工具调用、传输、流式响应和用量 |
-| `packages/harness/` | Agent 对话、任务执行、上下文、沙箱、轨迹和离线自测 |
-| [`packages/harness-ui/`](packages/harness-ui/README.md) | 通用 Agent 工作区、设置、对话与回放 |
+| [`packages/model/`](packages/model/README.md) | ModelKit 入口与既有实验配置兼容 |
+| [`web-harness`](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) | Agent、任务执行、沙箱、工作台、调试与回放，见[平台说明](packages/harness/README.md) |
 | `packages/workbench-ui/` | 站点与本地控制台共用的评测工作台 |
 | `domains/switchrun/` | Switch · Run 评测协议、地图集、隔离执行和成绩管理 |
 | [`packages/questions/`](packages/questions/README.md) | 通用题型注册、附件、版本、任务与评分 |
@@ -330,6 +335,7 @@ npm run test:rotation
 | `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
 | `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
 | [`tools/poker-rogue/`](tools/poker-rogue/README.md) | 连接[独立引擎](https://github.com/litzh/poker)、开发服务、策略评测与回放导出 |
+| [`modelkit`](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) | 四种模型协议、消息、工具调用、流式输出与用量，附独立调试工作台 |
 | [`strudel-ear`](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) | 独立音乐工作台、离线合成、声学判分、出题与听音 Runner |
 | [`rotation`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) | 独立积木工坊、出题、投影制图、几何判分与解题 Runner |
 | `apps/cli/` | 命令行参数、调用、输出与退出状态 |

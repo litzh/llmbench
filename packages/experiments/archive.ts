@@ -8,7 +8,7 @@ import {
   type HarnessCaseRun,
   type JsSandboxExecutor,
   type TaskInput,
-} from '@llmbench/harness'
+} from 'web-harness'
 import { questionId, type Question, type QuestionRuntime } from '@llmbench/questions'
 import {
   gradeRecord,

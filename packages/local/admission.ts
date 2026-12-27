@@ -33,7 +33,7 @@ import {
   type TestRun,
 } from '@llmbench/experiments'
 import { gradeRecord, createQuestionTask, graderVersion, type Question } from '@llmbench/catalog'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { createNodeSandbox } from 'web-harness/node'
 import { questionConfigErrors } from '@llmbench/questions'
 import { canonical, ensure, sha, slug } from '@llmbench/common'
 import type { Workspace } from './workspace.ts'

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { canonical, ensure, sha } from '@llmbench/common'
-import type { HarnessTask, TaskInput, VfsFile } from '@llmbench/harness'
+import type { HarnessTask, TaskInput, VfsFile } from 'web-harness'
 import type { QuestionContext, QuestionType } from './catalog.ts'
 import {
   gradingSchema,

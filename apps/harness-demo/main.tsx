@@ -1,8 +1,8 @@
-import '@llmbench/harness-ui/style.css'
+import 'web-harness/ui/style.css'
 import { createRoot } from 'react-dom/client'
-import { AgentWorkspace } from '@llmbench/harness-ui'
-import { useBrowserHost } from '@llmbench/harness-ui/browser'
-import { useMemoryHost } from '@llmbench/harness-ui/memory'
+import { AgentWorkspace } from 'web-harness/ui'
+import { useBrowserHost } from 'web-harness/ui/browser'
+import { useMemoryHost } from 'web-harness/ui/memory'
 
 function BrowserDemo() {
   return <AgentWorkspace host={useBrowserHost()} />

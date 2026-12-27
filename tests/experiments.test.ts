@@ -4,8 +4,8 @@ import { resolve } from 'node:path'
 import { strFromU8, unzipSync, zipSync } from 'fflate'
 import { readQuestions } from '@llmbench/publishing/questions'
 import { optionsSchema } from '@llmbench/model'
-import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier, type HarnessRunHost } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   type AttemptRecord,
   type ResultBundle,
@@ -73,6 +73,18 @@ const row = (r: AttemptRecord): ResultRow => ({
 })
 const lookup = async (id: string) => bank.find((q) => q.id === id)
 const empty = { runs: [], rows: [] }
+
+test('正式评测不接受工作台的调试干预、会话上下文和未计入配置的扩展参数', async () => {
+  for (const field of [
+    { debug: () => undefined },
+    { chat: { history: [] } },
+    { extraBody: { seed: 8 } },
+  ]) {
+    const { bundle, queue } = await suite({ ...demo, ...field }, questions.slice(0, 1))
+    await assert.rejects(queue(), /禁止注入/)
+    assert.equal(bundle.records.length, 0)
+  }
+})
 
 test('six tasks run independently offline, freeze before grading and round-trip with traces', async () => {
   const { bundle, queue, events } = await suite()

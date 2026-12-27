@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@llmbench/common": "*",
-    "@llmbench/harness": "*",
     "@llmbench/model": "*",
     "@llmbench/questions": "*",
     "blackbox": "0.1.0",
+    "web-harness": "0.1.0",
     "zod": "4.6.7"
   }
 }

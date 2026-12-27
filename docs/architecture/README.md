@@ -2,13 +2,17 @@
 
 [实施方案](v0.5.x.md)列出六个里程碑和最终验收场景。v0.5.1 以 `8c11c96` 的行为为基线，分支起点 `8788a66` 仅增加规划文档。这个里程碑增加检查、样本和测试入口，保持 Harness 执行语义版本 4、Poker 引擎版本 0.1.0 以及已发布的内容身份。
 
-v0.5.2 将通用能力拆为三个 TypeScript 工作区包。浏览器和 Node.js 通过公开入口使用同一套协议、工具和运行记录。独立验收脚本及开发命令见[开发与验证](../development/README.md#独立验证-harness)。
+v0.5.2 的三个工作区包已演进为独立的 ModelKit 和 Web Harness，以及平台的 Common 和 Model 兼容层。浏览器和 Node.js 通过公开入口使用同一套协议、工具和运行记录。独立验收脚本及开发命令见[开发与验证](../development/README.md#独立验证-harness)。
 
 | 包 | 公开能力 | 依赖的工作区包 |
 | --- | --- | --- |
 | [Common](../../packages/common/index.ts) | 标识符、断言、规范化序列化和摘要 | 无 |
-| [Model](../../packages/model/README.md) | 配置与指纹、消息、四种模型协议、请求与流式响应 | Common |
-| [Harness](../../packages/harness/README.md) | Agent、任务、工具、记忆、虚拟文件、运行记录与回放 | Common、Model |
+| [Model](../../packages/model/README.md) | ModelKit 公开入口和旧版评测配置 | 无 |
+| [Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) | Agent、任务、工具、记忆、虚拟文件、运行记录与回放 | 无，使用外部 ModelKit |
+
+[ModelKit](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) 是独立的单次生成 SDK，维护协议映射、模型配置与指纹、工具调用表示、SSE 解析、用量、能力检测和 Web 调试工作台。主仓通过 `@llmbench/model` 引用固定版本，并保留既有配置中并发、限速、重试、计价和 Strict / Checkpoint 选项。Harness 继续管理上下文、工具执行、预算和沙箱，LLMBench 负责实验、调度和成绩。调试工具无需访问评测数据。
+
+Web Harness 的独立工作台负责自由对话、运行干预、单步调试、历史分支、场景工坊、批量自测和配置库。平台直接使用 `web-harness` 和 `web-harness/ui`。工作台的调试回调仅在显式传入时启用，评测队列预检拒绝注入调试回调、外部对话历史与扩展请求字段。平台的题库和成绩备份通过附件接入，评测数据模型留在主仓。
 
 Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过 `/testing` 按需引入。旧版题库和实验类型由 `@llmbench/engine/types` 提供，传统答题的提示、候选答案和计时反馈留在 `@llmbench/engine/checkpoint`。执行语义版本仍为 4。
 
@@ -41,7 +45,7 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 ## 依赖方向
 
-通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker、Switch、BlackBox、Rotation 和 Strudel Ear 均在独立仓库维护。
+Web Harness 依赖 ModelKit，两者都不反向依赖 LLMBench。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker、Switch、BlackBox、Rotation 和 Strudel Ear 均在独立仓库维护。
 
 [迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，v0.5.4 清除剩余 142 项。包之间经声明的公开入口访问。架构检查同时约束静态导入、类型引用、动态导入、重导出、Worker 资源和 `import.meta.resolve`。验证命令见[开发与验证](../development/README.md)。
 

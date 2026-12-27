@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   createModelClient,
   modelConfigSchema,
+  modelFingerprint,
   NetworkError,
   optionsSchema,
   RequestError,
@@ -312,4 +313,20 @@ test('新旧轮次复用调用标识时仅重命名历史配对，不改写输�
   assert.equal(messages[5].tool_calls[0].id, 'a')
   assert.equal(messages[6].tool_call_id, 'a')
   assert.equal(call.wireId, 'a')
+})
+
+test('v0.5 已保存的配置保持字段顺序和指纹，调度和定价不进入模型请求', async () => {
+  const saved =
+    '{"api":"openai-chat","model":"example","protocol":"checkpoint","timeout":600,"concurrency":3,"retries":2,"rpm":100,"effort":"","thinking":"default","stream":true,"streamUsage":true,"maxTokens":0,"tokenField":"max_completion_tokens","inputPrice":1,"outputPrice":2}'
+  const options = optionsSchema.parse(JSON.parse(saved))
+  assert.equal(JSON.stringify(options), saved)
+  const model = modelConfigSchema.parse({ model: 'example' })
+  assert.equal(await modelFingerprint('test-endpoint', options), '197888880b52bae1')
+  assert.equal(await modelFingerprint('test-endpoint', model), '197888880b52bae1')
+  const client = createModelClient({ baseUrl })
+  assert.deepEqual(
+    client.prepare({ ...input, config: options }),
+    client.prepare({ ...input, config: model }),
+  )
+  assert.throws(() => modelConfigSchema.parse(options))
 })

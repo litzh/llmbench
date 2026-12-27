@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 import { parse } from 'yaml'
 import { optionsSchema } from '@llmbench/model'
-import { presetForTier, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier, runHarnessCase, type HarnessRunHost } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   createQuestionTask,
   evaluateQuestion,

@@ -13,8 +13,8 @@ import {
   type ToolDefinition,
 } from '@llmbench/model'
 import { ensure, slug } from '@llmbench/common'
-import { type HarnessRunHost, Stop } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { type HarnessRunHost, Stop } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import type { Workspace } from './workspace.ts'
 
 const name = z.string().trim().min(1).max(120)
@@ -313,7 +313,11 @@ export class Connections {
       this.db.remove('providerPause', id)
     } else this.db.remove('models', id)
   }
-  host(modelId: string, signal: AbortSignal, stats?: RequestStats): HarnessRunHost {
+  host(
+    modelId: string,
+    signal: AbortSignal,
+    stats?: RequestStats,
+  ): HarnessRunHost & { options: Options } {
     const { model, provider: p, options } = this.pair(modelId)
     const apiKey = this.secret(p)
     ensure(apiKey !== undefined, p.name + ' 缺少密钥，请在模型连接中设置')

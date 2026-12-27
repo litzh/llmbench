@@ -1,4 +1,4 @@
-import { useAgentHost } from '@llmbench/harness-ui/agentHost'
+import { useAgentHost } from 'web-harness/ui/agentHost'
 import { type LocalView } from './workbenchHost.ts'
 import { useEffect, useState } from 'react'
 import {
@@ -18,11 +18,11 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { inferPreset } from '@llmbench/harness'
+import { inferPreset } from 'web-harness'
 import type { Experiments, TestPlan, TestRun } from './experimentTypes.ts'
-import { publicSetup } from '@llmbench/harness-ui/chatSetup'
-import ChatSettings, { type ChatSetup, type SettingsTab } from '@llmbench/harness-ui/ChatSettings'
-import { runModes } from '@llmbench/harness-ui/RunComparison'
+import { publicSetup } from 'web-harness/ui/chatSetup'
+import ChatSettings, { type ChatSetup, type SettingsTab } from 'web-harness/ui/ChatSettings'
+import { runModes } from 'web-harness/ui/RunComparison'
 import {
   QuestionPreview,
   ResultExport,

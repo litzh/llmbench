@@ -4,13 +4,7 @@ import { defineConfig, normalizePath, type Plugin } from 'vite'
 // Check resolved imports, including lazy chunks and Web Workers.
 function checkDependencies(): Plugin {
   const root = resolve(import.meta.dirname, '../..')
-  const allowed = [
-    'apps/harness-demo/',
-    'packages/common/',
-    'packages/model/',
-    'packages/harness/',
-    'packages/harness-ui/',
-  ]
+  const allowed = ['apps/harness-demo/']
   return {
     name: 'check-harness-demo-dependencies',
     apply: 'build',
@@ -28,6 +22,7 @@ function checkDependencies(): Plugin {
 
 export default defineConfig({
   base: '/harness-demo/',
+  optimizeDeps: { exclude: ['web-harness'] },
   plugins: [checkDependencies()],
   worker: { plugins: () => [checkDependencies()] },
 })

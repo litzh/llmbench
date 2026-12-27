@@ -1,5 +1,5 @@
 import { ensure, sha } from '@llmbench/common'
-import { preflightCase, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
+import { preflightCase, runHarnessCase, type HarnessRunHost } from 'web-harness'
 import { questionConfigErrors, type Question, type QuestionRuntime } from '@llmbench/questions'
 import { checkpoint, executionIdentity, gradeRecord, makeProfile } from './attempt.ts'
 import { sameQuestion } from './results.ts'
@@ -23,6 +23,10 @@ export function preflightJob(
 ) {
   const { config } = run.profile
   ensure(!run.imported, '导入批次只读')
+  ensure(
+    !host.debug && !host.chat && !host.extraBody,
+    '评测任务禁止注入调试操作、聊天历史或额外请求参数',
+  )
   const ref = run.questions.find((item) => item.id === q.id)
   ensure(ref && sameQuestion(q, ref), '题目版本有变化，请新建测试')
   const issues = questionConfigErrors(q, config)
@@ -61,6 +65,9 @@ export function prepareJob(
     let saved: AttemptRecord | undefined
     await runHarnessCase({ ...task, createSession: () => session }, config, {
       ...host,
+      debug: undefined,
+      chat: undefined,
+      extraBody: undefined,
       deferGrading: true,
       async onCaseUpdate(trace) {
         saved = await checkpoint(runtime, trace, base, q, snapshot)

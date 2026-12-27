@@ -1,4 +1,4 @@
-import { taskConfigErrors, type HarnessConfig } from '@llmbench/harness'
+import { taskConfigErrors, type HarnessConfig } from 'web-harness'
 import type { QuestionSummary } from './types.ts'
 
 export function questionConfigErrors(q: QuestionSummary, config: HarnessConfig): string[] {

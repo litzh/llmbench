@@ -4,7 +4,7 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { digest, ensure, sha, slug } from '@llmbench/common'
 import { optionsSchema } from '@llmbench/model'
-import { effectiveHarnessConfig, harnessConfigSchema } from '@llmbench/harness'
+import { effectiveHarnessConfig, harnessConfigSchema } from 'web-harness'
 import { questionId, type QuestionCatalog } from '@llmbench/questions'
 import { executionIdentity, profileIdentity, type Profile } from '@llmbench/experiments'
 

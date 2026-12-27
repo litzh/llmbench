@@ -9,7 +9,7 @@ import {
   type JsSandboxExecutor,
   type Termination,
   type HarnessRunHost,
-} from '@llmbench/harness'
+} from 'web-harness'
 import type { Question, QuestionRuntime } from '@llmbench/questions'
 import type {
   Attempt,

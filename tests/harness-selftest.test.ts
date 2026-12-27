@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
+import { builtinScenarios, getScenario } from 'web-harness/testing'
 import {
   createHarnessRun,
   presetForTier,
@@ -9,8 +9,8 @@ import {
   type DemoScriptStep,
   type HarnessRunHost,
   type HarnessTask,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import { optionsSchema } from '@llmbench/model'
 
 const host: HarnessRunHost = {

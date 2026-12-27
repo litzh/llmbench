@@ -1,4 +1,4 @@
-import { useBrowserHost } from '@llmbench/harness-ui/browser'
+import { useBrowserHost } from 'web-harness/ui/browser'
 import { HarnessShell } from '@llmbench/workbench-ui/HarnessShell'
 import { useExperiments } from '@llmbench/workbench-ui/experiments'
 import type { Library } from '../../lib/local'

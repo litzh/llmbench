@@ -10,10 +10,10 @@ import {
   type HarnessRunRecord,
   type ConflictStrategy,
   type MergePlan,
-} from '@llmbench/harness'
-import { downloadBytes } from '@llmbench/harness-ui/download'
+} from 'web-harness'
+import { downloadBytes } from 'web-harness/ui/download'
 import type { Library, Local } from '../../lib/local'
-import type { HarnessStore } from '@llmbench/harness-ui/browser'
+import type { HarnessStore } from 'web-harness/ui/browser'
 import type { BrowserExperimentLibrary as Experiments } from '@llmbench/workbench-ui/experimentTypes'
 
 function formatDate(ts: number) {
@@ -62,7 +62,12 @@ export default function BackupPanel({
       const { bytes, manifest: mf } = await exportBackupZip({
         harnessRuns,
         localRecords,
-        questions,
+        attachments: questions
+          ? {
+              'questions/library.json': questions.library,
+              ...(questions.results ? { 'questions/results.zip': questions.results } : {}),
+            }
+          : undefined,
       })
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
       downloadBytes(`llmbench-backup-${stamp}.zip`, bytes, 'application/zip')
@@ -82,8 +87,10 @@ export default function BackupPanel({
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       setExtra(undefined)
-      const incoming = await parseBackupBytes(bytes, file.name, async (library, results) => {
-        setExtra(await experiments.inspectBackup(library, results))
+      const incoming = await parseBackupBytes(bytes, file.name, async (files) => {
+        const library = files['questions/library.json']
+        if (library)
+          setExtra(await experiments.inspectBackup(library, files['questions/results.zip']))
       })
       const [existingHarness, existingLocal] = await Promise.all([
         store.loadAllRuns().then((list) => Promise.all(list.map(wrapHarnessRecord))),

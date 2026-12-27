@@ -1,16 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { build, preview } from 'vite'
 
@@ -22,15 +14,13 @@ function prepare() {
   cpSync(join(import.meta.dirname, 'harness-standalone'), root, { recursive: true })
   writeFileSync(join(root, 'package.json'), JSON.stringify({ type: 'module' }))
   const modules = join(root, 'node_modules')
-  mkdirSync(join(modules, '@llmbench'), { recursive: true })
-  // Node 不会剥离 node_modules 内的 TS 类型。与 npm workspace 一样，在临时项目内链接源码。
-  for (const name of ['common', 'model', 'harness']) {
-    const dest = join(root, 'packages', name)
-    cpSync(join(repo, 'packages', name), dest, {
-      recursive: true,
-      filter: (path) => basename(path) !== 'node_modules',
-    })
-    symlinkSync(dest, join(modules, '@llmbench', name), 'junction')
+  // 只使用发布的 JS 和声明文件，禁止工作区链接隐式补齐依赖。
+  for (const name of ['web-harness', 'modelkit']) {
+    const dest = join(modules, name)
+    mkdirSync(dest, { recursive: true })
+    for (const path of ['package.json', 'dist']) {
+      cpSync(join(repo, 'node_modules', name, path), join(dest, path), { recursive: true })
+    }
   }
   // 只复制已安装的运行时依赖，禁止测试项目复用主仓 node_modules。
   for (const name of ['fflate', 'quickjs-wasi', 'zod']) {
@@ -81,10 +71,13 @@ try {
   const node = JSON.parse(
     execFileSync(process.execPath, ['node.ts'], { cwd: root, encoding: 'utf8' }),
   )
-  assert.deepEqual(
-    node.scenarios.map((item: { id: string }) => item.id).sort(),
-    ['catalyst-law', 'ledger-fix', 'lock-4state', 'q3-revenue', 'taro-sum'],
-  )
+  assert.deepEqual(node.scenarios.map((item: { id: string }) => item.id).sort(), [
+    'catalyst-law',
+    'ledger-fix',
+    'lock-4state',
+    'q3-revenue',
+    'taro-sum',
+  ])
   assert.deepEqual(await browserResult(), node)
   console.log(
     `独立 Harness 验收通过，Node 与浏览器的对话、回放、自定义任务和 ${node.scenarios.length} 项自测结果一致。`,

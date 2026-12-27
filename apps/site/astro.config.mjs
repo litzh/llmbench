@@ -7,7 +7,9 @@ export default defineConfig({
   trailingSlash: 'always',
   output: 'static',
   integrations: [react()],
-  // Keep each game Worker relative to its own module in dev.
-  vite: { optimizeDeps: { exclude: ['switch', 'blackbox', 'strudel-ear'] } },
+  vite: {
+    // Keep Worker URLs relative to their modules.
+    optimizeDeps: { exclude: ['switch', 'blackbox', 'strudel-ear', 'web-harness'] },
+  },
   devToolbar: { enabled: false },
 })

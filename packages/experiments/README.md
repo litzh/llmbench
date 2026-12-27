@@ -9,8 +9,8 @@
 ```ts
 import { createExperiments, createRun, makeProfile, MemoryExperiments } from '@llmbench/experiments'
 import { createQuestionRegistry, staticQuestionType } from '@llmbench/questions'
-import { presetForTier, type HarnessRunHost } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier, type HarnessRunHost } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import { modelConfigSchema } from '@llmbench/model'
 
 const registry = createQuestionRegistry([staticQuestionType])

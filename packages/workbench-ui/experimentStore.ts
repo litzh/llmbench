@@ -18,7 +18,7 @@ import {
   type TestRun,
 } from '@llmbench/experiments'
 import type { QuestionSet } from '@llmbench/questions'
-import type { SavedSetup } from '@llmbench/harness-ui/chatSetup'
+import type { SavedSetup } from 'web-harness/ui/chatSetup'
 
 type Payload = Pick<AttemptRecord, 'snapshot' | 'frozen'>
 // Preserve append order even when imported timestamps are skewed or two grades share a millisecond.

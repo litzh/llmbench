@@ -20,7 +20,7 @@ import {
   profileStorage,
   writeProfiles,
   type Profile,
-} from '@llmbench/harness-ui/connections'
+} from '@llmbench/workbench-ui/connections'
 import { probe } from '../lib/probe'
 import type { Benchmark } from '../lib/data'
 import { useModelLabels } from '../lib/model'

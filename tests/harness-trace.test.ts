@@ -13,9 +13,9 @@ import {
   type TurnTrace,
   type VfsDelta,
   VirtualFS,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
-import { getScenario } from '@llmbench/harness/testing'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
+import { getScenario } from 'web-harness/testing'
 
 function emptyCase(): HarnessCaseRun {
   return {

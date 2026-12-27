@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ensure, sha } from '@llmbench/common'
-import { harnessConfigSchema } from '@llmbench/harness'
+import { harnessConfigSchema } from 'web-harness'
 import { graderVersion, preflightJob } from '@llmbench/catalog'
 import { questionId } from '@llmbench/questions'
 import { createRun, executionIdentity, makeProfile, type TestRun } from '@llmbench/experiments'

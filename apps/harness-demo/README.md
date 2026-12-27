@@ -1,4 +1,6 @@
-# 独立 Agent 示例
+# 嵌入式 Agent 示例
+
+这个示例验证 `web-harness/ui` 在外部 Vite 应用中的装配。完整的自由对话、单步调试和场景编辑在 [Web Harness 独立工作台](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f)。
 
 在仓库根目录使用 Node.js 24 或更新版本运行 `npm ci`，然后运行
 `npm run dev -w apps/harness-demo`，打开终端显示的 `/harness-demo/` 地址。

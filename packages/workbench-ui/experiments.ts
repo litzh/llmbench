@@ -9,7 +9,7 @@ import {
   type HarnessRunHost,
   type HarnessRunRecord,
   type HarnessCaseRun,
-} from '@llmbench/harness'
+} from 'web-harness'
 import {
   createQuestionTask,
   loadQuestion,
@@ -32,11 +32,11 @@ import {
   type TestPlan,
   type TestRun,
 } from '@llmbench/experiments'
-import type { ChatSetup } from '@llmbench/harness-ui/ChatSettings'
-import { useManualDriver } from '@llmbench/harness-ui/ManualDriver'
-import { createBrowserSandbox } from '@llmbench/harness/browser'
-import { blankSetup, publicSetup, restoreSetup, type SavedSetup } from '@llmbench/harness-ui/chatSetup'
-import { connection, defaults, profileStorage } from '@llmbench/harness-ui/connections'
+import type { ChatSetup } from 'web-harness/ui/ChatSettings'
+import { useManualDriver } from 'web-harness/ui/ManualDriver'
+import { createBrowserSandbox } from 'web-harness/browser'
+import { blankSetup, publicSetup, restoreSetup, type SavedSetup } from 'web-harness/ui/chatSetup'
+import { connection, defaults, profileStorage } from './connections.ts'
 import { BrowserExperiments } from './experimentStore.ts'
 import type { Experiments, BrowserExperimentLibrary } from './experimentTypes.ts'
 export type { Experiments } from './experimentTypes.ts'

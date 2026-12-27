@@ -154,22 +154,12 @@ function imports(file: string): Edge[] {
 // Apply target boundaries inside the old engine too, before the directories move.
 const layers: Record<string, string[]> = {
   common: [],
-  model: ['common'],
+  model: [],
   legacy: ['common', 'model'],
-  harness: ['common', 'model'],
-  'harness-ui': ['common', 'model', 'harness'],
-  'workbench-ui': [
-    'common',
-    'model',
-    'harness',
-    'harness-ui',
-    'questions',
-    'experiments',
-    'catalog',
-  ],
-  questions: ['common', 'model', 'harness'],
-  experiments: ['common', 'model', 'harness', 'questions'],
-  blackbox: ['common', 'model', 'harness', 'questions'],
+  'workbench-ui': ['common', 'model', 'questions', 'experiments', 'catalog'],
+  questions: ['common', 'model'],
+  experiments: ['common', 'model', 'questions'],
+  blackbox: ['common', 'model', 'questions'],
 }
 function layer(pkg: Workspace, file: string) {
   if (pkg.name === '@llmbench/engine') {
@@ -259,6 +249,15 @@ export function inspectArchitecture(root: string) {
           if (!named || !dest.exports || (!resolved && !exportedStyle(root, dest, path)))
             rules.push('deep')
           if (!pkg.dependencies.has(dest.name)) rules.push('undeclared')
+        }
+        if (path === 'web-harness' || path.startsWith('web-harness/')) {
+          if (!pkg.dependencies.has('web-harness')) rules.push('undeclared')
+          if (
+            ['common', 'model'].includes(from) ||
+            (restricted && from !== 'workbench-ui' && /^web-harness\/(ui|studio)(\/|$)/.test(path))
+          )
+            rules.push('reverse')
+          if (universal && path === 'web-harness/build') rules.push('node')
         }
         if (!named && path.startsWith('@llmbench/')) rules.push('unknown')
         const to = dest ? layer(dest, target) : ''

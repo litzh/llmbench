@@ -15,9 +15,9 @@ import {
   wrapHarnessRecord,
   wrapLocalRecord,
   type HarnessRunRecord,
-} from '@llmbench/harness'
-import { builtinScenarios, getScenario } from '@llmbench/harness/testing'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { builtinScenarios, getScenario } from 'web-harness/testing'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   buildModelRequest,
   requestModelTurn,

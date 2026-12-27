@@ -14,9 +14,9 @@ import {
   type ManualView,
   type TaskContent,
   summarizeRunRow,
-} from '@llmbench/harness'
-import { getScenario } from '@llmbench/harness/testing'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { getScenario } from 'web-harness/testing'
+import { createNodeSandbox } from 'web-harness/node'
 import { createRun, makeProfile, type TestRun } from '@llmbench/experiments'
 import { prepareQueue } from '@llmbench/catalog'
 import type { Matrix } from './matrix.ts'

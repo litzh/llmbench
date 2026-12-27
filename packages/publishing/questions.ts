@@ -12,8 +12,8 @@ import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 import { digest, ensure } from '@llmbench/common'
 import { optionsSchema } from '@llmbench/model'
-import { presetForTier, runHarnessCase } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { presetForTier, runHarnessCase } from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 import {
   createQuestionTask,
   materializeQuestion,

@@ -12,7 +12,7 @@ import {
   testQuestion,
 } from '@llmbench/publishing/questions'
 import { optionsSchema } from '@llmbench/model'
-import { presetForTier, runHarnessCase, type HarnessRunHost } from '@llmbench/harness'
+import { presetForTier, runHarnessCase, type HarnessRunHost } from 'web-harness'
 import {
   createQuestionTask,
   evaluateQuestion,

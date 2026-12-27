@@ -29,7 +29,7 @@ import {
   type TestRun,
 } from '@llmbench/experiments'
 import type { QuestionSet } from '@llmbench/questions'
-import type { HarnessRunRecord } from '@llmbench/harness'
+import type { HarnessRunRecord } from 'web-harness'
 
 type Source = 'managed' | 'imported' | 'manual' | 'demo' | 'external'
 type Row = { value: string | null; hash: string | null }

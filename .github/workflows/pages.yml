@@ -47,6 +47,14 @@ jobs:
       - run: npm run check
       - run: npm run build:console
       - run: npm run build:harness
+      - name: Verify pinned ModelKit SDK and isolated installation
+        run: |
+          npm run test:modelkit
+          npm run test:modelkit:install
+      - name: Verify pinned Web Harness SDK and isolated installation
+        run: |
+          npm run test:web-harness
+          npm run test:web-harness:install
       - name: Verify pinned Strudel Ear package and clean installation
         run: |
           npm run test:strudel-ear:game

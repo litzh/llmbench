@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ensure } from '@llmbench/common'
 import { attemptDigest, makeProfile, type TestRun, type ResultRow } from '@llmbench/experiments'
 import { prepareJob } from '@llmbench/catalog'
-import type { HarnessConfig } from '@llmbench/harness'
+import type { HarnessConfig } from 'web-harness'
 import type { Workspace } from './workspace.ts'
 import { Connections, type RequestStats } from './connections.ts'
 import {

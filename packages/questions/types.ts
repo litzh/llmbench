@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { digest, slug } from '@llmbench/common'
-import { harnessTiers, type HarnessGrade } from '@llmbench/harness'
+import { harnessTiers, type HarnessGrade } from 'web-harness'
 
 export const questionId = z
   .string()

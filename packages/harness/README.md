@@ -1,38 +1,16 @@
-# Web Harness v0.5
+# LLMBench 的 Harness 工作台
 
-Web Harness 是可独立对话的 Agent。浏览器与 Node.js 共享同一套上下文构建、工具调度、QuickJS 沙箱接口、计量和轨迹。任务按需提供题面、专属工具、阶段与判分。自由对话无需实现任务接口。
+[Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) 负责对话、工具、沙箱、调试、分支和回放。本目录保留平台端的使用说明。网站、控制台与命令行通过同一份锁定版本执行任务。正式评测由 LLMBench 选择题目、隔离和调度作答、冻结提交、判分、复判并保存成绩。
 
 ## 独立使用
 
-在仓库根目录用 Node.js 24+ 执行 `npm ci`。工作区通过 ESM 入口直接使用 TypeScript 源码。核心包依赖 Common、Model、Zod、fflate 和 QuickJS，运行时由宿主提供沙箱、模型连接和记录存储。此次拆包保留执行语义版本 `HARNESS_ENGINE_VERSION = 4`。
+在独立仓库用 Node.js 24+ 执行 `npm ci` 和 `npm run serve`，打开 [自由对话](http://127.0.0.1:4290/)。默认离线运行。可通过「单步调试」暂停，检查即将发出的请求、修改工具参数、拒绝或模拟结果，从历史消息和完整工具轮创建新分支。独立工作台和平台使用不同的本地存储，可用 JSON 或 ZIP 交换运行记录。平台的正式评测队列禁止注入调试操作、自由对话历史及未计入配置的请求扩展。
 
-| 入口 | 用途 |
-| --- | --- |
-| `@llmbench/harness` | Agent 对话、任务、工具、配置、归档和回放 |
-| `@llmbench/harness/node` | `createNodeSandbox()` 使用 Node.js Worker 执行 QuickJS |
-| `@llmbench/harness/browser` | `createBrowserSandbox()` 使用浏览器 Worker，交给 Vite 打包 Worker 和 WASM 资源 |
-| `@llmbench/harness/testing` | `builtinScenarios` 和 `getScenario` 提供五项离线自测场景及脚本 |
-
-运行时只需用 `modelConfigSchema` 配置模型生成与传输参数。旧版 `optionsSchema` 生成的连接选项仍可传入，对话存档保留旧字段及其默认值。
-
-下面的示例在 Node.js 中按需加载自测场景，执行文件修复并回放工作区。浏览器宿主可从 `@llmbench/harness/browser` 引入 `createBrowserSandbox`，将其返回值传给 `sandbox`。
-
-```ts
-import { presetForTier, replayFiles, runHarnessCase } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
-import { modelConfigSchema } from '@llmbench/model'
-
-const { getScenario } = await import('@llmbench/harness/testing')
-const scenario = getScenario('vfs-bugfix')!
-const trace = await runHarnessCase(scenario.cases[0], presetForTier(scenario.recommendedTier), {
-  mode: 'demo',
-  options: modelConfigSchema.parse({ model: 'offline' }),
-  sandbox: createNodeSandbox(),
-  signal: new AbortController().signal,
-})
-console.log(trace.grade?.passed, trace.selfTest?.passed)
-console.log(replayFiles(trace, trace.turns.length)['src/discount.js'])
-```
+- [SDK 和任务接口](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/sdk.md)
+- [工作台和单步调试](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/studio.md)
+- [场景编辑和批量运行](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/scenarios.md)
+- [环境与历史分支](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/environment.md)
+- [旧版第一阶段设计](DESIGN.md)
 
 ## 选择运行环境
 
@@ -71,154 +49,18 @@ Q0001 和 Q0002 验证普通数值答题，Q0003 和 Q0004 使用 MRBench 图片
 - **自测场景** 打开设置中的「自测场景」，单独运行或一次跑完全部五项，无需模型连接。每项使用推荐配置和独立环境，不读取或改写当前聊天的记忆、文件或草稿。
 - **回看** 点击消息下方的轮次按钮，在检查器中查看当时的请求、工具、预算、记忆和文件。左栏按时间列出历史，可搜索名称和模型、重命名、导出、删除或复制配置。选择两份记录可并排对照，项目按题号匹配，聊天按消息序号匹配。普通对话不能拼卷。
 
-## 在 Node.js 中创建自由对话
-
-[agent.ts](agent.ts) 提供 `createAgentSession` 和 `sendAgentMessage`。每条消息都返回新的会话对象，下一次发送使用返回值。下面的示例可在仓库根目录用 Node.js 24 运行，使用本地模拟响应。
-
-```ts
-import { createAgentSession, sendAgentMessage } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
-import { modelConfigSchema } from '@llmbench/model'
-
-let session = await createAgentSession({ systemPrompt: '请简洁回答。' })
-const host = {
-  options: modelConfigSchema.parse({ api: 'openai-chat', model: 'demo', stream: false }),
-  baseUrl: 'http://127.0.0.1:8080/v1',
-  sandbox: createNodeSandbox(),
-  signal: new AbortController().signal,
-  async send(_url: unknown, init?: RequestInit) {
-    const { messages } = JSON.parse(String(init?.body))
-    const content = messages.some((m: { role: string }) => m.role === 'assistant')
-      ? '历史中已有上一条回复。' : '已收到第一条消息。'
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] })
-  },
-}
-for (const text of ['你好', '还记得上条消息吗？']) {
-  session = await sendAgentMessage(session, { content: [{ type: 'text', text }] }, host)
-  console.log(session.cases.at(-1)?.finalText)
-}
-```
-
-实际接入时去掉模拟 `send`，通过宿主传入服务地址、密钥和连接选项。`onDelta` 接收流式文本，`onRunUpdate` 在发请求前、工具批次结束和回复完成后保存快照。示例见[会话测试](../../tests/harness-agent.test.ts)和[多轮协议测试](../../tests/harness-chat-protocol.test.ts)。
-
-### 消息与环境的生命周期
-
-- 用户发送一条消息后，Agent 可以多次请求模型、调用工具，收到最终文本就等待下一条消息。每条消息重新计算时间和调用预算，聊天累计用量可在检查器查看。自由对话没有交卷、暂存、题目事实账本或评分。
-- `session.chat.messages[i]` 保存用户输入和该次生效的模型选项、系统提示词与 Harness 配置。`session.cases[i]` 保存对应执行过程。记忆和虚拟文件跨消息延续。QuickJS 每次调用仍创建新实例。附件进入模型输入，不会自动写进工作区。
-- 已完成的历史可以跨页面刷新、模型及协议切换继续使用。窗口按之前完整的问答和当前消息内的工具批次裁剪。`stateless` 不带入之前的问答，当前回复内保留最近一批完整工具交互。切换到需要结构化参数的协议时，无法转成合法对象的旧工具批次会从请求中整体移除，用户问题、最终回复和原始轨迹保留。
-- 中止或刷新不会自动重发模型请求。中断的消息保留已保存的环境与轨迹，不作为完整问答加入后续输入。有状态测试项目不支持从中断点恢复。
-- 对话与测试使用独立的 `llmbench-harness-v3` IndexedDB 库，不自动迁移或清空旧库。连接绑定与轨迹分表存储。导出单条 JSON 或整库 ZIP 都不携带连接绑定，导入后续聊需重新选择连接。记录可以包含系统提示词、对话、原始附件和工具返回值，分享前请检查敏感信息。
-
 ## 在工作台做一次对照
 
 1. 从新建菜单选择多文件缺陷修复项目，切到离线演示并运行。打开「查看轨迹」，选择工作区文件，对比第 1 轮和修复后的 `src/discount.js`。
 2. 点击「再次测试」，在设置中把历史策略改为「最近 N 轮」，填入 2 并应用。再次运行，查看第 4 轮的模型输入，确认只留下第 2、3 轮的交互。
 3. 在左栏点击「多选」，选中这两份记录，点击「并排对照」，检查配置、阶段和调用的差异。
 
-## 接入一个任务
-
-单题只需实现 [HarnessTask](types.ts)。`createSession` 每次作答都创建独立会话，题目状态保存在会话内。下面的例子可从仓库根目录运行，依赖 Node.js 24 和项目已安装的依赖。
-
-```ts
-import { z } from 'zod'
-import { presetForTier, runHarnessCase, type HarnessTask } from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
-import { modelConfigSchema } from '@llmbench/model'
-
-const task: HarnessTask = {
-  id: 'sum',
-  version: '1',
-  title: '两数之和',
-  createSession() {
-    return {
-      input: { content: [{ type: 'text', text: '21 + 21 等于几？只回答一个整数。' }] },
-      phase: { id: 'answer' },
-      answerSchema: z.int(),
-      grade({ submission }) {
-        const passed = submission === 42
-        return { passed, score: Number(passed), maxScore: 1, summary: '整数比较', checks: [] }
-      },
-    }
-  },
-  demoScript: () => [{ reasoning: '检查整数交卷', answer: 42 }],
-}
-
-const result = await runHarnessCase(task, presetForTier('L0'), {
-  mode: 'demo',
-  options: modelConfigSchema.parse({ model: 'demo' }),
-  sandbox: createNodeSandbox(),
-  signal: new AbortController().signal,
-})
-console.log(result.termination, result.grade)
-```
-
-- **题面**按 `input.content` 的顺序传递 `text`、`json`、`image`。图片携带 MIME 类型和原始 Base64。宿主明确设置 `supportsImages: false` 时，含图任务在发送前失败。未知模型的实际视觉能力由接入端确认。
-- **只读附件**使用 `input.assets`，每项包含 `name`、`content`、`model` 和 `javascript`。前者授权模型读取，后者授权脚本从 `ASSETS` 读取。图片不会自动注入脚本。`initialFiles` 属于工作区，开放工作区与 JS 时两者都可读，`assets/` 路径受写保护。
-- **题目工具**使用 `tools` 声明名称、描述、Zod 对象参数、可选的 `defaultLimit` 与执行函数。题目必需接口写入 `requirements.tools`，必需辅助能力写入 `requirements.capabilities`。工具参数由同一份规格生成 JSON Schema 并严格校验。使用 `ctx.runJs` 的工具需声明 `usesJs: true`。
-- **阶段**可通过 `get phase()` 动态返回。`tools` 限定当前题目工具，`capabilities` 限定可用辅助能力，省略时沿用已有权限。尚未领卷用 `submission: 'none'`，领卷后可用 `paperId` 和 `material` 固定试卷。关闭全部工具时设置 `tools: []`、`capabilities: []` 和 `submission: 'text'`。轮前及处理工具后可在 `advance` 中检查 `finalTurn`、`remaining(name)` 并自动发卷。
-- **交卷**通过 `answerSchema` 验证答案。默认文本解析接受 JSON 或代码围栏内的 JSON，字符串规格接收原文去除首尾空白后的结果。题目可覆盖 `parseText`，并用 `validateSubmission` 检查交付文件等条件。只有 `grade` 判定正误。题面、工具规则或评分规则变化时请递增题目 `version`。
-- **批量执行**将任务放入 `HarnessScenario.cases`，依次调用 `createHarnessRun` 和 `runHarnessScenario`。真实模型传入相同的 `options` 和 `baseUrl`，仅在执行宿主上传入 `apiKey`。全部目标任务会在第一个模型请求前预检。示例见 [执行器测试](../../tests/harness-runtime.test.ts) 和 [内置场景](scenarios.ts)。
-
-## 配置与工具
-
-[配置模块](config.ts) 提供 `presetForTier`、`inferPreset` 和 `validateHarnessConfig`。L0～L4 是快捷配置，运行时看展开后的权限。L0 默认文本交卷并保留题目接口。L1 增加状态、暂存、自动预算反馈和超时恢复，默认使用 `auto` 交卷。L2 增加 Memory 和 Facts，L3 增加 JS，L4 增加工作区。编辑单一能力不需要启用较低档位的其他模块。
-
-| 配置 | 工具和行为 |
-| --- | --- |
-| `status` | `harness_status` 查询剩余预算。`hidden` 禁用查询，`onDemand` 要求开启查询，`automatic` 每轮附上预算且允许单独关闭查询 |
-| `checkpoint` | `checkpoint({answer})` 按题目格式检查并记录候选，只有开启暂存才允许配置超时恢复 |
-| `memory` | `memo_set/get/delete/list` 按键管理 JSON，支持前缀过滤，保留显式 `null` |
-| `facts` | 题目工具通过 `recordFact` 声明成功观测，`facts_list` 支持分页和工具过滤，`facts_get` 按 ID 读取 |
-| `javascript` | `run_js` 接受 `code` 或工作区 `path`。每次启动新 QuickJS 实例，按权限注入 `memo`、`FACTS`、`ASSETS`、`fs` 和只读初始快照 `FILES` |
-| `workspace` | `fs_list/read/write/patch/delete` 管理本题虚拟文件。`fs.read` 可看到本次脚本已写入的内容，脚本失败时记忆和文件一起回滚 |
-| `contextControl` | `context_reset()` 清除旧历史和摘要，`context_compact({summary, keepLastTurns?})` 用新摘要替换旧摘要，并保留指定轮数 |
-| `submission.mode` | `text` 只接受终答文本，`tool` 只接受 `submit({answer})`，`auto` 接受两者。工具调用附带的文字只作为过程说明 |
-
-## 上下文策略
-
-每轮由[上下文构建器](context/builder.ts)统一生成系统提示、题面、当前阶段材料、记忆与摘要、工具表和历史。历史以完整决策轮为单位，助手的一批调用和对应返回始终一起保留或移出。四种策略都保留题面和当前试卷。
-
-| `context.strategy` | 下一轮可见的历史 |
-| --- | --- |
-| `full` | 默认保留全部历史，主动清除的内容不会重新出现 |
-| `window` | 最近 `keepLastTurns` 轮，默认 4 轮 |
-| `stateless` | 仅最近一轮完整交互，便于消费刚返回的工具结果 |
-| `budget` | 必须设置正数 `maxInputBytes`，从最早的交互开始移除，至少保留最近一轮 |
-
-其他策略也可设置 `maxInputBytes` 作为硬上限，默认 0 表示不限。按策略选取后仍超限时以 `context_overflow` 结束，记录输入构成，不发送请求。字节预算统计文本、JSON、工具定义和历史交互的 UTF-8 大小。图片数量与原始字节数单列，`requestBytes` 统计包含图片编码和协议包装的请求体。以上数值不估算 Token。
-
-- `context.memoryInjection` 可选 `manual`（按需读取）、`index`（键名及值的字节数）、`pinned`（注入 `pinnedKeys` 中已存在的值）或 `full`（全部值）。L2～L4 新预设默认注入索引，旧配置缺少该字段时沿用按需读取。
-- 主动管理默认关闭，可独立开启。每批最多接受一次上下文操作，整批完成后生效。重置保留刚完成的整轮，压缩的 `keepLastTurns` 也包含当前轮，默认 1。摘要默认上限为 4096 字节。记忆与摘要作为用户侧 JSON 注入，重置和压缩都不删除记忆、事实、工作区或运行轨迹。
-- 工具输出默认单次上限 8192 字节、每轮合计 24576 字节。依次分配时为后续每项预留 256 字节，超长结果只返回截断标记、原始字节数和预览。
-
-## 驱动与自测
-
-三种驱动共用工具权限、预算、阶段切换与交卷校验。只有 `live` 发出模型请求。手动与离线记录里的协议 JSON 是按当前协议生成的预览。
-
-- **手动调试** 在宿主中设置 `mode: 'manual'`，提供 `async manual(view, signal)`。回调读取本轮 `view.context`、环境快照和剩余预算，返回 `{ text: '42' }` 或 `{ calls: [{ name: 'memo_get', arguments: { key: 'plan' } }] }`。输入等待时间单列在 `manualWaitMs`，不消耗单题时限，等待期间仍可中止。工具执行正常计时。
-- **离线演示** 用 `demoScript` 返回步骤。可在 `decide(view)` 里根据之前的观测决定下一批动作，用 `check(view)` 检查执行后的阶段、事实、记忆和文件。执行过的工具会自动检查是否成功。内置五个场景的实现见[自测脚本](scenarios/demos.ts)。
-- **判读结果** `grade` 只评价交卷内容，`selfTest` 记录演示过程断言。例如修复后的文件可以通过判分，但如果修复前没有复现缺陷，自测仍会失败。总分保留原始判分，`passedCases` 仅计入判分通过且自测没有失败的题目。
-
-## 执行与记录
-
-1. [协议层](../model/index.ts) 将本轮上下文编码为 OpenAI Chat、Responses、Gemini 或 Anthropic 的流式与非流式请求。截断、断流、重复 ID 和整批越限不会执行部分动作。
-2. [执行器](executor.ts) 按返回顺序处理调用，逐项重新验证阶段与额度。参数错误或批内权限变化返回工具错误。首次有效提交立即冻结答案和环境，剩余动作标为跳过。
-3. [预算](budget.ts) 默认每题 180 秒、24 轮、每轮最多 4 次调用、共 64 次非交卷调用、16 次模型触发的脚本。单项调用上限按配置和题目上限的较小值执行。最后一轮或非交卷总额耗尽后只保留合法交卷方式。提交不扣非交卷额度。Token 只累计服务方报告的用量。
-4. [答案选择](submission.ts) 仅在单题超时且配置允许时恢复同一阶段和试卷下最后一份有效候选。`recoveredEnvironment` 记录判分依据，工作区保留运行终态。用户中止、请求超时、截断、轮数用尽和格式错误不会触发恢复。评分脚本使用独立的只读输入快照，评分异常单列。
-5. [运行记录](records.ts) 分开保存 Harness 指纹、场景版本和模型配置指纹。预设名和题号不计入 Harness 指纹。[浏览器存储](../harness-ui/browser.ts) 在同一事务写入摘要和完整记录，写入失败时停止后续请求。导入按记录写入，部分失败时保留已成功写入的记录。
-
-## 回放一轮
-
-以一题的运行记录 `c` 和其中一轮 `turn` 为例，以下接口均由 [index.ts](index.ts) 导出。
-
-- **轮初** 有 `turn.context` 时，调用 `resolveContext(c, turn.context)` 还原题面、可见工具、注入的记忆、所选历史和协议请求体。查看 `turn.budgetBefore` 了解本次决策可用的预算。记录按题复用相同素材，不保存鉴权头。协议中的签名和加密推理块会脱敏，不能用回放内容恢复服务端会话。
-- **轮末** `replayFiles(c, turn.index)` 按成功工具的执行顺序恢复文件，传 0 查看初始挂载。单项文件变更的 `beforeRef` 和 `afterRef` 可传给 `fileVersion(c, ref)` 查看。结合该轮的记忆、事实数量和 `budgetAfter`，可区分本轮产生的结果与下一轮能看到的内容。
-- **快照缺失** 缺少上下文快照时不能还原请求。缺少文件版本时，`replayFiles` 只能返回最终工作区，查看器会提示这一限制。
-
 ## 验证
 
 ```sh
-node --test tests/harness*.test.ts
+npm run test:harness
+npm run test:web-harness
+npm run test:harness:standalone
 node --test tests/questions*.test.ts tests/experiments.test.ts
 npm run bench -- questions test
 npm run check

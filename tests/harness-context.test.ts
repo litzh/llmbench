@@ -16,8 +16,8 @@ import {
   type ManualDecision,
   type ManualView,
   type TaskSession,
-} from '@llmbench/harness'
-import { createNodeSandbox } from '@llmbench/harness/node'
+} from 'web-harness'
+import { createNodeSandbox } from 'web-harness/node'
 
 const sandbox = createNodeSandbox()
 function task(extra: Partial<TaskSession> = {}): HarnessTask {

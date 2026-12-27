@@ -22,13 +22,13 @@ import type {
   ResultRow,
 } from './experimentTypes.ts'
 import { compareResults } from '@llmbench/experiments'
-import { inferPreset } from '@llmbench/harness'
-import { Dialog } from '@llmbench/harness-ui/Dialog'
-import { ChatThread } from '@llmbench/harness-ui/ChatThread'
-import TraceViewer, { Code, type FocusTurn } from '@llmbench/harness-ui/TraceViewer'
-import ManualDriver, { Content } from '@llmbench/harness-ui/ManualDriver'
+import { inferPreset } from 'web-harness'
+import { Dialog } from 'web-harness/ui/Dialog'
+import { ChatThread } from 'web-harness/ui/ChatThread'
+import TraceViewer, { Code, type FocusTurn } from 'web-harness/ui/TraceViewer'
+import ManualDriver, { Content } from 'web-harness/ui/ManualDriver'
 import { pct, timestamp, useAction, problem } from './ExperimentControls.tsx'
-import { runModes } from '@llmbench/harness-ui/RunComparison'
+import { runModes } from 'web-harness/ui/RunComparison'
 
 function label(profile: TestRun['profile']) {
   const tier = inferPreset(profile.config)

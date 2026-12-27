@@ -20,7 +20,7 @@ export function BenchmarkCrumb({ b }: { b: Benchmark }) {
   )
 }
 
-export { Dialog } from '@llmbench/harness-ui/Dialog'
+export { Dialog } from 'web-harness/ui/Dialog'
 export function Intro({ title, desc, children }: { title: string; desc: string; children?: ReactNode }) {
   return (
     <div className="row intro">

@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { readQuestions } from './questions.ts'
 import { inspectResults } from '@llmbench/catalog'
 import { readResults } from '@llmbench/experiments'
-import { createNodeSandbox } from '@llmbench/harness/node'
+import { createNodeSandbox } from 'web-harness/node'
 import { ensure } from '@llmbench/common'
 
 export async function regrade(contentDir: string, path: string) {
