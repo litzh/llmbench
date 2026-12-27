@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="dot" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1" fill="#3755ac" opacity=".17"/>
+    </pattern>
+    <g id="cube" stroke="#264282" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M0 -34 30 -17 0 0 -30 -17Z" fill="var(--u,#fff)"/>
+      <path d="M-30 -17 0 0 0 34 -30 17Z" fill="var(--l,#c4d7f6)"/>
+      <path d="M30 -17 0 0 0 34 30 17Z" fill="var(--r,#a1bce8)"/>
+    </g>
+    <g id="line" stroke="#254cca" stroke-width="1.9" stroke-linejoin="round" fill="#ecf3ff">
+      <path d="M0 -34 30 -17 30 17 0 34 -30 17 -30 -17Z"/>
+      <path d="M-30 -17 0 0 30 -17 M0 0V34" fill="none"/>
+      <g fill="#fff">
+        <circle cy="-34" r="3"/><circle cx="-30" cy="-17" r="3"/>
+        <circle cx="30" cy="-17" r="3"/><circle r="3"/>
+        <circle cx="-30" cy="17" r="3"/><circle cx="30" cy="17" r="3"/>
+        <circle cy="34" r="3"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="560" height="236" fill="#e6eeff"/>
+  <rect width="560" height="236" fill="url(#dot)"/>
+  <path d="M166 50H412 M166 118H412 M166 186H412" stroke-dasharray="3 5" stroke="#5a81d8" opacity=".62"/>
+  <g transform="translate(152 118)">
+    <use href="#cube" x="-60" y="-34"/><use href="#cube" x="-30" y="-17"/>
+    <use href="#cube" style="--u:#7498ff;--l:#4267eb;--r:#2649bf"/>
+    <use href="#cube" y="-34" style="--u:#7498ff;--l:#4267eb;--r:#2649bf"/>
+    <use href="#cube" y="-68"/>
+    <use href="#cube" x="30" y="17"/><use href="#cube" x="60" y="34"/>
+    <use href="#cube" x="30" y="51"/>
+  </g>
+  <g transform="translate(406 118)">
+    <use href="#line" x="-60" y="-34"/><use href="#line" x="-30" y="-17"/>
+    <use href="#line"/><use href="#line" y="-34"/><use href="#line" y="-68"/>
+    <use href="#line" x="30" y="17"/><use href="#line" x="60" y="34"/>
+    <use href="#line" x="30" y="51"/>
+  </g>
+  <circle cx="279" cy="118" r="18" fill="#325ada"/>
+  <path d="M271 118h16m-6 -6 6 6 -6 6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

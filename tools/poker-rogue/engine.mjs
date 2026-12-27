@@ -1,10 +1,10 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { POKER_ENGINE } from '@llmbench/engine/poker'
+import { POKER_ENGINE } from '@llmbench/engine/poker-suite'
 import { installedEngine } from './build-engine.mjs'
 
-// An explicit engine must work on its own, even without the pinned dependency.
+// An override selects the game server. The host always uses the pinned Runner.
 function enginePackage(value) {
   const external = value || process.env.ENGINE_ROOT
   const root = external ? resolve(external) : installedEngine()

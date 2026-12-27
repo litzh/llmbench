@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.10",
-    "@llmbench/arena-ui": "*",
     "@llmbench/blackbox": "*",
     "@llmbench/catalog": "*",
     "@llmbench/common": "*",
@@ -24,15 +23,21 @@
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/switchrun": "*",
     "@llmbench/workbench-ui": "*",
     "astro": "7.5.3",
+    "blackbox": "0.1.0",
     "dexie": "^4.2.1",
     "fflate": "^0.8.4",
     "lucide-react": "^0.577.0",
+    "poker-rogue-engine": "0.1.0",
     "quickjs-wasi": "3.6.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "satteri": "0.11.7"
+    "rotation": "0.1.0",
+    "satteri": "0.11.7",
+    "strudel-ear": "0.1.0",
+    "switch": "0.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",

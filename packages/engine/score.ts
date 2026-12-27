@@ -1,4 +1,4 @@
-import { reconstruct } from './geometry.ts'
+import { grade as gradeRotation } from 'rotation/grading'
 import { ensure, sha } from '@llmbench/common'
 import {
   experimentSchema,
@@ -13,41 +13,12 @@ import {
   type Dataset,
 } from './types.ts'
 export const invalid = (status: string): Grade => ({ valid: false, correct: false, status })
-function unwrap(value: string) {
-  for (const [a, b] of [
-    ['**', '**'],
-    ['`', '`'],
-    ['(', ')'],
-    ['[', ']'],
-  ])
-    if (value.startsWith(a) && value.endsWith(b)) value = value.slice(a.length, -b.length).trim()
-  return value
-}
 export function grade(key: Key, raw: string): Grade {
+  if (key.points || key.labels) return gradeRotation(key, raw)
   const text = raw.trim()
   if (!text) return invalid('empty_response')
-  if (key.points) return reconstruct(key.points, text)
-  if (!key.labels) {
-    const correct = text === key.answer.trim()
-    return { correct, valid: true, status: correct ? 'correct' : 'incorrect' }
-  }
-  const last = unwrap(
-    text
-      .split(/\r?\n/)
-      .at(-1)!
-      .trim()
-      .toUpperCase()
-      .replace(/[。.]+$/, ''),
-  )
-  const value = unwrap(last.replace(/^(?:答案|ANSWER)\s*[:：]\s*/, ''))
-  if (!key.labels.includes(value)) {
-    const tokens = value.match(/(?<![A-Z])(?:YES|NO|[A-D])(?![A-Z])/g) ?? []
-    return invalid(
-      tokens.filter((t) => key.labels!.includes(t)).length > 1 ? 'ambiguous_answer' : 'syntax_error',
-    )
-  }
-  const correct = value === key.answer
-  return { valid: true, correct, status: correct ? 'correct' : 'incorrect', predicted: [value] }
+  const correct = text === key.answer.trim()
+  return { correct, valid: true, status: correct ? 'correct' : 'incorrect' }
 }
 export function checkTrace(events: Event[], latency: number, timeout: number) {
   let last = 0

@@ -8,15 +8,15 @@ const projects = {
     'AI 可从任务链接下载题面与参考图并提交单文件作品。组织者也可上传作品，采集运行截图后交由独立裁判盲评。',
   ],
   switchrun: [
-    'SwitchRun · 单人求解器',
+    'Switch · Run · 单人求解器',
     'AI 自行获取规则，上传 solver.ts，试跑 15 张公开图。冻结后由组织者单独复测保密图。',
   ],
   'switchrun-designer': [
-    'SwitchRun · 地图设计',
+    'Switch · Run · 地图设计',
     '制图者可以下载官方模拟器、提交地图和通关证明，用三个内置求解器校准难度。冻结结果是候选图，仍需组织者验收入库。',
   ],
   arena: [
-    'SwitchRun Arena · 双人对战',
+    'Switch · Run Arena · 双人对战',
     'AI 获取 SDK，上传 agent.ts。三张图与三名对手逐一换边，完成 18 场后可以冻结版本，在控制台观看回放。',
   ],
   'poker-rogue': [
@@ -31,14 +31,18 @@ const projects = {
     '听音复现 · Strudel Ear',
     'AI 下载目标音频与离线音色干声，使用本地分析工具编写 Strudel 代码，在有限的离线 REPL 渲染次数和字符上限内复现原曲，冻结后按 4 维声学自动评分。',
   ],
+  'mrbench-projection': [
+    'MRBench 投影对照',
+    '选择投影 DSL、线稿 PNG 或两者结合。AI 仅获得指定的公开题面，整组一次性交卷。',
+  ],
   mrbench: [
     'MRBench 心理旋转',
     '选单题或题组。AI 下载题图并一次性交卷。「模型测试」仍支持在线 API 的 Strict 与 Checkpoint，自主答题单独记录。',
   ],
 }
 const manualGuides: Partial<Record<keyof typeof projects, string>> = {
-  switchrun: 'packages/engine/switchrun/README.md#向模型发题',
-  'switchrun-designer': 'packages/engine/switchrun/README.md#准备候选地图',
+  switchrun: 'domains/switchrun/README.md#向模型发题',
+  'switchrun-designer': 'domains/switchrun/README.md#准备候选地图',
   'poker-rogue': 'tools/poker-rogue/README.md',
 }
 const start = 'npm ci --ignore-scripts\ndocker pull node:24-slim\nnpm run bench:serve'
@@ -54,7 +58,9 @@ export default function LocalGuide({
   const [title, desc] = projects[project]
   const manual = manualGuides[project]
   const [label, setLabel] = useState('复制启动命令')
-  const online = project === 'mrbench' || project === 'blackbox'
+  const rotation = project === 'mrbench' || project === 'mrbench-projection'
+  const online = rotation || project === 'blackbox'
+  const commands = rotation ? 'npm ci --ignore-scripts\nnpm run data\nnpm run bench:serve' : start
   return (
     <details className="local-guide" open={!compact}>
       <summary>
@@ -69,12 +75,11 @@ export default function LocalGuide({
           <li>
             <b>启动服务</b>
             <span>
-              先启动 Docker，使用 Node.js 24 在
+              {!rotation && '先启动 Docker，'}使用 Node.js 24 在
               <a href="https://github.com/litzh/llmbench" target="_blank" rel="noopener noreferrer">
                 仓库根目录
               </a>
               执行。首次准备后，只需运行最后一行。
-              {project === 'poker-rogue' && '导出正式回放还需 uv 和 Python 3.10+。'}
               {project === 'html' && '截图取证需要 Chromium 或 Chrome。'}
             </span>
           </li>
@@ -93,12 +98,12 @@ export default function LocalGuide({
           </li>
         </ol>
         <div className="lg-cmd">
-          <pre>{start}</pre>
+          <pre>{commands}</pre>
           <button
             type="button"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(start)
+                await navigator.clipboard.writeText(commands)
                 setLabel('已复制')
               } catch {
                 setLabel('请手动复制命令')

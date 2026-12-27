@@ -1,12 +1,8 @@
 import LocalGuide from '../LocalGuide'
 import { useRef, useState } from 'react'
 import { ArrowRight, Blocks, ClipboardCheck, Download, LockKeyhole, Ruler } from 'lucide-react'
-import { BUDGET, COST, LIMIT } from '@llmbench/engine/switchrun/game'
-import {
-  designTargets,
-  parseResults,
-  type Results,
-} from '@llmbench/engine/switchrun/league'
+import { BUDGET, COST, LIMIT } from 'switch/run/game'
+import { designTargets, parseResults, type Results } from '@llmbench/switchrun/league'
 import { assets, base, type Benchmark } from '../../lib/data'
 import { ImportFile } from './ImportFile'
 import { Code, PoolSelect } from './Instructions'
@@ -248,7 +244,8 @@ function Review({
         <a href="https://github.com/litzh/llmbench" target="_blank" rel="noopener">
           仓库
         </a>
-        根目录运行 <code>npm ci --ignore-scripts</code>。新建 <code>runs/switchrun/inbox/</code>，将
+        根目录运行 <code>npm ci --ignore-scripts</code> 和 <code>npm run build:switch</code>。
+        新建 <code>runs/switchrun/inbox/</code>，将
         {zip ? '编辑器导出的 ZIP 原样' : '制图者交付的目录'}
         放到 <code>{input}</code>。
       </p>

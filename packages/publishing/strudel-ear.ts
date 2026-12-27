@@ -7,8 +7,8 @@ import {
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
   validateStrudelCode,
-} from '@llmbench/engine/strudel/dsl'
-import { checkStrudelSyntax } from '@llmbench/engine/strudel/pattern'
+} from 'strudel-ear/dsl'
+import { checkStrudelSyntax } from 'strudel-ear/pattern'
 import {
   STRUDEL_DEMO_TRACK,
   STRUDEL_TEST_TRACKS,
@@ -20,7 +20,7 @@ import {
   scoreAudio,
   waveformPeaks,
   type AcousticScore,
-} from '@llmbench/engine/strudel/score'
+} from 'strudel-ear/score'
 import {
   strudelSuite,
   summarizeStrudelRun,
@@ -61,6 +61,7 @@ export interface StrudelTrackResult {
   score: AcousticScore
   audioFile?: string
   peaks?: number[]
+  versions?: { code: string; audioFile: string }[]
 }
 
 export interface StrudelRunDetail {
@@ -93,6 +94,10 @@ const trackResultSchema = z.strictObject({
   lines: z.int().nonnegative(),
   rendersUsed: z.int().nonnegative(),
   score: scoreSchema,
+  versions: z
+    .array(z.strictObject({ code: z.string().min(1).max(16384) }))
+    .max(100)
+    .optional(),
   audioFile: z.string().optional(),
   peaks: z.array(z.number().min(0).max(1)).optional(),
 })
@@ -116,7 +121,16 @@ const runResultsSchema = z.strictObject({
 
 export function readStrudelReport(file: string) {
   const report = runResultsSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
-  return { report, suite: strudelSuite(report.tracks.map((tr) => tr.id)) }
+  const suite = strudelSuite(report.tracks.map((tr) => tr.id))
+  for (const row of report.tracks) {
+    const track = STRUDEL_TEST_TRACKS.find((t) => t.id === row.id)!
+    ensure(row.rendersUsed <= track.renderLimit, row.id + ' 超出渲染额度')
+    if (row.versions) {
+      ensure(row.versions.length === row.rendersUsed, row.id + ' 试听历史与渲染次数不符')
+      for (const version of row.versions) validateStrudelCode(version.code, track)
+    }
+  }
+  return { report, suite }
 }
 
 function trackAudio(bytes: Buffer, track: { id: string; durationSec: number }) {
@@ -216,8 +230,7 @@ export function compileStrudelRun(
   // scores, waveform, file names and summary even when they are well-formed.
   const tracks: StrudelTrackResult[] = suite.ids.map((id) => {
     const track = STRUDEL_TEST_TRACKS.find((t) => t.id === id)!
-    const { code, rendersUsed } = parsed.tracks.find((tr) => tr.id === id)!
-    ensure(rendersUsed <= track.renderLimit, `${id} 超出渲染额度`)
+    const { code, rendersUsed, versions } = parsed.tracks.find((tr) => tr.id === id)!
     const { effectiveChars, lines } = validateStrudelCode(code, track)
     const name = `${id}.wav`
     const source = join(audioInDir, name)
@@ -226,7 +239,15 @@ export function compileStrudelRun(
     const wav = trackAudio(bytes, track)
     const score = scoreAudio(readFileSync(join(outDir, 'audio', name)), bytes)
     writeFileSync(join(audioOutDir, name), bytes)
+    const history = versions?.map(({ code }, index) => {
+      const take = id + '-' + (index + 1) + '.wav'
+      const bytes = readFileSync(join(audioInDir, take))
+      trackAudio(bytes, track)
+      writeFileSync(join(audioOutDir, take), bytes)
+      return { code, audioFile: 'runs/' + runKey + '/audio/' + take }
+    })
     return {
+      ...(history ? { versions: history } : {}),
       id,
       title: track.title,
       code,
@@ -245,7 +266,7 @@ export function compileStrudelRun(
 }
 
 export async function renderReferenceAudioFiles(repoRoot: string) {
-  const { createStrudelRenderer } = await import('./strudel-renderer.ts')
+  const { createStrudelRenderer } = await import('strudel-ear/renderer')
   const outDir = join(repoRoot, 'content/benchmarks/strudel-ear/audio')
   mkdirSync(outDir, { recursive: true })
   const renderer = await createStrudelRenderer()

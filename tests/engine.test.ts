@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
-import { generate } from '@llmbench/generator'
+import { generate } from 'rotation/generator'
 import { providerKey } from '@llmbench/publishing/credentials'
 import {
   shape,

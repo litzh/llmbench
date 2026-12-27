@@ -15,6 +15,7 @@ export interface Question {
   ability?: string
   variant?: string
   modality?: string
+  pairId?: string
   tags?: string[]
   author?: {
     model: string

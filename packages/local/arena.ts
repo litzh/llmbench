@@ -1,9 +1,11 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { bots, sides, type Bot } from '@llmbench/engine/switchrun/duel/battle'
-import { arenas } from '@llmbench/engine/switchrun/duel/maps'
-import { check, play, type Stats } from '@llmbench/engine/switchrun/duel/service/runner'
-import { task, rules, sdk, example, maxBytes } from '@llmbench/engine/switchrun/duel/service/sdk'
+import { bots, sides, type Bot } from 'switch/run/duel/battle'
+import { arenas } from 'switch/run/duel/maps'
+import { check, runTournament, maxBytes, type Stats } from 'switch/run/runner'
+import { getDuelSdk, getOpponentSource, duelRules, duelExample } from 'switch/run/resources'
+import { task } from '@llmbench/switchrun/duel/task'
+import { duelExecutor } from '@llmbench/switchrun/runner'
 import { Problem, type Job, type Project, type Outcome } from '@llmbench/engine/project'
 
 export type ArenaScore = {
@@ -51,35 +53,42 @@ function plan(query: URLSearchParams) {
 type Series = ArenaScore & { total: number; testId: string; eligible?: boolean }
 async function race(ctx: Job, data: Buffer, r: Series): Promise<Outcome> {
   const code = source(data)
-  for (const map of arenas.filter((a) => r.maps.includes(a.id)))
-    for (const opponent of r.opponents)
-      for (const side of sides) {
+  const maps = arenas.filter((a) => r.maps.includes(a.id))
+  try {
+    await runTournament<Bot | 'Challenger'>({
+      arenas: maps,
+      players: [
+        { id: 'Challenger', source: code },
+        ...r.opponents.map((id) => ({ id, source: getOpponentSource(id) })),
+      ],
+      format: 'challenge',
+      swapSides: true,
+      seeds: [r.seed],
+      concurrency: 1,
+      signal: ctx.signal,
+      executor: duelExecutor(ctx.mode),
+      onProgress(done, total, { match, stats }) {
         ctx.signal.throwIfAborted()
-        try {
-          const { match, stats } = await play(
-            code,
-            map,
-            opponent,
-            side,
-            r.seed,
-            ctx.signal,
-            ctx.mode,
-          )
-          ctx.signal.throwIfAborted()
-          const id = r.testId + '-' + (r.matches.length + 1)
-          writeFileSync(join(ctx.work, id + '.json'), JSON.stringify({ arena: map, match }), {
-            mode: 0o600,
-          })
-          r.matches.push({ ...stats, id, replay: '/replays/' + id })
-          if (stats.result === 'win') r.wins++
-          else if (stats.result === 'draw') r.draws++
-          else r.losses++
-          r.points = r.wins * 3 + r.draws
-          ctx.progress(r.matches.length, r.total)
-        } catch (e) {
-          throw new Problem((e as Error).message, 422)
-        }
-      }
+        const side = match.bots[0] === 'Challenger' ? 0 : 1
+        const game = stats[side]
+        const { opponent } = game
+        if (opponent === 'Challenger') throw new Error('评测赛程缺少内置对手')
+        const arena = maps.find((m) => m.id === match.map)!
+        const id = r.testId + '-' + done
+        writeFileSync(join(ctx.work, id + '.json'), JSON.stringify({ arena, match }), {
+          mode: 0o600,
+        })
+        r.matches.push({ ...game, opponent, id, replay: '/replays/' + id })
+        if (game.result === 'win') r.wins++
+        else if (game.result === 'draw') r.draws++
+        else r.losses++
+        r.points = r.wins * 3 + r.draws
+        ctx.progress(done, total)
+      },
+    })
+  } catch (e) {
+    throw new Problem((e as Error).message, 422)
+  }
   return {
     summary: r.wins + ' 胜 ' + r.draws + ' 平 ' + r.losses + ' 负 · ' + r.points + ' 分',
     eligible: !!r.eligible,
@@ -87,23 +96,23 @@ async function race(ctx: Job, data: Buffer, r: Series): Promise<Outcome> {
 }
 export const arenaProject: Project & { plan: typeof plan; race: typeof race } = {
   id: 'arena',
-  title: 'SwitchRun Arena · 双人对战',
+  title: 'Switch · Run Arena · 双人对战',
   filename: 'agent.ts',
   task: ({ base }) => task(base),
   plan,
   race,
   async route(ctx, method, path) {
     if (method !== 'GET') return
-    if (path === '/sdk') return { body: sdk }
-    if (path === '/rules') return { body: rules }
-    if (path === '/example') return { body: example }
+    if (path === '/sdk') return { body: getDuelSdk() }
+    if (path === '/rules') return { body: duelRules }
+    if (path === '/example') return { body: duelExample }
     if (path === '/maps') return { body: arenas }
     if (path === '/opponents') return { body: bots }
   },
   async check(ctx, data) {
     const code = source(data)
     try {
-      return { ok: true, ...(await check(code, arenas[0], ctx.signal, ctx.mode)) }
+      return { ok: true, ...(await check(code, arenas[0], ctx.signal, duelExecutor(ctx.mode))) }
     } catch (e) {
       throw new Problem((e as Error).message, 422)
     }

@@ -7,13 +7,14 @@ test('各发题入口预选项目，保留两种在线 API 和魔金永的独立
     ['benchmarks/poker-rogue/#rules', 'poker-rogue'],
     ['benchmarks/blackbox/', 'blackbox'],
     ['benchmarks/mrbench/', 'mrbench'],
+    ['benchmarks/mrbench-projection/', 'mrbench-projection'],
     ['arena/', 'arena'],
   ]) {
     await page.goto(url)
     await page.locator('astro-island:not([ssr])').waitFor()
     if (id === 'arena') await page.getByRole('button', { name: '对战规则' }).click()
     const guide = page.locator('.local-guide')
-    const online = id === 'blackbox' || id === 'mrbench'
+    const online = id === 'blackbox' || id.startsWith('mrbench')
     if (online) await guide.locator('summary').click()
     await expect(guide.getByRole('link', { name: '打开本地控制台' })).toHaveAttribute(
       'href',
@@ -24,7 +25,7 @@ test('各发题入口预选项目，保留两种在线 API 和魔金永的独立
       const link = guide.getByRole('link', { name: 'GitHub 手动测试指南' })
       await expect(link).toBeVisible()
       expect(decodeURI((await link.getAttribute('href'))!)).toBe(
-        'https://github.com/litzh/llmbench/blob/master/packages/engine/switchrun/README.md#' +
+        'https://github.com/litzh/llmbench/blob/master/domains/switchrun/README.md#' +
           (id === 'switchrun' ? '向模型发题' : '准备候选地图'),
       )
       await expect(page.getByRole('button', { name: '复制提示词' })).toHaveCount(0)

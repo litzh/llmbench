@@ -41,15 +41,17 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { diffLines } from 'diff'
-import { Viewer, number, clock, type Race } from '@llmbench/arena-ui'
+import { Viewer, number, clock, type Race } from 'switch/ui/arena'
 import type { Report, SessionView, RaceReport } from '@llmbench/local/store'
 import type { Capabilities } from '@llmbench/local/workbench'
 import { strudelSuite } from '@llmbench/engine/strudel/results'
 import { selftestInstructions } from '@llmbench/blackbox/selftest'
-import { arenas } from '@llmbench/engine/switchrun/duel/maps'
+import { arenas } from 'switch/run/duel/maps'
 import BlackBoxForgePanel from './BlackBoxForgePanel'
-import '@llmbench/arena-ui/arena.css'
+import 'switch/ui/arena.css'
 import './style.css'
+
+document.body.classList.add('switch-arena')
 
 type Project = {
   id: string
@@ -79,6 +81,7 @@ const hints: Record<string, string> = {
   'blackbox-selftest': '在新上下文中自测候选题，每题最多查询 60 次，冻结后可查看结果和建议额度。',
   'strudel-ear':
     '选择考核曲目后发题，按曲目限制试听次数。冻结后由组织者评分，相同曲目组合进入同一榜单。',
+  'mrbench-projection': '选择投影 DSL、线稿 PNG 或两者结合，按相同题序比较结果。',
   mrbench: '下载题图，整组一次性交卷。与在线 API 成绩分开记录。',
   judge: 'LLM-as-Judge 盲评会话。裁判 AI 读取脱敏后的证据包并提交结构化评语。',
 }
@@ -94,6 +97,7 @@ const icons: Record<string, typeof Box> = {
   'blackbox-selftest': CircleHelp,
   'strudel-ear': Music,
   mrbench: Boxes,
+  'mrbench-projection': Boxes,
   judge: Scale,
 }
 const keyName = 'bench-console'

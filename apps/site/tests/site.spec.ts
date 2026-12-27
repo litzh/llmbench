@@ -22,9 +22,10 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   const formal = page.getByRole('region', { name: '正式评测' })
   const fun = page.getByRole('region', { name: '趣味评测' })
   await expect(formal.getByRole('heading', { level: 3 })).toHaveText([
-    /SwitchRun/,
+    /Switch · Run/,
     /BlackBox/,
-    /MRBench/,
+    /MRBench 心理旋转/,
+    /MRBench 投影对照/,
   ])
   await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
     /Poker Rogue/,
@@ -33,17 +34,17 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   ])
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
-  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/])
+  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/, /投影对照/])
   await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
   const search = page.getByRole('searchbox', { name: '搜索评测' })
   await search.fill('正式评测')
-  await expect(formal.locator('.benchmark')).toHaveCount(1)
+  await expect(formal.locator('.benchmark')).toHaveCount(2)
   await expect(fun).toHaveCount(0)
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(6)
+  await expect(page.locator('.benchmark')).toHaveCount(7)
   await page.getByRole('button', { name: '卡片视图' }).click()
-  await formal.getByRole('link', { name: /SwitchRun/ }).click()
+  await formal.getByRole('link', { name: /Switch · Run/ }).click()
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
 })
 
@@ -53,10 +54,14 @@ test('模型页按评测分类筛选公开实验，详情显示对应分类', as
   const rows = page.locator('.modelrow')
   const total = await rows.count()
   const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
-  for (const [category, name] of [['formal', /正式评测/], ['fun', /趣味评测/]] as const) {
+  for (const [category, name] of [
+    ['formal', /正式评测/],
+    ['fun', /趣味评测/],
+  ] as const) {
     await filter.getByRole('button', { name }).click()
     for (const b of catalog.benchmarks) {
-      const count = b.category === category ? b.runs.filter((r) => !r.reference && !r.example).length : 0
+      const count =
+        b.category === category ? b.runs.filter((r) => !r.reference && !r.example).length : 0
       await expect(page.locator(`.modelrow[href*="/${b.id}/"]`)).toHaveCount(count)
     }
   }
@@ -82,7 +87,11 @@ test('作品只在沙箱中执行，导入与重载要求手动预览', async ({
   await page.getByText('导入我的作品').click()
   await page
     .locator('[type=file]')
-    .setInputFiles({ name: 'demo.html', mimeType: 'text/html', buffer: Buffer.from('<b>导入成功</b>') })
+    .setInputFiles({
+      name: 'demo.html',
+      mimeType: 'text/html',
+      buffer: Buffer.from('<b>导入成功</b>'),
+    })
   await page.getByText('导入并对比').click()
   await page.getByText('运行本次预览').click()
   await expect(page.locator('iframe')).toHaveCount(2)
@@ -261,7 +270,10 @@ const gateway = createServer(async (req, res) => {
     res.end()
     return
   }
-  if (req.url !== '/v1/chat/completions' || req.headers.authorization !== 'Bearer secret-browser-test') {
+  if (
+    req.url !== '/v1/chat/completions' ||
+    req.headers.authorization !== 'Bearer secret-browser-test'
+  ) {
     res.writeHead(403)
     res.end()
     return
@@ -289,7 +301,9 @@ const gateway = createServer(async (req, res) => {
   if (body.model === 'slow') await new Promise((done) => setTimeout(done, 350))
   if (body.stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    res.write('data: ' + JSON.stringify({ choices: [{ delta: msg, finish_reason }], usage }) + '\n\n')
+    res.write(
+      'data: ' + JSON.stringify({ choices: [{ delta: msg, finish_reason }], usage }) + '\n\n',
+    )
     res.end('data: [DONE]\n\n')
   } else {
     res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -353,7 +367,9 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
     encoding: 'utf8',
   })
   expect(output).toContain('"completed": 1')
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('secret-browser-test')
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    'secret-browser-test',
+  )
   await page.getByText('查看结果').click()
   await expect(page.locator('.stat').first()).toContainText('Kimi-K3.2-Flash (high)')
   if (await page.getByLabel('对比实验 2').count())
@@ -469,4 +485,46 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   await expect(page.locator('.budget')).toBeVisible()
   await page.getByText('完整题库').click()
   await expect(page.locator('.numbers button')).toHaveCount(48)
+})
+
+test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标和 PNG', async ({ page }) => {
+  const prompts: string[] = []
+  for (const mode of ['dsl', 'both']) {
+    requests.length = 0
+    await start(page, 'benchmarks/mrbench-projection/?bank=1')
+    await page.getByLabel('浏览题组').selectOption(mode)
+    await expect(page.locator('.numbers button')).toHaveCount(48)
+    await page.locator('.numbers button').nth(9).click()
+    if (mode === 'dsl') {
+      await expect(page.locator('.projection-grid img')).toHaveCount(10)
+      await expect(page.locator('.projection-grid img').first()).toHaveJSProperty(
+        'naturalWidth',
+        256,
+      )
+    } else await expect(page.locator('.objectView')).toHaveCount(5)
+    await page.getByText('测试本题').click()
+    await fill(page)
+    await page.getByRole('button', { name: '检测连接' }).click()
+    await expect(
+      page.getByText((mode === 'dsl' ? '文本' : '图片') + '请求已接受，连接正常。'),
+    ).toBeVisible()
+    await page.locator('dialog').getByText('开始测试').click()
+    await expect(page.getByText('查看结果')).toBeVisible()
+    expect(requests.length).toBe(2)
+    for (const request of requests) {
+      const input = request.messages[0].content
+      if (mode === 'dsl') expect(typeof input).toBe('string')
+      else expect(input[1].image_url.url).toMatch(/^data:image\/png;base64,/)
+    }
+    const content = requests[1].messages[0].content
+    prompts.push(mode === 'dsl' ? content : content[0].text)
+  }
+  expect(prompts[0]).toBe(prompts[1])
+  expect(prompts[0]).toContain('[TARGET 1]\nV 256 256\nP ')
+  expect(prompts[0]).not.toContain('imageHash')
+  await page.getByText('查看结果').click()
+  await expect(page.getByText(/按同一道题配对，共 1 题/)).toBeVisible()
+  await expect(page.locator('.stat')).toHaveCount(2)
+  await page.getByText('逐题浏览').click()
+  await expect(page.locator('.answergrid .answer')).toHaveCount(2)
 })

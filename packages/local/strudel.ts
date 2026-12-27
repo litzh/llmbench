@@ -1,19 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { Worker } from 'node:worker_threads'
+import { checkPattern as expandPattern } from 'strudel-ear/check'
+import { assertRenderAllowed, checkDraft, gradeAudio } from 'strudel-ear/game'
 import { join } from 'node:path'
 import {
   STRUDEL_PROTOCOL,
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
   soundsGuideMarkdown,
-  validateStrudelCode,
   type StrudelTrackSpec,
-} from '@llmbench/engine/strudel/dsl'
-import type { checkStrudelSyntax } from '@llmbench/engine/strudel/pattern'
+} from 'strudel-ear/dsl'
 import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '@llmbench/engine/strudel/tracks'
 import { strudelSuite, summarizeStrudelRun } from '@llmbench/engine/strudel/results'
-import { parseWav, scoreAudio, waveformPeaks } from '@llmbench/engine/strudel/score'
-import { createStrudelRenderer, type StrudelRenderer } from '@llmbench/publishing/strudel-renderer'
+import { parseWav, waveformPeaks } from 'strudel-ear/score'
+import { createStrudelRenderer, type StrudelRenderer } from 'strudel-ear/renderer'
 import { repository, type RepositoryPaths } from '@llmbench/publishing/paths'
 import { Problem, type Context, type Job, type Project } from '@llmbench/engine/project'
 
@@ -22,6 +21,8 @@ const referenceWav = (paths: RepositoryPaths, id: string) =>
 
 interface StrudelSessionState {
   renders: Record<string, number>
+  // Older sessions never announced the publication of intermediate drafts.
+  archiveVersions?: true
 }
 
 function saveJson(path: string, data: unknown) {
@@ -34,6 +35,7 @@ function openState(ctx: Context, tracks: StrudelTrackSpec[]) {
   const state: StrudelSessionState = existsSync(path)
     ? (JSON.parse(readFileSync(path, 'utf8')) as StrudelSessionState)
     : {
+        archiveVersions: true,
         renders: Object.fromEntries([STRUDEL_DEMO_TRACK, ...tracks].map((t) => [t.id, 0])),
       }
   const save = () => saveJson(path, state)
@@ -70,31 +72,18 @@ function selectedTracks(ctx: Context) {
   return resolveScope(ctx.option).tracks
 }
 
-// Mini notation may expand a small expression into a large schedule. Limit the
-// lifetime and heap of the disposable worker independently of the HTTP server.
-async function checkPattern(ctx: Context, track: StrudelTrackSpec, code: string) {
-  ctx.signal.throwIfAborted()
-  const worker = new Worker(new URL('./strudel-check.worker.ts', import.meta.url), {
-    workerData: { code, durationSec: track.durationSec, cps: track.cps },
-    resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 8 },
-    env: {},
-    execArgv: [],
-    stdout: true,
-    stderr: true,
-  })
-  const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(4000)])
+function checkPattern(ctx: Context, track: StrudelTrackSpec, code: string) {
+  return expandPattern({ code, durationSec: track.durationSec, cps: track.cps }, 4000, ctx.signal)
+}
+
+function nextRender(state: StrudelSessionState, track: StrudelTrackSpec) {
+  const used = state.renders[track.id] ?? 0
   try {
-    return await new Promise<ReturnType<typeof checkStrudelSyntax>>((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(Error('模式展开已取消或超时')), { once: true })
-      worker.once('error', () => reject(Error('模式展开失败或超出内存上限')))
-      worker.once('exit', () => reject(Error('模式展开意外中断')))
-      worker.once('message', (result) =>
-        result.error ? reject(Error(result.error)) : resolve(result),
-      )
-    })
-  } finally {
-    await worker.terminate()
+    assertRenderAllowed(track, used)
+  } catch (err) {
+    throw new Problem((err as Error).message, 409)
   }
+  return used + 1
 }
 
 function parseObject(data: Buffer): Record<string, unknown> {
@@ -124,7 +113,7 @@ async function validateSubmissionMap(
   for (const t of tracks) {
     const code = String(obj[t.id])
     try {
-      const metrics = validateStrudelCode(code, { maxChars: t.maxChars, maxLines: t.maxLines })
+      const metrics = checkDraft(t, code)
       const syntax = await checkPattern(ctx, t, code)
       checked.push({ track: t, code, metrics, syntax })
     } catch (e) {
@@ -208,6 +197,7 @@ curl -sS --data-binary @patterns.json "$BASE/test"
 \`\`\`
 
 重要提醒：
+- 成功试听的代码和音频会随成绩归档并用于公开回放，请勿加入私密信息。
 - /test 仅检查整套提交能否展开，不生成音频或评分。选择检查通过的版本调用 /submit 冻结，之后由组织者评分。
 - 仅使用 \`SOUNDS.md\` 中列出的离线内置音色与效果器，禁止手写循环、外链采样或底层 Web Audio API。
 - \`/render\` 只返回渲染后的 WAV，不泄露官方得分；请结合本地波形/频谱分析定位音高、节奏、滤波与平衡差异，在有限渲染次数内高效迭代。`
@@ -232,7 +222,7 @@ curl -sS --data-binary @patterns.json "$BASE/test"
     },
     async route(ctx, method, path, query, data) {
       const tracks = selectedTracks(ctx)
-      const { state, save } = openState(ctx, tracks)
+      const { state } = openState(ctx, tracks)
 
       if (method === 'GET' && path === '/sounds') {
         return { body: soundsGuideMarkdown(), type: 'text/markdown; charset=utf-8' }
@@ -289,21 +279,12 @@ curl -sS --data-binary @patterns.json "$BASE/test"
             ? STRUDEL_DEMO_TRACK
             : tracks.find((t) => t.id === trackId)
         if (!track) throw new Problem('未知曲目 ID：' + trackId)
-        const used = state.renders[track.id] ?? 0
-        if (used >= track.renderLimit) {
-          throw new Problem(
-            `${track.id} 已用完 ${track.renderLimit} 次渲染额度，请整理最终代码提交`,
-            409,
-          )
-        }
+        nextRender(state, track)
         // Validate code before burning a render credit!
         let metrics
         let syntax
         try {
-          metrics = validateStrudelCode(code, {
-            maxChars: track.maxChars,
-            maxLines: track.maxLines,
-          })
+          metrics = checkDraft(track, code)
           syntax = await checkPattern(ctx, track, code)
         } catch (e) {
           throw new Problem((e as Error).message, 422)
@@ -321,14 +302,16 @@ curl -sS --data-binary @patterns.json "$BASE/test"
         } catch (e) {
           throw new Problem('Strudel 离线渲染失败：' + ((e as Error).message || String(e)), 422)
         }
-        const nextUsed = used + 1
-        state.renders[track.id] = nextUsed
-        save()
-
+        // Other requests may have completed while Chromium rendered this take.
+        ctx.signal.throwIfAborted()
+        const current = openState(ctx, tracks)
+        const nextUsed = nextRender(current.state, track)
         const rendersDir = join(ctx.dir, 'renders')
         mkdirSync(rendersDir, { recursive: true })
         writeFileSync(join(rendersDir, `${track.id}-${nextUsed}.wav`), rendered.wav)
         writeFileSync(join(rendersDir, `${track.id}-${nextUsed}.js`), code, 'utf8')
+        current.state.renders[track.id] = nextUsed
+        current.save()
 
         if (query.get('format') === 'json') {
           return {
@@ -362,10 +345,7 @@ curl -sS --data-binary @patterns.json "$BASE/test"
             : tracks.find((t) => t.id === obj.track)
         if (!track) throw new Problem('未知曲目 ID：' + obj.track)
         try {
-          const metrics = validateStrudelCode(obj.code, {
-            maxChars: track.maxChars,
-            maxLines: track.maxLines,
-          })
+          const metrics = checkDraft(track, obj.code)
           const syntax = await checkPattern(ctx, track, obj.code)
           return {
             ok: true,
@@ -425,8 +405,9 @@ export async function evaluateStrudel(ctx: Job, data: Buffer, paths: RepositoryP
     effectiveChars: number
     lines: number
     rendersUsed: number
-    score: ReturnType<typeof scoreAudio>
+    score: ReturnType<typeof gradeAudio>
     peaks: number[]
+    versions?: { code: string }[]
   }[] = []
   ctx.progress(0, validated.length, '正在离线渲染并计算 4 维声学还原度')
 
@@ -446,9 +427,17 @@ export async function evaluateStrudel(ctx: Job, data: Buffer, paths: RepositoryP
     })
     const wavName = `${track.id}.wav`
     writeFileSync(join(audioOutDir, wavName), rendered.wav)
-    const sc = scoreAudio(refWav, rendered.wav)
+    const sc = gradeAudio(refWav, rendered.wav)
     const peaks = waveformPeaks(parseWav(rendered.wav), 96)
     const rendersUsed = state.renders[track.id] ?? 0
+    const versions = Array.from({ length: state.archiveVersions ? rendersUsed : 0 }, (_, i) => {
+      const stem = track.id + '-' + (i + 1)
+      const source = join(ctx.dir, 'renders', stem)
+      const draft = readFileSync(source + '.js', 'utf8')
+      checkDraft(track, draft)
+      writeFileSync(join(audioOutDir, stem + '.wav'), readFileSync(source + '.wav'))
+      return { code: draft }
+    })
     results.push({
       id: track.id,
       title: track.title,
@@ -456,6 +445,7 @@ export async function evaluateStrudel(ctx: Job, data: Buffer, paths: RepositoryP
       effectiveChars: metrics.effectiveChars,
       lines: metrics.lines,
       rendersUsed,
+      ...(versions.length ? { versions } : {}),
       score: sc,
       peaks,
     })

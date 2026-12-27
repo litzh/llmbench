@@ -9,11 +9,11 @@ import { arenaProject } from '@llmbench/local/arena'
 import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
 import { createHtmlProject } from '@llmbench/local/html'
 import { judgeProject } from '@llmbench/local/judge'
-import { loadMR, mrbenchInfo } from '@llmbench/local/mrbench'
+import { loadMR, mrbenchInfo, projectionInfo } from '@llmbench/local/mrbench'
 import { createStrudelProject } from '@llmbench/local/strudel'
 import type { Capabilities } from '@llmbench/local/workbench'
 import { repository, type RepositoryPaths } from '@llmbench/publishing/paths'
-import { findChromeExecutable } from '@llmbench/publishing/strudel-renderer'
+import { findChromeExecutable } from 'strudel-ear/renderer'
 import { serve } from './server.ts'
 
 type Environment = Pick<Capabilities, 'docker' | 'chromium'>
@@ -57,11 +57,11 @@ async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environ
   }
   const isolated = [
     await isolatedProject(
-      { id: 'switchrun', title: 'SwitchRun · 单人求解器', filename: 'solver.ts' },
+      { id: 'switchrun', title: 'Switch · Run 单人求解器', filename: 'solver.ts' },
       async () => (await import('@llmbench/local/solo')).solo,
     ),
     await isolatedProject(
-      { id: 'switchrun-designer', title: 'SwitchRun · 地图设计', filename: 'maps.json' },
+      { id: 'switchrun-designer', title: 'Switch · Run 地图设计', filename: 'maps.json' },
       async () => (await import('@llmbench/local/designer')).designer,
     ),
     arenaProject,
@@ -90,16 +90,17 @@ async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environ
   )
     reasons[strudel.id] = '缺少 Strudel 参考音频，请补齐曲目后重启控制台。'
 
-  let mrbench: Project
-  try {
-    mrbench = loadMR(paths.publicData)
-  } catch {
-    reasons.mrbench = 'MRBench 资料缺失或不完整，请运行 npm run data 后重启控制台。'
-    mrbench = unavailable(mrbenchInfo, reasons.mrbench)
-  }
+  const rotation = [mrbenchInfo, projectionInfo].map((info) => {
+    try {
+      return loadMR(paths.publicData, info === mrbenchInfo ? 'mrbench' : 'mrbench-projection')
+    } catch {
+      reasons[info.id] = info.title + '资料缺失或不完整，请运行 npm run data 后重启控制台。'
+      return unavailable(info, reasons[info.id])
+    }
+  })
 
   return {
-    projects: [...isolated, strudel, mrbench, createHtmlProject(paths.root), judgeProject],
+    projects: [...isolated, strudel, ...rotation, createHtmlProject(paths.root), judgeProject],
     capabilities: { ...env, trusted, disabled: Object.keys(reasons), reasons },
   }
 }

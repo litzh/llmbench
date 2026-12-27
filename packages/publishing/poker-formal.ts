@@ -1,13 +1,18 @@
-import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 import { parsePoker, type PokerResults } from '@llmbench/engine/poker'
 import { ensure } from '@llmbench/common'
 import { packSubmission, type Submission } from './poker-runner.ts'
 import { Problem, type Mode } from '@llmbench/engine/project'
 
-const exec = promisify(execFile)
 const repo = resolve(import.meta.dirname, '../..')
 
 export function pickPokerHighlightSeeds(model: PokerResults, greedy: PokerResults, limit = 4) {
@@ -78,32 +83,22 @@ export async function exportPokerReplays(
   seeds: string[],
   signal?: AbortSignal,
   engine?: string,
+  greedy?: PokerResults['games'],
 ) {
   if (!seeds.length) return
+  const { pairedReplays } = await import(
+    new URL('../../tools/poker-rogue/replays.mjs', import.meta.url).href
+  )
+  const pairs = await pairedReplays({ run: outDir, seeds, signal, engine, greedy })
+  signal?.throwIfAborted()
   const replaysDir = join(outDir, 'replays')
-  const script = join(repo, 'tools/poker-rogue/export.py')
-  await exec(
-    'uv',
-    [
-      'run',
-      '--no-project',
-      script,
-      ...(engine ? ['--engine', engine] : []),
-      '--run',
-      outDir,
-      '--out',
-      outDir,
-      '--strategy-id',
-      'candidate',
-      '--seeds',
-      ...seeds,
-    ],
-    { cwd: repo, signal, maxBuffer: 1024 * 1024 },
-  )
-  ensure(
-    seeds.every((s) => existsSync(join(replaysDir, s + '.json'))),
-    '正式回放导出不完整',
-  )
+  mkdirSync(replaysDir, { mode: 0o700 })
+  for (const seed of seeds) {
+    writeFileSync(join(replaysDir, seed + '.json'), JSON.stringify(pairs[seed]) + '\n', {
+      flag: 'wx',
+      mode: 0o600,
+    })
+  }
   return replaysDir
 }
 
@@ -153,6 +148,7 @@ export async function evaluatePoker(
           workers,
           out: paired,
           actionsDir: scratch,
+          signal: opts.signal,
           onProgress: opts.onProgress,
         },
         player,
@@ -174,7 +170,7 @@ export async function evaluatePoker(
     }
   })
   const replaysDir = opts.captureReplays
-    ? await exportPokerReplays(outDir, seeds, opts.signal, engine)
+    ? await exportPokerReplays(outDir, seeds, opts.signal, engine, greedy.games)
     : undefined
   return { outDir, resultsPath, replaysDir, seeds }
 }

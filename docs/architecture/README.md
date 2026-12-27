@@ -14,7 +14,19 @@ Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过
 
 v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静态题型与 BlackBox 题型，绑定实验调度和复判服务。[Questions](../../packages/questions/README.md) 依照本地可信目录重建版本与评分摘要。[BlackBox](../../domains/blackbox/) 接收原有两项内置规则和自定义规则，旧题仍使用原路径调用 `definePuzzle`。实验核心不读取存储设备。三个宿主使用同一套批次、作答和评价写入规则。
 
-[Poker 引擎](https://github.com/litzh/poker)在独立仓库维护。LLMBench 使用 `poker-rogue-engine` 版本 `0.1.0`，锁定[提交 `6859a11`](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)。游戏包包含规则、数据、配置、模拟、存档、模块接口与 JSON Lines 服务。种子、策略校验、额度、隔离、正式批次与收录保留在主仓。[兼容层](../../tools/poker-rogue/engine.mjs)依次检查 `--engine`、`ENGINE_ROOT` 和锁定依赖，仍支持旧版源码目录。
+[Poker Rogue](https://github.com/litzh/poker) 可独立手动闯关、自动对局和批量模拟。LLMBench 使用 `poker-rogue-engine` 版本 `0.1.0`，锁定[提交 `6b7678c`](https://github.com/litzh/poker/tree/6b7678c734b2508de19bc43e28fe3f11c87fb581)。游戏包提供规则、图鉴、存档、JSON Lines 服务、策略协议、Runner、卡牌组件和回放。LLMBench 选择评测集、校验提交、控制额度、注入隔离执行器、调度批次并管理成绩。正式评测保留原局动作，生成回放时只重跑可信贪心策略。平台核对两侧成绩后才允许收录。[兼容层](../../tools/poker-rogue/engine.mjs)选择服务时依次检查 `--engine`、`ENGINE_ROOT` 和锁定依赖，仍支持旧版源码目录。
+
+[Switch](https://github.com/litzh/switch) 是可独立运行的游戏，当前提供 Run 横版玩法。LLMBench 使用 `switch@0.1.0`，锁定[提交 `a19bb6e`](https://github.com/litzh/switch/tree/a19bb6e0627d3f7b299f7c3c42fac0d1bd2add20)。规则、地图格式、通关证明、AI 策略、Runner、批量模拟、制图、渲染和回放都由 `switch` 包提供。单人和 Arena 共享这一玩法。后续平面迷宫可定义自己的控制和状态，不必实现跳跃。
+
+[Switch 评测域](../../domains/switchrun/README.md)组装任务包、维护官方地图集、配置 Docker 隔离和正式调度。Local 管理会话，Publishing 负责复测、归档和成绩发布。网页通过 `switch/ui` 传入挑战地图、页面链接与难度判定。旧网址、命令、评测编号和 v1 原题面保留兼容，已发布的题库摘要保持不变。
+
+[BlackBox](https://github.com/litzh/blackbox/tree/1434b959ee21eca0b7c463eb1b5ea7ef40a20276) 可独立解谜、运行自动玩家、批量模拟、出题和回放。LLMBench 锁定 `blackbox@0.1.0` 的[提交 `1434b95`](https://github.com/litzh/blackbox/tree/1434b959ee21eca0b7c463eb1b5ea7ef40a20276)。游戏包管理查询与领卷、策略交互、预测评分、程序复测、工坊验证、盲写比对、自测和 UI。[评测接入层](../../domains/blackbox/README.md)注册题型并连接模型协议。Local 注入隔离执行器并管理审核与收录，Publishing 维护正式题库的版本、归档和成绩。旧题沿用原导入路径，题目源码参与版本计算。
+
+[Strudel Ear](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) 维护 Strudel 表达式解析与音符展开、固定音色、浏览器与无头合成、四维声学评分、Live Coding、出题、挑战、AI Runner 和回放。LLMBench 锁定 `strudel-ear@0.1.0`，保留正式曲目与参考 WAV、曲目组合、隔离与调度、额度持久化、冻结复测和榜单。每个版本的音频和代码可以独立回放。收录仅使用冻结后的最终渲染计分。
+
+[Rotation](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) 维护三维几何、VoxLang、正交投影、可见性裁剪、投影 DSL、渲染、出题、判分、工坊和 Runner。主仓锁定 `rotation@0.1.0` 的[提交 `09a2486`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)。Publishing 从正式配置选择旧版 PNG 生成器或配对投影生成器，核验题库与文件摘要。Engine 保留几何兼容入口、Strict 与 Checkpoint 计时、重试和成绩计算。Local 负责按题组发题、收卷和冻结。
+
+[投影对照](../../content/benchmarks/mrbench-projection/README.md)用同一份可见几何生成三种题面。每道题有独立题号，配对标识只用于比较。纯 DSL 模式向模型发送文本，网站复用 `rotation/ui/projection` 预览。切换输入类型不会改写历史题库与答卷。
 
 ## 当前运行路径
 
@@ -29,7 +41,7 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 ## 依赖方向
 
-通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker 引擎保持独立。
+通用能力按 Common、Model、Harness 的顺序组合。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker、Switch、BlackBox、Rotation 和 Strudel Ear 均在独立仓库维护。
 
 [迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，v0.5.4 清除剩余 142 项。包之间经声明的公开入口访问。架构检查同时约束静态导入、类型引用、动态导入、重导出、Worker 资源和 `import.meta.resolve`。验证命令见[开发与验证](../development/README.md)。
 
@@ -47,11 +59,23 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 依赖锁文件或生成器源码变化可能使缓存失效。以重新生成后的数据和图片摘要判断身份是否改变。若发现差异，先检查迁移和兼容逻辑，保留旧样本和旧评分。确需更改业务语义时单独评估版本影响。
 
+## Switch 拆仓验证
+
+独立仓库的 30 项 Node 测试和 3 项浏览器测试通过。用本地压缩包安装到空目录后，命令行可以生成和复验单人、双人回放，并跑完三个赛场的 18 局循环赛。
+
+在没有同级游戏仓库的新目录按锁文件安装，网站、控制台、CLI 和评测包均使用同一个 `switch@0.1.0`。59 项专项测试通过。15 张公开图和 12 张保密图的证明仍可复验，v1 题库摘要保持 `361b680f2dd3` 前缀。Docker 六项目流程单独通过。
+
+主仓 Node 套件 398 项通过，14 项由环境开关控制。控制台专项 22 项通过。静态站整站测试 87 项通过，另 3 项需要正式成绩和回放，使用独立副本中的临时样本补测通过。
+
 ## Poker 拆仓验证
 
-在干净目录执行 `npm ci --ignore-scripts`，安装锁定的源码归档。首次核对图鉴时自动编译，335 条图鉴和离线样例一致。默认依赖、`--engine` 和 `ENGINE_ROOT` 使用同一组种子得到相同成绩。未安装默认依赖时，指定外部目录仍可启动。
+在仓库外单独安装 Poker 后，17 项引擎、Runner 与回放测试和 3 项网页交互测试通过。网页可手动挑战、切换自动玩家、导出本局并读取旧版双轨回放。命令行按同一批种子对比策略。
 
-示例策略跑完正式 1,000 局，完成回放导出、模拟盲评和临时收录。Docker 隔离与匿名回放另行验证。v0.5 的 8 项基线和 Poker 的 5 项浏览器测试通过。游戏版本仍为 `0.1.0`，协议与评分口径未变。
+在另一份干净目录执行 `npm ci --ignore-scripts`，安装 LLMBench 锁定的源码归档。两个游戏可以分别启动，Switch 命令只读取 Poker 评测集的静态元数据。宿主使用锁定包中的 Runner 和回放组件，`--engine` 和 `ENGINE_ROOT` 仍能选择其他兼容的引擎服务。三种配置使用同一组种子得到相同成绩。
+
+任务 ZIP 与迁移前逐字节一致，335 条图鉴和离线样例通过校验。内置贪心策略复跑 1,000 局，逐局统计与历史基线一致。独立游戏的随机策略使用单独的随机流。历史随机和贪心基线仍用原 Python 示例核对，两组成绩和 4 份双轨回放均与存档一致。
+
+示例策略跑完正式 1,000 局，完成回放导出、模拟盲评和临时收录。Docker 隔离、匿名回放以及六项目 HTTP 流程通过。主仓 Poker 的 5 项浏览器测试通过。游戏版本仍为 `0.1.0`，协议与评分口径未变。
 
 ## v0.5.6 验证记录（拆仓前）
 
@@ -65,7 +89,7 @@ SwitchRun Arena 提交校验在 `harbor` 与 Racer 对战的第 174 帧超过 30
 
 ## v0.5.5 验证记录
 
-网站、控制台、CLI 和[独立 Demo](../../apps/harness-demo/README.md)由 `apps/` 下各自的入口构建。网站和控制台通过 [Workbench UI](../../packages/workbench-ui/) 装配评测页面，使用 [Arena UI](../../packages/arena-ui/) 共享对战回放。静态站保留 `/llmbench/` 基路径，控制台登录文件与原工作区位置不变。发布编译目录移至 `apps/site/public/data/`。
+网站、控制台、CLI 和[独立 Demo](../../apps/harness-demo/README.md)由 `apps/` 下各自的入口构建。网站和控制台通过 [Workbench UI](../../packages/workbench-ui/) 装配评测页面，使用 [Arena UI](https://github.com/litzh/switch/tree/a19bb6e0627d3f7b299f7c3c42fac0d1bd2add20/src/ui/arena) 共享对战回放。静态站保留 `/llmbench/` 基路径，控制台登录文件与原工作区位置不变。发布编译目录移至 `apps/site/public/data/`。
 
 架构检查无例外，8 项依赖测试通过。TypeScript 和 Astro 检查通过，三个界面均构建成功。独立 Demo 的 3 项 Chromium 测试通过。另在临时目录只复制 4 个通用包及内存宿主所需的运行依赖，不含 Dexie、网站或题库。嵌入式 AgentChat 的 5 个自测场景全部通过。
 

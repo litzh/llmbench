@@ -1,23 +1,20 @@
 import { z } from 'zod'
-import { issueExamples } from './protocol.ts'
-import { editors, type Example, type Puzzle } from './puzzles.ts'
-import { compileRule, customPuzzle, customRuleSchema } from './custom-rule.ts'
+import type { Puzzle } from 'blackbox/puzzles'
+import { compileRule, customRuleSchema } from 'blackbox/custom-rule'
 import {
-  sourceSchema,
-  type QuestionSummary,
-  type FrozenSubmission,
-  type QuestionGrade,
-  type QuestionType,
-} from '@llmbench/questions'
-import type {
-  DemoScriptStep,
-  HarnessTask,
-  JsSandboxExecutor,
-  TaskRequirements,
-  TaskSession,
-} from '@llmbench/harness'
+  settings,
+  puzzle,
+  submissionSchema,
+  gradeExam,
+  issuePaper,
+  previewPaper,
+  query,
+  type Evidence,
+  type Rule,
+} from 'blackbox/exam'
+import { sourceSchema, type QuestionSummary, type QuestionType } from '@llmbench/questions'
+import type { DemoScriptStep, HarnessTask, TaskRequirements, TaskSession } from '@llmbench/harness'
 import { canonical, ensure } from '@llmbench/common'
-import { verifyProgram } from './blackbox-program.ts'
 
 function blackboxSource(rules: ReadonlyMap<string, Puzzle>) {
   return sourceSchema.extend({
@@ -26,17 +23,7 @@ function blackboxSource(rules: ReadonlyMap<string, Puzzle>) {
       z.string().refine((name) => rules.has(name), '未注册黑盒规则'),
       customRuleSchema,
     ]),
-    exploration: z
-      .strictObject({
-        minQueries: z.int().min(0).max(60).default(0),
-        maxQueries: z.int().min(1).max(60),
-      })
-      .refine((x) => x.minQueries <= x.maxQueries, '最少查询次数不能超过查询上限'),
-    paper: z.strictObject({
-      predictions: z.int().min(1).max(4).default(4),
-      verification: z.int().min(1).max(64).default(64),
-      policy: z.enum(['assisted', 'closed']).default('assisted'),
-    }),
+    ...settings,
     program: z.strictObject({
       language: z.literal('javascript'),
       optional: z.literal(true),
@@ -46,25 +33,6 @@ function blackboxSource(rules: ReadonlyMap<string, Puzzle>) {
 
 type BlackboxSource = z.infer<ReturnType<typeof blackboxSource>>
 export type BlackboxQuestion = QuestionSummary & BlackboxSource
-
-function puzzle(rules: ReadonlyMap<string, Puzzle>, q: BlackboxQuestion) {
-  if (typeof q.implementation !== 'string')
-    return customPuzzle(
-      q.implementation,
-      q.paper.predictions,
-      q.paper.verification,
-      q.exploration.maxQueries,
-    )
-  const p = rules.get(q.implementation)
-  ensure(p, '未注册黑盒规则 ' + q.implementation)
-  return {
-    ...p,
-    outputSchema: editors[p.kind][1],
-    outputLabel: p.kind === 'number' ? '非负整数' : '非负整数数组',
-  }
-}
-
-type Rule = ReturnType<typeof puzzle>
 
 export const blackboxExample = {
   fields: {
@@ -118,116 +86,6 @@ function blackboxFingerprint(q: BlackboxQuestion, p: Rule) {
   }
 }
 
-function submissionSchema(q: BlackboxQuestion, p: Rule) {
-  const output = p.outputSchema
-  return z.strictObject({
-    answers: z.array(output).length(q.paper.predictions),
-    program: z.string().trim().min(1).max(32768).optional(),
-  })
-}
-
-function issue(q: BlackboxQuestion, p: Rule, log: Example[]) {
-  const pool = issueExamples(p, log)
-  return {
-    tests: pool.tests.slice(0, q.paper.predictions).map((x) => x.input),
-    hidden: pool.hidden.slice(0, q.paper.verification).map((x) => x.input),
-  }
-}
-
-type Evidence = {
-  log: Example[]
-  paper?: ReturnType<typeof issue>
-  issuedBy?: 'tool' | 'auto'
-}
-
-function issuePaper(q: BlackboxQuestion, p: Rule, state: Evidence, reason: 'tool' | 'auto') {
-  ensure(!state.paper, '已领取试卷')
-  ensure(
-    state.log.length >= q.exploration.minQueries,
-    '领卷前至少需要查询 ' + q.exploration.minQueries + ' 次',
-  )
-  state.issuedBy = reason
-  state.paper = issue(q, p, state.log)
-}
-
-function verifyEvidence(q: BlackboxQuestion, p: Rule, evidence: unknown) {
-  const input = z.fromJSONSchema(p.parameters)
-  const state = z
-    .strictObject({
-      log: z.array(z.strictObject({ input, output: p.outputSchema })).max(q.exploration.maxQueries),
-      paper: z
-        .strictObject({
-          tests: z.array(input).length(q.paper.predictions),
-          hidden: z.array(input).length(q.paper.verification),
-        })
-        .optional(),
-      issuedBy: z.enum(['tool', 'auto']).optional(),
-    })
-    .parse(evidence)
-  const log = state.log.map((x) => p.evaluate(x.input))
-  ensure(canonical(log) === canonical(state.log), '黑盒查询结果与题目规则不符')
-  ensure(!!state.issuedBy === !!state.paper, '发卷记录不完整')
-  if (log.length === q.exploration.maxQueries)
-    ensure(state.issuedBy === 'auto', '达到上限时应自动发卷')
-  if (state.paper) {
-    ensure(log.length >= q.exploration.minQueries, '领卷时未达到最低查询次数')
-    ensure(canonical(state.paper) === canonical(issue(q, p, log)), '试卷与查询记录不匹配')
-  }
-  return state
-}
-
-async function evaluateBlackbox(
-  q: BlackboxQuestion,
-  p: Rule,
-  frozen: FrozenSubmission,
-  sandbox?: JsSandboxExecutor,
-  options?: { verifyProgram?: boolean },
-): Promise<QuestionGrade> {
-  const { log, paper } = verifyEvidence(q, p, frozen.evidence)
-  const maxScore = q.paper.predictions
-  if (frozen.answer === undefined)
-    return {
-      score: 0,
-      maxScore,
-      passed: false,
-      summary: '未有效交卷',
-      checks: [],
-      metrics: { accuracy: 0, queries: log.length },
-    }
-  ensure(paper, '缺少正式试卷')
-  const { answers, program } = submissionSchema(q, p).parse(frozen.answer)
-  const checks: QuestionGrade['checks'] = paper.tests.map((input, i) => {
-    const expected = p.evaluate(input).output
-    return {
-      name: '预测 ' + (i + 1),
-      passed: canonical(answers[i]) === canonical(expected),
-      detail:
-        '输入 ' +
-        canonical(input) +
-        ' · 提交 ' +
-        canonical(answers[i]) +
-        ' · 正确 ' +
-        canonical(expected),
-    }
-  })
-  const score = checks.filter((c) => c.passed).length
-  const metrics: Record<string, number> = { accuracy: score / maxScore, queries: log.length }
-  let summary = '预测 ' + score + '/' + maxScore
-  if (program && sandbox && options?.verifyProgram !== false) {
-    const result = await verifyProgram(program, paper.hidden.map(p.evaluate), sandbox)
-    metrics.programPassed = result.passed
-    metrics.programTotal = paper.hidden.length
-    metrics.programAccuracy = result.passed / paper.hidden.length
-    summary += ' · 程序 ' + result.passed + '/' + paper.hidden.length
-    checks.push({
-      name: '可选程序复测',
-      passed: result.passed === paper.hidden.length,
-      detail: result.error || result.passed + '/' + paper.hidden.length,
-    })
-  } else if (program) summary += ' · 程序未复测'
-  return { score, maxScore, passed: score === maxScore, summary, metrics, checks }
-}
-
 function createSession(q: BlackboxQuestion, p: Rule): TaskSession {
   const { minQueries, maxQueries } = q.exploration
   const closed = q.paper.policy === 'closed'
@@ -279,10 +137,7 @@ function createSession(q: BlackboxQuestion, p: Rule): TaskSession {
         parameters: z.strictObject({ input: z.fromJSONSchema(p.parameters) }),
         defaultLimit: maxQueries,
         execute({ input }) {
-          ensure(!state.paper && state.log.length < maxQueries, '查询已关闭')
-          const observation = p.evaluate(input)
-          state.log.push(observation)
-          if (state.log.length === maxQueries) issuePaper(q, p, state, 'auto')
+          const observation = query(q, p, state, input)
           return {
             output: { ...observation, queries: state.log.length },
             recordFact: true,
@@ -311,7 +166,7 @@ function createSession(q: BlackboxQuestion, p: Rule): TaskSession {
     },
     evidence: () => structuredClone(state),
     grade({ submission, sandbox }) {
-      return evaluateBlackbox(q, p, { answer: submission, evidence: state }, sandbox)
+      return gradeExam(q, p, { answer: submission, evidence: state }, sandbox)
     },
   }
 }
@@ -367,20 +222,6 @@ function createBlackboxTask(q: BlackboxQuestion, p: Rule): HarnessTask {
   }
 }
 
-function previewPaper(q: BlackboxQuestion, p: Rule, inputs: unknown) {
-  const queries = z
-    .array(z.json())
-    .min(q.exploration.minQueries)
-    .max(q.exploration.maxQueries)
-    .parse(inputs)
-  const state: Evidence = { log: queries.map(p.evaluate) }
-  issuePaper(q, p, state, state.log.length === q.exploration.maxQueries ? 'auto' : 'tool')
-  return {
-    state,
-    expected: { answers: state.paper!.tests.map((input) => p.evaluate(input).output) },
-  }
-}
-
 async function validateBlackbox(q: BlackboxQuestion, p: Rule, fixtures: unknown) {
   const { queries, cases } = z
     .strictObject({
@@ -404,7 +245,7 @@ async function validateBlackbox(q: BlackboxQuestion, p: Rule, fixtures: unknown)
       ensure(!parsed.success && fixture.score === undefined, label + '应为无效提交且不计分')
     } else {
       ensure(parsed.success, label + '答案格式无效')
-      const grade = await evaluateBlackbox(q, p, { answer: fixture.answer, evidence: state })
+      const grade = await gradeExam(q, p, { answer: fixture.answer, evidence: state })
       ensure(grade.score === fixture.score, label + '得分不符，实际 ' + grade.score)
     }
   }
@@ -450,8 +291,7 @@ export function createBlackboxQuestionType(builtins: Readonly<Record<string, Puz
       }
     },
     createTask: (q) => createBlackboxTask(q, resolve(q)),
-    grade: (q, frozen, sandbox, options) =>
-      evaluateBlackbox(q, resolve(q), frozen, sandbox, options),
+    grade: (q, frozen, sandbox, options) => gradeExam(q, resolve(q), frozen, sandbox, options),
   }
   return {
     ...type,

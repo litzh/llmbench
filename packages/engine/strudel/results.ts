@@ -1,6 +1,6 @@
 import { ensure } from '@llmbench/common'
 import { STRUDEL_TEST_CATALOG } from './catalog.ts'
-import type { AcousticScore } from './score.ts'
+import type { AcousticScore } from 'strudel-ear/score'
 
 // The catalog order also defines the stable identity of a leaderboard.
 export function strudelSuite(ids: readonly string[]) {

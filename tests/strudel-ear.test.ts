@@ -19,19 +19,18 @@ import {
   STRUDEL_SOUNDS,
   stripStrudelComments,
   validateStrudelCode,
-} from '../packages/engine/strudel/dsl.ts'
-import { checkStrudelSyntax } from '../packages/engine/strudel/pattern.ts'
+} from 'strudel-ear/dsl'
+import { checkStrudelSyntax } from 'strudel-ear/pattern'
 import { STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '../packages/engine/strudel/tracks.ts'
+import { audioStats, encodeWavFromChannels, parseWav, scoreAudio } from 'strudel-ear/score'
 import {
-  audioStats,
-  encodeWavFromChannels,
-  parseWav,
-  scoreAudio,
-} from '../packages/engine/strudel/score.ts'
-import { closeStrudelRenderer, createStrudelProject } from '@llmbench/local/strudel'
+  closeStrudelRenderer,
+  createStrudelProject,
+  evaluateStrudel,
+} from '@llmbench/local/strudel'
 import { unzipSync } from 'fflate'
 import { frozenPayload } from '@llmbench/local/evaluation'
-import { createStrudelRenderer } from '@llmbench/publishing/strudel-renderer'
+import { createStrudelRenderer, findChromeExecutable } from 'strudel-ear/renderer'
 import { serve } from '../apps/console/server.ts'
 
 const refAudioDir = join(repoRoot, 'content/benchmarks/strudel-ear/audio')
@@ -120,10 +119,7 @@ test('4 维声学评分区分度：自比 100 分，静音 0 分，白噪声与�
   assert.ok(diffScore.total < 35, `不相关曲目分数过高: ${diffScore.total}`)
 })
 
-const chromeAvailable =
-  existsSync('/usr/bin/google-chrome') ||
-  existsSync('/usr/bin/chromium') ||
-  !!process.env.CHROMIUM_BIN
+const chromeAvailable = Boolean(findChromeExecutable())
 
 test('仅解析音乐表达式和受支持的模式变换', () => {
   const limits = { maxChars: 200, maxLines: 10 }
@@ -144,24 +140,38 @@ test('仅解析音乐表达式和受支持的模式变换', () => {
   assert.equal(checkStrudelSyntax(code, 8, 1).effectiveCps, 0.5)
 })
 
-test('两首使用混响的参考曲连续渲染均为满分', { skip: !chromeAvailable }, async () => {
-  const renderer = await createStrudelRenderer()
-  try {
-    for (const t of STRUDEL_TEST_TRACKS.filter((t) => ['track-02', 'track-05'].includes(t.id))) {
-      const target = readFileSync(join(refAudioDir, t.id + '.wav'))
-      for (let i = 0; i < 2; i++) {
-        const { wav } = await renderer.render({
-          code: t.referenceCode,
-          durationSec: t.durationSec,
-          cps: t.cps,
-        })
-        assert.equal(scoreAudio(target, wav).total, 100, t.id)
+test(
+  '拆分后示范曲和五首正式曲均为满分，重复渲染混响曲保持评分',
+  { skip: !chromeAvailable },
+  async () => {
+    const renderer = await createStrudelRenderer()
+    try {
+      for (const t of STRUDEL_TRACKS) {
+        const target = readFileSync(join(refAudioDir, t.id + '.wav'))
+        const count = ['track-02', 'track-05'].includes(t.id) ? 2 : 1
+        for (let i = 0; i < count; i++) {
+          const { wav } = await renderer.render({
+            code: t.referenceCode,
+            durationSec: t.durationSec,
+            cps: t.cps,
+          })
+          assert.equal(wav.length, target.length)
+          assert.equal(scoreAudio(target, wav).total, 100, t.id)
+          // Chromium builds can differ slightly in the final PCM quantization.
+          let maxDiff = 0
+          for (let offset = 44; offset < wav.length; offset += 2)
+            maxDiff = Math.max(
+              maxDiff,
+              Math.abs(wav.readInt16LE(offset) - target.readInt16LE(offset)),
+            )
+          assert.ok(maxDiff <= 4, t.id + ' PCM difference ' + maxDiff)
+        }
       }
+    } finally {
+      await renderer.close()
     }
-  } finally {
-    await renderer.close()
-  }
-})
+  },
+)
 
 test('听音复现只读取指定项目的参考音频和干声缓存', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'llmbench-audio-paths-'))
@@ -188,6 +198,51 @@ test('听音复现只读取指定项目的参考音频和干声缓存', async (t
   writeFileSync(join(cache, 'bd.wav'), bytes)
   assert.deepEqual((await get('/sounds/bd.wav'))?.body, Buffer.from(bytes))
 })
+
+test(
+  '并发试听不能透支最后一次额度，旧会话归档保持只有最终版',
+  { skip: !chromeAvailable },
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'llmbench-ear-legacy-'))
+    t.after(async () => {
+      await closeStrudelRenderer()
+      rmSync(dir, { recursive: true, force: true })
+    })
+    const track = STRUDEL_TEST_TRACKS[0]
+    const ctx = {
+      dir,
+      base: '',
+      option: track.id,
+      mode: 'local' as const,
+      signal: new AbortController().signal,
+      work: join(dir, 'formal'),
+      progress() {},
+    }
+    const state = join(dir, 'strudel-state.json')
+    writeFileSync(state, JSON.stringify({ renders: { [track.id]: track.renderLimit - 1 } }))
+    const project = createStrudelProject()
+    const render = (code: string) =>
+      project.route!(
+        ctx,
+        'POST',
+        '/render',
+        new URLSearchParams(),
+        Buffer.from(JSON.stringify({ track: track.id, code })),
+      )
+    const trials = await Promise.allSettled([render('s("bd")'), render('s("sd")')])
+    assert.equal(trials.filter((r) => r.status === 'fulfilled').length, 1)
+    assert.match(String(trials.find((r) => r.status === 'rejected')?.reason), /用完/)
+    assert.equal(JSON.parse(readFileSync(state, 'utf8')).renders[track.id], track.renderLimit)
+    const { resultsPath, replaysDir } = await evaluateStrudel(
+      ctx,
+      Buffer.from(JSON.stringify({ [track.id]: track.referenceCode })),
+    )
+    const [row] = JSON.parse(readFileSync(resultsPath, 'utf8')).tracks
+    assert.equal(row.versions, undefined)
+    assert.equal(row.rendersUsed, track.renderLimit)
+    assert.equal(existsSync(join(replaysDir, track.id + '-' + track.renderLimit + '.wav')), false)
+  },
+)
 
 test('听音复现会话按选曲检查，冻结后才能评分和收录', async () => {
   const work = mkdtempSync(join(tmpdir(), 'llmbench-strudel-'))
@@ -325,11 +380,21 @@ test('听音复现会话按选曲检查，冻结后才能评分和收录', async
         100,
       )
       assert.ok(archive['formal/audio/track-01.wav'].length > 1000)
+      assert.ok(archive['formal/audio/track-01-1.wav'].length > 1000)
       const published = await app.db.publishSession(s)
       assert.match(published.record.id, /track-01/)
-      const catalog = JSON.parse(readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8'))
+      const catalog = JSON.parse(
+        readFileSync(join(repo, 'apps/site/public/data/catalog.json'), 'utf8'),
+      )
       assert.equal(catalog.benchmarks[0].runs[0].suite, 'track-01')
-      writeFileSync(join(ev.replaysDir!, 'track-01.wav'), 'changed')
+      const baseDir = join(repo, 'apps/site/public/data/strudel-ear/runs')
+      const detail = JSON.parse(readFileSync(join(baseDir, published.record.id + '.json'), 'utf8'))
+      assert.equal(detail.tracks[0].versions.length, 1)
+      assert.equal(
+        detail.tracks[0].versions[0].audioFile,
+        'runs/' + published.record.id + '/audio/track-01-1.wav',
+      )
+      writeFileSync(join(ev.replaysDir!, 'track-01-1.wav'), 'changed')
       await assert.rejects(app.db.publishSession(s), /摘要不符/)
     }
   } finally {

@@ -7,6 +7,8 @@
     "@llmbench/common": "*",
     "@llmbench/engine": "*",
     "@llmbench/model": "*",
-    "@llmbench/publishing": "*"
+    "@llmbench/publishing": "*",
+    "@llmbench/switchrun": "*",
+    "switch": "0.1.0"
   }
 }

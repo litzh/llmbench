@@ -139,8 +139,7 @@ export default function ModelTest({
         }
   const count = effectiveScope.ids.length - (old?.predictions.length ?? 0)
   const checkpoint = o.protocol === 'checkpoint'
-  const requests =
-    effectiveScope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
+  const requests = effectiveScope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
   const disabled = starting || testing
 
   function resetNotice() {
@@ -261,7 +260,10 @@ export default function ModelTest({
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
     try {
       const c = await config()
-      show(await probe(c.url, c.key, c.options, blackbox, signal))
+      const textOnly = b.suites.some(
+        (s) => s.modality === 'dsl' && effectiveScope.ids.every((id) => s.ids.includes(id)),
+      )
+      show(await probe(c.url, c.key, c.options, blackbox, signal, textOnly))
     } catch (e) {
       fail(
         signal.aborted
@@ -283,7 +285,10 @@ export default function ModelTest({
     resetNotice()
     start(true)
     try {
-      ensure(effectiveScope.ids.length > 0, '当前范围内全部题目均由该模型命题，请调整范围或取消跳过')
+      ensure(
+        effectiveScope.ids.length > 0,
+        '当前范围内全部题目均由该模型命题，请调整范围或取消跳过',
+      )
       const experimentName =
         resume && name === localLabels(resume).title ? resume.name : name.trim()
       await run({ ...(await config()), name: experimentName, scope: effectiveScope })
@@ -618,7 +623,9 @@ export default function ModelTest({
                     输出上限字段
                     <select
                       value={o.tokenField}
-                      onChange={(e) => change({ tokenField: e.target.value as Options['tokenField'] })}
+                      onChange={(e) =>
+                        change({ tokenField: e.target.value as Options['tokenField'] })
+                      }
                     >
                       <option>max_completion_tokens</option>
                       <option>max_tokens</option>
@@ -671,9 +678,7 @@ export default function ModelTest({
                 {count} 道题 · 本轮最多 {requests} 次请求
               </b>
               <small>
-                {old
-                  ? '中断题可能重复计费，检查点中断时间计入时限。'
-                  : apiMeta[o.api].footer}
+                {old ? '中断题可能重复计费，检查点中断时间计入时限。' : apiMeta[o.api].footer}
               </small>
             </div>
             <button type="submit" className="primary" disabled={disabled}>

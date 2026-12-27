@@ -1,4 +1,4 @@
-import type { StrudelTrackSpec } from './dsl.ts'
+import type { StrudelTrackSpec } from 'strudel-ear/dsl'
 
 export const STRUDEL_CATALOG = [
   {

@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { solo } from '@llmbench/local/solo'
 import { type Job } from '@llmbench/engine/project'
-import { compile } from '../packages/engine/switchrun/game.ts'
-import { judge, mapId } from '../packages/engine/switchrun/judge.ts'
-import { levels } from '../packages/engine/switchrun/levels.ts'
-import { sprint } from '../packages/engine/switchrun/solutions.ts'
+import { compile } from 'switch/run/game'
+import { judge, mapId } from 'switch/run/judge'
+import { levels } from 'switch/run/levels'
+import { sprint } from 'switch/run/solutions'
 
 function job(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'bench-solo-'))
@@ -33,7 +33,7 @@ function job(t: TestContext) {
   return { ctx, get, run, controller, counts }
 }
 
-test('SwitchRun 单人接口只展示公开题面，模板与类型可用，非法上传不会执行', async (t) => {
+test('Switch · Run 单人接口只展示公开题面，模板与类型可用，非法上传不会执行', async (t) => {
   const { get, ctx, run } = job(t)
   const maps = await get('/maps')
   assert.ok(Array.isArray(maps))
@@ -63,7 +63,7 @@ test('SwitchRun 单人接口只展示公开题面，模板与类型可用，非�
   assert.deepEqual(readdirSync(ctx.dir), [])
 })
 
-test('SwitchRun 单人对局记录可按官网格式重演，试跑单图不能冻结', async (t) => {
+test('Switch · Run 单人对局记录可按官网格式重演，试跑单图不能冻结', async (t) => {
   const { run, ctx, counts } = job(t)
   const result = await run(
     'export function solve(){return ' + JSON.stringify(sprint) + '}',
@@ -81,7 +81,7 @@ test('SwitchRun 单人对局记录可按官网格式重演，试跑单图不能�
   assert.deepEqual(trace.history, judge(world, trace.moves).history)
 })
 
-test('SwitchRun 单人完整试跑保留未通关按键，未解按零分计入均值', async (t) => {
+test('Switch · Run 单人完整试跑保留未通关按键，未解按零分计入均值', async (t) => {
   const { run, ctx, counts } = job(t)
   const result = await run('export function solve(){return [[1,2]]}')
   assert.equal(result.eligible, true)

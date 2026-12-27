@@ -15,15 +15,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { archiveSolver } from '@llmbench/publishing/switchrun-archive'
-import { archiveRoot, repo } from '../packages/engine/switchrun/paths.ts'
-import { LEAGUE, type Results } from '../packages/engine/switchrun/league.ts'
-import { mapsFor, redactResults } from '../packages/engine/switchrun/tournament.ts'
+import { archiveRoot, repo } from '@llmbench/switchrun/paths'
+import { LEAGUE, type Results } from '@llmbench/switchrun/league'
+import { mapsFor, redactResults } from '@llmbench/switchrun/tournament'
 
 const archive = join(repo, archiveRoot)
 const content = join(repo, 'content/benchmarks/switchrun')
 const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
-test('每份 SwitchRun 正式成绩都有独立的冻结源码和匹配的 SHA-256 摘要', () => {
+test('每份 Switch · Run 正式成绩都有独立的冻结源码和匹配的 SHA-256 摘要', () => {
   const runs = join(content, 'runs')
   if (!existsSync(runs)) return
   for (const id of readdirSync(runs).filter((name) => !name.startsWith('.'))) {

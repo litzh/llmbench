@@ -14,9 +14,9 @@ import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { unzipSync } from 'fflate'
 import { archiveTask } from '@llmbench/publishing/switchrun'
-import { baselineIds, challengeTarget } from '../packages/engine/switchrun/arena.ts'
-import { designerKitFiles } from '../packages/engine/switchrun/designer-kit.ts'
-import { developmentDeck } from '../packages/engine/switchrun/development.ts'
+import { baselineIds, challengeTarget } from '@llmbench/switchrun/arena'
+import { designerKitFiles } from '@llmbench/switchrun/designer-kit'
+import { developmentDeck } from '@llmbench/switchrun/development'
 
 function unpack(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'sr-designer-'))
@@ -49,6 +49,8 @@ test('制图包在空目录生成示例、静态检查、验证通关证明并�
     assert.doesNotMatch(guide, /\.\.\//)
   }
   assert.match(readFileSync(join(root, 'RULES.md'), 'utf8'), /游戏规则/)
+  // A baseline must load both as an ordinary SDK module and as a staged solver.
+  for (const id of baselineIds) run(['benchmarks/' + id + '.ts'])
   assert.deepEqual(
     JSON.parse(readFileSync(join(root, 'public-layouts.json'), 'utf8')).map(([id]: string[]) => id),
     developmentDeck().map(({ id }) => id),

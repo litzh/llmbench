@@ -49,7 +49,10 @@ function install() {
   )
   assert.equal(join(engine, 'package.json'), manifest, '默认引擎必须来自已安装的依赖')
   assert.equal(server, join(engine, read(manifest).bin[name]))
-  const [pack] = JSON.parse(npm(engine, ['pack', '--pack-destination', temp, '--json']))
+  // npm 12 keys the pack report by name. Earlier versions return an array.
+  const packs = JSON.parse(npm(engine, ['pack', '--pack-destination', temp, '--json']))
+  const pack = Array.isArray(packs) ? packs[0] : packs[name]
+  assert.equal(pack.name, name)
   mkdirSync(cwd)
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   npm(cwd, ['install', '--no-save', '--no-fund', '--no-audit', join(temp, pack.filename)])
@@ -73,6 +76,10 @@ function install() {
     entry.types,
     entry.default,
     pkg.bin[name],
+    pkg.bin['poker-rogue'],
+    'dist/runner/process.mjs',
+    'dist/ui/replay.css',
+    'kit/catalog/jokers.json',
     'README.md',
     'data/decks.json',
     'examples/python/benchmark.py',
@@ -150,8 +157,12 @@ async function replay(bin: string) {
     import assert from 'node:assert/strict'
     import { readFileSync } from 'node:fs'
     import { GameEnvironment, getGameData } from 'poker-rogue-engine'
+    import { GameEnvironment as BrowserGame } from 'poker-rogue-engine/browser'
+    import { playerResources } from 'poker-rogue-engine/resources'
     assert.ok(getGameData().decksById.b_red)
     const game = new GameEnvironment()
+    assert.deepEqual(new BrowserGame().request('reset', { seed: 'ABC' }), game.request('reset', { seed: 'ABC' }))
+    assert.ok(playerResources()['process.mjs'].length)
     const results = readFileSync(0, 'utf8').trim().split('\\n').map((line) => {
       const { method, params } = JSON.parse(line)
       return game.request(method, params)
@@ -226,13 +237,24 @@ try {
   const pkg = install()
   checkTypes()
   await replay(pkg.bin[name])
+  const log = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [join(installed, pkg.bin['poker-rogue']), 'play', '--seed', poker.seed],
+      { cwd, env, encoding: 'utf8' },
+    ),
+  )
+  assert.equal(log.config.seed, poker.seed)
+  assert.ok(log.actions.length > 0)
   const pinned = evaluate('pinned')
   assert.deepEqual(evaluate('external', join(temp, 'missing'), installed), pinned)
   assert.deepEqual(evaluate('configured', installed), pinned)
   writeFileSync(join(installed, 'package.json'), JSON.stringify({ ...pkg, version: '0.2.0' }))
   assert.throws(() => evaluate('wrong', installed), /0\.1\.0/)
   assert.ok(!existsSync(join(temp, 'wrong-state')), '不兼容引擎不能消耗开发额度')
-  console.log('Poker 独立安装验收通过，模块与 JSON Lines 保持 v0.5 回放，独立安装与锁定依赖评测一致。')
+  console.log(
+    'Poker 独立安装验收通过，模块与 JSON Lines 保持 v0.5 回放，独立安装与锁定依赖评测一致。',
+  )
 } finally {
   rmSync(temp, { recursive: true, force: true })
 }

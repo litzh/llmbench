@@ -4,6 +4,9 @@ import { Dialog, Badge } from './ui'
 import { assets, label, sec, type Answer, type Benchmark, type Item } from '../lib/data'
 import { bucket, bucketNames, type Column } from '../lib/compare'
 import type { Start } from './Experiments'
+import { readDrawings } from 'rotation/drawings'
+import { ProjectionView } from 'rotation/ui/projection'
+import './projections.css'
 
 function Result({ a, name }: { a: Answer; name: string }) {
   const [open, show] = useState(false)
@@ -71,13 +74,13 @@ function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
   const file = assets(b, q.image!)
   const count =
     q.ability === 'discrimination' ? 5 : ['chirality', 'rotation'].includes(q.ability || '') ? 2 : 1
-  if (count === 1 || b.dataset !== 'diagnostic-v1')
+  if (count === 1 || !['diagnostic-v1', 'projection-v1'].includes(b.dataset))
     return (
       <button className="questionImg" onClick={zoom}>
         <img alt="原始题图" src={file} />
       </button>
     )
-  // The diagnostic-v1 composite is 542 px wide. Keep both 256 px views together.
+  // Both Rotation composites are 542 px wide. Keep both 256 px views together.
   const labels = count === 5 ? ['目标', 'A', 'B', 'C', 'D'] : ['A', 'B']
   return (
     <div className={'views views' + count}>
@@ -247,11 +250,18 @@ export default function Cases({
             </div>
             <div className="numbers">
               {filtered.map((x) => (
-                <button key={x.id} onClick={() => move(x)} className={q.id === x.id ? 'active' : ''}>
+                <button
+                  key={x.id}
+                  onClick={() => move(x)}
+                  className={q.id === x.id ? 'active' : ''}
+                >
                   {String(items.indexOf(x) + 1).padStart(2, '0')}
                   <span>
                     {columns.map((c) => (
-                      <i key={c.run.id} className={c.data.results[x.id].correct ? 'pass' : 'fail'} />
+                      <i
+                        key={c.run.id}
+                        className={c.data.results[x.id].correct ? 'pass' : 'fail'}
+                      />
                     ))}
                   </span>
                 </button>
@@ -280,8 +290,28 @@ export default function Cases({
                 )}
               </div>
               <p className="verbatim">
-                {q.image ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n') : q.prompt}
+                {q.image || q.modality === 'dsl'
+                  ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
+                  : q.prompt}
               </p>
+              {q.modality === 'dsl' && (
+                <>
+                  <small>按投影 DSL 重绘，模型只收到文本。可在完整提示词中查看坐标。</small>
+                  <div className="projection-grid">
+                    {readDrawings(q.prompt).map(({ label, view, dsl }) => (
+                      <figure key={label + view}>
+                        <figcaption>
+                          {label} · {view}
+                        </figcaption>
+                        <ProjectionView dsl={dsl} title={label + ' 视图 ' + view} />
+                      </figure>
+                    ))}
+                  </div>
+                </>
+              )}
+              {q.modality === 'both' && (
+                <small>模型同时收到以下题图和完整提示词中的投影 DSL。</small>
+              )}
               {q.image && <Diagram b={b} q={q} zoom={() => show('原始题图')} />}
               <div className="row">
                 <div className="actions">

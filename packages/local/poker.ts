@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strFromU8, strToU8 } from 'fflate'
+import { runBatch } from 'poker-rogue-engine/runner'
 import { catalog, kit, demo, zip } from '@llmbench/publishing/poker-player'
 import {
   pokerSeeds,
@@ -16,7 +17,7 @@ import { Problem, type Context, type Job, type Project } from '@llmbench/engine/
 const tools = new URL('../../tools/poker-rogue/', import.meta.url)
 const tool = (name: string) => import(new URL(name, tools).href)
 const { openQuota } = await tool('quota.mjs')
-const { engineAt, engineRoot, game } = await tool('session.mjs')
+const { engineAt, engineRoot } = await tool('session.mjs')
 const seeds = pokerSeeds(true)
 // Both delivery methods share the objective and quota guidance, but use different clients.
 const standalone = strFromU8(kit['prompt.md'])
@@ -99,32 +100,27 @@ async function batch(ctx: Job, submission: Submission, count: number) {
   const { signal } = ctx
   const trace: string[] = []
   let bytes = 0
-  let engine: { stop: () => void } | undefined
-  const stop = () => {
-    engine?.stop()
-    engine = undefined
-  }
   signal.throwIfAborted()
-  signal.addEventListener('abort', stop, { once: true })
-  try {
-    const { offset, quota: remaining } = quota(ctx, count)
-    ctx.progress(0, count)
-    for (let i = 0; i < count; i++) {
-      signal.throwIfAborted()
-      const index = offset + i
-      const attempt = index + 1
-      engine ??= engineAt(root)
-      const result = await submission.withPolicy<Result>(async (launch) => {
-        const { row, feedback, diagnostic } = await game(engine, seeds[index], () => {
+  const { offset, quota: remaining } = quota(ctx, count)
+  ctx.progress(0, count)
+  await runBatch({
+    seeds: seeds.slice(offset, offset + count),
+    workers: 1,
+    signal,
+    createEngine: () => engineAt(root),
+    withPolicy: (run) =>
+      submission.withPolicy((launch) =>
+        run(() => {
           const policy = launch()
-          const exchange = policy.exchange
+          const exchange = policy.exchange.bind(policy)
           let current: unknown
           policy.exchange = async (request, deadline) => {
             const reply = await exchange(request, deadline)
             if (bytes < 4 * 1024 * 1024) {
-              // game() forwards only the redacted player view to the policy.
+              // Retain only the public observation the player actually saw.
               if (request.type === 'decide') current = request.observation
-              if (reply?.action) {
+              if (reply && typeof reply === 'object' && 'action' in reply && reply.action) {
+                const attempt = offset + games.length + 1
                 const line =
                   JSON.stringify({ attempt, state: current, action: reply.action }) + '\n'
                 bytes += Buffer.byteLength(line)
@@ -134,66 +130,63 @@ async function batch(ctx: Job, submission: Submission, count: number) {
             return reply
           }
           return policy
-        })
-        scored.push(row)
-        const { seed, ...stats } = row
-        return { attempt, ...stats, ...feedback, error: diagnostic?.error }
-      })
-      games.push(result)
-      ctx.progress(i + 1, count, '第 ' + attempt + ' 局 · ' + labels[result.status])
-      if (result.status === 'timeout') stop()
-      if (['client_error', 'engine_error'].includes(result.status))
+        }),
+      ),
+    onProgress(done, total, { row, feedback, diagnostic }) {
+      const attempt = offset + done
+      scored.push(row)
+      const { seed, ...stats } = row
+      games.push({ attempt, ...stats, ...feedback, error: diagnostic?.error })
+      ctx.progress(done, total, '第 ' + attempt + ' 局 · ' + labels[row.status])
+      if (['client_error', 'engine_error'].includes(row.status))
         throw new Problem('引擎或开发服务异常，本批已停止', 503)
-    }
-    const stats = summarizePoker({
-      version: 1,
-      suite: POKER_SUITE,
-      engine: POKER_ENGINE,
-      strategy: submission.name,
-      games: scored,
-    })
-    const { completed, wins, meanAnte } = stats
-    const distribution: Record<string, number> = {}
-    const bossLosses: Record<string, number> = {}
-    for (const { status, bossId } of games) {
-      distribution[status] = (distribution[status] ?? 0) + 1
-      if (status === 'loss' && bossId) bossLosses[bossId] = (bossLosses[bossId] ?? 0) + 1
-    }
-    const report = {
-      strategy: submission.name,
-      quota: remaining,
-      summary: {
-        ...stats,
-        winRate: wins / count,
-        reachRates: stats.reached.slice(0, 8).map((n) => n / count),
-      },
-      distribution,
-      bossLosses,
-      traceTruncated: bytes > 4 * 1024 * 1024,
-    }
-    writeFileSync(join(ctx.work, 'report.json'), JSON.stringify({ ...report, games }, null, 2), {
-      mode: 0o600,
-    })
-    writeFileSync(join(ctx.work, 'trace.jsonl'), trace.join(''), { mode: 0o600 })
-    return {
-      eligible: completed > 0,
-      summary: `通关 ${wins}/${count} · 平均底注 ${meanAnte?.toFixed(2) ?? '—'} · 异常 ${count - completed} 局`,
-      details: report,
-      rows: games.map((g) => ({
-        局次: g.attempt,
-        赛果: labels[g.status],
-        底注: g.peakAnte,
-        步数: g.steps,
-        末轮得分: g.finalScore,
-        目标: g.targetScore,
-        首领: g.bossId ?? '—',
-        说明: g.error ?? '—',
-      })),
-      artifacts: ['report.json', 'trace.jsonl'],
-    }
-  } finally {
-    signal.removeEventListener('abort', stop)
-    stop()
+    },
+  })
+  const stats = summarizePoker({
+    version: 1,
+    suite: POKER_SUITE,
+    engine: POKER_ENGINE,
+    strategy: submission.name,
+    games: scored,
+  })
+  const { completed, wins, meanAnte } = stats
+  const distribution: Record<string, number> = {}
+  const bossLosses: Record<string, number> = {}
+  for (const { status, bossId } of games) {
+    distribution[status] = (distribution[status] ?? 0) + 1
+    if (status === 'loss' && bossId) bossLosses[bossId] = (bossLosses[bossId] ?? 0) + 1
+  }
+  const report = {
+    strategy: submission.name,
+    quota: remaining,
+    summary: {
+      ...stats,
+      winRate: wins / count,
+      reachRates: stats.reached.slice(0, 8).map((n) => n / count),
+    },
+    distribution,
+    bossLosses,
+    traceTruncated: bytes > 4 * 1024 * 1024,
+  }
+  writeFileSync(join(ctx.work, 'report.json'), JSON.stringify({ ...report, games }, null, 2), {
+    mode: 0o600,
+  })
+  writeFileSync(join(ctx.work, 'trace.jsonl'), trace.join(''), { mode: 0o600 })
+  return {
+    eligible: completed > 0,
+    summary: `通关 ${wins}/${count} · 平均底注 ${meanAnte?.toFixed(2) ?? '—'} · 异常 ${count - completed} 局`,
+    details: report,
+    rows: games.map((g) => ({
+      局次: g.attempt,
+      赛果: labels[g.status],
+      底注: g.peakAnte,
+      步数: g.steps,
+      末轮得分: g.finalScore,
+      目标: g.targetScore,
+      首领: g.bossId ?? '—',
+      说明: g.error ?? '—',
+    })),
+    artifacts: ['report.json', 'trace.jsonl'],
   }
 }
 

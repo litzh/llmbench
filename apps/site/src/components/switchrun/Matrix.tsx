@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ChevronRight, Trophy } from 'lucide-react'
-import { baselines, type Baseline } from '@llmbench/engine/switchrun/arena'
+import { baselines, type Baseline } from 'switch/run/baselines'
 import {
   standings,
   type Game,
   type Pool,
   type Results,
-} from '@llmbench/engine/switchrun/league'
+} from '@llmbench/switchrun/league'
 import type { Benchmark } from '../../lib/data'
 
 const status = { ok: '通关', unsolved: '未解', timeout: '超时', invalid: '无效', error: '异常' }

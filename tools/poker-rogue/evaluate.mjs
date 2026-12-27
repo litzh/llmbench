@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { pokerSeeds } from '@llmbench/engine/poker'
 import { runBatch } from './batch.mjs'
-import { parseManifest, start } from './kit/process.mjs'
+import { parseManifest, start } from 'poker-rogue-engine/runner/process'
 import { engineRoot, limits } from './session.mjs'
 import { defaultState } from './quota.mjs'
 

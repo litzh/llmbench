@@ -248,21 +248,31 @@ export default function Reasoning({ b, items, lib, start }: Props) {
   const [selection, select] = useState<string[]>([])
   const source = browseBank
     ? undefined
-    : (b.runs.find((r) => r.id === (selection[0] || replay?.source || query.get('run'))) ?? b.runs[0])
+    : (b.runs.find((r) => r.id === (selection[0] || replay?.source || query.get('run'))) ??
+      b.runs[0])
   const scope = (run: Run) => run.ids ?? b.suites.find((s) => s.id === run.suite)!.ids
-  const peers = source
-    ? b.runs.filter(
-        (r) =>
-          match(source, r) && source.id !== r.id && scope(r).some((id) => scope(source).includes(id)),
-      )
-    : []
+  // Published input IDs and results stay separate. Only join corresponding
+  // questions for the comparison view, including non-contiguous selections.
+  const pairs = new Map(items.flatMap((q) => (q.pairId ? [[q.id, q.pairId] as const] : [])))
+  const pair = (id: string) => pairs.get(id) ?? id
+  const comparisonIds = (r: Run) => new Map(scope(r).map((id) => [pair(id), id]))
+  const suiteTitle = (r: Run) => b.suites.find((s) => s.id === r.suite)?.title ?? r.suite
+  const overlaps = (a: Run, c: Run, all = false) => {
+    if (a.id === c.id || a.protocol !== c.protocol || a.timeout_seconds !== c.timeout_seconds)
+      return false
+    if (a.suite !== c.suite && !pairs.size) return false
+    const available = comparisonIds(c)
+    const contains = (id: string) => available.has(pair(id))
+    return all ? scope(a).every(contains) : scope(a).some(contains)
+  }
+  const peers = source ? b.runs.filter((r) => overlaps(source, r)) : []
   const compareId = selection[1] || query.get('compare')
   // A one-question trial must not silently narrow a full report to one question.
   const other =
     compareId === '-'
       ? undefined
       : (peers.find((r) => r.id === compareId) ??
-        peers.find((r) => source && scope(source).every((id) => scope(r).includes(id))))
+        peers.find((r) => source && overlaps(source, r, true)))
   const [view, tab] = useState(query.has('case') || !source ? 'cases' : 'summary')
   const [initial, filters] = useState({ filter: '', ability: '' })
   const [data, setData] = useState<Record<string, ScoredRun>>({})
@@ -290,13 +300,23 @@ export default function Reasoning({ b, items, lib, start }: Props) {
   const suite = b.suites.find((s) => s.id === (source?.suite || emptySuite)) ?? b.suites[0]
   const localRange =
     replay && source?.id === replay.source && complete(replay, lib.now) > 0 ? replay : null
+  const aligned = other && comparisonIds(other)
   const ids = localRange
     ? localRange.ids.slice(0, complete(localRange, lib.now))
     : source
-      ? scope(source).filter((id) => !other || scope(other).includes(id))
+      ? scope(source).filter((id) => !aligned || aligned.has(pair(id)))
       : suite.ids
   if (localRange && columns[0]?.run.id === localRange.source)
     columns[0] = { run: columns[0].run, data: { results: localRange.values } }
+  if (pairs.size && aligned && columns.length === 2) {
+    const secondary = columns[1].data
+    columns[1].data = {
+      ...secondary,
+      results: Object.fromEntries(ids.map((id) => [id, secondary.results[aligned.get(pair(id))!]])),
+    }
+    for (const col of columns)
+      col.run = { ...col.run, name: col.run.name + ' · ' + suiteTitle(col.run) }
+  }
   const selectedIDs = new Set(ids)
   const questions = items.filter((q) => selectedIDs.has(q.id))
   function browse(filter = '', ability = '') {
@@ -410,18 +430,28 @@ export default function Reasoning({ b, items, lib, start }: Props) {
                   onChange={(e) => {
                     if (i === 1) return change(source, e.target.value)
                     const next = b.runs.find((r) => r.id === e.target.value)!
-                    change(next, compareId === '-' ? '-' : other?.id === next.id ? source.id : undefined)
+                    change(
+                      next,
+                      compareId === '-' ? '-' : other?.id === next.id ? source.id : undefined,
+                    )
                   }}
                 >
                   {i === 1 && <option value="-">仅看本次</option>}
                   {(i === 0 ? b.runs : peers).map((r) => (
                     <option key={r.id} value={r.id}>
+                      {pairs.size ? suiteTitle(r) + ' · ' : ''}
                       {runTitle(r)}
                     </option>
                   ))}
                 </select>
               ))}
             </div>
+          )}
+          {pairs.size > 0 && source && other && source.suite !== other.suite && (
+            <p className="banner">
+              {suiteTitle(source)} 与 {suiteTitle(other)} 按同一道题配对，共 {ids.length}{' '}
+              题。逐题页展示第一组的题面。
+            </p>
           )}
           {error ? (
             <p role="alert">{error}</p>

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { baselineIds, baselines, type Baseline } from '@llmbench/engine/switchrun/arena'
-import { compile, FPS, type Level, type World } from '@llmbench/engine/switchrun/game'
-import { judge, mapId, type Report } from '@llmbench/engine/switchrun/judge'
+import { baselineIds, baselines, type Baseline } from 'switch/run/baselines'
+import { compile, FPS, type Level, type World } from 'switch/run/game'
+import { judge, mapId, type Report } from 'switch/run/judge'
 import { assets, load, type Benchmark } from '../../lib/data'
 import { Dialog } from '../ui'
-import { runBaseline } from './browserSolver'
+import { runBaseline } from 'switch/run/runner/browser'
 import type { Submission } from './Submission'
-import Trace from './Trace'
+import { RunReplay as Trace } from 'switch/ui'
 
 type MapInfo = NonNullable<Benchmark['switchrun']>['examples'][number]
 type Watch = { id: string; compare: string; auto: boolean }

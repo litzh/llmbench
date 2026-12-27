@@ -16,12 +16,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
-import { admit, review } from '../packages/engine/switchrun/acceptance.ts'
-import { readInput } from '../packages/engine/switchrun/check.ts'
-import { developmentDeck } from '../packages/engine/switchrun/development.ts'
-import { parseResults } from '../packages/engine/switchrun/league.ts'
-import { Action, Game, MapBuilder } from '../packages/engine/switchrun/sdk.ts'
-import { mapsFor, match } from '../packages/engine/switchrun/tournament.ts'
+import { admit, review } from '@llmbench/switchrun/acceptance'
+import { readInput } from 'switch/run/check'
+import { developmentDeck } from '@llmbench/switchrun/development'
+import { parseResults } from '@llmbench/switchrun/league'
+import { Action, Game, MapBuilder } from 'switch/run/sdk'
+import { mapsFor, match } from '@llmbench/switchrun/tournament'
 
 function course(goal = 5) {
   const map = new MapBuilder(16, 10, '私有-' + goal)

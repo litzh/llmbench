@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { replay, type Match } from '@llmbench/engine/switchrun/duel/battle'
-import { arenas } from '@llmbench/engine/switchrun/duel/maps'
+import { replay, type Match } from 'switch/run/duel/battle'
+import { arenas } from 'switch/run/duel/maps'
 
 const matches: Match[] = JSON.parse(readFileSync('../../content/switchrun-arena/replays.json', 'utf8'))
 test('Arena 从评测页进入，逐场核对回放终点、胜负和关键事件', async ({ page }) => {

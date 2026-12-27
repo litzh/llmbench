@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strToU8, zipSync } from 'fflate'
-import { decodeMapPackage } from '@llmbench/engine/switchrun/map-package'
-import { compile } from '@llmbench/engine/switchrun/game'
-import { bind, judge } from '@llmbench/engine/switchrun/judge'
-import { levels } from '@llmbench/engine/switchrun/levels'
-import { solutions } from '@llmbench/engine/switchrun/solutions'
+import { decodeMapPackage } from 'switch/run/map-package'
+import { compile } from 'switch/run/game'
+import { bind, judge } from 'switch/run/judge'
+import { levels } from 'switch/run/levels'
+import { solutions } from 'switch/run/solutions'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const world = compile(levels[0])

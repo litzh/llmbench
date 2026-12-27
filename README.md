@@ -15,7 +15,7 @@ npm run dev
 
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
-[SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+[Switch · Run 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
 ## 用 Web Harness 跑通用答题
 
@@ -31,7 +31,7 @@ npm run dev
 
 ## 用一条链接给 AI 发题
 
-进入本地工作台的「专项评测」。需要运行外部求解器或策略的项目要求 Docker。Poker 回放导出另需 uv 和 Python 3.10+，HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
+进入本地工作台的「专项评测」。需要运行外部求解器或策略的项目要求 Docker。HTML 截图和 Strudel 离线渲染需要 Playwright Chromium 或 Chrome。首次在仓库根目录安装依赖并准备镜像，以后只需运行最后一行。
 
 ```sh
 npm ci --ignore-scripts
@@ -44,21 +44,25 @@ npm run bench:serve
 **参测 AI 和裁判 AI 各用一个仓库外的独立空目录**，只需能访问组织者的本机服务。不要把管理密钥、其他会话链接或项目目录提供给 AI。
 
 1. **发题与冻结**。创建会话，保存参评模型、工具和档位。AI 通过专属链接获取题面、规则和材料，调用接口检查、测试并冻结提交。HTML 也可以直接在控制台上传。
-2. **复测与取证**。在原会话中启动 SwitchRun 27 图或 Poker Rogue 1,000 局正式复测。Strudel 在冻结后点击「开始评分」，完成后可直接收录。HTML 作品可采集截图、控制台和页面报错。缺少运行证据时只能做静态评审。
+2. **复测与取证**。在原会话中启动 Switch · Run 27 图或 Poker Rogue 1,000 局正式复测。Strudel 在冻结后点击「开始评分」，完成后可直接收录。HTML 作品可采集截图、控制台和页面报错。缺少运行证据时只能做静态评审。
 3. **独立盲评**。填写裁判模型，创建裁判会话。先下载证据包检查匿名性，再将裁判的专属提示词交给另一个 AI。评分细则、证据和提交格式都可以通过裁判链接获取。
-4. **收录**。返回原会话，核对测试信息和用量，选择裁判、按需编辑评语，确认收录。控制台写入 `content/`、归档 SwitchRun 求解器并重建站点数据。组织者仍需自行复核和发布 Git 变更。
+4. **收录**。返回原会话，核对测试信息和用量，选择裁判、按需编辑评语，确认收录。控制台写入 `content/`、归档 Switch · Run 求解器并重建站点数据。组织者仍需自行复核和发布 Git 变更。
 
-SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与冻结。制图另走地图验收流程，Agent 答题记录与在线 API 实验分开管理。
+Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发题与冻结。制图另走地图验收流程，Agent 答题记录与在线 API 实验分开管理。
 
-详见[项目差异、隔离范围、正式复测和 API](packages/local/README.md)。手动发题和试跑请参阅 [SwitchRun 单人](packages/engine/switchrun/README.md#向模型发题)、[AI 制图](packages/engine/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
+详见[项目差异、隔离范围、正式复测和 API](packages/local/README.md)。手动发题和试跑请参阅 [Switch · Run 单人](domains/switchrun/README.md#向模型发题)、[AI 制图](domains/switchrun/README.md#准备候选地图)和 [Poker Rogue](tools/poker-rogue/README.md)。
 
 ## Strudel Ear 听音复现
 
+[Strudel Ear 独立项目](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6)包含听音挑战、自由创作、Live Coding、只读音符事件、出题工坊、AI Runner、批量模拟和多版本回放。在该仓库运行 `npm ci` 和 `npm run dev` 即可试玩。LLMBench 通过固定提交复用音频引擎、游戏规则和界面。参见[开发与验证](docs/development/README.md#验证-strudel-ear)。
+
 [听音复现](http://127.0.0.1:4321/llmbench/benchmarks/strudel-ear/)支持试听、离线试玩和逐曲对比。控制台可选择单曲、自选多曲或全套。曲目集合相同的成绩进入同一榜单，顺序不影响分组。正式评分和归档流程见[本地控制台](packages/local/README.md#听音复现)和[评分规则](content/benchmarks/strudel-ear/README.md)。
 
-在 [tracks.ts](packages/engine/strudel/tracks.ts) 维护参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
+在 [tracks.ts](packages/engine/strudel/tracks.ts) 维护正式曲参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
 
 ## BlackBox 黑盒解谜
+
+[BlackBox 独立游戏](https://github.com/litzh/blackbox/tree/1434b959ee21eca0b7c463eb1b5ea7ef40a20276)提供手动解谜、AI 演示、批量模拟、出题工坊和回放，附带 6 道示例题。可在独立仓库运行 `npm ci` 和 `npm run dev` 直接试玩。LLMBench 通过[评测接入层](domains/blackbox/README.md)使用同一套规则和组件，单独管理正式题库、模型连接、隔离、调度、审核和成绩。
 
 [出题工坊](packages/local/README.md#blackbox-工坊收录)要求依次冻结候选题、人工初审、冻结一致的盲写复现、在新上下文中完成并冻结自测、逐题复核源码并确认收录。自测未解出的题可保留真实结果收录。
 
@@ -85,7 +89,7 @@ SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与
 1. 在心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
 3. 心理旋转可从「精选体验」4 题开始，也可以在逐题页测试单题或筛选出的题目。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
-4. 「检测连接」会发送 1～2 次独立的请求，可能计费。心理旋转使用测试图片，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
+4. 「检测连接」会发送 1～2 次独立的请求，可能计费。原版心理旋转与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
 5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
 
 **密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
@@ -133,14 +137,14 @@ npm run bench -- models add claude-4-5-sonnet "Claude 4.5 Sonnet"
 # 2. 新建评测脚手架（支持通用指标表 metrics、单文件作品 html、固定题库 exact）
 npm run bench -- new-benchmark my-bench --title "我的评测" --kind metrics --topic agent --category formal
 
-# 3. 统一收录结果（支持自动触发 SwitchRun 27 图 / Poker Rogue 1000 局复测、归档源码并校验构建）
+# 3. 统一收录结果（支持自动触发 Switch · Run 27 图 / Poker Rogue 1000 局复测、归档源码并校验构建）
 npm run bench -- publish switchrun --model claude-4-5-sonnet --effort high --tool "Claude Code" --solver ./solver.ts
 npm run bench -- publish poker-rogue --model claude-4-5-sonnet --submission runs/poker/submission
 npm run bench -- publish cast-infinity --model claude-4-5-sonnet --html ./artifact.html --review ./review.md
 npm run bench -- publish my-bench --model claude-4-5-sonnet --results ./results.json
 ```
 
-脚手架默认的 `results.json` 示例为 `{"metrics":{"score":87.5,"pass-rate":0.9}}`。已完成 SwitchRun 复测时，提供 `--match-dir` 和原始 `--solver` 即可复用结果。
+脚手架默认的 `results.json` 示例为 `{"metrics":{"score":87.5,"pass-rate":0.9}}`。已完成 Switch · Run 复测时，提供 `--match-dir` 和原始 `--solver` 即可复用结果。
 
 其中 `scoring: metrics` 为**通用声明式指标表评测**，只需在 `benchmark.yaml` 中声明 `metrics.primary`、`order` 和 `columns`，站点会自动渲染榜单、详情与评语，无需新增前端组件。
 
@@ -182,27 +186,31 @@ answer: "3"
 - 在 `sources` 中用 `title` 和 `url` 标明资料来源。来源链接与提示词、图片下载包分开，构建时不会获取远程文件。
 - 在参评作品的 `run.yaml` 中可用 `tool` 和 `effort` 记录工具及思考档位。独立参考实现设置 `reference: true`，并在 `review.md` 说明生成条件。参考实现可以并排查看，不计入模型统计、模型页和最近更新。
 
-### SwitchRun 通用求解器
+### Switch · Run 通用求解器
 
-每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[任务说明](packages/engine/switchrun/kit/TASK.md)、[规则](packages/engine/switchrun/kit/RULES.md)、[提交接口](packages/engine/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。15 张公开图可以反复试跑。提交冻结后，组织者用未向参评者开放的保密图单独排名。
+[Switch（开关）](https://github.com/litzh/switch)可以独立游玩、制图、运行 AI、批量模拟和回放。Run 是横版玩法，包含单人和 Arena 双人竞速。LLMBench 使用同一套组件和 Runner，负责隔离、评测集、调度与成绩。命令、网址和历史数据继续使用 `switchrun`。详见[接入与验证](docs/development/README.md#验证-switch)。
+
+每份 TypeScript 程序用同一个接口挑战一组地图。开发时只向模型提供任务目录，内含[任务说明](domains/switchrun/kit/TASK.md)、[规则](https://github.com/litzh/switch/blob/a19bb6e0627d3f7b299f7c3c42fac0d1bd2add20/src/run/kit/RULES.md)、[提交接口](domains/switchrun/kit/API.md)和测试客户端。程序根据地图自行模拟，一次返回完整操作。15 张公开图可以反复试跑。提交冻结后，组织者用未向参评者开放的保密图单独排名。
 
 `npm run switchrun:serve` 在本机启动开发裁判并生成 `runs/switchrun/dev/`。`npm run switchrun:match -- --out runs/switchrun/demo` 用公开求解器挑战公开地图。在「正式提交」点击「导入对抗成绩」，选择输出目录里的 `results.json` 即可查看。私有报告 `report.json` 留在组织者本机。
 
-当前评测集 v1 使用 15 张公开图和 12 张保密图。「求解器对比」展示三个[内置求解器](packages/engine/switchrun/README.md#更新内置基准)在这两组地图上的成绩，与模型提交分开排名。
+当前评测集 v1 使用 15 张公开图和 12 张保密图。「求解器对比」展示三个[内置求解器](domains/switchrun/README.md#更新内置基准)在这两组地图上的成绩，与模型提交分开排名。
 
-开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](packages/engine/switchrun/README.md#赛后补测)。
+开发服务默认只提供公开图。旧版 3 张保密图已转入独立补测库，冻结提交后可用 `--extra-maps <补测图目录名>` 追加一张匿名图，或用 `--extra-maps private` 追加全部补测图。详见[赛后补测与留出验证](domains/switchrun/README.md#赛后补测)。
 
-制图者可以使用[独立制图包](packages/engine/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](packages/engine/switchrun/README.md#开发和验收保密地图)。
+制图者可以使用[独立制图包](domains/switchrun/designer/TASK.md)，也可以在编辑器中通关后导出 ZIP。组织者先用 `review` 复验、查重和校准，核对本地报告后用 `admit --confirm` 入库。制图工具含官方模拟器，只发给制图者。详见[保密地图验收步骤](domains/switchrun/README.md#开发和验收保密地图)。
 
-正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交（或在本地控制台点击「开始正式复测」）。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v1`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](packages/engine/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。
+正式复测用 `--maps all --solver <程序路径> --name <参评编号>` 单独测试一份提交（或在本地控制台点击「开始正式复测」）。在 `run.yaml` 声明[评测集版本](content/benchmarks/switchrun/map-sets.json) `map_set: v1`。除脱敏成绩外，可以一并收录同批次的 `replays.json`，在「正式提交」播放已通关的公开图解法，对比其他模型或内置求解器的路线。保密图仅展示匿名成绩。详见[维护地图、运行对抗和收录成绩](domains/switchrun/README.md)与[评测口径](content/benchmarks/switchrun/README.md)。
 
-每次收录 SwitchRun 正式成绩时，按[归档步骤](packages/engine/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还按评测集版本保存保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
+每次收录 Switch · Run 正式成绩时，按[归档步骤](domains/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还按评测集版本保存保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
 
 ### Poker Rogue 自动玩家挑战
 
 [Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的实验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
 
-**本地试跑**需要 Node.js 24 或更高版本。在仓库根目录安装依赖时，npm 会下载[锁定的 Poker 引擎 0.1.0](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)，无需单独克隆。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
+[独立游戏](https://github.com/litzh/poker#开始游戏)可手动闯关、让 AI 接管、批量比较策略及导入回放。LLMBench 直接使用游戏包的 Runner、图鉴和回放组件，负责隔离参赛策略、调度、评测集和成绩管理。正式回放按同一批次的动作生成，无需 Python。
+
+**本地试跑**需要 Node.js 24 或更高版本。在仓库根目录安装依赖时，npm 会下载[锁定的 Poker 游戏包 0.1.0](https://github.com/litzh/poker/tree/6b7678c734b2508de19bc43e28fe3f11c87fb581)，无需单独克隆。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
 
 ```sh
 npm ci --ignore-scripts
@@ -216,9 +224,9 @@ cd runs/poker-local
 node test.mjs ./examples --games 1
 ```
 
-**给其他模型出题**时，运行 `npm run poker:serve -- --model model-a --workspace runs/model-a`。服务会准备任务文件和本次连接信息。只把独立工作目录开放给该模型，使用 [prompt.md](content/benchmarks/poker-rogue/prompt.md) 原文发题。任务包包含[玩家手册](tools/poker-rogue/kit/RULES.md)和 335 条可离线查询的图鉴。模型可用 `node test.mjs ./submission --games 100` 试跑并分析失分，每个模型累计最多 1,000 局。另可运行 `npm run poker:kit` 导出无凭据的通用 ZIP。收回 `submission/` 后，用独立的公开对照组生成网站成绩。详见[评测操作指南](tools/poker-rogue/README.md)。
+**给其他模型出题**时，运行 `npm run poker:serve -- --model model-a --workspace runs/model-a`。服务会准备任务文件和本次连接信息。只把独立工作目录开放给该模型，使用 [prompt.md](content/benchmarks/poker-rogue/prompt.md) 原文发题。任务包包含[玩家手册](https://github.com/litzh/poker/blob/6b7678c734b2508de19bc43e28fe3f11c87fb581/kit/RULES.md)和 335 条可离线查询的图鉴。模型可用 `node test.mjs ./submission --games 100` 试跑并分析失分，每个模型累计最多 1,000 局。另可运行 `npm run poker:kit` 导出无凭据的通用 ZIP。收回 `submission/` 后，用独立的公开对照组生成网站成绩。详见[评测操作指南](tools/poker-rogue/README.md)。
 
-网站只分发公开成绩、回放和模型任务资料。以下基线复测命令从仓库根目录执行，另需 uv 和 Python 3.10+。第一条命令复测并比对已有文件，第二条重新导出到独立的本地目录。
+网站只分发公开成绩、回放和模型任务资料。为保持原随机序列，历史基线使用游戏包的 Python 示例复测。以下命令需要 uv 和 Python 3.10+。第一条命令复测并比对已有文件，第二条重新导出到独立的本地目录。
 
 ```sh
 uv run --no-project tools/poker-rogue/export.py --check
@@ -290,6 +298,15 @@ npm run build
 
 ## MRBench 与复现
 
+[Rotation 独立仓库](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)提供三维积木、正交投影、VoxLang、极简点线 DSL、制图与出题工坊、手动解题、自动玩家和批量复测。独立试玩可在游戏仓库运行 `npm ci` 和 `npm run dev`。参见[工坊指南](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/WORKSHOP.md)与[投影 DSL](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/PROJECTION.md)。
+
+主仓保留原有 [MRBench 心理旋转](content/benchmarks/mrbench/README.md)，并新增 [MRBench 投影对照](content/benchmarks/mrbench-projection/README.md)。选择 `dsl`、`png` 或 `both` 可对同一批 48 道题分别使用投影坐标、线稿、线稿加坐标。三个题组独立发题和记录，网站按配对标识对齐相同题目。纯 DSL 支持文本模型，图片预览由网页本地重绘。
+
+```sh
+npm run bench -- run mrbench-projection --model example-model --suite dsl --dry-run
+npm run test:rotation
+```
+
 [diagnostic-v1](content/benchmarks/mrbench/benchmark.yaml) 使用固定的 32 位随机序列、整数几何、双视角正交投影和内置字形。默认生成 48 张题图，涵盖四档难度。题库会验证可见性、镜像、选项唯一性及重建答案。`questions.json` 和 `scoring.json` 分离，网站可以查看参考答案，发送给模型的内容只取提示词和原始 PNG。
 
 - `dataset.hash` 锁定生成器输出，包括每张 PNG 的 SHA-256。实验另外保存题库、题号顺序、服务地址摘要和引擎版本。缓存由生成配置、源代码和锁文件决定，命中后仍验证摘要。
@@ -306,14 +323,15 @@ npm run build
 | `packages/harness/` | Agent 对话、任务执行、上下文、沙箱、轨迹和离线自测 |
 | [`packages/harness-ui/`](packages/harness-ui/README.md) | 通用 Agent 工作区、设置、对话与回放 |
 | `packages/workbench-ui/` | 站点与本地控制台共用的评测工作台 |
-| `packages/arena-ui/` | SwitchRun 对战回放与画布绘制 |
+| `domains/switchrun/` | Switch · Run 评测协议、地图集、隔离执行和成绩管理 |
 | [`packages/questions/`](packages/questions/README.md) | 通用题型注册、附件、版本、任务与评分 |
-| `domains/blackbox/` | 黑盒题型、查询、试卷、规则与程序验证 |
+| `domains/blackbox/` | 黑盒题型注册、模型协议接入与旧版兼容入口 |
 | `packages/catalog/` | 为各宿主装配可信题型和实验服务 |
 | `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
 | `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
 | [`tools/poker-rogue/`](tools/poker-rogue/README.md) | 连接[独立引擎](https://github.com/litzh/poker)、开发服务、策略评测与回放导出 |
-| `packages/generator/` | MRBench 题目生成、可见性检查与 PNG 绘制 |
+| [`strudel-ear`](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) | 独立音乐工作台、离线合成、声学判分、出题与听音 Runner |
+| [`rotation`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) | 独立积木工坊、出题、投影制图、几何判分与解题 Runner |
 | `apps/cli/` | 命令行参数、调用、输出与退出状态 |
 | `apps/harness-demo/` | [独立 Agent 示例](apps/harness-demo/README.md)，支持内存与浏览器存储 |
 | `packages/publishing/` | 题库读写、模型登记、发布与归档、静态编译及共享复测 |

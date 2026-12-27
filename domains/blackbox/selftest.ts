@@ -1,7 +1,7 @@
-// Shared by the organizer's clipboard prompt and the two participant endpoints.
-export const MIN_SELFTEST_INPUTS = 3
-export const MAX_SELFTEST_QUERIES = 60
+import { MAX_SELFTEST_QUERIES, MIN_SELFTEST_INPUTS } from 'blackbox/selftest'
+export * from 'blackbox/selftest'
 
+// Shared by the organizer clipboard and both participant endpoints.
 export const selftestInstructions = [
   '以准确找出完整规律为首要目标。查询次数用于评估难度，不影响得分，无需刻意少查或用完额度。',
   `每题最多查询 ${MAX_SELFTEST_QUERIES} 次，领卷前至少查询 ${MIN_SELFTEST_INPUTS} 个互不相同且不属于公开样例的合法输入。重复查询和公开样例消耗额度，不计入最低要求。`,

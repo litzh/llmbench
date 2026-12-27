@@ -3,11 +3,11 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { archiveTask } from '@llmbench/publishing/switchrun'
 import { archiveSolver, archiveUsage } from '@llmbench/publishing/switchrun-archive'
-import { acceptanceUsage, admit, review } from '@llmbench/engine/switchrun/acceptance'
-import { check, run } from '@llmbench/engine/switchrun/check'
-import { designerKitFiles } from '@llmbench/engine/switchrun/designer-kit'
-import { serve, serveUsage } from '@llmbench/engine/switchrun/service'
-import { match, matchUsage } from '@llmbench/engine/switchrun/tournament'
+import { acceptanceUsage, admit, review } from '@llmbench/switchrun/acceptance'
+import { check, run } from 'switch/run/check'
+import { designerKitFiles } from '@llmbench/switchrun/designer-kit'
+import { serve, serveUsage } from '@llmbench/switchrun/service'
+import { match, matchUsage } from '@llmbench/switchrun/tournament'
 
 const usage = `npm run switchrun -- <命令>
   ${serveUsage}

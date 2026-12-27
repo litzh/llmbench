@@ -1,0 +1,25 @@
+id: mrbench-projection
+title: MRBench 投影对照
+description: 用线稿 PNG、点线坐标或两者结合，比较同一批积木题在三种输入下的解题表现。
+topic: spatial
+category: formal
+execution: browser
+scoring: mrbench
+dataset:
+  id: projection-v1
+  hash: 9b4ebfb61550e3044d2a5ee7a24ce5cf40ccbfd14be1bae6ff360edb9745aaa6
+suites:
+  dsl:
+    title: 投影 DSL
+    modality: dsl
+  png:
+    title: 线稿 PNG
+    modality: png
+  both:
+    title: PNG + DSL
+    modality: both
+  sample:
+    title: DSL 精选体验
+    modality: dsl
+    ability: [discrimination]
+    variant: base

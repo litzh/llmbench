@@ -3,9 +3,11 @@ import { isUtf8 } from 'node:buffer'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { unzipSync, zipSync } from 'fflate'
+import { playerResources } from 'poker-rogue-engine/resources'
 import { listRegisteredModels } from '@llmbench/publishing/models'
 import { parsePoker, summarizePoker } from '@llmbench/engine/poker'
-import { parseResults } from '@llmbench/engine/switchrun/league'
+import { kitFiles } from '@llmbench/switchrun/kit'
+import { parseResults } from '@llmbench/switchrun/league'
 import { frozenPayload, replayFiles, verifiedEvaluation } from './evaluation.ts'
 import { rubricFor, rubricMarkdown } from '@llmbench/publishing/rubrics'
 import type { Session, Store } from './store.ts'
@@ -75,14 +77,14 @@ function pokerSources(bytes: Buffer, redact: string[]) {
 
 // Keep the judge packet self-contained, with the public rules but no player scripts.
 function pokerRules() {
-  const kit = new URL('../../tools/poker-rogue/kit/', import.meta.url)
-  const read = (name: string) => readFileSync(new URL(name, kit), 'utf8')
-  const overview = read('RULES.md').split('## 八份公开图鉴')[0]
-  const sections = readdirSync(new URL('rules/', kit))
-    .filter((f) => f.endsWith('.md'))
+  const overview = readFileSync(new URL('../../tools/poker-rogue/kit/RULES.md', import.meta.url), 'utf8')
+    .split('## 八份公开图鉴')[0]
+  const files = playerResources()
+  const sections = Object.keys(files)
+    .filter((name) => name.startsWith('rules/'))
     .sort()
   return Buffer.from(
-    [overview, ...sections.map((name) => read('rules/' + name))]
+    [overview, ...sections.map((name) => Buffer.from(files[name]).toString('utf8'))]
       .join('\n\n')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'),
   )
@@ -126,9 +128,9 @@ export function prepareEvidence(db: Store, s: Session, benchmark: string) {
     if (results.solvers.length !== 1) throw new Problem('正式复测结果应只包含一份参赛提交')
     json('metrics.json', { ...results, solvers: [{ pool: 'public', id: 'Candidate' }] })
     files.push({ name: 'solver.ts', kind: 'source', content: submitted.bytes.toString() })
-    const kit = new URL('./kit/', import.meta.resolve('@llmbench/engine/switchrun/game'))
-    files.push({ name: 'RULES.md', kind: 'rules', content: readFileSync(new URL('RULES.md', kit)) })
-    const api = readFileSync(new URL('API.md', kit), 'utf8').split('## 开发命令')[0]
+    const kit = kitFiles()
+    files.push({ name: 'RULES.md', kind: 'rules', content: Buffer.from(kit['RULES.md']) })
+    const api = kit['API.md'].split('## 开发命令')[0]
     files.push({ name: 'API.md', kind: 'rules', content: Buffer.from(api) })
     if (ev.replaysPath) {
       const publicIds = new Set(results.maps.filter((m) => m.pool === 'public').map((m) => m.id))

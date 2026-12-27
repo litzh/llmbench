@@ -14,18 +14,19 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
+import { bankHash } from '@llmbench/engine/types'
 import {
   archiveTask,
   compileSwitchRun,
   compileSwitchRunSubmission,
 } from '@llmbench/publishing/switchrun'
-import { kitFiles } from '../packages/engine/switchrun/kit.ts'
-import { compile, validate } from '../packages/engine/switchrun/game.ts'
-import { layoutKey } from '../packages/engine/switchrun/arena.ts'
-import { Game, MapBuilder, preview } from '../packages/engine/switchrun/sdk.ts'
-import { judge, mapId } from '../packages/engine/switchrun/judge.ts'
-import { developmentDeck } from '../packages/engine/switchrun/development.ts'
-import { designTargets, parseResults, standings } from '../packages/engine/switchrun/league.ts'
+import { kitFiles } from '@llmbench/switchrun/kit'
+import { compile, validate } from 'switch/run/game'
+import { layoutKey } from '@llmbench/switchrun/arena'
+import { Game, MapBuilder, preview } from 'switch/run/sdk'
+import { judge, mapId } from 'switch/run/judge'
+import { developmentDeck } from '@llmbench/switchrun/development'
+import { designTargets, parseResults, standings } from '@llmbench/switchrun/league'
 
 const src = fileURLToPath(new URL('../content/benchmarks/switchrun/', import.meta.url))
 const read = (...parts: string[]) => JSON.parse(readFileSync(join(...parts), 'utf8'))
@@ -70,13 +71,18 @@ function submissionFixture(t: TestContext) {
   return { folder, info, dir, file, load: () => compileSwitchRunSubmission(dir, info) }
 }
 
-test('静态发布区分求解器包与制图包，只收录公开图和已登记的对抗快照', (t) => {
+test('静态发布区分求解器包与制图包，只收录公开图和已登记的对抗快照', async (t) => {
   const { folder, out } = fixture(t)
   mkdirSync(join(folder, 'solvers'), { recursive: true })
   writeFileSync(join(folder, 'solvers', 'other.ts'), "throw Error('do-not-publish')")
   writeFileSync(join(folder, 'report.json'), 'do-not-publish')
   const { info, bank } = compileSwitchRun(folder, out)
   assert.equal(info.published, true)
+  // The original prompt is part of the published bank hash, including the SwitchRun title.
+  assert.equal(
+    await bankHash('switchrun', 'v' + info.version, bank),
+    '361b680f2dd3d08cdccad565e6c2984243952a8a23509db01444006b8d5fe6fb',
+  )
   assert.deepEqual(readdirSync(out).sort(), [
     'API.md',
     'RULES.md',

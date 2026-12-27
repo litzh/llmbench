@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       docker:
-        description: Run isolated project tests with Docker and uv
+        description: Run isolated project tests with Docker
         type: boolean
         default: false
 
@@ -35,16 +35,30 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts --no-audit
+      - name: Verify Switch CLI before compiling the other games
+        run: npm run switchrun -- --help
 
       - name: Restore generated MRBench datasets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .generated/datasets/ts
-          key: datasets-ts-${{ hashFiles('package-lock.json', 'packages/generator/*.ts', 'packages/engine/geometry.ts', 'packages/common/index.ts', 'content/benchmarks/*/datasets/*/config.yaml') }}
+          key: datasets-ts-${{ hashFiles('package-lock.json', 'packages/publishing/compile.ts', 'packages/common/index.ts', 'content/benchmarks/*/datasets/*/config.yaml') }}
 
       - run: npm run check
       - run: npm run build:console
       - run: npm run build:harness
+      - name: Verify pinned Strudel Ear package and clean installation
+        run: |
+          npm run test:strudel-ear:game
+          npm run test:strudel-ear:install
+      - name: Verify pinned Rotation package and clean installation
+        run: |
+          npm run test:rotation:game
+          npm run test:rotation:install
+      - name: Verify pinned BlackBox game and clean installation
+        run: |
+          npm run test:blackbox:game
+          npm run test:blackbox:install
       - name: Verify pinned Poker engine and clean installation
         run: |
           npm run poker:verify
@@ -52,9 +66,6 @@ jobs:
           npm run test:poker:install
           node tools/poker-rogue/make-fixtures.mjs --check
       - run: npm test
-      - name: Prepare Python replay exporter
-        if: inputs.docker || inputs.poker_full
-        run: pipx install uv
       - name: Verify the complete Poker evaluation
         if: inputs.poker_full
         run: npm run test:poker:full
@@ -62,7 +73,7 @@ jobs:
         if: inputs.docker
         run: |
           docker pull node:24-slim
-          LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts
+          LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker tests/local-service.test.ts tests/poker-formal.test.ts tests/local-blackbox.test.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:harness:standalone

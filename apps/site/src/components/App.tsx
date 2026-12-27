@@ -379,7 +379,9 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           </button>
         )}
       </Intro>
-      {b.id === 'mrbench' && <LocalGuide project="mrbench" compact />}
+      {(b.id === 'mrbench' || b.id === 'mrbench-projection') && (
+        <LocalGuide project={b.id} compact />
+      )}
       {b.scoring === 'manual' && b.count === 1 && (
         <LocalGuide project="html" benchmark={b.id} compact />
       )}

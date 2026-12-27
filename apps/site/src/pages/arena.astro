@@ -1,8 +1,8 @@
 ---
 import Arena from '../components/arena/Arena'
-import '@llmbench/arena-ui/arena.css'
+import 'switch/ui/arena.css'
 import records from '../../../../content/switchrun-arena/replays.json'
-import type { Match } from '@llmbench/engine/switchrun/duel/battle'
+import type { Match } from 'switch/run/duel/battle'
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -11,9 +11,9 @@ import type { Match } from '@llmbench/engine/switchrun/duel/battle'
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101219" />
     <link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, '/')+'mark.svg'} />
-    <title>SwitchRun Arena · 双人对战回放</title>
+    <title>Switch · Run Arena · 双人对战回放</title>
   </head>
-  <body>
+  <body class="switch-arena" style="min-height:100vh">
     <Arena client:load matches={records as Match[]} />
   </body>
 </html>

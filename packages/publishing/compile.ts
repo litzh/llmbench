@@ -26,7 +26,8 @@ import { POKER_TASK_VERSION } from '@llmbench/engine/poker'
 import { loadBlackbox } from './blackbox.ts'
 import { readQuestions } from './questions.ts'
 import { readPublications } from './question-results.ts'
-import { generate } from '@llmbench/generator'
+import { generate } from 'rotation/generator'
+import { generateProjections } from 'rotation/diagnostic'
 import { slug, sha, digest, ensure } from '@llmbench/common'
 import { bankHash, ENGINE, type Bank, type Dataset, type Experiment } from '@llmbench/engine/types'
 import { verify, score, usage } from '@llmbench/engine/score'
@@ -117,7 +118,12 @@ const config = z.strictObject({
   suites: z
     .record(
       slug,
-      z.strictObject({ title: desc, ability: z.array(slug).optional(), variant: slug.optional() }),
+      z.strictObject({
+        title: desc,
+        ability: z.array(slug).optional(),
+        variant: slug.optional(),
+        modality: z.enum(['png', 'dsl', 'both']).optional(),
+      }),
     )
     .optional(),
 })
@@ -182,15 +188,11 @@ async function diagnostic(folder: string, spec: Spec, out: string, generated: st
     .strictObject({
       seed: z.number().int().min(0).max(4294967295),
       groups: z.number().int().min(1).max(100),
+      format: z.enum(['legacy', 'projection']).default('legacy'),
     })
     .parse(yaml(join(folder, 'datasets', spec.dataset.id, 'config.yaml')))
-  const inputs = [
-    'packages/generator/index.ts',
-    'packages/generator/render.ts',
-    'packages/engine/geometry.ts',
-    'packages/common/index.ts',
-    'package-lock.json',
-  ]
+  // The lockfile pins the generator, its rasterizer and compression library.
+  const inputs = ['packages/publishing/compile.ts', 'packages/common/index.ts', 'package-lock.json']
   const cache = join(
     generated,
     'datasets/ts',
@@ -201,6 +203,7 @@ async function diagnostic(folder: string, spec: Spec, out: string, generated: st
   async function valid(bank: Bank) {
     if (!wanted || (await sha(bank)) !== wanted) return false
     for (const q of bank.questions) {
+      if (q.modality === 'dsl' && !q.image && !q.imageHash) continue
       if (
         q.image !== 'images/' + q.id + '.png' ||
         !slug.safeParse(q.id).success ||
@@ -214,14 +217,16 @@ async function diagnostic(folder: string, spec: Spec, out: string, generated: st
     try {
       const bank: Bank = read(join(cache, 'bank.json'))
       if (await valid(bank)) {
-        for (const q of bank.questions) copyFileSync(join(cache, q.image!), join(out, q.image!))
+        for (const q of bank.questions)
+          if (q.image) copyFileSync(join(cache, q.image), join(out, q.image))
         return bank
       }
     } catch {
       /* Regenerate an incomplete or corrupt cache. */
     }
   }
-  const bank = await generate(cfg.seed, cfg.groups, (name, bytes) =>
+  const create = cfg.format === 'projection' ? generateProjections : generate
+  const bank = await create(cfg.seed, cfg.groups, (name, bytes) =>
     writeFileSync(join(out, name), bytes),
   )
   const actual = await sha(bank)
@@ -301,12 +306,19 @@ async function compile(
       .filter(
         (q) =>
           (!filter.ability || filter.ability.includes(q.ability!)) &&
+          (!filter.modality || q.modality === filter.modality) &&
           (!filter.variant || q.variant === filter.variant),
       )
       .map((q) => q.id)
     ensure(ids.length, '空题组 ' + key)
     const title = strudel ? strudelSuite(ids).title : filter.title
-    suites.push({ id: key, title, ids, hash: await sha(ids) })
+    suites.push({
+      id: key,
+      title,
+      ids,
+      hash: await sha(ids),
+      ...(filter.modality && { modality: filter.modality }),
+    })
   }
   ensure(suites.length, '请至少定义一个题组')
   write(join(out, 'questions.json'), bank.questions)
@@ -342,7 +354,7 @@ async function compile(
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
     if (submission) {
-      ensure(!info.example && !info.reference, 'SwitchRun 内置基准与正式提交分开收录')
+      ensure(!info.example && !info.reference, 'Switch · Run 内置基准与正式提交分开收录')
       const { results, summary, replays } = submission
       for (const { id, proof } of replays)
         write(join(out, 'runs', key, 'replays', id + '.json'), proof)

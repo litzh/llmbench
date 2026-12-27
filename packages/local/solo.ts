@@ -1,11 +1,12 @@
 import { isUtf8 } from 'node:buffer'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pace, TIME_LIMIT } from '@llmbench/engine/switchrun/arena'
-import { developmentDeck } from '@llmbench/engine/switchrun/development'
-import { compile, VERSION, type Level, type Move } from '@llmbench/engine/switchrun/game'
-import { judge, mapId } from '@llmbench/engine/switchrun/judge'
-import { runSolver } from '@llmbench/engine/switchrun/runner'
+import { pace, TIME_LIMIT } from '@llmbench/switchrun/arena'
+import { developmentDeck } from '@llmbench/switchrun/development'
+import { compile, VERSION, type Level, type Move } from 'switch/run/game'
+import { judge, mapId } from 'switch/run/judge'
+import { kitFiles } from '@llmbench/switchrun/kit'
+import { runSolver } from '@llmbench/switchrun/runner'
 import { Problem, type Context, type Project } from '@llmbench/engine/project'
 
 // Only public cards from the development deck. Neither the solver nor the HTTP
@@ -16,16 +17,15 @@ const cards = developmentDeck().map(({ id, map, author }) => ({
   reference: author.moves.reduce((n, [frames]) => n + frames, 0),
 }))
 const maps = cards.map(({ id, map }) => ({ id, map }))
-const read = (filename: string) =>
-  readFileSync(new URL(filename, new URL('./kit/', import.meta.resolve('@llmbench/engine/switchrun/game'))), 'utf8')
-const api = read('API.md')
+const kit = kitFiles()
+const api = kit['API.md']
   .split('## 开发命令')[0]
   .replace('submission/solver.ts', 'solver.ts')
   .replace('examples/solver.ts', 'solver.ts')
   .replace('从 `submission/` 的上一级目录', '从当前目录')
-const rules = read('RULES.md')
-const example = read('examples/solver.ts')
-const types = read('types.ts')
+const rules = kit['RULES.md']
+const example = kit['examples/solver.ts']
+const types = kit['types.ts']
 const sample: Level = {
   version: VERSION,
   name: '接口检查',
@@ -38,7 +38,7 @@ const sample: Level = {
 }
 
 function task() {
-  return `# SwitchRun 单人 · 通用求解器
+  return `# Switch · Run 单人 · 通用求解器
 
 独立编写一个 TypeScript ES 模块 solver.ts。命名导出 solve(map, budget)，自行模拟物理规则，返回按时间排列的 [持续帧数, 按键位掩码] 数组，支持 Promise。最后一帧必须刚好通关，未找到解时返回空数组。每图使用新进程，限时 ${TIME_LIMIT / 1000} 秒，包括加载和返回结果。
 
@@ -89,7 +89,7 @@ const labels = { ok: '通关', unsolved: '未解', invalid: '无效', timeout: '
 
 export const solo: Project = {
   id: 'switchrun',
-  title: 'SwitchRun · 单人求解器',
+  title: 'Switch · Run · 单人求解器',
   filename: 'solver.ts',
   task,
   status: () => ({ maps: maps.map(({ id }) => id), timeMs: TIME_LIMIT }),

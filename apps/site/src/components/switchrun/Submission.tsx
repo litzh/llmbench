@@ -9,7 +9,7 @@ import {
   type ExternalRun,
   type ReviewData,
 } from '../../lib/data'
-import { parseResults, type Pool, type Results } from '@llmbench/engine/switchrun/league'
+import { parseResults, type Pool, type Results } from '@llmbench/switchrun/league'
 import { Badge } from '../ui'
 import Review from '../Review'
 import { elapsedDuration, WorkDetails } from '../RunDetails'

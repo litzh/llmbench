@@ -167,7 +167,6 @@ const layers: Record<string, string[]> = {
     'experiments',
     'catalog',
   ],
-  'arena-ui': ['engine'],
   questions: ['common', 'model', 'harness'],
   experiments: ['common', 'model', 'harness', 'questions'],
   blackbox: ['common', 'model', 'harness', 'questions'],
@@ -268,7 +267,8 @@ export function inspectArchitecture(root: string) {
           ((app(dest) && dest !== pkg) ||
             (to !== from && restricted && !layers[from].includes(to)) ||
             (from === 'publishing' && to === 'local') ||
-            (from === 'engine' && ['publishing', 'local'].includes(to)))
+            (from === 'engine' && ['publishing', 'local', 'switchrun'].includes(to)) ||
+            (from === 'switchrun' && ['engine', 'publishing', 'local'].includes(to)))
         )
           rules.push('reverse')
         if (

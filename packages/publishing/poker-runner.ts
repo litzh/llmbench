@@ -15,19 +15,11 @@ import { promisify } from 'node:util'
 import { unzipSync, zipSync } from 'fflate'
 import { Problem, type Context } from '@llmbench/engine/project'
 
-const { start, parseManifest } = await import(
-  new URL('../../tools/poker-rogue/kit/process.mjs', import.meta.url).href
-)
+import { start, parseManifest, type Launch, type Policy } from 'poker-rogue-engine/runner'
+
 export const image = process.env.POKER_AGENT_IMAGE || 'node:24-slim'
 const exec = promisify(execFile)
-type Policy = {
-  stop(): void
-  exchange(
-    message: { type: string; id: number; observation: unknown },
-    deadline: number,
-  ): Promise<{ action?: unknown }>
-}
-type Run<T> = (launch: () => Policy) => Promise<T>
+type Run<T> = (launch: Launch) => Promise<T>
 export type Submission = {
   name: string
   withPolicy: <T>(run: Run<T>) => Promise<T>
@@ -245,12 +237,20 @@ export async function withSubmission<T>(
         signal.throwIfAborted()
         const result = await run(() => {
           signal.throwIfAborted()
+          // The game deliberately clears the child environment. Keep the Docker
+          // CLI on the same daemon that created the container, without passing
+          // any host variables into the submitted program.
+          const endpoint = process.env.DOCKER_CONTEXT
+            ? ['--context', process.env.DOCKER_CONTEXT]
+            : process.env.DOCKER_HOST
+              ? ['--host', process.env.DOCKER_HOST]
+              : []
           policy = start(
             id
-              ? ['docker', 'start', '--attach', '--interactive', id]
+              ? ['docker', ...endpoint, 'start', '--attach', '--interactive', id]
               : [process.execPath, 'main.mjs'],
             dir,
-          ) as Policy
+          )
           return policy
         })
         signal.throwIfAborted()

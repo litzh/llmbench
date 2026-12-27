@@ -8,7 +8,8 @@ import {
   POKER_TASK_VERSION,
   summarizePoker,
 } from '@llmbench/engine/poker'
-import { engineAt, game } from './session.mjs'
+import { runBatch as simulate } from 'poker-rogue-engine/runner'
+import { engineAt } from './session.mjs'
 import { openQuota } from './quota.mjs'
 
 // The caller owns the policy sandbox and supplies a fresh policy per game.
@@ -31,41 +32,23 @@ export async function runBatch(opts, { name, withPolicy }) {
     }
   }
   const started = performance.now()
-  const rows = new Array(seeds.length)
-  let failure
-  let cursor = 0,
-    completed = 0
-  async function worker() {
-    let engine
-    try {
-      while (!failure && cursor < rows.length) {
-        const i = cursor++
-        engine ??= engineAt(opts.engine)
-        rows[i] = await withPolicy((launch) => game(engine, seeds[i], launch, opts.limits))
-        const { row } = rows[i]
-        if (opts.actionsDir && ['win', 'loss'].includes(row.status)) {
-          const { actions } = await engine.request('export_replay')
-          if (actions?.length !== row.steps) throw Error('引擎动作数与正式结果不符')
+  const rows = await simulate({
+    seeds,
+    workers: opts.workers,
+    limits: opts.limits,
+    createEngine: () => engineAt(opts.engine),
+    withPolicy,
+    signal: opts.signal,
+    onProgress: opts.onProgress,
+    onReplay: opts.actionsDir
+      ? (row, actions) => {
           writeFileSync(join(opts.actionsDir, row.seed + '.json'), JSON.stringify(actions), {
             mode: 0o600,
             flag: 'wx',
           })
         }
-        if (['engine_error', 'client_error', 'timeout'].includes(rows[i].row.status)) {
-          engine.stop()
-          engine = undefined
-        }
-        completed++
-        opts.onProgress?.(completed, rows.length)
-      }
-    } catch (error) {
-      failure ??= error
-    } finally {
-      engine?.stop()
-    }
-  }
-  await Promise.all(Array.from({ length: opts.workers }, worker))
-  if (failure) throw failure
+      : undefined,
+  })
   const games = rows.map((x) => x.row)
   const distribution = {}
   for (const g of games) distribution[g.status] = (distribution[g.status] ?? 0) + 1

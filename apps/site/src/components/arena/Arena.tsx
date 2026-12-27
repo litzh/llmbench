@@ -12,9 +12,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { base } from '../../lib/data'
-import { FPS } from '@llmbench/engine/switchrun/game'
-import { arenas } from '@llmbench/engine/switchrun/duel/maps'
-import { bots, type Match, type Bot } from '@llmbench/engine/switchrun/duel/battle'
+import { FPS } from 'switch/run/game'
+import { arenas } from 'switch/run/duel/maps'
+import { bots, type Match, type Bot } from 'switch/run/duel/battle'
 import {
   Viewer,
   decode,
@@ -25,7 +25,7 @@ import {
   versus,
   winner,
   type Race,
-} from '@llmbench/arena-ui'
+} from 'switch/ui/arena'
 
 const pages = ['对战回放', '积分榜', '对战规则']
 const tracks = ['全部', ...arenas.map((a) => a.name)]
@@ -206,7 +206,7 @@ export default function Arena({ matches }: { matches: Match[] }) {
             <span>
               <Swords />
             </span>
-            SwitchRun <b>ARENA</b>
+            Switch · Run <b>ARENA</b>
           </a>
           <nav>
             {pages.map((s, i) => {

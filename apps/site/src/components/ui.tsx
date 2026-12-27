@@ -12,7 +12,7 @@ export function BenchmarkCrumb({ b }: { b: Benchmark }) {
       {b.switchrun && (
         <>
           <ChevronRight />
-          SwitchRun
+          Switch · Run
         </>
       )}
       <span className={'pill ' + category.tone}>{category.title}</span>

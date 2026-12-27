@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { TIME_LIMIT } from '../packages/engine/switchrun/arena.ts'
-import { solve as beam } from '../packages/engine/switchrun/benchmarks/beam.ts'
-import { solve as explore } from '../packages/engine/switchrun/benchmarks/explore.ts'
-import { solve as sprint } from '../packages/engine/switchrun/benchmarks/sprint.ts'
-import { developmentDeck } from '../packages/engine/switchrun/development.ts'
+import { TIME_LIMIT } from '@llmbench/switchrun/arena'
+import { solve as beam } from 'switch/run/benchmarks/beam'
+import { solve as explore } from 'switch/run/benchmarks/explore'
+import { solve as sprint } from 'switch/run/benchmarks/sprint'
+import { developmentDeck } from '@llmbench/switchrun/development'
 import {
   compile,
   compress,
@@ -12,8 +12,8 @@ import {
   touches,
   UNIT,
   verify,
-} from '../packages/engine/switchrun/game.ts'
-import { eventsOf, judge } from '../packages/engine/switchrun/judge.ts'
+} from 'switch/run/game'
+import { eventsOf, judge } from 'switch/run/judge'
 
 const budget = { timeMs: TIME_LIMIT }
 const solvers = { sprint, beam, explore }

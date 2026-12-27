@@ -1,7 +1,7 @@
 import LocalGuide from '../LocalGuide'
 import { useState } from 'react'
-import { validPublicId } from '@llmbench/engine/switchrun/league'
-import { baselineIds } from '@llmbench/engine/switchrun/arena'
+import { validPublicId } from '@llmbench/switchrun/league'
+import { baselineIds } from 'switch/run/baselines'
 import type { Benchmark } from '../../lib/data'
 import { CopyText } from '../WorkPrompt'
 

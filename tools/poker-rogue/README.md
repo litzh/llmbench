@@ -1,10 +1,10 @@
 # Poker Rogue 评测操作指南
 
-本仓库提供开发服务、示例策略和正式评测工具。安装依赖时，npm 会下载[锁定的 Poker Rogue 引擎 0.1.0](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)，无需单独克隆或配置模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
+本仓库提供开发服务、示例策略和正式评测工具。安装依赖时，npm 会下载[锁定的 Poker Rogue 游戏包 0.1.0](https://github.com/litzh/poker/tree/6b7678c734b2508de19bc43e28fe3f11c87fb581)，无需单独克隆或配置模型密钥。以下是手动试跑与评测流程，使用[统一控制台](../../packages/local/README.md)时可跳过手动发题。通用任务 ZIP 只含模型写策略时需要的文件，单独解压无法启动服务。
 
 ## 通过本地控制台完成评测
 
-组织者准备 Node.js 24、Docker、`node:24-slim` 镜像、uv 和 Python 3.10+，在仓库根目录执行 `npm ci --ignore-scripts` 安装依赖，再运行 `npm run bench:serve`。参测 AI 和裁判 AI 分别使用可访问本机服务的独立空目录，不需要仓库、引擎或管理密钥。
+组织者准备 Node.js 24、Docker 和 `node:24-slim` 镜像，在仓库根目录执行 `npm ci --ignore-scripts` 安装依赖，再运行 `npm run bench:serve`。参测 AI 和裁判 AI 分别使用可访问本机服务的独立空目录，不需要仓库、引擎或管理密钥。
 
 1. 为参测 AI 创建 Poker Rogue 会话，发送控制台生成的发题提示词。AI 通过自己的链接下载说明和图鉴，上传策略 ZIP 试跑并冻结。
 2. 冻结后点击「正式复测」。协议检查和每局策略都使用独立的禁网容器，默认使用 `node:24-slim`。其他语言可提前用 `POKER_AGENT_IMAGE` 指定包含 Node.js 24 和相应运行时的本地镜像。Docker 不可用时评测会停止。本机示例模式仅接受未改动的示例。
@@ -46,11 +46,14 @@ node test.mjs ./examples --games 1
 
 - 服务、正式评测、图鉴检查和回放导出优先使用 `--engine` 指定的目录，其次读取 `ENGINE_ROOT`，两者均未设置时使用锁定依赖。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
 - 外部引擎请指向含 `package.json` 的安装目录或源码目录，例如 `npm run poker:serve -- --engine /path/to/node_modules/poker-rogue-engine`。版本必须为 `0.1.0`。指定目录缺少服务入口或版本不符时，工具会在试跑前报错。
-- 复测随机和贪心基线或导出回放时，另需 uv、Python 3.10+ 和引擎包中的 `examples/python/`。
+- 网页、内置策略、批量模拟、策略协议和回放由[独立游戏](https://github.com/litzh/poker)提供。覆盖引擎路径只更换服务和用于核对的模块。Runner、规则资料和回放组件来自锁定包。直接运行仓库脚本前请先执行 `npm run build:games`。
+- 控制台和正式复测用 Node.js 生成回放。历史基线复测保留原 Python 示例和随机序列，使用 `uv run --no-project tools/poker-rogue/export.py --check`。
 - 如果提示连接失败，检查终端一是否仍在运行，终端二是否进入了对应的任务目录。服务重启会更换端口和令牌。使用过独立 ZIP 的用户还需检查 `POKER_DEV_CONFIG` 是否指向旧文件。
 - 生成样例和核对图鉴使用游戏包的模块入口，正式评测通过独立的 [JSON Lines 进程](../../content/benchmarks/poker-rogue/protocol.md#本地通信)通信。引擎算法修改、独立构建和打包见 [Poker 仓库](https://github.com/litzh/poker)。
 
 ## 1. 给每个模型准备独立的开发环境
+
+仓库中的 `kit/` 是评测模板。打包时从锁定的游戏包读取规则章节、图鉴和策略进程通信文件，手册中的相对链接以组装后的任务 ZIP 为准。要直接阅读游戏规则，可查阅[独立玩家手册](https://github.com/litzh/poker/blob/6b7678c734b2508de19bc43e28fe3f11c87fb581/kit/RULES.md)。
 
 以下评测方命令均从仓库根目录执行。给参测模型分配独立 ID 和目录，避免与本地示例共用额度。
 
@@ -184,6 +187,6 @@ uv run --no-project tools/poker-rogue/export.py --run "$RUN" --seeds TEST12GU TE
 
 第二条程序命令用已保存动作还原模型对局，同时用相同种子运行贪心策略，逐步导出玩家可见信息。输出到网站实验目录下的 `replays/<种子>.json`。加 `--check` 可核对已有回放。构建时会再次对照两方的正式逐局成绩，校验步数、得分和资金变化。只提供成绩的实验可省略回放目录。
 
-回放从本地目录读取牌的简中译名，只导出可见牌名，背面牌保留为 `?`。`jokers` 和 `consumables` 记录动作前的牌，页面用下一步库存展示变化。只有引擎确认使用消耗牌后，才写入 `used`，记录牌名、类别、来源和效果。开包即用计一次，购买入库、出售和其他牌触发的升级不计。每侧的「使用记录」都能跳到对应步骤。统计范围仅限所选回放。
+回放从游戏包图鉴读取牌的简中译名，只导出可见牌名，背面牌保留为 `?`。`jokers` 和 `consumables` 记录动作前的牌，页面用下一步库存展示变化。只有引擎确认使用消耗牌后，才写入 `used`，记录牌名、类别、来源和效果。开包即用计一次，购买入库、出售和其他牌触发的升级不计。每侧的「使用记录」都能跳到对应步骤。统计范围仅限所选回放。
 
 悬停或点按牌面可查看说明。`jokerEffects` 仅包含本组出现过的可见小丑牌，效果取自任务包图鉴。`jokerHints` 补充该牌位的版本、失效状态和已知的累计数值。`handModifiers` 按手牌顺序记录操作前的增强、版本、蜡封、永久筹码和失效状态，暗牌对应位置必须为空。消耗牌在本步赋予的增强或蜡封另记入 `used.applied`，只更新选中的明牌，即使开包后手牌立即收起也能看到效果。

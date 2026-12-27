@@ -1,9 +1,8 @@
-import { canonical, ensure } from '@llmbench/common'
-import { advance, decode, fresh, hiddenFor } from '@llmbench/blackbox/protocol'
+import { ensure } from '@llmbench/common'
 import { compatible } from '@llmbench/blackbox/version'
-import { gradeAnswers, parseRecord, snapshot, type BoxRecord } from '@llmbench/blackbox/record'
+import { parseRecord, regradeRecord, type BoxRecord } from 'blackbox/record'
+import { checkCode } from 'blackbox/sandbox/browser'
 import { puzzles } from './registry'
-import { checkCode } from './judge'
 
 export async function importBox(
   raw: unknown,
@@ -11,36 +10,5 @@ export async function importBox(
 ): Promise<BoxRecord> {
   const data = await parseRecord(raw)
   ensure(compatible(data, current), '黑盒记录与当前题库版本不一致')
-
-  const selected = data.ids.map((id) => puzzles.find((p) => p.id === id)!)
-  data.questions = selected.map((p, i) => {
-    ensure(data.questions[i].limit === p.limit, '查询额度不匹配')
-    return snapshot(p, data.timeout)
-  })
-  for (const [i, t] of data.trials.entries()) {
-    const p = selected[i]
-    let state = fresh()
-    for (const entry of t.log) state = advance(p, state, { name: 'query', input: entry.input })
-    ensure(canonical(state.log) === canonical(t.log), '查询记录不匹配')
-    if (t.sealed && !state.sealed) state = advance(p, state, { name: 'get_tests' })
-    ensure(
-      canonical(state.paper ?? null) === canonical(t.paper ?? null),
-      '记录中的试卷与查询历史不符',
-    )
-    ensure(state.sealed === t.sealed, '领卷状态不匹配')
-    if (t.submission) {
-      t.submission = decode(p, JSON.stringify(t.submission))
-      t.grading = gradeAnswers(p, state, t.submission.answers)
-    }
-  }
-  for (const [i, t] of data.trials.entries()) {
-    if (t.submission) {
-      t.code = await checkCode(
-        hiddenFor(selected[i], t),
-        t.submission.solution,
-        new AbortController().signal,
-      )
-    }
-  }
-  return data
+  return regradeRecord(data, puzzles, checkCode)
 }

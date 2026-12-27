@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { compile } from '../packages/engine/switchrun/game.ts'
-import { bind } from '../packages/engine/switchrun/judge.ts'
-import { levels } from '../packages/engine/switchrun/levels.ts'
-import { runSolver } from '../packages/engine/switchrun/runner.ts'
-import { sprint } from '../packages/engine/switchrun/solutions.ts'
+import { compile } from 'switch/run/game'
+import { bind } from 'switch/run/judge'
+import { levels } from 'switch/run/levels'
+import { runSolver } from '@llmbench/switchrun/runner'
+import { sprint } from 'switch/run/solutions'
 
 const local = { sandbox: 'local', timeoutMs: 3000 } as const
 const level = { ...levels[0], name: '  测试地图  ', referenceFrames: 123 }

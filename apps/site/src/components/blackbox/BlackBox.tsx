@@ -1,36 +1,19 @@
 import LocalGuide from '../LocalGuide'
 import { useEffect, useRef, useState } from 'react'
-import {
-  Bot,
-  ChevronRight,
-  CircleCheck,
-  Download,
-  FileText,
-  LoaderCircle,
-  RotateCcw,
-  Square,
-} from 'lucide-react'
+import { Bot, Download, FileText, Square } from 'lucide-react'
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import type { BoxRecord, Library } from '../../lib/local'
-import { hint, puzzleScopes, puzzleTags, tagLabel } from '@llmbench/blackbox/puzzles'
+import { puzzleScopes } from '@llmbench/blackbox/puzzles'
 import { gradeAnswers, snapshot, type SavedTrial } from '@llmbench/blackbox/record'
 import { compatible, puzzleSetVersion, selectionVersion } from '@llmbench/blackbox/version'
 import { puzzles } from './registry'
-import {
-  count,
-  hiddenFor,
-  prompt,
-  runPuzzle,
-  testsFor,
-  type Progress,
-} from '@llmbench/blackbox/protocol'
+import { hiddenFor, prompt, runPuzzle, type Progress } from '@llmbench/blackbox/protocol'
 import { BenchmarkCrumb, Dialog, Intro } from '../ui'
-import { Log, Practice, TrialView, newPlay, type Play } from './Practice'
-import { Pair } from './Board'
-import { checkCode } from './judge'
+import { Playground } from 'blackbox/ui'
+import { checkCode } from 'blackbox/sandbox/browser'
 import ModelTest, { useModelTestLink, type TestConfig } from '../ModelTest'
-import './blackbox.css'
+import 'blackbox/ui/style.css'
 
 const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
   id,
@@ -38,13 +21,11 @@ const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
   ids: group.map((q) => q.id),
   requests: group.reduce((n, q) => n + q.limit + 1, 0),
 }))
-const allTags = puzzleTags(puzzles)
 
 export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const { localLabels, modelLabel } = useModelLabels()
   const [selected, select] = useState(puzzles[0].id)
   const [tag, setTag] = useState('')
-  const [games, gamesSet] = useState<Record<string, Play>>({})
   const [record, view] = useState<BoxRecord>()
   const target = useRef<string | null>(null)
   const [modal, open] = useState('')
@@ -65,11 +46,6 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     view(r)
     notify('')
     select(r?.ids[0] ?? puzzles[0].id)
-  }
-  function pickTag(next: string) {
-    setTag(next)
-    const filtered = next ? puzzles.filter((q) => q.tags.includes(next)) : puzzles
-    if (filtered.length && !filtered.some((q) => q.id === selected)) select(filtered[0].id)
   }
   useModelTestLink(true, () => {
     if (!handle.current) open('setup')
@@ -99,11 +75,6 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   }, [running])
   const list = record?.questions ?? (tag ? puzzles.filter((q) => q.tags.includes(tag)) : puzzles)
   const p = list.find((q) => q.id === selected) ?? list[0]
-  const play = 'evaluate' in p ? (games[p.id] ?? newPlay(p)) : undefined
-  const setPlay = (v: Play) => gamesSet((prev) => ({ ...prev, [p.id]: v }))
-  const trial = record?.trials.find((t) => t.id === p.id)
-  const state = live ?? trial ?? play
-  const step = trial || play?.answers ? 2 : state?.sealed ? 1 : 0
   const scored = list.filter((q) => q.group !== 'tool')
   const scoredTrials = record?.trials.filter((t) => scored.some((q) => q.id === t.id)) ?? []
   async function run({ url, key, options, scope, name }: TestConfig) {
@@ -238,209 +209,63 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           {scored.length < list.length && <small>工具测试单独计分</small>}
         </div>
       )}
-      <div className="bx-frame">
-        <aside>
-          <div className="panel bx-nav">
-            <div className="row">
-              <h3>{record ? '测试题目' : '例题'}</h3>
-              <small>{list.length} 题</small>
-            </div>
-            {!record && allTags.length > 0 && (
-              <div className="bx-tags" role="group" aria-label="按标签筛选">
-                <button
-                  type="button"
-                  disabled={running}
-                  aria-pressed={tag === ''}
-                  onClick={() => pickTag('')}
+      <Playground
+        puzzles={puzzles}
+        selected={selected}
+        select={select}
+        tag={tag}
+        setTag={setTag}
+        record={record}
+        player={record ? modelLabel(record) : undefined}
+        live={live}
+        elapsed={elapsed}
+        checking={checking}
+        sidebar={
+          <>
+            <button className="text bx-about" onClick={() => open('method')}>
+              <FileText />
+              评测说明
+            </button>
+            {!running && history.length > 0 && (
+              <label className="bx-history">
+                本机实验
+                <select
+                  aria-label="本机实验"
+                  value={record?.id ?? ''}
+                  onChange={(e) => readRecord(history.find((r) => r.id === e.target.value))}
                 >
-                  全部 {puzzles.length}
-                </button>
-                {allTags.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    disabled={running}
-                    aria-pressed={tag === t.id}
-                    onClick={() => pickTag(t.id)}
-                  >
-                    {t.label} {t.count}
-                  </button>
-                ))}
-              </div>
+                  <option value="">手动试玩</option>
+                  {history.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {localLabels(r).title} · {r.puzzleSetVersion} ·{' '}
+                      {new Date(r.created).toLocaleString()}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            <div className="bx-list">
-              {list.map((q) => {
-                const tried = record?.trials.find((t) => t.id === q.id)
-                const attempt = !record && 'evaluate' in q ? games[q.id] : undefined
-                const passed =
-                  tried?.grading?.passed ??
-                  (attempt?.answers && 'evaluate' in q
-                    ? count(testsFor(q, attempt), attempt.answers)
-                    : undefined)
-                return (
-                  <button
-                    key={q.id}
-                    disabled={running || (!!record && !tried)}
-                    aria-pressed={q.id === p.id}
-                    onClick={() => select(q.id)}
-                  >
-                    <span>{q.id}</span>
-                    {q.title}
-                    <small className="push">
-                      {passed !== undefined ? (
-                        <>
-                          {passed}/{tried?.grading?.items.length ?? attempt?.answers?.length}
-                          <CircleCheck />
-                        </>
-                      ) : tried?.error ? (
-                        '异常'
-                      ) : record ? (
-                        live && p === q ? (
-                          '进行中'
-                        ) : (
-                          '未测试'
-                        )
-                      ) : q.group === 'tool' ? (
-                        '工具测试'
-                      ) : (
-                        q.limit + ' 次'
-                      )}
-                    </small>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <button className="text bx-about" onClick={() => open('method')}>
-            <FileText />
-            评测说明
-          </button>
-          {!running && history.length > 0 && (
-            <label className="bx-history">
-              本机实验
-              <select
-                aria-label="本机实验"
-                value={record?.id ?? ''}
-                onChange={(e) => readRecord(history.find((r) => r.id === e.target.value))}
+          </>
+        }
+        toolbar={
+          <>
+            <button className="text" onClick={() => open('prompt')}>
+              <FileText />
+              题面与提示词
+            </button>
+            {record && !running && (
+              <button
+                className="text"
+                onClick={() =>
+                  download('blackbox-' + record.id + '.json', JSON.stringify(record, null, 2))
+                }
               >
-                <option value="">手动试玩</option>
-                {history.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {localLabels(r).title} · {r.puzzleSetVersion} ·{' '}
-                    {new Date(r.created).toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </aside>
-        <div className="panel bx-main">
-          <div className="row bx-rail">
-            <div className="bx-steps">
-              {['探索', '作答', '结果'].map((s, i) => (
-                <span key={s} className={step === i ? 'active' : ''}>
-                  {i > 0 && <ChevronRight />}
-                  {s}
-                </span>
-              ))}
-            </div>
-            <div className="actions">
-              <button className="text" onClick={() => open('prompt')}>
-                <FileText />
-                题面与提示词
+                <Download />
+                下载记录
               </button>
-              {!record && (
-                <button className="text" onClick={() => open('restart')}>
-                  <RotateCcw />
-                  重开
-                </button>
-              )}
-              {record && !running && (
-                <button
-                  className="text"
-                  onClick={() =>
-                    download('blackbox-' + record.id + '.json', JSON.stringify(record, null, 2))
-                  }
-                >
-                  <Download />
-                  下载记录
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="bx-body">
-            <div className="bx-heading">
-              <h2>
-                {p.id}　{p.title}
-              </h2>
-              <span className="pill">{p.group === 'tool' ? '工具测试' : '难度 ' + p.level}</span>
-              {(p.tags ?? []).map((t) => (
-                <span className="pill" key={t}>
-                  {tagLabel(t)}
-                </span>
-              ))}
-              {p.author && (
-                <span
-                  className="pill"
-                  title={[
-                    '出题模型：' + p.author.model,
-                    p.author.date ? '收录日期：' + p.author.date : '',
-                    p.author.selfTest
-                      ? '自测：' +
-                        (p.author.selfTest.solved ? '通过' : '未通过') +
-                        ' · ' +
-                        p.author.selfTest.queries +
-                        ' 次查询'
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                >
-                  出题 {p.author.model}
-                </span>
-              )}
-              <span className="pill teal">{record ? modelLabel(record) : '手动试玩'}</span>
-            </div>
-            <p>{p.description}</p>
-            <div className="bx-examples">
-              {p.examples.map((pair, i) => (
-                <Pair pair={pair} key={i} />
-              ))}
-            </div>
-            {live ? (
-              <>
-                <div className="bx-sealed" role="status">
-                  <LoaderCircle className="bx-loader" />
-                  {checking ? '程序复测中' : live.sealed ? '已领卷 · 正在作答' : '正在探索'} ·
-                  已查询 {live.log.length}/{p.limit} 次 · 请求 {live.requests} · {elapsed} 秒
-                </div>
-                {live.paper && (
-                  <details>
-                    <summary>已发放的试卷</summary>
-                    <pre>{JSON.stringify(live.paper.tests, null, 2)}</pre>
-                  </details>
-                )}
-                <Log state={live} />
-              </>
-            ) : trial ? (
-              <TrialView p={p} trial={trial} />
-            ) : (
-              !record &&
-              play &&
-              'evaluate' in p && (
-                <Practice
-                  key={p.id}
-                  p={p}
-                  play={play}
-                  set={setPlay}
-                  next={() => select(list[(list.findIndex((q) => q.id === p.id) + 1) % list.length].id)}
-                />
-              )
             )}
-          </div>
-        </div>
-      </div>
-      {!record && <div className="bx-hint">{hint}</div>}
+          </>
+        }
+      />
       {modal === 'setup' && (
         <ModelTest
           b={b}
@@ -468,23 +293,6 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
             .map((s, i) =>
               s.startsWith('## ') ? <h3 key={i}>{s.slice(3)}</h3> : <p key={i}>{s}</p>,
             )}
-        </Dialog>
-      )}
-      {modal === 'restart' && 'evaluate' in p && (
-        <Dialog title="重开这一题" close={() => open('')}>
-          <p>将清空本题的手动查询和作答记录，重新开始一局。</p>
-          <div className="bottomActions row">
-            <button onClick={() => open('')}>取消</button>
-            <button
-              className="primary"
-              onClick={() => {
-                setPlay(newPlay(p))
-                open('')
-              }}
-            >
-              重新开始
-            </button>
-          </div>
         </Dialog>
       )}
     </div>

@@ -19,7 +19,7 @@ import { readStrudelReport } from './strudel-ear.ts'
 import { archiveSolver } from './switchrun-archive.ts'
 import { ensure, slug } from '@llmbench/common'
 export { evaluatePoker, pickPokerHighlightSeeds } from './poker-formal.ts'
-import { match as runSwitchRunMatch } from '@llmbench/engine/switchrun/tournament'
+import { match as runSwitchRunMatch } from '@llmbench/switchrun/tournament'
 
 export {
   listRegisteredModels,
@@ -82,7 +82,9 @@ export async function evaluateSwitchRun(opts: {
     '--out',
     resolve(opts.outDir),
   ]
-  if ((opts.mode ?? 'docker') === 'docker') args.push('--docker')
+  const mode = opts.mode ?? 'docker'
+  ensure(mode === 'docker' || mode === 'local', '复测沙箱只能选择 docker 或 local')
+  if (mode === 'docker') args.push('--docker')
   const summary = await runSwitchRunMatch(args, opts.signal)
   return {
     mapSet,
@@ -116,7 +118,7 @@ export interface PublishOptions {
   resultsData?: unknown
   replaysPath?: string
   replaysDir?: string
-  // SwitchRun specific
+  // Switch · Run specific
   mapSet?: string
   solverPath?: string
   matchDir?: string
@@ -186,12 +188,12 @@ export async function publishRun(opts: PublishOptions) {
       if (spec.scoring === 'switchrun') {
         const resultsSrc =
           opts.resultsPath ?? (opts.matchDir && join(opts.matchDir, 'results.json'))
-        ensure(resultsSrc && existsSync(resultsSrc), 'SwitchRun 收录需要正式复测 results.json')
+        ensure(resultsSrc && existsSync(resultsSrc), 'Switch · Run 收录需要正式复测 results.json')
         copyFileSync(resultsSrc, join(stage, 'results.json'))
         const replaysSrc =
           opts.replaysPath ?? (opts.matchDir && join(opts.matchDir, 'replays.json'))
         if (opts.replaysPath)
-          ensure(existsSync(opts.replaysPath), '找不到指定的 SwitchRun 回放文件')
+          ensure(existsSync(opts.replaysPath), '找不到指定的 Switch · Run 回放文件')
         if (replaysSrc && existsSync(replaysSrc)) {
           copyFileSync(replaysSrc, join(stage, 'replays.json'))
         }
@@ -247,10 +249,13 @@ export async function publishRun(opts: PublishOptions) {
           existsSync(audio),
           '听音复现需要评分文件同级的 audio 目录，或通过 --replays 指定目录',
         )
-        const { suite } = readStrudelReport(join(stage, 'results.json'))
+        const { report } = readStrudelReport(join(stage, 'results.json'))
         mkdirSync(join(stage, 'audio'), { recursive: true })
-        for (const id of suite.ids) {
-          const name = id + '.wav'
+        const files = report.tracks.flatMap(({ id, versions }) => [
+          id + '.wav',
+          ...(versions?.map((_, i) => id + '-' + (i + 1) + '.wav') ?? []),
+        ])
+        for (const name of files) {
           const path = join(audio, name)
           ensure(existsSync(path) && lstatSync(path).isFile(), '听音复现缺少正式渲染的音频 ' + name)
           copyFileSync(path, join(stage, 'audio', name))
@@ -274,7 +279,7 @@ export async function publishRun(opts: PublishOptions) {
       installed = true
 
       if (spec.scoring === 'switchrun') {
-        ensure(opts.matchDir && opts.solverPath, 'SwitchRun 需提供正式复测目录和冻结求解器')
+        ensure(opts.matchDir && opts.solverPath, 'Switch · Run 需提供正式复测目录和冻结求解器')
         ensure(id !== 'private', '实验 ID 不可使用 private')
         const existing = existsSync(join(repositoryPaths(repoRoot).archive, 'switchrun', id))
         archived = archiveSolver(

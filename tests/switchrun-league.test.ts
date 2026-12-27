@@ -11,17 +11,18 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { TIME_LIMIT } from '../packages/engine/switchrun/arena.ts'
-import { solve } from '../packages/engine/switchrun/benchmarks/sprint.ts'
-import { developmentDeck, publicPrograms } from '../packages/engine/switchrun/development.ts'
+import { getDesignerFiles } from 'switch/run/resources'
+import { TIME_LIMIT } from '@llmbench/switchrun/arena'
+import { solve } from 'switch/run/benchmarks/sprint'
+import { developmentDeck, publicPrograms } from '@llmbench/switchrun/development'
 import {
   LEAGUE,
   parseResults,
   standings,
   type Game,
   type Results,
-} from '../packages/engine/switchrun/league.ts'
-import { match } from '../packages/engine/switchrun/tournament.ts'
+} from '@llmbench/switchrun/league'
+import { match } from '@llmbench/switchrun/tournament'
 
 function sample(): Results {
   const win = (points: number): Game => ({ status: 'ok', elapsedMs: 12, points })
@@ -251,10 +252,7 @@ test('先拒绝匿名编号冲突、重复程序、错误证明与开发图复�
   )
   writeFileSync(privateSolver, publicPrograms().beam)
   await assert.rejects(match([...args, '--solvers', 'private']), /重复/)
-  writeFileSync(
-    privateSolver,
-    readFileSync(new URL('../packages/engine/switchrun/benchmarks/beam.ts', import.meta.url)),
-  )
+  writeFileSync(privateSolver, getDesignerFiles()['benchmarks/beam.ts'])
   await assert.rejects(match([...args, '--solvers', 'all']), /重复/)
   const card = developmentDeck()[0]
   writeFileSync(solution, JSON.stringify(card.author))

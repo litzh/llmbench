@@ -18,12 +18,12 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test, type TestContext } from 'node:test'
 import { promisify } from 'node:util'
-import { solve } from '../packages/engine/switchrun/benchmarks/sprint.ts'
-import { developmentDeck } from '../packages/engine/switchrun/development.ts'
-import { compile, initial, step, toLevel, verify } from '../packages/engine/switchrun/game.ts'
-import { kitFiles } from '../packages/engine/switchrun/kit.ts'
-import { sprint } from '../packages/engine/switchrun/solutions.ts'
-import { mapsFor } from '../packages/engine/switchrun/tournament.ts'
+import { solve } from 'switch/run/benchmarks/sprint'
+import { developmentDeck } from '@llmbench/switchrun/development'
+import { compile, initial, step, toLevel, verify } from 'switch/run/game'
+import { kitFiles } from '@llmbench/switchrun/kit'
+import { sprint } from 'switch/run/solutions'
+import { mapsFor } from '@llmbench/switchrun/tournament'
 
 const cli = join(import.meta.dirname, '../apps/cli/switchrun.ts')
 const privateFields =

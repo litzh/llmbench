@@ -4,7 +4,7 @@
 
 ## 开发阶段
 
-下载 [LLMBench](https://github.com/litzh/llmbench)，安装 Node.js 24 或更高版本。在仓库根目录执行 `npm ci --ignore-scripts` 下载[锁定的引擎](https://github.com/litzh/poker/tree/6859a118ce285668c8f86bfe5d966ea6409bcf9a)，无需另行克隆。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
+下载 [LLMBench](https://github.com/litzh/llmbench)，安装 Node.js 24 或更高版本。在仓库根目录执行 `npm ci --ignore-scripts` 下载[锁定的游戏包](https://github.com/litzh/poker/tree/6b7678c734b2508de19bc43e28fe3f11c87fb581)，无需另行克隆。首次使用时自动在本地编译，也可运行 `npm run build:poker` 提前构建。
 
 运行 `npm run poker:serve` 并保持服务开启。在另一个终端从仓库根目录执行 `cd runs/poker-local` 和 `node test.mjs ./examples --games 1`。详见[本地试跑和评测指南](https://github.com/litzh/llmbench/blob/master/tools/poker-rogue/README.md)。
 

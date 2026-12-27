@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
 import { serve } from '../apps/console/server.ts'
-import { example } from '../packages/engine/switchrun/duel/service/sdk.ts'
+import { duelExample as example } from 'switch/run/resources'
 import { Store } from '@llmbench/local/store'
-import { arenas } from '../packages/engine/switchrun/duel/maps.ts'
-import { check } from '../packages/engine/switchrun/duel/service/runner.ts'
+import { arenas } from 'switch/run/duel/maps'
+import { check } from 'switch/run/runner'
 
 test('Arena 只向当前会话提供任务和实测数据，按键可复验，关闭后撤销访问', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'arena-test-'))

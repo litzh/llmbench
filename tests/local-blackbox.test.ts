@@ -6,6 +6,12 @@ import test, { type TestContext } from 'node:test'
 import { loadBlackbox } from '@llmbench/publishing/blackbox'
 import { blackbox } from '@llmbench/local/blackbox'
 import { gradeProgram } from '@llmbench/local/blackbox-judge'
+import {
+  queryForgePuzzleInSandbox,
+  runReimplInSandbox,
+  verifyPuzzleInSandbox,
+} from '@llmbench/local/blackbox-forge-sandbox'
+import { forgeExampleBatch, verifyForgePuzzle } from '@llmbench/blackbox/forge'
 import type { Job } from '@llmbench/engine/project'
 
 const { puzzles } = await loadBlackbox()
@@ -161,6 +167,28 @@ test('BlackBox Docker 不可用时明确失败，不切换到本机执行', asyn
     process.env.PATH = oldPath
   }
 })
+
+test(
+  'Docker 只加载指定游戏模块，独立完成解题复测、工坊验题、查询和复现',
+  { skip: process.env.LLMBENCH_DOCKER !== '1' },
+  async (t) => {
+    const ctx = { ...fixture(t).ctx, mode: 'docker' as const }
+    assert.deepEqual(await gradeProgram(ctx, strategy, first.hidden), { passed: 64 })
+    const [draft] = forgeExampleBatch()
+    const verified = await verifyForgePuzzle(draft, 0, [], (request) =>
+      verifyPuzzleInSandbox(ctx, request),
+    )
+    assert.equal(verified.hidden.length, 64)
+    const [{ input, output }] = verified.examples
+    const { validate, solve } = draft
+    const queried = await queryForgePuzzleInSandbox(ctx, { validate, solve, input })
+    assert.ok(queried.ok)
+    assert.deepEqual(queried.output, output)
+    const result = await runReimplInSandbox(ctx, solve, [input])
+    assert.ok(result.ok)
+    assert.deepEqual(JSON.parse(result.outputs[0]), output)
+  },
+)
 
 test('BlackBox 隐藏用例不会从程序异常返回，QuickJS 超时强制中断', async (t) => {
   const { ctx } = fixture(t)

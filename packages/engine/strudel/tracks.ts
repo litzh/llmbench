@@ -1,14 +1,10 @@
+import { demoTrack } from 'strudel-ear/demo'
 import { STRUDEL_CATALOG } from './catalog.ts'
-import type { StrudelTrackSpec } from './dsl.ts'
+import type { StrudelTrackSpec } from 'strudel-ear/dsl'
 
 // Only the generator and local judge import reference programs.
 const references: Record<(typeof STRUDEL_CATALOG)[number]['id'], string> = {
-  'demo-00': `setcpm(120/4)
-stack(
-  s("bd ~ bd ~, ~ sd ~ sd, hh*8").gain(0.55),
-  note("c2 c2 g1 a1").s("bass").gain(0.42),
-  note("<[c4,e4,g4] [g3,b3,d4] [a3,c4,e4] [f3,a3,c4]>").s("epiano").gain(0.36)
-)`,
+  'demo-00': demoTrack.referenceCode,
   'track-01': `setcpm(120/4)
 stack(
   s("bd ~ [bd ~] bd, ~ sd ~ sd, hh*8").gain(0.55),

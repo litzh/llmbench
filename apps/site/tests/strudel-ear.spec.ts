@@ -24,6 +24,13 @@ test('从首页进入听音复现，可在浏览器离线渲染示范曲并拿�
   })
   await expect(page.locator('.se-score-row.main b')).toHaveText('100.0')
 
+  const editor = page.getByLabel('Strudel 代码编辑器')
+  await editor.fill('s("bd*2")')
+  await page.locator('.se-track-list button').nth(1).click()
+  await expect(editor).not.toHaveValue('s("bd*2")')
+  await page.locator('.se-track-list button').first().click()
+  await expect(editor).toHaveValue('s("bd*2")')
+
   // Switch to sounds & rules tab
   await page.getByRole('tab', { name: '音色库与规则' }).click()
   await expect(page.locator('.se-sound-card')).toHaveCount(22)
@@ -44,6 +51,12 @@ test('听音复现按曲目组合切换榜单，深链接定位实验，逐曲�
       lines: 1,
       effectiveChars: 7,
       rendersUsed: 1,
+      ...(id === 'pair-a'
+        ? {
+            audioFile: tracks[index].audioFile,
+            versions: [{ code: 's("cp")', audioFile: tracks[index].audioFile }],
+          }
+        : {}),
       score: {
         total: points,
         pitch: points,
@@ -93,6 +106,11 @@ test('听音复现按曲目组合切换榜单，深链接定位实验，逐曲�
   await expect(models).toHaveText(['pair-b', 'pair-a'])
   await expect(page.getByRole('heading', { name: /pair-a · 逐曲/ })).toBeVisible()
   await expect(page.locator('.se-run-card-head b')).toHaveText([/track-01/, /track-03/])
+  const replay = page.locator('.ear-replay').first()
+  await replay.getByRole('button', { name: 'v1', exact: true }).click()
+  await expect(replay.locator('pre')).toHaveText('s("cp")')
+  await replay.getByRole('button', { name: '最终提交' }).click()
+  await expect(replay.locator('pre')).toHaveText('s("bd")')
   await models.first().click()
   await expect(page.getByRole('heading', { name: /pair-b · 逐曲/ })).toBeVisible()
   await selector.selectOption('track-01')

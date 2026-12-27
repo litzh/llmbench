@@ -1,6 +1,6 @@
 ---
 import SwitchRun from '../components/switchrun/SwitchRun'
-import '../components/switchrun/style.css'
+import 'switch/ui/run.css'
 import { readFileSync } from 'node:fs'
 import { loadCatalog } from '../lib/catalog'
 import { benchUrl } from '../lib/data'
@@ -16,9 +16,9 @@ const challenges = examples.filter(({id})=>!/^practice-[1-4]$/.test(id)).map(({i
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0e1017" />
     <link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, '/')+'mark.svg'} />
-    <title>SwitchRun · LLMBench</title>
+    <title>Switch · Run · LLMBench</title>
   </head>
-  <body>
+  <body style="margin:0;background:#0e1017">
     <SwitchRun client:load challenges={challenges} back={benchUrl('switchrun')} />
     <noscript>请启用 JavaScript 运行关卡。</noscript>
   </body>

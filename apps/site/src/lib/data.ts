@@ -10,6 +10,7 @@ export type { MetricsSpec, MetricsResult, JudgeMeta }
 
 export type Protocol = 'external' | 'strict' | 'checkpoint'
 export interface Suite {
+  modality?: 'png' | 'dsl' | 'both'
   id: string
   title: string
   hash: string
@@ -116,6 +117,7 @@ export interface Item {
   variant?: string
   type: string
   modality?: string
+  pairId?: string
   prompt: string
   image?: string
   images?: { file: string; title: string; hash: string }[]

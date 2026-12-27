@@ -5,14 +5,14 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { ensure, slug } from '@llmbench/common'
 import type { Bank } from '@llmbench/engine/types'
-import { VERSION } from '@llmbench/engine/switchrun/game'
-import { kitFiles } from '@llmbench/engine/switchrun/kit'
-import { designerKitFiles } from '@llmbench/engine/switchrun/designer-kit'
-import { developmentDeck, publicPrograms } from '@llmbench/engine/switchrun/development'
-import { baselineIds, pace } from '@llmbench/engine/switchrun/arena'
-import { parseResults, standings, type Pool, type Results } from '@llmbench/engine/switchrun/league'
-import { certify } from '@llmbench/engine/switchrun/publish'
-import type { Replay } from '@llmbench/engine/switchrun/judge'
+import { VERSION } from 'switch/run/game'
+import { kitFiles } from '@llmbench/switchrun/kit'
+import { designerKitFiles } from '@llmbench/switchrun/designer-kit'
+import { developmentDeck, publicPrograms } from '@llmbench/switchrun/development'
+import { baselineIds, pace } from '@llmbench/switchrun/arena'
+import { parseResults, standings, type Pool, type Results } from '@llmbench/switchrun/league'
+import { certify } from 'switch/run/publish'
+import type { Replay } from 'switch/run/judge'
 
 export function archiveTask(files = kitFiles()) {
   // fflate writes local calendar fields to DOS timestamps. Pin local midnight in every TZ.
@@ -35,7 +35,7 @@ const mapSetsSchema = z.record(
 )
 
 function checkMapSet(results: Results, sets: z.infer<typeof mapSetsSchema>, version: string) {
-  ensure(Object.hasOwn(sets, version), '未登记的 SwitchRun 评测集 ' + version)
+  ensure(Object.hasOwn(sets, version), '未登记的 Switch · Run 评测集 ' + version)
   const expected = sets[version]
   const ids = new Set(results.maps.filter((m) => m.pool === 'public').map((m) => m.id))
   const required = Object.keys(expected.public)
@@ -143,7 +143,7 @@ export function compileSwitchRunSubmission(folder: string, info: SwitchRunData['
           file.isFile() &&
           ['run.yaml', 'results.json', 'replays.json', 'review.md', '.DS_Store'].includes(file.name),
       ),
-    'SwitchRun 提交目录仅允许 run.yaml、脱敏 results.json、公开 replays.json 和 review.md 普通文件',
+    'Switch · Run 提交目录仅允许 run.yaml、脱敏 results.json、公开 replays.json 和 review.md 普通文件',
   )
   const { map_set: mapSet, ...metadata } = z
     .object({ map_set: slug })

@@ -11,8 +11,8 @@ import {
 import { basename, join, resolve } from 'node:path'
 import { repository } from '@llmbench/publishing/paths'
 import { zipSync } from 'fflate'
-import { replay, type Match } from '@llmbench/engine/switchrun/duel/battle'
-import type { Arena } from '@llmbench/engine/switchrun/duel/maps'
+import { replay, type Match } from 'switch/run/duel/battle'
+import type { Arena } from 'switch/run/duel/maps'
 import { recordedUsage, type Execution, type RecordedUsage } from '@llmbench/publishing/run'
 import { arenaProject, type ArenaScore } from './arena.ts'
 import {

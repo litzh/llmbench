@@ -3,7 +3,7 @@
 const rubrics = {
   switchrun: {
     version: 'switchrun-v1',
-    title: 'SwitchRun 通用求解器',
+    title: 'Switch · Run 通用求解器',
     criteria: {
       算法设计: '依据 solver.ts 和规则说明模拟、搜索、启发式和剪枝，用公开关卡举证。',
       泛化能力:

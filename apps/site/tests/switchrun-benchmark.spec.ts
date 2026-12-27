@@ -1,7 +1,7 @@
-import { baselines, type Baseline } from '@llmbench/engine/switchrun/arena'
-import { compile } from '@llmbench/engine/switchrun/game'
-import { judge, mapId } from '@llmbench/engine/switchrun/judge'
-import { parseResults, standings } from '@llmbench/engine/switchrun/league'
+import { baselines, type Baseline } from 'switch/run/baselines'
+import { compile } from 'switch/run/game'
+import { judge, mapId } from 'switch/run/judge'
+import { parseResults, standings } from '@llmbench/switchrun/league'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
@@ -54,7 +54,7 @@ const mixed = {
 
 test('正式成绩与发布清单一致，空榜可查看公开图和内置基准', async ({ page }) => {
   await page.goto(bench)
-  await expect(page.getByRole('heading', { name: /SwitchRun · 通用求解器/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Switch · Run 通用求解器' })).toBeVisible()
   await expectArena(page)
   const picker = input(page, '选择正式提交')
   await expect(picker).toHaveCount(submissions.length > 1 ? 1 : 0)
@@ -226,7 +226,7 @@ test('五张精选公开图均能加载和试玩，试玩页不附作者解', as
     await page.getByRole('link', { name: '亲自挑战' }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()
     await expect(button(page, '解法回放')).toBeDisabled()
-    await page.getByRole('link', { name: '返回 SwitchRun 评测' }).click()
+    await page.getByRole('link', { name: '返回 Switch · Run 评测' }).click()
     await expect(input(page, '选择地图')).toHaveValue(id)
   }
 })
@@ -252,12 +252,12 @@ test('内置基准公开组按通关数排位，部分通过过滤不改变全�
   await expect(page.locator('canvas')).toBeVisible()
   await page.getByRole('link', { name: '亲自挑战' }).click()
   await expect(page.getByRole('heading', { name: '折返钟塔' })).toBeVisible()
-  await page.getByRole('link', { name: '返回 SwitchRun 评测' }).click()
+  await page.getByRole('link', { name: '返回 Switch · Run 评测' }).click()
   await expect(input(page, '选择地图')).toHaveValue('switchback-clocktower')
   await input(page, '选择地图').selectOption('practice-1')
   await page.getByRole('link', { name: '亲自挑战' }).click()
   await expect(button(page, '解法回放')).toBeDisabled()
-  await page.getByRole('link', { name: '返回 SwitchRun 评测' }).click()
+  await page.getByRole('link', { name: '返回 Switch · Run 评测' }).click()
   await expect(input(page, '选择地图')).toHaveValue('practice-1')
 })
 
@@ -299,6 +299,8 @@ test('内置基准默认展示匿名保密成绩，切换公开组后才提供�
 
 test('导入混合结果优先看保密图，同分并列，拒绝原始报告并保留上次有效结果', async ({ page }) => {
   await page.goto(bench + '#arena')
+  // The static HTML already contains the upload field before React can handle its change event.
+  await page.locator('astro-island:not([ssr])').waitFor()
   await expectArena(page)
   const loader = input(page, '导入对抗成绩')
   await loader.setInputFiles(file(mixed))
@@ -327,6 +329,7 @@ test('求解器开发提供无引擎任务包，区分公开基准、自定义�
   await expect(page.locator('.sr-steps')).not.toContainText('npm run switchrun:serve')
   await expect(page.getByRole('link', { name: '下载求解器包' })).toHaveCount(0)
   const files = unzipSync(await (await page.request.get('data/switchrun/task.zip')).body())
+  // The published v1 kit keeps its original title so its task identity stays stable.
   for (const text of ['submission/solver.ts', 'SwitchRun 通用求解器', '15 张公开图', '保密图', '泛化']) {
     expect(strFromU8(files['TASK.md'])).toContain(text)
   }
@@ -430,7 +433,7 @@ test('新建实验进入测试步骤，手机端各页和表格不撑宽页面',
   await page.goto('./')
   await page.locator('astro-island:not([ssr])').waitFor()
   await button(page, '新建实验').click()
-  await page.getByRole('button', { name: /SwitchRun/ }).click()
+  await page.getByRole('button', { name: /Switch · Run/ }).click()
   await expect(button(page, '如何测试')).toHaveAttribute('aria-pressed', 'true')
   for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '求解器对比', '正式提交']) {
     await button(page, name).click()

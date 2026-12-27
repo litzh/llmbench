@@ -1,4 +1,4 @@
-import { Failure } from './kit/process.mjs'
+import { Failure } from 'poker-rogue-engine/runner/process'
 
 // One bounded request at a time. The first line authenticates the batch.
 // Each subsequent reply belongs to exactly one server-issued sequence number.

@@ -1,18 +1,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { designerKitFiles } from '@llmbench/engine/switchrun/designer-kit'
-import { decodeMapPackage } from '@llmbench/engine/switchrun/map-package'
-import { card, validId } from '@llmbench/engine/switchrun/designer/folders'
+import { designerKitFiles } from '@llmbench/switchrun/designer-kit'
+import { decodeMapPackage } from 'switch/run/map-package'
+import { card, validId } from '@llmbench/switchrun/designer/folders'
 import {
   baselineIds,
   baselines,
   challengeTarget,
   layoutKey,
   TIME_LIMIT,
-} from '@llmbench/engine/switchrun/arena'
-import { runSolver } from '@llmbench/engine/switchrun/runner'
-import { MapBuilder, Action, Game, UNIT, compress, verify, validate } from '@llmbench/engine/switchrun/sdk'
+} from '@llmbench/switchrun/arena'
+import { solverExecutor } from '@llmbench/switchrun/runner'
+import { baselineSource, gameSource } from 'switch/run/resources'
+import { runBatch } from 'switch/run/runner'
+import { MapBuilder, Action, Game, UNIT, compress, verify, validate } from 'switch/run/sdk'
 import { Problem, type Project } from '@llmbench/engine/project'
 
 const files = designerKitFiles()
@@ -20,10 +22,8 @@ const layouts = new Map<string, string>(JSON.parse(files['public-layouts.json'])
 const kit = zipSync(
   Object.fromEntries(Object.entries(files).map(([name, src]) => [name, strToU8(src)])),
 )
-const programs = baselineIds.map((id) => ({
-  id,
-  source: files['benchmarks/' + id + '.ts'].replaceAll("'../game.ts'", "'../sdk/game.ts'"),
-}))
+const baselineGame = gameSource()
+const programs = baselineIds.map((id) => ({ id, source: baselineSource(id), baselineGame }))
 function example() {
   const map = new MapBuilder(20, 10, '越过尖刺')
     .fill(0, 9, 20, 1, '#')
@@ -82,10 +82,10 @@ function inspect(data: Buffer, query: URLSearchParams) {
 }
 export const designer: Project = {
   id: 'switchrun-designer',
-  title: 'SwitchRun · 地图设计',
+  title: 'Switch · Run · 地图设计',
   filename: 'maps.json',
   uploadName: (data) => (data[0] === 80 && data[1] === 75 ? 'map.zip' : 'maps.json'),
-  task: () => `请设计原创 SwitchRun 地图，并为每张图提供恰好在通关帧结束的作者证明。通常设计 3 张，难点要有差异，建议每张至少让两种内置求解器未解或超时。请尽量缩短作者路线。只有制图者能在本项目取得完整官方模拟器和基准程序。请勿把这些材料提供给求解者。
+  task: () => `请设计原创 Switch · Run 地图，并为每张图提供恰好在通关帧结束的作者证明。通常设计 3 张，难点要有差异，建议每张至少让两种内置求解器未解或超时。请尽量缩短作者路线。只有制图者能在本项目取得完整官方模拟器和基准程序。请勿把这些材料提供给求解者。
 
 \`\`\`sh
 curl -fsS "$BASE/kit" -o designer.zip
@@ -114,28 +114,27 @@ curl -sS --data-binary @maps.json "$BASE/test"
   },
   async test(ctx, data, q) {
     const batch = inspect(data, q)
-    const rows = [],
-      maps = [],
-      artifacts: string[] = []
-    const total = batch.length * programs.length
-    ctx.progress(0, total)
-    for (const { id, map, author, info } of batch) {
-      const games = []
-      for (const { id: solver, source } of programs) {
-        ctx.signal.throwIfAborted()
-        const { status, elapsedMs, proof, error } = await runSolver(
-          source,
-          { ...map, name: 'map-' + String(maps.length + 1).padStart(3, '0') },
-          {
-            sandbox: ctx.mode,
-            timeoutMs: TIME_LIMIT,
-            baselineGame: files['game.ts'],
-            stagingRoot: ctx.dir,
-            signal: ctx.signal,
-          },
-        )
-        const frames = proof?.moves.reduce((n, [f]) => n + f, 0)
-        games.push({ solver, status, elapsedMs, frames, error })
+    const rows: Record<string, string | number>[] = []
+    const artifacts: string[] = []
+    ctx.progress(0, batch.length * programs.length)
+    const results = await runBatch({
+      maps: batch.map(({ map }, index) => ({
+        ...map,
+        name: 'map-' + String(index + 1).padStart(3, '0'),
+      })),
+      solvers: programs,
+      timeoutMs: TIME_LIMIT,
+      concurrency: 1,
+      stagingRoot: ctx.dir,
+      executor: solverExecutor(ctx.mode),
+      signal: ctx.signal,
+      onProgress(done, total, { mapIndex, solverIndex }) {
+        ctx.progress(done, total, batch[mapIndex].id + ' · ' + baselines[programs[solverIndex].id])
+      },
+    })
+    const maps = batch.map(({ id, map, author, info }, index) => {
+      const games = programs.map(({ id: solver }, solverIndex) => {
+        const { status, elapsedMs, frames, error } = results[index * programs.length + solverIndex]
         rows.push({
           编号: id,
           作者帧数: info.frames,
@@ -150,9 +149,8 @@ curl -sS --data-binary @maps.json "$BASE/test"
           帧数: frames ?? '—',
           '耗时 (ms)': elapsedMs,
         })
-        ctx.progress(rows.length, total, id + ' · ' + baselines[solver])
-      }
-      maps.push({ ...info, games, ...challengeTarget(games) })
+        return { solver, status, elapsedMs, frames, error }
+      })
       mkdirSync(join(ctx.work, 'submission', id), { recursive: true, mode: 0o700 })
       for (const [name, content] of [
         ['map', map],
@@ -164,7 +162,8 @@ curl -sS --data-binary @maps.json "$BASE/test"
         })
         artifacts.push(file)
       }
-    }
+      return { ...info, games, ...challengeTarget(games) }
+    })
     const met = maps.filter((m) => m.targetMet).length
     return {
       eligible: true,

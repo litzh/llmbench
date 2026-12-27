@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { strToU8, unzipSync, zipSync } from 'fflate'
+import { play } from 'poker-rogue-engine/runner'
 import {
   evaluatePoker,
   exportPokerReplays,
@@ -91,8 +92,37 @@ test('异常对局计入正式成绩，精选回放只挑正常结束的对局',
   assert.deepEqual(pickPokerHighlightSeeds(participant, greedy), [])
 })
 
+test('游戏包按留存动作导出双轨回放，逐局成绩不符时拒绝发布', async (t) => {
+  const seed = 'TEST1234'
+  const { row, replay } = await play({ seed, agent: 'greedy' })
+  assert.ok(replay)
+  const prepare = (score: number) => {
+    const out = scratch(t)
+    mkdirSync(join(out, 'paired'))
+    mkdirSync(join(out, 'actions'))
+    writeFileSync(join(out, 'actions', seed + '.json'), JSON.stringify(replay.actions))
+    writeFileSync(
+      join(out, 'paired/results.json'),
+      JSON.stringify({
+        games: [{ ...row, bestHandScore: score }],
+      }),
+    )
+    return out
+  }
+  const dir = await exportPokerReplays(prepare(row.bestHandScore), [seed])
+  const { traces }: PokerReplayData = read(join(dir!, seed + '.json'))
+  assert.deepEqual(
+    traces.map((trace) => trace.game),
+    [row, row],
+  )
+  assert.deepEqual(traces[0].frames, traces[1].frames)
+  const bad = prepare(row.bestHandScore + 1)
+  await assert.rejects(exportPokerReplays(bad, [seed]), /与正式成绩不符/)
+  assert.ok(!existsSync(join(bad, 'replays')))
+})
+
 test(
-  'Docker 正式通道隔离协议检查与对局，uv 按原动作导出匿名同种子回放',
+  'Docker 正式通道隔离协议检查与对局，按原动作导出匿名同种子回放',
   { skip: process.env.LLMBENCH_DOCKER !== '1' },
   async (t) => {
     const outDir = scratch(t, repo)
