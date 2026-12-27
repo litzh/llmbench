@@ -34,6 +34,16 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: package-lock.json
+
+      # npm 11.19.1 reports lucide-react@undefined for the SDKs' shared optional peer offline.
+      - name: Pin npm for offline SDK installation checks
+        env:
+          NPM_VERSION: '11.21.3'
+        run: |
+          npm install --global "npm@$NPM_VERSION" --ignore-scripts --no-audit --no-fund
+          hash -r
+          test "$(npm --version)" = "$NPM_VERSION"
+
       - run: npm ci --ignore-scripts --no-audit
       - name: Verify Switch CLI before compiling the other games
         run: npm run switchrun -- --help
