@@ -155,11 +155,14 @@ function imports(file: string): Edge[] {
 const layers: Record<string, string[]> = {
   common: [],
   model: [],
+  sandbox: [],
   legacy: ['common', 'model'],
   'workbench-ui': ['common', 'model', 'questions', 'experiments', 'catalog'],
   questions: ['common', 'model'],
   experiments: ['common', 'model', 'questions'],
   blackbox: ['common', 'model', 'questions'],
+  poker: ['common'],
+  'strudel-ear': ['common'],
 }
 function layer(pkg: Workspace, file: string) {
   if (pkg.name === '@llmbench/engine') {
@@ -200,6 +203,8 @@ function reaches(
 
 export function inspectArchitecture(root: string) {
   const packages = workspaces(root)
+  // Root pins select a single SDK/game version. Each consumer must still declare it.
+  const pinned = Object.keys(json(join(root, 'package.json')).dependencies ?? {})
   const names = new Set(packages.map((p) => p.name))
   const graph = new Map(
     packages.map((p) => [p.name, new Set([...p.dependencies].filter((name) => names.has(name)))]),
@@ -250,8 +255,9 @@ export function inspectArchitecture(root: string) {
             rules.push('deep')
           if (!pkg.dependencies.has(dest.name)) rules.push('undeclared')
         }
+        const dependency = pinned.find((name) => name === path || path.startsWith(name + '/'))
+        if (!named && dependency && !pkg.dependencies.has(dependency)) rules.push('undeclared')
         if (path === 'web-harness' || path.startsWith('web-harness/')) {
-          if (!pkg.dependencies.has('web-harness')) rules.push('undeclared')
           if (
             ['common', 'model'].includes(from) ||
             (restricted && from !== 'workbench-ui' && /^web-harness\/(ui|studio)(\/|$)/.test(path))

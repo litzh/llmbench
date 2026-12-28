@@ -32,6 +32,18 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 [投影对照](../../content/benchmarks/mrbench-projection/README.md)用同一份可见几何生成三种题面。每道题有独立题号，配对标识只用于比较。纯 DSL 模式向模型发送文本，网站复用 `rotation/ui/projection` 预览。切换输入类型不会改写历史题库与答卷。
 
+## 专项评测与发布
+
+开发新专项时，先区分游戏规则与平台的评测规则。游戏包提供模拟、交互和回放。平台在 [Poker](../../domains/poker/README.md) 和 [Strudel Ear](../../domains/strudel-ear/README.md) 中维护正式测试集、成绩校验和汇总。旧的 Engine 导入路径继续转发。旧题库的 `Question`、`Key`、`Bank` 和 `Grade` 类型从 `rotation/types` 复用，通用题库仍使用 Questions 的协议。
+
+| 开发任务 | 维护位置 |
+| --- | --- |
+| 调整容器隔离与资源限制 | [Sandbox](../../packages/sandbox/README.md) 统一处理 Docker 参数和生命周期。各专项声明挂载、内存、启动程序和通信方式。 |
+| 接入正式复测 | 在[复测执行器](../../packages/local/formal-evaluators.ts)中登记执行方法及是否需要正式结果。[复测队列](../../packages/local/evaluation.ts)在运行前后校验冻结提交，计算结果文件摘要并持久化状态。 |
+| 收录成绩 | [专项文件处理](../../packages/publishing/run-artifacts.ts)校验并准备临时目录。[发布流程](../../packages/publishing/publish.ts)管理构建锁、登记、归档、站点重建和失败回退。 |
+| 修改静态题库 | [评测配置](../../packages/publishing/benchmark-spec.ts)校验评测类型、执行方式和输出格式。[MRBench](../../packages/publishing/mrbench.ts)负责题图生成和缓存校验。[编译器](../../packages/publishing/compile.ts)生成公开目录。 |
+| 修改专项界面和工坊 | 控制台的[会话组件](../../apps/console/sessions/)按发题、结果、复测和收录划分。[BlackBox 工坊](../../packages/local/blackbox-forge/)按出题、盲写、自测、审核和收录划分，原入口继续提供相同的接口。 |
+
 ## 当前运行路径
 
 | 宿主 | 入口与运行环境 | 数据 |
@@ -48,6 +60,8 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 Web Harness 依赖 ModelKit，两者都不反向依赖 LLMBench。Questions 通过任务接口使用 Harness，Experiments 可以使用 Questions。Harness UI 只依赖通用能力。宿主注入题目规则、存储和运行环境。Publishing 可供 Local 和应用调用，共享代码不依赖应用入口。Poker、Switch、BlackBox、Rotation 和 Strudel Ear 均在独立仓库维护。
 
 [迁移清单](migration.md)按调用方记录旧依赖。v0.5.2 移除 77 项，v0.5.3 再移除 57 项，v0.5.4 清除剩余 142 项。包之间经声明的公开入口访问。架构检查同时约束静态导入、类型引用、动态导入、重导出、Worker 资源和 `import.meta.resolve`。验证命令见[开发与验证](../development/README.md)。
+
+根清单锁定独立项目的提交。使用方还须在自己的清单中声明依赖，架构检查覆盖这些包的子路径、类型引用和可静态解析的动态导入。
 
 ## 回归样本
 

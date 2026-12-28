@@ -13,7 +13,10 @@ function project(t: TestContext) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value))
   }
-  write('package.json', { workspaces: ['packages/*', 'apps/*'] })
+  write('package.json', {
+    workspaces: ['packages/*', 'apps/*'],
+    dependencies: { 'web-harness': '0.1.0', rotation: '0.1.0', modelkit: '0.1.0' },
+  })
   mkdirSync(join(root, 'node_modules/@llmbench'), { recursive: true })
   function workspace(dir: string, source: string, deps: string[] = []) {
     const name = '@llmbench/' + dir.split('/').at(-1)
@@ -155,6 +158,43 @@ test('共享服务不能反向调用控制台或 CLI，Engine 不依赖发布和
   assert.ok(issues.every((issue) => issue.rules.join() === 'reverse'))
 })
 
+test('隔离执行器仅在 Node 入口使用系统进程，不能反向引用平台服务', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace('packages/publishing', '')
+  workspace('packages/sandbox', '', ['publishing'])
+  write('packages/sandbox/node.ts', "import 'node:child_process'")
+  assert.deepEqual(scan(), [])
+  write('packages/sandbox/index.ts', "export * from './node.ts'")
+  write('packages/sandbox/node.ts', "import '@llmbench/publishing'")
+  assert.deepEqual(
+    scan()
+      .map((i) => i.rules.join())
+      .sort(),
+    ['node', 'reverse'],
+  )
+})
+
+test('Poker 和 Strudel 专项可共享 Common，不能反向加载旧版引擎或平台服务', (t) => {
+  const { workspace, write, scan } = project(t)
+  write('package.json', { workspaces: ['packages/*', 'domains/*'] })
+  workspace('packages/common', '')
+  workspace('packages/engine', '')
+  workspace('packages/publishing', '')
+  for (const name of ['poker', 'strudel-ear']) {
+    workspace('domains/' + name, "import '@llmbench/common'", ['common', 'engine', 'publishing'])
+  }
+  assert.deepEqual(scan(), [])
+  for (const name of ['poker', 'strudel-ear']) {
+    write(
+      'domains/' + name + '/adapter.ts',
+      "import type { Bank } from '@llmbench/engine'\nimport '@llmbench/publishing'",
+    )
+  }
+  const issues = scan()
+  assert.equal(issues.length, 4)
+  assert.ok(issues.every((issue) => issue.rules.includes('reverse')))
+})
+
 test('应用只能加载已公开、存在且位于所属包内的样式', (t) => {
   const { workspace, write, scan } = project(t)
   workspace('packages/workbench-ui', '')
@@ -196,6 +236,27 @@ test('底层包不能加载评测工作台或题库，各应用不引用其他�
   const issues = scan()
   assert.equal(issues.length, 3)
   assert.ok(issues.every((issue) => issue.rules.includes('reverse')))
+})
+
+test('根目录锁定的独立项目也需要调用方声明依赖，覆盖类型与动态引用', (t) => {
+  const { workspace, write, scan } = project(t)
+  workspace(
+    'packages/adapter',
+    "export type { Key } from 'rotation/types'\nimport('modelkit/probes')\nimport 'rotation-helper'",
+  )
+  assert.deepEqual(
+    scan().map(({ target, rules }) => [target, rules]),
+    [
+      ['rotation/types', ['undeclared']],
+      ['modelkit/probes', ['undeclared']],
+    ],
+  )
+  write('packages/adapter/package.json', {
+    name: '@llmbench/adapter',
+    exports: { '.': './index.ts' },
+    dependencies: { rotation: '0.1.0', modelkit: '0.1.0' },
+  })
+  assert.deepEqual(scan(), [])
 })
 
 test('独立 Harness 依赖需声明，通用工作区禁止导入 UI 或服务端入口', (t) => {

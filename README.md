@@ -64,7 +64,7 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 [听音复现](http://127.0.0.1:4321/llmbench/benchmarks/strudel-ear/)支持试听、离线试玩和逐曲对比。控制台可选择单曲、自选多曲或全套。曲目集合相同的成绩进入同一榜单，顺序不影响分组。正式评分和归档流程见[本地控制台](packages/local/README.md#听音复现)和[评分规则](content/benchmarks/strudel-ear/README.md)。
 
-在 [tracks.ts](packages/engine/strudel/tracks.ts) 维护正式曲参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
+在 [catalog.ts](domains/strudel-ear/catalog.ts) 维护曲目元数据，在 [tracks.ts](domains/strudel-ear/tracks.ts) 维护正式曲参考代码，目标 WAV 随仓库一起提交。站点和发题接口只提供示范曲的参考代码。任何能访问仓库的人都能阅读正式曲源码，组织评测时请限制参测环境访问仓库。
 
 ## BlackBox 黑盒解谜
 
@@ -328,12 +328,15 @@ npm run test:rotation
 | [`packages/model/`](packages/model/README.md) | ModelKit 入口与既有实验配置兼容 |
 | [`web-harness`](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) | Agent、任务执行、沙箱、工作台、调试与回放，见[平台说明](packages/harness/README.md) |
 | `packages/workbench-ui/` | 站点与本地控制台共用的评测工作台 |
+| [`packages/sandbox/`](packages/sandbox/README.md) | Switch、Poker 和 BlackBox 共用的 Docker 运行参数、取消和清理 |
 | `domains/switchrun/` | Switch · Run 评测协议、地图集、隔离执行和成绩管理 |
+| [`domains/poker/`](domains/poker/README.md) | 正式种子、策略成绩校验和统计 |
+| [`domains/strudel-ear/`](domains/strudel-ear/README.md) | 曲目目录、参考程序、题组与榜单统计 |
 | [`packages/questions/`](packages/questions/README.md) | 通用题型注册、附件、版本、任务与评分 |
 | `domains/blackbox/` | 黑盒题型注册、模型协议接入与旧版兼容入口 |
 | `packages/catalog/` | 为各宿主装配可信题型和实验服务 |
 | `packages/experiments/` | 实验计划、作答、评价、动态比较和 ZIP 交换 |
-| `packages/engine/` | 旧版评测协议、评分、几何和专项实现 |
+| `packages/engine/` | 旧版限时答题协议、评分及专项兼容入口 |
 | [`tools/poker-rogue/`](tools/poker-rogue/README.md) | 连接[独立引擎](https://github.com/litzh/poker)、开发服务、策略评测与回放导出 |
 | [`modelkit`](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) | 四种模型协议、消息、工具调用、流式输出与用量，附独立调试工作台 |
 | [`strudel-ear`](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) | 独立音乐工作台、离线合成、声学判分、出题与听音 Runner |
