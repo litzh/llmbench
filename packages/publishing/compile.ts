@@ -6,7 +6,6 @@ import {
   mkdirSync,
   renameSync,
   rmSync,
-  cpSync,
   copyFileSync,
   mkdtempSync,
   lstatSync,
@@ -20,15 +19,15 @@ import { compilePrompts, parseRun, runId } from './run.ts'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
 import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
-import { strudelSuite } from '@llmbench/engine/strudel/results'
+import { strudelSuite } from '@llmbench/strudel-ear/results'
 import { rubricFor, validScores } from './rubrics.ts'
-import { POKER_TASK_VERSION } from '@llmbench/engine/poker'
 import { loadBlackbox } from './blackbox.ts'
 import { readQuestions } from './questions.ts'
 import { readPublications } from './question-results.ts'
-import { generate } from 'rotation/generator'
-import { generateProjections } from 'rotation/diagnostic'
-import { slug, sha, digest, ensure } from '@llmbench/common'
+import { compileMRBench } from './mrbench.ts'
+import { read, text, write, yaml } from './files.ts'
+import { desc, metricsResult, readBenchmarkSpec, type Spec } from './benchmark-spec.ts'
+import { slug, sha, ensure } from '@llmbench/common'
 import { bankHash, ENGINE, type Bank, type Dataset, type Experiment } from '@llmbench/engine/types'
 import { verify, score, usage } from '@llmbench/engine/score'
 
@@ -36,13 +35,6 @@ import { repository, repositoryPaths } from './paths.ts'
 import { modelRegistry } from './models.ts'
 
 export const { root, publicData: dataDir, content } = repository
-export const text = (file: string) => readFileSync(file, 'utf8').trim()
-export const read = (file: string) => JSON.parse(text(file))
-export const yaml = (file: string) => parse(readFileSync(file, 'utf8'))
-export function write(file: string, obj: unknown) {
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(obj, null, 2) + '\n')
-}
 const existsText = (file: string) => (existsSync(file) ? text(file) : '')
 const children = (path: string) =>
   existsSync(path)
@@ -50,84 +42,6 @@ const children = (path: string) =>
         .filter((f) => !f.startsWith('.'))
         .sort()
     : []
-const desc = z.string().trim().min(1)
-const metricColumn = z.strictObject({
-  key: slug,
-  label: desc,
-  unit: z.string().trim().max(20).optional(),
-  format: z.enum(['number', 'percent', 'duration']).default('number'),
-})
-const metricsSpec = z
-  .strictObject({
-    primary: slug,
-    order: z.enum(['desc', 'asc']).default('desc'),
-    columns: z.array(metricColumn).min(1),
-  })
-  .refine(
-    (m) => m.columns.some((c) => c.key === m.primary),
-    'metrics.primary 必须包含在 columns 中',
-  )
-export type MetricsSpec = z.infer<typeof metricsSpec>
-const metricsResult = z.strictObject({
-  metrics: z.record(z.string().min(1), z.number().finite()),
-  items: z
-    .array(
-      z.strictObject({
-        id: desc,
-        title: desc.optional(),
-        status: desc.optional(),
-        score: z.number().finite().optional(),
-        note: z.string().optional(),
-      }),
-    )
-    .optional(),
-})
-export type MetricsResult = z.infer<typeof metricsResult>
-
-const config = z.strictObject({
-  id: slug,
-  title: desc,
-  description: z.string().default(''),
-  topic: slug,
-  category: z.enum(['formal', 'fun']),
-  version: z.number().int().positive().default(1),
-  execution: z.enum(['browser', 'external']),
-  scoring: z.enum([
-    'manual',
-    'exact',
-    'mrbench',
-    'poker-rogue',
-    'switchrun',
-    'blackbox',
-    'strudel-ear',
-    'metrics',
-  ]),
-  output: z.enum(['html', 'text', 'json']).default('text'),
-  metrics: metricsSpec.optional(),
-  images: z
-    .array(
-      z.strictObject({
-        file: z.string().regex(/^[a-z0-9-]+\.png$/),
-        title: desc,
-      }),
-    )
-    .min(1)
-    .optional(),
-  sources: z.array(z.strictObject({ title: desc, url: z.url({ protocol: /^https$/ }) })).optional(),
-  dataset: z.strictObject({ id: slug, hash: digest.optional() }).optional(),
-  suites: z
-    .record(
-      slug,
-      z.strictObject({
-        title: desc,
-        ability: z.array(slug).optional(),
-        variant: slug.optional(),
-        modality: z.enum(['png', 'dsl', 'both']).optional(),
-      }),
-    )
-    .optional(),
-})
-type Spec = z.infer<typeof config>
 async function prepareImages(folder: string, out: string, images: NonNullable<Spec['images']>) {
   const files: Record<string, Uint8Array> = {}
   const result = []
@@ -182,60 +96,6 @@ function plain(folder: string, spec: Spec) {
   }
   return bank
 }
-async function diagnostic(folder: string, spec: Spec, out: string, generated: string) {
-  ensure(spec.dataset && spec.suites, '缺少题库或题组')
-  const cfg = z
-    .strictObject({
-      seed: z.number().int().min(0).max(4294967295),
-      groups: z.number().int().min(1).max(100),
-      format: z.enum(['legacy', 'projection']).default('legacy'),
-    })
-    .parse(yaml(join(folder, 'datasets', spec.dataset.id, 'config.yaml')))
-  // The lockfile pins the generator, its rasterizer and compression library.
-  const inputs = ['packages/publishing/compile.ts', 'packages/common/index.ts', 'package-lock.json']
-  const cache = join(
-    generated,
-    'datasets/ts',
-    await sha([cfg, ...inputs.map((f) => text(join(root, f)))]),
-  )
-  const wanted = spec.dataset.hash
-  mkdirSync(join(out, 'images'), { recursive: true })
-  async function valid(bank: Bank) {
-    if (!wanted || (await sha(bank)) !== wanted) return false
-    for (const q of bank.questions) {
-      if (q.modality === 'dsl' && !q.image && !q.imageHash) continue
-      if (
-        q.image !== 'images/' + q.id + '.png' ||
-        !slug.safeParse(q.id).success ||
-        (await sha(readFileSync(join(cache, q.image)))) !== q.imageHash
-      )
-        return false
-    }
-    return true
-  }
-  if (existsSync(join(cache, 'bank.json'))) {
-    try {
-      const bank: Bank = read(join(cache, 'bank.json'))
-      if (await valid(bank)) {
-        for (const q of bank.questions)
-          if (q.image) copyFileSync(join(cache, q.image), join(out, q.image))
-        return bank
-      }
-    } catch {
-      /* Regenerate an incomplete or corrupt cache. */
-    }
-  }
-  const create = cfg.format === 'projection' ? generateProjections : generate
-  const bank = await create(cfg.seed, cfg.groups, (name, bytes) =>
-    writeFileSync(join(out, name), bytes),
-  )
-  const actual = await sha(bank)
-  ensure(!wanted || wanted === actual, '题库内容发生变化，请新建题库版本。实际摘要 ' + actual)
-  console.log(spec.dataset.id, 'bank hash', actual)
-  cpSync(join(out, 'images'), join(cache, 'images'), { recursive: true })
-  write(join(cache, 'bank.json'), bank)
-  return bank
-}
 export function metadata(r: Experiment, bank: Bank) {
   const scores = score(bank, r),
     values = Object.values(scores.results)
@@ -259,27 +119,7 @@ async function compile(
 ) {
   const folder = join(content, 'benchmarks', slug.parse(id)),
     out = join(staging, id)
-  const spec = config.parse(yaml(join(folder, 'benchmark.yaml')))
-  ensure(id === spec.id, '目录应与评测 ID 一致')
-  if (spec.scoring === 'poker-rogue')
-    ensure(spec.version === POKER_TASK_VERSION, '任务包与评测目录版本不一致')
-  ensure(
-    spec.scoring === 'poker-rogue' ||
-      spec.scoring === 'switchrun' ||
-      spec.scoring === 'strudel-ear' ||
-      spec.scoring === 'metrics'
-      ? spec.execution === 'external' && spec.output === 'json'
-      : spec.scoring === 'manual'
-        ? spec.execution === 'external' && spec.output === 'html'
-        : spec.execution === 'browser' &&
-          spec.output === (spec.scoring === 'blackbox' ? 'json' : 'text'),
-    '执行方式与输出类型不符',
-  )
-  ensure(
-    spec.scoring === 'metrics' ? !!spec.metrics : !spec.metrics,
-    'metrics 配置仅用于通用指标评测',
-  )
-  ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
+  const spec = readBenchmarkSpec(folder, id)
   const topic = z
     .strictObject({ name: desc })
     .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
@@ -292,7 +132,7 @@ async function compile(
     strudel?.bank ??
     box?.bank ??
     (spec.scoring === 'mrbench'
-      ? await diagnostic(folder, spec, out, generated)
+      ? await compileMRBench(folder, spec, out, generated)
       : plain(folder, spec))
   if (spec.images) {
     ensure(spec.execution === 'external', '参考图附件仅适用于外部执行的评测')

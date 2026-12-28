@@ -1,32 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { evaluatePoker, evaluateSwitchRun } from '@llmbench/publishing/publish'
-import { parsePoker, summarizePoker } from '@llmbench/engine/poker'
-import { inspectHtmlRuntime } from './html.ts'
-import { repositoryPaths } from '@llmbench/publishing/paths'
-import { evaluateStrudel } from './strudel.ts'
 import type { Session, Store } from './store.ts'
 import { Problem } from '@llmbench/engine/project'
+import { evaluators, isFormalProject, type FormalEval } from './formal-evaluators.ts'
 
-export type FormalEval = {
-  id: string
-  submissionSha256: string
-  filesDigest?: string
-  status: 'running' | 'completed' | 'failed' | 'skipped'
-  startedAt: string
-  finishedAt?: string
-  summary?: string
-  error?: string
-  mapSet?: string
-  dir: string
-  resultsPath?: string
-  replaysPath?: string
-  replaysDir?: string
-  seeds?: string[]
-  developmentGames?: number
-  runtimeReport?: Awaited<ReturnType<typeof inspectHtmlRuntime>>
-}
+export type { FormalEval } from './formal-evaluators.ts'
 
 export function benchmarkForSession({ meta }: Session) {
   return meta.benchmark || (meta.project === 'html' ? meta.option : meta.project)
@@ -69,7 +48,8 @@ export function verifiedEvaluation(session: Session) {
   const ev = session.meta.evaluation
   if (ev?.status === 'running') throw new Problem('请等待本次复测或取证完成', 409)
   if (
-    ['switchrun', 'poker-rogue', 'strudel-ear'].includes(session.meta.project) &&
+    isFormalProject(session.meta.project) &&
+    evaluators[session.meta.project].requiresResults &&
     (ev?.status !== 'completed' || !ev.resultsPath)
   )
     throw new Problem('请先完成正式复测，再创建盲评或收录', 409)
@@ -84,8 +64,7 @@ export function startEvaluation(db: Store, s: Session) {
   if (s.meta.evaluation?.status === 'running' || s.publishing)
     throw new Problem('复测或收录正在进行中', 409)
   const project = s.meta.project
-  if (!['switchrun', 'poker-rogue', 'html', 'strudel-ear'].includes(project))
-    throw new Problem('该项目无需额外正式复测')
+  if (!isFormalProject(project)) throw new Problem('该项目无需额外正式复测')
   const id = randomUUID()
   const sessionDir = join(db.root, s.meta.id)
   const dir = join(sessionDir, 'formal-' + id)
@@ -106,75 +85,8 @@ export function startEvaluation(db: Store, s: Session) {
         const { signal } = controller
         signal.throwIfAborted()
         const submitted = frozenPayload(db, s)
-        if (project === 'switchrun') {
-          const res = await evaluateSwitchRun({
-            solverPath: submitted.path,
-            name: 'candidate',
-            outDir: dir,
-            mode: db.mode,
-            repoRoot: db.repo,
-            signal,
-          })
-          record.mapSet = res.mapSet
-          record.resultsPath = res.resultsPath
-          record.replaysPath = existsSync(res.replaysPath) ? res.replaysPath : undefined
-          const {
-            public: [pub],
-            private: [hidden],
-          } = res.summary.standings
-          record.summary = `正式复测完成（${res.mapSet}）· 公开图 ${pub.solved}/${pub.total} · 保密图 ${hidden.solved}/${hidden.total}`
-        } else if (project === 'poker-rogue') {
-          const res = await evaluatePoker({
-            submissionZip: submitted.bytes,
-            mode: db.mode,
-            outDir: dir,
-            workers: 2,
-            captureReplays: true,
-            repoRoot: db.repo,
-            signal,
-            onProgress(completed, total) {
-              record.summary = `正式复测 ${completed}/${total}`
-            },
-          })
-          const stats = summarizePoker(
-            parsePoker(JSON.parse(readFileSync(res.resultsPath, 'utf8'))),
-          )
-          record.resultsPath = res.resultsPath
-          record.replaysDir = res.replaysDir
-          record.seeds = res.seeds
-          const quota = db.project(project).status?.(db.context(s)) as
-            { quota?: { used: number } } | undefined
-          record.developmentGames = quota?.quota?.used
-          record.summary = `正式复测完成 · 通关 ${stats.wins}/${stats.count} · 平均底注 ${stats.meanAnte?.toFixed(2) ?? '—'}`
-        } else if (project === 'strudel-ear') {
-          const result = await evaluateStrudel(
-            {
-              ...db.context(s),
-              signal,
-              work: dir,
-              progress(done, total) {
-                signal.throwIfAborted()
-                record.summary = `正在渲染评分 ${done}/${total}`
-              },
-            },
-            submitted.bytes,
-            repositoryPaths(db.repo),
-          )
-          record.resultsPath = result.resultsPath
-          record.replaysDir = result.replaysDir
-          const sc = result.summary
-          record.summary = `${sc.tracksScored} 首 · 综合 ${sc.total} 分 · 音高 ${sc.pitch} · 节奏 ${sc.rhythm} · 音色 ${sc.timbre} · 平衡 ${sc.balance} · 试听 ${sc.totalRenders} 次`
-        } else {
-          const report = await inspectHtmlRuntime(submitted.path, dir)
-          record.runtimeReport = report
-          if (report.status !== 'completed') {
-            record.status = report.status
-            record.summary = report.note
-            if (report.status === 'failed') record.error = report.note
-            return
-          }
-          record.summary = `运行态取证完成 · 截图 ${report.screenshots.length} 张 · 报错 ${report.consoleErrors.length + report.pageErrors.length} 条`
-        }
+        await evaluators[project].run({ db, session: s, record, signal, submitted })
+        if (record.status !== 'running') return
         signal.throwIfAborted()
         frozenPayload(db, s)
         record.filesDigest = resultDigest(record)

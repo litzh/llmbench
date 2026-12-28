@@ -1,6 +1,7 @@
 import { publishRun, suggestRunId } from '@llmbench/publishing/publish'
 import type { JudgeMeta, RecordedUsage } from '@llmbench/publishing/run'
 import { benchmarkForSession, frozenPayload, verifiedEvaluation } from './evaluation.ts'
+import { isFormalProject } from './formal-evaluators.ts'
 import { assertCurrentJudge, judgeVerdict } from './judge-session.ts'
 import { validateVerdict } from './judge.ts'
 import type { PublishSessionOptions, PublishedRecord, Session, Store } from './store.ts'
@@ -47,8 +48,7 @@ function reviewFor(db: Store, s: Session, opts: PublishSessionOptions) {
 export async function publishSession(db: Store, s: Session, opts: PublishSessionOptions) {
   if (!s.final) throw new Problem('请先冻结提交后再收录', 409)
   const project = s.meta.project
-  if (!['switchrun', 'poker-rogue', 'html', 'strudel-ear'].includes(project))
-    throw new Problem('暂不支持从控制台直接收录项目：' + project)
+  if (!isFormalProject(project)) throw new Problem('暂不支持从控制台直接收录项目：' + project)
   const benchmark = benchmarkForSession(s)
   if (opts.benchmark && opts.benchmark !== benchmark)
     throw new Problem('收录目标必须与原任务一致', 409)
