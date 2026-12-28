@@ -1,17 +1,8 @@
 import { z } from 'zod'
 import { ProxyAgent } from 'undici'
 import { listRegisteredModels } from '@llmbench/publishing/models'
-import {
-  apiProtocolSchema,
-  endpoint,
-  optionsSchema,
-  type Options,
-  buildModelRequest,
-  requestModelTurn,
-  type ChatExchange,
-  type ModelTurn,
-  type ToolDefinition,
-} from '@llmbench/model'
+import { apiProtocolSchema, endpoint, optionsSchema, type Options } from '@llmbench/model'
+import { connectionProbe, probeSchema, type ProbeHost } from './connection-probe.ts'
 import { ensure, slug } from '@llmbench/common'
 import { type HarnessRunHost, Stop } from 'web-harness'
 import { createNodeSandbox } from 'web-harness/node'
@@ -313,11 +304,7 @@ export class Connections {
       this.db.remove('providerPause', id)
     } else this.db.remove('models', id)
   }
-  host(
-    modelId: string,
-    signal: AbortSignal,
-    stats?: RequestStats,
-  ): HarnessRunHost & { options: Options } {
+  host(modelId: string, signal: AbortSignal, stats?: RequestStats): HarnessRunHost & ProbeHost {
     const { model, provider: p, options } = this.pair(modelId)
     const apiKey = this.secret(p)
     ensure(apiKey !== undefined, p.name + ' 缺少密钥，请在模型连接中设置')
@@ -374,114 +361,8 @@ export class Connections {
     }
   }
   async probe(payload: unknown) {
-    const { id, kind } = z
-      .strictObject({
-        id: z.uuid(),
-        kind: z.enum(['text', 'stream', 'tool', 'feedback', 'history', 'image', 'thinking']),
-      })
-      .parse(payload)
-    const host = this.host(id, this.lifecycle.signal)
-    const options = { ...host.options, stream: kind === 'stream' }
-    const started = Date.now()
-    const tool = kind === 'tool' || kind === 'feedback'
-    const tools: ToolDefinition[] = tool
-      ? [
-          {
-            name: 'probe',
-            description: 'Return the verification code.',
-            parameters: { type: 'object', properties: {}, additionalProperties: false },
-          },
-        ]
-      : []
-    const prompt =
-      kind === 'history'
-        ? 'Repeat the code from my previous message.'
-        : tool
-          ? 'Call probe once. Then print only the verification code it returned.'
-          : kind === 'thinking'
-            ? 'Show your thinking if supported and compute 144 * 7.'
-            : 'Reply with only OK.'
-    const history: ChatExchange[] =
-      kind === 'history'
-        ? [
-            {
-              content: [{ type: 'text', text: 'Remember the code Indigo42.' }],
-              turns: [],
-              response: 'OK',
-            },
-          ]
-        : []
-    const content =
-      kind === 'image'
-        ? [
-            {
-              type: 'image' as const,
-              mimeType: 'image/png',
-              data: 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAXklEQVR4nO3PMQ0AMAzAsPInvYLYYVWKESTzjhsd8KsBrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BbQHKU9LC7/CP1AAAAABJRU5ErkJggg==',
-            },
-            { type: 'text' as const, text: 'What color is this image? Answer in English.' },
-          ]
-        : prompt
-    let streamed = false
-    let count = 0
-    async function ask(turns: ModelTurn[]) {
-      const release = await host.acquireRequest!(host.signal)
-      try {
-        const request = buildModelRequest(
-          options,
-          undefined,
-          content,
-          undefined,
-          turns,
-          tools,
-          tool,
-          history,
-        )
-        count++
-        return await requestModelTurn(
-          endpoint(host.baseUrl!, options.api, options.model),
-          host.apiKey!,
-          request,
-          tools.map((t) => t.name),
-          1,
-          AbortSignal.any([host.signal, AbortSignal.timeout(options.timeout * 1000)]),
-          { input: null, output: null },
-          () => {},
-          host.send,
-          () => {
-            streamed = true
-          },
-        )
-      } finally {
-        release()
-      }
-    }
-    let reply = await ask([])
-    if (kind === 'feedback' && reply.status === 'tool_calls') {
-      const turn: ModelTurn = {
-        raw: reply.raw,
-        reasoning: reply.reasoning,
-        content: reply.content,
-        calls: reply.calls.map((call) => ({ call, result: { code: 'Birch17' } })),
-      }
-      reply = await ask([turn])
-    }
-    const pass =
-      kind === 'tool'
-        ? reply.status === 'tool_calls'
-        : reply.status === 'ok' &&
-          (kind === 'stream'
-            ? streamed
-            : kind === 'thinking'
-              ? !!reply.reasoning
-              : kind === 'feedback'
-                ? reply.response.includes('Birch17')
-                : kind === 'history'
-                  ? reply.response.includes('Indigo42')
-                  : kind === 'image'
-                    ? /white/i.test(reply.response)
-                    : true)
-    return { pass, count, ms: Date.now() - started, status: reply.status }
+    const { id, kind } = probeSchema.parse(payload)
+    return connectionProbe(this.host(id, this.lifecycle.signal), kind)
   }
   async close() {
     this.lifecycle.abort()

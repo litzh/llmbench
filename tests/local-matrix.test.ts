@@ -273,6 +273,46 @@ test('all connection probes are explicit, and the feedback probe validates the r
   assert.equal(requests.length, 8)
 })
 
+test('连接探测区分普通响应、真实流式和思考输出，不因答案中含有验码就通过工具回传', async (t) => {
+  const { matrix, single } = await fixture(t, async () => answer('Birch17'))
+  for (const kind of ['text', 'stream', 'thinking', 'feedback']) {
+    const result = (await matrix.handle('probe', { kind, id: single.modelId })) as {
+      pass: boolean
+      count: number
+      status: string
+    }
+    assert.equal(result.status, 'ok')
+    assert.equal(result.count, 1)
+    assert.equal(result.pass, kind === 'text', kind)
+  }
+})
+
+test('探测的工具回传逐次申请额度，遇到请求失败会释放额度', async (t) => {
+  const { matrix, single } = await fixture(t, async (_url, init) => {
+    const body = String(init?.body)
+    if (body.includes('Birch17')) return new Response('', { status: 503 })
+    if (body.includes('probe')) return tool('probe')
+    return answer('OK')
+  })
+  const gate = matrix.connections.gate
+  const acquire = gate.acquire.bind(gate)
+  let acquired = 0
+  let released = 0
+  gate.acquire = async (limits, signal) => {
+    const done = await acquire(limits, signal)
+    acquired++
+    return () => {
+      released++
+      done()
+    }
+  }
+  const id = single.modelId
+  await assert.rejects(matrix.handle('probe', { id, kind: 'feedback' }))
+  assert.deepEqual([acquired, released], [2, 2])
+  await matrix.handle('probe', { id, kind: 'text' })
+  assert.deepEqual([acquired, released], [3, 3])
+})
+
 test('request cap covers tool feedback and queued jobs in parallel', async (t) => {
   let calls = 0
   const { matrix, single, done, model } = await fixture(t, async () => {
