@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { unzipSync, zipSync } from 'fflate'
 import { Problem, type Context } from '@llmbench/engine/project'
-
+import { withContainer } from '@llmbench/sandbox/node'
 import { start, parseManifest, type Launch, type Policy } from 'poker-rogue-engine/runner'
 
 export const image = process.env.POKER_AGENT_IMAGE || 'node:24-slim'
@@ -103,59 +103,42 @@ function unpack(bytes: Buffer) {
   }
 }
 
-async function docker(args: string[]) {
-  try {
-    const { stdout } = await exec('docker', args, {
+function withStrategy<T>(
+  dir: string,
+  command: string[],
+  signal: AbortSignal,
+  run: (startArgs: string[]) => Promise<T>,
+  checker?: string,
+) {
+  const mounts: [string, string][] = [[dir, '/submission']]
+  if (checker) mounts.push([checker, '/checker'])
+  return withContainer(
+    {
+      image,
+      memory: '1g',
+      workdir: '/submission',
+      tempDir: true,
+      env: { HOME: '/tmp', UV_OFFLINE: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONUNBUFFERED: '1' },
+      mounts,
+      entrypoint: command[0],
+      args: command.slice(1),
+    },
+    {
+      signal,
+      stdin: !checker,
       timeout: 15000,
       maxBuffer: 64 * 1024,
-      killSignal: 'SIGKILL',
-    })
-    return stdout.trim()
-  } catch {
-    throw new Problem(
-      '无法' +
-        (args[0] === 'create' ? '创建' : '清理') +
-        '策略容器，请检查 Docker、工作目录挂载和本地镜像 ' +
-        image,
-      503,
-    )
-  }
-}
-
-function mount(dir: string, dst: string) {
-  return '--mount=type=bind,"src=' + dir.replaceAll('"', '""') + '",dst=' + dst + ',readonly'
-}
-async function createContainer(dir: string, command: string[], checker?: string) {
-  const id = await docker([
-    'create',
-    '--interactive',
-    '--pull=never',
-    '--network=none',
-    '--read-only',
-    '--cpus=1',
-    '--memory=1g',
-    '--memory-swap=1g',
-    '--pids-limit=64',
-    '--security-opt=no-new-privileges',
-    '--cap-drop=ALL',
-    '--user=65534:65534',
-    '--log-driver=none',
-    '--ipc=none',
-    '--workdir=/submission',
-    '--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m',
-    '--env=HOME=/tmp',
-    '--env=UV_OFFLINE=1',
-    '--env=PYTHONDONTWRITEBYTECODE=1',
-    '--env=PYTHONUNBUFFERED=1',
-    mount(dir, '/submission'),
-    ...(checker ? [mount(checker, '/checker')] : []),
-    '--entrypoint=' + command[0],
-    '--',
-    image,
-    ...command.slice(1),
-  ])
-  if (!/^[a-f0-9]{64}$/.test(id)) throw new Problem('Docker 未返回有效的策略容器编号', 503)
-  return id
+      failure(phase) {
+        if (phase === 'id') return new Problem('Docker 未返回有效的策略容器编号', 503)
+        const action = phase === 'create' ? '创建' : '清理'
+        return new Problem(
+          '无法' + action + '策略容器，请检查 Docker、工作目录挂载和本地镜像 ' + image,
+          503,
+        )
+      },
+    },
+    run,
+  )
 }
 
 function stage(dir: string, files: Record<string, Uint8Array>) {
@@ -196,70 +179,74 @@ export async function withSubmission<T>(
           ['check.mjs', 'process.mjs', 'fixtures/scenes.json'].map((file) => [file, kit[file]]),
         ),
       )
-      const id =
-        ctx.mode === 'docker'
-          ? await createContainer(dir, ['node', '/checker/check.mjs', '/submission'], checker)
-          : undefined
-      try {
-        const { stdout } = await exec(
-          id ? 'docker' : process.execPath,
-          id ? ['start', '--attach', id] : [join(checker, 'check.mjs'), dir],
-          { signal, timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL' },
-        )
-        const messages = stdout.trim().split('\n').slice(0, 2)
-        if (!messages[0]?.startsWith('阶段样例通过') || !messages[1]?.startsWith('背面牌样例通过'))
-          throw Error()
-        return messages
-      } catch (e) {
-        signal.throwIfAborted()
-        const reason = String((e as { stderr?: string }).stderr)
-          .trim()
-          .split('\n')
-          .at(-1)
-        throw new Problem(
-          reason && /^(阶段|背面牌)样例第/.test(reason)
-            ? reason.slice(0, 300)
-            : '协议检查失败，请检查提交和运行环境',
-          422,
-        )
-      } finally {
-        if (id) await docker(['rm', '--force', id])
+      async function verify(program: string, args: string[]) {
+        try {
+          const { stdout } = await exec(program, args, {
+            signal,
+            timeout: 30000,
+            maxBuffer: 65536,
+            killSignal: 'SIGKILL',
+          })
+          const messages = stdout.trim().split('\n').slice(0, 2)
+          if (
+            !messages[0]?.startsWith('阶段样例通过') ||
+            !messages[1]?.startsWith('背面牌样例通过')
+          )
+            throw Error()
+          return messages
+        } catch (e) {
+          signal.throwIfAborted()
+          const reason = String((e as { stderr?: string }).stderr)
+            .trim()
+            .split('\n')
+            .at(-1)
+          throw new Problem(
+            reason && /^(阶段|背面牌)样例第/.test(reason)
+              ? reason.slice(0, 300)
+              : '协议检查失败，请检查提交和运行环境',
+            422,
+          )
+        }
       }
+      return ctx.mode === 'docker'
+        ? withStrategy(
+            dir,
+            ['node', '/checker/check.mjs', '/submission'],
+            signal,
+            (args) => verify('docker', args),
+            checker,
+          )
+        : verify(process.execPath, [join(checker, 'check.mjs'), dir])
     }
     async function withPolicy<R>(run: Run<R>) {
       const { signal } = ctx
-      signal.throwIfAborted()
-      const id = ctx.mode === 'docker' ? await createContainer(dir, command) : undefined
-      let policy: Policy | undefined
-      const stop = () => policy?.stop()
-      signal.addEventListener('abort', stop, { once: true })
-      try {
-        signal.throwIfAborted()
-        const result = await run(() => {
+      async function play(cmd: string[]) {
+        let policy: Policy | undefined
+        const stop = () => policy?.stop()
+        signal.addEventListener('abort', stop, { once: true })
+        try {
           signal.throwIfAborted()
-          // The game deliberately clears the child environment. Keep the Docker
-          // CLI on the same daemon that created the container, without passing
-          // any host variables into the submitted program.
-          const endpoint = process.env.DOCKER_CONTEXT
-            ? ['--context', process.env.DOCKER_CONTEXT]
-            : process.env.DOCKER_HOST
-              ? ['--host', process.env.DOCKER_HOST]
-              : []
-          policy = start(
-            id
-              ? ['docker', ...endpoint, 'start', '--attach', '--interactive', id]
-              : [process.execPath, 'main.mjs'],
-            dir,
-          )
-          return policy
-        })
-        signal.throwIfAborted()
-        return result
-      } finally {
-        signal.removeEventListener('abort', stop)
-        // Killing the attached Docker CLI alone leaves the policy running.
-        if (id) await docker(['rm', '--force', id])
+          const result = await run(() => {
+            signal.throwIfAborted()
+            policy = start(cmd, dir)
+            return policy
+          })
+          signal.throwIfAborted()
+          return result
+        } finally {
+          signal.removeEventListener('abort', stop)
+        }
       }
+      if (ctx.mode === 'local') return play([process.execPath, 'main.mjs'])
+      // The game deliberately clears the child environment. Keep the Docker
+      // CLI on the daemon that created the container without passing any host
+      // variables into the submitted program.
+      const endpoint = process.env.DOCKER_CONTEXT
+        ? ['--context', process.env.DOCKER_CONTEXT]
+        : process.env.DOCKER_HOST
+          ? ['--host', process.env.DOCKER_HOST]
+          : []
+      return withStrategy(dir, command, signal, (args) => play(['docker', ...endpoint, ...args]))
     }
     return await callback({ name, withPolicy, check })
   } finally {

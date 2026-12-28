@@ -94,6 +94,7 @@
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/sandbox": "*",
     "@llmbench/switchrun": "*",
     "@playwright/test": "^1.61.1",
     "@types/node": "^24",

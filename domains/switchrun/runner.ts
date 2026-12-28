@@ -1,118 +1,51 @@
-import { execFile, spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { promisify } from 'node:util'
+import { spawn } from 'node:child_process'
+import { disposableContainer, withContainer } from '@llmbench/sandbox/node'
 import type { Level } from 'switch/run/game'
 import {
   outputLimit,
   startupMs,
   runSolver as solve,
   type SolverExecutor,
+  type SolverResult,
   type SolverOptions,
   type DuelExecutor,
 } from 'switch/run/runner'
 
-const exec = promisify(execFile)
-async function docker(args: string[]) {
-  const { stdout } = await exec('docker', args, {
-    timeout: startupMs,
-    killSignal: 'SIGKILL',
-    maxBuffer: outputLimit,
-  })
-  return stdout.trim()
-}
+const limits = { timeout: startupMs, maxBuffer: outputLimit }
 
-// Docker parses --mount as CSV. Quote the whole src= field, including its key.
-function readOnlyMount(cwd: string) {
-  const source = /[,"\r\n]/.test(cwd) ? '"src=' + cwd.replaceAll('"', '""') + '"' : 'src=' + cwd
-  return '--mount=type=bind,' + source + ',dst=/work,readonly'
-}
-
-const isolated = [
-  '--interactive',
-  '--pull=never',
-  '--network=none',
-  '--read-only',
-  '--cpus=1',
-  '--pids-limit=64',
-  '--cap-drop=ALL',
-  '--security-opt=no-new-privileges',
-  '--user=65534:65534',
-  '--log-driver=none',
-]
-
-const dockerSolver: SolverExecutor = async ({ cwd, args, signal }, run) => {
-  signal?.throwIfAborted()
-  const id = await docker([
-    'create',
-    ...isolated,
-    '--memory=1g',
-    '--memory-swap=1g',
-    '--ipc=none',
-    '--workdir=/work',
-    readOnlyMount(cwd),
-    '--entrypoint=/usr/bin/env',
-    'node:24-slim',
-    '-i',
-    '/usr/local/bin/node',
-    ...args,
-  ])
-  if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Docker 未返回有效的容器 ID')
-  // A killed Docker CLI may leave the container alive. Abort and normal
-  // teardown must wait for the same removal before Switch releases the mount.
-  let removing: Promise<string> | undefined
-  const remove = () => (removing ??= docker(['rm', '--force', id]))
-  const stop = () => void remove().catch(() => {})
-  signal?.addEventListener('abort', stop, { once: true })
-  const start = async () => {
-    signal?.throwIfAborted()
-    return run(spawn('docker', ['start', '--attach', '--interactive', id]))
-  }
-  const outcome = await start().then(
-    (result) => ({ result }),
-    (error: Error) => ({ error }),
+const dockerSolver: SolverExecutor = ({ cwd, args, signal }, run) =>
+  withContainer<SolverResult>(
+    {
+      memory: '1g',
+      workdir: '/work',
+      mounts: [[cwd, '/work']],
+      entrypoint: '/usr/bin/env',
+      args: ['-i', '/usr/local/bin/node', ...args],
+    },
+    { ...limits, signal, describe: (result) => '清理前对局状态为 ' + result.status },
+    (command) => run(spawn('docker', command)),
   )
-  signal?.removeEventListener('abort', stop)
-  try {
-    await remove()
-  } catch (cleanup) {
-    const message = 'Docker 容器清理失败，请检查 ' + id
-    if ('error' in outcome)
-      throw new AggregateError([outcome.error, cleanup], outcome.error.message + '。' + message)
-    throw new Error(message + '。清理前对局状态为 ' + outcome.result.status, {
-      cause: { cleanup, result: outcome.result },
-    })
-  }
-  signal?.throwIfAborted()
-  if ('error' in outcome) throw outcome.error
-  return outcome.result
-}
 
 const dockerDuel: DuelExecutor = ({ flags, worker }) => {
-  const name = 'llmbench-arena-' + randomUUID()
-  const child = spawn('docker', [
-    'run',
-    '--rm',
-    ...isolated,
-    '--name=' + name,
-    '--memory=512m',
-    '--memory-swap=512m',
-    'node:24-slim',
-    'node',
-    ...flags,
-    '--input-type=module',
-    '-e',
-    worker,
-  ])
+  const container = disposableContainer(
+    'arena',
+    {
+      memory: '512m',
+      ipc: 'private',
+      args: ['node', ...flags, '--input-type=module', '-e', worker],
+    },
+    limits,
+  )
+  const child = spawn('docker', container.args)
   return {
     child,
     startupMs,
     async cleanup() {
       if (child.exitCode === 0) return
       try {
-        await docker(['rm', '--force', name])
+        await container.cleanup()
       } catch (err) {
-        if (!(err instanceof Error && err.message.includes('No such container')))
-          throw new Error('对战容器清理失败，请检查 ' + name, { cause: err })
+        throw new Error('对战容器清理失败，请检查 ' + container.name, { cause: err })
       }
     },
   }

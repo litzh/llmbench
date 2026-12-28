@@ -33,6 +33,7 @@
     "@llmbench/experiments": "*",
     "@llmbench/model": "*",
     "@llmbench/questions": "*",
+    "@llmbench/sandbox": "*",
     "@llmbench/switchrun": "*",
     "fflate": "^0.8.4",
     "playwright": "1.66.0",

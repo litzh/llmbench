@@ -40,6 +40,7 @@
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/sandbox": "*",
     "@llmbench/switchrun": "*",
     "blackbox": "0.1.0",
     "fflate": "^0.8.4",
