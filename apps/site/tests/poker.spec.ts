@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { Catalog } from '../src/lib/data'
 
@@ -8,8 +8,13 @@ const benchmark = catalog.benchmarks.find((b) => b.id === 'poker-rogue')!
 const entries = benchmark.runs.filter((r) => !r.example && !r.reference)
 const total = benchmark.runs.length + benchmark.poker!.baselines.length
 
+async function openPoker(page: Page, query = '') {
+  await page.goto(url + query)
+  await page.locator('astro-island:not([ssr])').waitFor()
+}
+
 test('本地试跑只展示控制台命令，手动指南指向 GitHub', async ({ page }) => {
-  await page.goto(url)
+  await openPoker(page)
   await page.getByRole('button', { name: '本地试跑' }).click()
   await expect(page).toHaveURL(/#rules$/)
   const local = page.locator('.local-guide')
@@ -30,6 +35,7 @@ test('本地试跑只展示控制台命令，手动指南指向 GitHub', async (
 
 test('首页、可交互到达率和逐局数据下载，基线不算作参评模型', async ({ page }) => {
   await page.goto('./')
+  await page.locator('astro-island:not([ssr])').waitFor()
   await page.getByRole('button', { name: /智能体编程/ }).click()
   const topic = catalog.benchmarks.filter((item) => item.topic === benchmark.topic)
   await expect(page.locator('.benchmark')).toHaveCount(topic.length)
@@ -77,7 +83,7 @@ test('真实同种子回放按需加载，播放、定位和单策略切换在�
   page.on('request', (r) => {
     if (r.url().includes('/replays/')) requests.push(r.url())
   })
-  await page.goto(url + '?pair=greedy')
+  await openPoker(page, '?pair=greedy')
   await expect(page.locator('.pk-results')).toBeVisible()
   expect(requests).toHaveLength(0)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
@@ -123,7 +129,7 @@ test('真实同种子回放按需加载，播放、定位和单策略切换在�
 })
 
 test('本地策略文件校验、重新评分、持久化和删除', async ({ page }) => {
-  await page.goto(url)
+  await openPoker(page)
   await page.getByText('导入策略成绩').click()
   const d = page.getByRole('dialog')
   const file = d.locator('input[type=file]')
