@@ -4,10 +4,5 @@
     "module": "ESNext",
     "moduleResolution": "Bundler"
   },
-  "include": [
-    "*.tsx",
-    "*.ts",
-    "../../packages/engine/strudel/strudel-vendor.d.ts",
-    "../../packages/engine/strudel/harness-entry.ts"
-  ]
+  "include": ["**/*.tsx", "**/*.ts"]
 }
