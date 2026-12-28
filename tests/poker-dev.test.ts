@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { promisify } from 'node:util'
-import { POKER_ENGINE, pokerSeeds } from '@llmbench/engine/poker'
+import { POKER_ENGINE, pokerSeeds } from '@llmbench/poker/suite'
 
 const cli = join(import.meta.dirname, '../tools/poker-rogue/serve.mjs')
 const quotaUrl = new URL('../tools/poker-rogue/quota.mjs', import.meta.url).href

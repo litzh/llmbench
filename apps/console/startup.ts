@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
 import { Problem, type Mode, type Project } from '@llmbench/engine/project'
-import { STRUDEL_TRACKS } from '@llmbench/engine/strudel/tracks'
+import { STRUDEL_CATALOG } from '@llmbench/strudel-ear/catalog'
 import { arenaProject } from '@llmbench/local/arena'
 import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
 import { createHtmlProject } from '@llmbench/local/html'
@@ -84,7 +84,7 @@ async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environ
     reasons[strudel.id] =
       '缺少 Chromium，Strudel 渲染不可用。请运行 npx playwright install chromium。'
   else if (
-    STRUDEL_TRACKS.some(
+    STRUDEL_CATALOG.some(
       (t) => !existsSync(join(paths.content, 'benchmarks/strudel-ear/audio', t.id + '.wav')),
     )
   )

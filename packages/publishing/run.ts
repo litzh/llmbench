@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { digest, ensure } from '@llmbench/common'
-import { POKER_COUNT } from '@llmbench/engine/poker-suite'
+import { POKER_COUNT } from '@llmbench/poker/suite'
 
 // Public run directories can include model versions such as k3.1 or v4.1.
 export const runId = z

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
-import { parsePoker } from '@llmbench/engine/poker'
+import { parsePoker } from '@llmbench/poker'
 import { withFormalSubmission } from '@llmbench/publishing/poker-formal'
 import { engineAt, engineRoot, game } from './session.mjs'
 

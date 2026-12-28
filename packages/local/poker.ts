@@ -10,7 +10,7 @@ import {
   POKER_SUITE,
   summarizePoker,
   type PokerGame,
-} from '@llmbench/engine/poker'
+} from '@llmbench/poker'
 import { image, withSubmission, type Submission } from '@llmbench/publishing/poker-runner'
 import { Problem, type Context, type Job, type Project } from '@llmbench/engine/project'
 

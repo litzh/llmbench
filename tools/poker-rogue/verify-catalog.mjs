@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { unzipSync } from 'fflate'
 import { pokerCatalogCounts, pokerKit } from '@llmbench/publishing/poker'
-import { POKER_TASK_VERSION } from '@llmbench/engine/poker'
+import { POKER_TASK_VERSION } from '@llmbench/poker/suite'
 import { engineApi } from './engine.mjs'
 
 const { values } = parseArgs({ options: { engine: { type: 'string' } } })

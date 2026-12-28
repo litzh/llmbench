@@ -4,7 +4,7 @@ import { endpoint } from '@llmbench/model'
 import { score, verify, usage } from '@llmbench/engine/score'
 import { assets, load, type Benchmark, type Run } from './data'
 import type { Live, Library, PokerRecord } from './local'
-import { parsePoker, POKER_ENGINE, POKER_SUITE } from '@llmbench/engine/poker'
+import { parsePoker, POKER_ENGINE, POKER_SUITE } from '@llmbench/poker'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
     load<Bank['questions']>(assets(b, 'questions.json')),

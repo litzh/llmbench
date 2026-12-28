@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parsePoker, type PokerResults } from '@llmbench/engine/poker'
+import { parsePoker, type PokerResults } from '@llmbench/poker'
 import { ensure } from '@llmbench/common'
 import { packSubmission, type Submission } from './poker-runner.ts'
 import { Problem, type Mode } from '@llmbench/engine/project'

@@ -13,6 +13,7 @@
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/strudel-ear": "*",
     "@llmbench/workbench-ui": "*",
     "@playwright/test": "^1.61.1",
     "diff": "9.0.0",

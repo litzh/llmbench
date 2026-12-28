@@ -1,0 +1,15 @@
+{
+  "name": "@llmbench/strudel-ear",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./catalog": "./catalog.ts",
+    "./results": "./results.ts",
+    "./tracks": "./tracks.ts"
+  },
+  "dependencies": {
+    "@llmbench/common": "*",
+    "strudel-ear": "0.1.0"
+  }
+}

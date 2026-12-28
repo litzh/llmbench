@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { POKER_ENGINE } from '@llmbench/engine/poker-suite'
+import { POKER_ENGINE } from '@llmbench/poker/suite'
 import { installedEngine } from './build-engine.mjs'
 
 // An override selects the game server. The host always uses the pinned Runner.

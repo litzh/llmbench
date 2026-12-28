@@ -8,7 +8,7 @@ import { pokerKit } from '@llmbench/publishing/poker'
 import { poker } from '@llmbench/local/poker'
 import { Store } from '@llmbench/local/store'
 import type { Job } from '@llmbench/engine/project'
-import { pokerSeeds } from '../packages/engine/poker.ts'
+import { pokerSeeds } from '@llmbench/poker/suite'
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'local-poker-'))

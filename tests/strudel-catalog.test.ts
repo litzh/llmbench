@@ -14,11 +14,23 @@ import test, { type TestContext } from 'node:test'
 import { build, read, root, write } from '@llmbench/publishing/build'
 import { compileStrudelEar, compileStrudelRun } from '@llmbench/publishing/strudel-ear'
 import { STRUDEL_PROTOCOL } from 'strudel-ear/dsl'
-import { strudelSuiteId } from '../packages/engine/strudel/results.ts'
-import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '../packages/engine/strudel/tracks.ts'
+import { STRUDEL_CATALOG } from '@llmbench/strudel-ear/catalog'
+import { strudelSuiteId } from '@llmbench/strudel-ear/results'
+import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '@llmbench/strudel-ear/tracks'
 import { bankHash } from '@llmbench/engine/types'
 
 const official = STRUDEL_TEST_TRACKS.map((t) => t.id)
+
+test('公开曲目目录和评测曲目同序，旧入口复用相同的题组与曲目', async () => {
+  const legacy = await import('@llmbench/engine/strudel/tracks')
+  const results = await import('@llmbench/engine/strudel/results')
+  assert.equal(legacy.STRUDEL_TEST_TRACKS, STRUDEL_TEST_TRACKS)
+  assert.equal(results.strudelSuiteId, strudelSuiteId)
+  assert.deepEqual(
+    STRUDEL_CATALOG,
+    legacy.STRUDEL_TRACKS.map(({ referenceCode, ...metadata }) => metadata),
+  )
+})
 
 function sandbox(t: TestContext) {
   const repo = mkdtempSync(join(tmpdir(), 'llmbench-strudel-catalog-'))

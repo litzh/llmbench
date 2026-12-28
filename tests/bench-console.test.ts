@@ -21,7 +21,7 @@ import { createHtmlProject } from '@llmbench/local/html'
 import { judgeProject } from '@llmbench/local/judge'
 import { serve } from '../apps/console/server.ts'
 import { closeStrudelRenderer, createStrudelProject } from '@llmbench/local/strudel'
-import { STRUDEL_TEST_TRACKS } from '../packages/engine/strudel/tracks.ts'
+import { STRUDEL_TEST_TRACKS } from '@llmbench/strudel-ear/tracks'
 
 // Build the console first (npm run console:build -w site). All data is generated in a throwaway repo.
 test(

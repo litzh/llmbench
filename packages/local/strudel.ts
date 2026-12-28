@@ -9,8 +9,8 @@ import {
   soundsGuideMarkdown,
   type StrudelTrackSpec,
 } from 'strudel-ear/dsl'
-import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '@llmbench/engine/strudel/tracks'
-import { strudelSuite, summarizeStrudelRun } from '@llmbench/engine/strudel/results'
+import { STRUDEL_DEMO_TRACK, STRUDEL_TEST_TRACKS } from '@llmbench/strudel-ear/tracks'
+import { strudelSuite, summarizeStrudelRun } from '@llmbench/strudel-ear/results'
 import { parseWav, waveformPeaks } from 'strudel-ear/score'
 import { createStrudelRenderer, type StrudelRenderer } from 'strudel-ear/renderer'
 import { repository, type RepositoryPaths } from '@llmbench/publishing/paths'

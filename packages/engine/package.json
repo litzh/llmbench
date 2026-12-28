@@ -20,10 +20,9 @@
     "@llmbench/blackbox": "*",
     "@llmbench/common": "*",
     "@llmbench/model": "*",
-    "fflate": "^0.8.4",
-    "poker-rogue-engine": "0.1.0",
+    "@llmbench/poker": "*",
+    "@llmbench/strudel-ear": "*",
     "rotation": "0.1.0",
-    "strudel-ear": "0.1.0",
     "zod": "4.6.7"
   }
 }

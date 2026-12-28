@@ -7,7 +7,7 @@ import {
   POKER_SUITE,
   POKER_TASK_VERSION,
   summarizePoker,
-} from '@llmbench/engine/poker'
+} from '@llmbench/poker'
 import { runBatch as simulate } from 'poker-rogue-engine/runner'
 import { engineAt } from './session.mjs'
 import { openQuota } from './quota.mjs'

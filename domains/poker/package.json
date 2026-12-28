@@ -1,0 +1,15 @@
+{
+  "name": "@llmbench/poker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./results.ts",
+    "./suite": "./suite.ts"
+  },
+  "dependencies": {
+    "@llmbench/common": "*",
+    "poker-rogue-engine": "0.1.0",
+    "zod": "4.6.7"
+  }
+}

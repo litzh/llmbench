@@ -21,7 +21,7 @@ import {
   withFormalSubmission,
 } from '@llmbench/publishing/poker-formal'
 import { packSubmission } from '@llmbench/publishing/poker-runner'
-import { parsePoker, POKER_COUNT, type PokerReplayData } from '../packages/engine/poker.ts'
+import { parsePoker, POKER_COUNT, type PokerReplayData } from '@llmbench/poker'
 
 const repo = join(import.meta.dirname, '..')
 const example = join(repo, 'tools/poker-rogue/kit/examples')

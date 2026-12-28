@@ -4,7 +4,7 @@ import type { SwitchRunData, SwitchRunSummary } from '@llmbench/publishing/switc
 import type { StrudelEarData, StrudelRunSummary } from '@llmbench/publishing/strudel-ear'
 import type { usage } from '@llmbench/engine/score'
 import type { HastNode } from 'satteri'
-import type { PokerSummary } from '@llmbench/engine/poker'
+import type { PokerSummary } from '@llmbench/poker'
 
 export type { MetricsSpec, MetricsResult, JudgeMeta }
 

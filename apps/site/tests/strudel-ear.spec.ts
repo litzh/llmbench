@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { serializeProps } from 'astro/runtime/server/serialize.js'
-import { strudelSuite, summarizeStrudelRun } from '@llmbench/engine/strudel/results'
+import { strudelSuite, summarizeStrudelRun } from '@llmbench/strudel-ear/results'
 import type { StrudelRunDetail } from '@llmbench/publishing/strudel-ear'
 import type { Catalog } from '../src/lib/data'
 

@@ -21,7 +21,7 @@ import {
   validateStrudelCode,
 } from 'strudel-ear/dsl'
 import { checkStrudelSyntax } from 'strudel-ear/pattern'
-import { STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '../packages/engine/strudel/tracks.ts'
+import { STRUDEL_TEST_TRACKS, STRUDEL_TRACKS } from '@llmbench/strudel-ear/tracks'
 import { audioStats, encodeWavFromChannels, parseWav, scoreAudio } from 'strudel-ear/score'
 import {
   closeStrudelRenderer,

@@ -7,13 +7,14 @@ import {
   STRUDEL_SAMPLE_RATE,
   STRUDEL_SOUNDS,
   validateStrudelCode,
+  type StrudelTrackSpec,
 } from 'strudel-ear/dsl'
 import { checkStrudelSyntax } from 'strudel-ear/pattern'
 import {
   STRUDEL_DEMO_TRACK,
   STRUDEL_TEST_TRACKS,
   STRUDEL_TRACKS,
-} from '@llmbench/engine/strudel/tracks'
+} from '@llmbench/strudel-ear/tracks'
 import {
   audioStats,
   parseWav,
@@ -25,25 +26,13 @@ import {
   strudelSuite,
   summarizeStrudelRun,
   type StrudelRunSummary,
-} from '@llmbench/engine/strudel/results'
+} from '@llmbench/strudel-ear/results'
 import { ensure } from '@llmbench/common'
 import type { Bank } from '@llmbench/engine/types'
 
 export type { StrudelRunSummary }
 
-export interface StrudelTrackInfo {
-  id: string
-  title: string
-  level: number
-  demo?: boolean
-  bpm: number
-  cps: number
-  durationSec: number
-  renderLimit: number
-  maxChars: number
-  maxLines: number
-  description: string
-  focus: string
+export interface StrudelTrackInfo extends Omit<StrudelTrackSpec, 'referenceCode'> {
   audioFile: string
   peaks: number[]
   peakDb: number

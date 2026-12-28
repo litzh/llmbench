@@ -1,43 +1,12 @@
 import { z } from 'zod'
 import { digest, sha, slug } from '@llmbench/common'
 import { optionsSchema, usageSchema } from '@llmbench/model'
+import type { Bank, Grade } from 'rotation/types'
+
+// Keep the original Engine entry point for callers of the legacy dataset format.
+export type { Bank, Grade, Key, Question } from 'rotation/types'
 
 export const ENGINE = 'llmbench-ts/1'
-export interface Question {
-  id: string
-  type: string
-  prompt: string
-  image?: string
-  imageHash?: string
-  images?: { file: string; title: string; hash: string }[]
-  title?: string
-  difficulty?: string
-  ability?: string
-  variant?: string
-  modality?: string
-  pairId?: string
-  tags?: string[]
-  author?: {
-    model: string
-    date?: string
-    tool?: string
-    effort?: string
-    selfTest?: {
-      solved: boolean
-      queries: number
-      passed?: number
-    }
-  }
-}
-export interface Key {
-  answer: string
-  labels?: string[]
-  points?: [number, number, number][]
-}
-export interface Bank {
-  questions: Question[]
-  keys: Record<string, Key>
-}
 export interface Suite {
   id: string
   title: string
@@ -99,14 +68,6 @@ export const experimentSchema = z.strictObject({
   elapsed: z.number().nonnegative(),
 })
 export type Experiment = z.infer<typeof experimentSchema>
-export interface Grade {
-  correct: boolean
-  valid: boolean
-  status: string
-  predicted?: string[]
-  iou?: number
-  mirror_iou?: number
-}
 export interface Answer extends Grade {
   seconds: number
   response: string

@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import { useEffect, useRef, useState } from 'react'
 import type { ScoredRun } from './data'
 import type { Experiment } from '@llmbench/engine/types'
-import type { PokerResults } from '@llmbench/engine/poker'
+import type { PokerResults } from '@llmbench/poker'
 import type { BoxRecord } from '@llmbench/blackbox/record'
 export type { BoxRecord }
 

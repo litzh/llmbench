@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parsePoker, pokerGame, type PokerGame, type PokerSummary } from '../packages/engine/poker.ts'
+import { parsePoker, pokerGame, type PokerGame, type PokerSummary } from '@llmbench/poker'
 
 const fixture = join(import.meta.dirname, 'fixtures', 'poker-runner')
 const cli = join(import.meta.dirname, '..', 'tools', 'poker-rogue', 'evaluate.mjs')

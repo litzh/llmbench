@@ -13,11 +13,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { publishRun } from '@llmbench/publishing/publish'
 import { compilePoker, compilePokerResults } from '@llmbench/publishing/poker'
-import { parsePoker, summarizePoker, type PokerReplayData } from '../packages/engine/poker.ts'
+import { parsePoker, summarizePoker, type PokerReplayData } from '@llmbench/poker'
 
 const root = join(import.meta.dirname, '..', 'content', 'benchmarks', 'poker-rogue')
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
 const sample = () => parsePoker(json(join(root, 'baselines', 'greedy.json')))
+
+test('Poker 旧入口沿用专项包的评测集与成绩接口', async () => {
+  const suite = await import('@llmbench/poker/suite')
+  const legacy = await import('@llmbench/engine/poker')
+  assert.equal((await import('@llmbench/engine/poker-suite')).pokerSeeds, suite.pokerSeeds)
+  assert.equal(legacy.pokerSeeds, suite.pokerSeeds)
+  assert.equal(legacy.parsePoker, parsePoker)
+  assert.equal(legacy.summarizePoker, summarizePoker)
+})
 
 test('成对基线从逐局数据重算，回放记录与各自成绩和动作前手牌一致', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'poker-check-'))

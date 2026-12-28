@@ -10,7 +10,7 @@ import {
   summarizePoker,
   type PokerGame,
   type PokerSummary,
-} from '@llmbench/engine/poker'
+} from '@llmbench/poker'
 import { pokerReplay, verifyTrace } from 'poker-rogue-engine/replay/schema'
 import { playerResources } from 'poker-rogue-engine/resources'
 
