@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { parse } from 'yaml'
+import { htmlOptions, readBenchmarkDirectory } from '@llmbench/publishing/benchmark-spec'
 import { repository } from '@llmbench/publishing/paths'
 import {
   listRegisteredModels,
@@ -101,25 +101,7 @@ curl -fsS "$BASE/submission"
 完成后报告测试编号、摘要和已知局限，勿透露任务链接。也可去掉 /s/凭据 前缀，改用 Authorization: Bearer 凭据。
 `
 }
-function listBenchmarks(repo: string) {
-  const dir = join(repo, 'content/benchmarks')
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter((id) => !id.startsWith('.') && existsSync(join(dir, id, 'benchmark.yaml')))
-    .sort()
-    .map((id) => {
-      const spec = parse(readFileSync(join(dir, id, 'benchmark.yaml'), 'utf8')) as {
-        id: string
-        title: string
-        topic: string
-        category: string
-        execution: string
-        scoring: string
-        output?: string
-      }
-      return spec
-    })
-}
+const directory = (repo: string) => readBenchmarkDirectory(join(repo, 'content/benchmarks'))
 async function route(
   req: IncomingMessage,
   res: ServerResponse,
@@ -198,27 +180,31 @@ async function route(
         throw new Problem(message.slice(0, 4000))
       }
     }
-    if (get && path === '/admin/projects')
+    if (get && path === '/admin/projects') {
+      const { benchmarks, issues } = directory(db.repo)
       return json(res, {
+        benchmarks,
+        issues,
         mode: db.mode,
         capabilities: work.capabilities,
         projects: db.projects
           .filter((p) => !work.capabilities.disabled.includes(p.id))
           .filter((p) => !['judge', 'blackbox-reimpl', 'blackbox-selftest'].includes(p.id))
-          .map(({ id, title, options, filename }) => ({
-            id,
-            title,
-            options,
-            filename,
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            options: p.id === 'html' ? htmlOptions(benchmarks) : p.options,
+            filename: p.filename,
           })),
       })
+    }
     if (path === '/admin/models') {
       if (get) return json(res, listRegisteredModels(db.repo))
       const { id, name } = await object(req)
       return json(res, registerModel({ id, name }, db.repo), 201)
     }
     if (path === '/admin/benchmarks') {
-      if (get) return json(res, listBenchmarks(db.repo))
+      if (get) return json(res, directory(db.repo).benchmarks)
       const payload = await object(req)
       const created = await scaffoldBenchmark({
         id: payload.id,
@@ -346,6 +332,8 @@ async function route(
   }
   if (post || path === '/task') requireProject(work.capabilities, s.meta.project)
   const p = db.project(s.meta.project)
+  if (!path.startsWith('/results/') && path !== '/results' && path !== '/submission')
+    db.assertRevision(s)
   const ctx = db.context(s)
   const query = url.searchParams
   if (get && path === '/task')

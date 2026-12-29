@@ -22,6 +22,7 @@
     "@llmbench/poker": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/sandbox": "*",
     "@llmbench/strudel-ear": "*",
     "@llmbench/switchrun": "*",
     "@llmbench/workbench-ui": "*",
@@ -37,7 +38,8 @@
     "satteri": "0.11.7",
     "strudel-ear": "0.1.0",
     "switch": "0.1.0",
-    "web-harness": "0.1.0"
+    "web-harness": "0.1.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",

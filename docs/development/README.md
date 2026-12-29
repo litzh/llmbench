@@ -56,7 +56,7 @@ LLMBENCH_DOCKER=1 node --test --test-concurrency=1 --test-name-pattern=Docker te
 
 ## 验证 ModelKit
 
-主仓通过完整 Git 提交锁定 [ModelKit 0.1.0](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146)。清空依赖后可从 `npm ci --ignore-scripts` 开始，再运行以下命令。
+主仓通过完整 Git 提交锁定 [ModelKit 0.1.1](https://github.com/litzh/modelkit/tree/357555824c2134f6a748f1084bef62c37f6f104f)。清空依赖后可从 `npm ci --ignore-scripts` 开始，再运行以下命令。
 
 ```sh
 npm run test:modelkit
@@ -69,7 +69,7 @@ SDK 与调试工具的源码、示例和浏览器测试由独立仓库维护。�
 
 ## 独立验证 Harness
 
-[Web Harness 0.1.0](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) 与 ModelKit 分别锁定完整 Git 提交。Web Harness 通过 peer dependency 共享主仓的同一份 ModelKit。更新时同步修改根依赖和锁文件，再执行 `npm run test:web-harness` 和 `npm run test:web-harness:install`。工作台浏览器测试在独立仓库运行 `npm run test:web`，主仓的 `apps/harness-demo` 仅验证嵌入式组件。
+[Web Harness 0.1.1](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) 与 ModelKit 分别锁定完整 Git 提交。Web Harness 通过 peer dependency 共享主仓的同一份 ModelKit。更新时同步修改根依赖和锁文件，再执行 `npm run test:web-harness` 和 `npm run test:web-harness:install`。工作台浏览器测试在独立仓库运行 `npm run test:web`，主仓的 `apps/harness-demo` 仅验证嵌入式组件。
 
 完成依赖和浏览器安装后，在根目录执行 `npm run test:harness:standalone`。该命令在临时目录中仅复制已编译的 Web Harness、ModelKit 和 Zod、fflate、quickjs-wasi 运行时，不链接工作区源码。验证无需生成题库、构建网站或配置模型。
 

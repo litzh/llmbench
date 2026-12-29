@@ -366,7 +366,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         }
       >
         {external ? (
-          b.metrics ? null : (
+          !b.poker && b.scoring !== 'manual' ? null : (
             <button className="primary" onClick={() => start(b)}>
               <Upload />
               {b.poker ? '导入策略成绩' : '导入我的作品'}
@@ -413,7 +413,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
     b = list.find((b) => page === 'benchmarks/' + b.id)
   const [dark, setDark] = useState(false),
     [config, setConfig] = useState<{ b?: Benchmark; ids?: string[]; run?: string } | null>(null)
-  const lib = useLocal()
+  const lib = useLocal(list)
   const start: Start = (b, ids, run) => setConfig({ b, ids, run })
   useEffect(() => setDark(document.documentElement.dataset.theme === 'dark'), [])
   function toggle() {

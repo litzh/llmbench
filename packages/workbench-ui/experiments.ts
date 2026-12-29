@@ -20,6 +20,7 @@ import {
 } from '@llmbench/catalog'
 import {
   attemptDigest,
+  interruptAttempt,
   createRun,
   makeProfile,
   exportResults,
@@ -76,17 +77,7 @@ async function recover(db: BrowserExperiments) {
       const rows = await db.attempts.where('runId').equals(run.id).toArray()
       for (const row of rows.filter((r) => r.status === 'running')) {
         const record = await db.load(row.id)
-        const a = record.attempt
-        a.status = 'interrupted'
-        a.finishedAt = a.startedAt + Math.round(a.elapsedSeconds * 1000)
-        a.error = '页面在交卷前中断，未自动重发请求'
-        a.digest = await attemptDigest(record)
-        if (record.trace)
-          Object.assign(record.trace, {
-            state: 'aborted',
-            finishedAt: a.finishedAt,
-            error: a.error,
-          })
+        await interruptAttempt(record, '页面在交卷前中断，未自动重发请求')
         await db.saveAttempt(record)
       }
       if (actual.state === 'running') await db.saveRun({ ...actual, state: 'interrupted' })

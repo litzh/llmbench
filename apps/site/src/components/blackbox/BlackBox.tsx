@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bot, Download, FileText, Square } from 'lucide-react'
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
-import type { BoxRecord, Library } from '../../lib/local'
+import { boxPayload, type BoxRecord, type Library } from '../../lib/local'
 import { puzzleScopes } from '@llmbench/blackbox/puzzles'
 import { gradeAnswers, snapshot, type SavedTrial } from '@llmbench/blackbox/record'
 import { compatible, puzzleSetVersion, selectionVersion } from '@llmbench/blackbox/version'
@@ -126,10 +126,14 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           check(false)
         }
         signal.throwIfAborted()
+        const previous = r.trials.length ? r : undefined
         r = { ...r, trials: [...r.trials, result] }
         view(r)
-        if (!(await lib.update(r))) {
-          notify('本地存储不可用，已停止后续请求。可下载本次记录。')
+        try {
+          r = await lib.saveProgress(r, previous)
+          view(r)
+        } catch {
+          notify('实验已变化或本地写入失败，已停止后续请求。可下载本次记录。')
           break
         }
         if (result.error?.startsWith('接口请求失败') || result.error?.startsWith('连接失败')) break
@@ -256,7 +260,10 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
               <button
                 className="text"
                 onClick={() =>
-                  download('blackbox-' + record.id + '.json', JSON.stringify(record, null, 2))
+                  download(
+                    'blackbox-' + record.id + '.json',
+                    JSON.stringify(boxPayload(record), null, 2),
+                  )
                 }
               >
                 <Download />

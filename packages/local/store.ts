@@ -40,7 +40,13 @@ import {
   saveForgeReview,
 } from './blackbox-forge.ts'
 export type { FormalEval } from './evaluation.ts'
-import { Problem, type Mode, type Project, type Outcome, type Context } from '@llmbench/engine/project'
+import {
+  Problem,
+  type Mode,
+  type Project,
+  type Outcome,
+  type Context,
+} from '@llmbench/engine/project'
 
 const random = (bytes = 12) => randomBytes(bytes).toString('hex')
 const now = () => new Date().toISOString()
@@ -91,6 +97,8 @@ export type PublishedRecord = {
   judgeSessionId?: string
 }
 type Metadata = {
+  projectRevision?: string
+  range?: string
   id: string
   name: string
   createdAt: string
@@ -157,7 +165,7 @@ export class Store {
     mode: Mode = 'local',
     repo = repository.root,
   ) {
-    this.projects = projects
+    this.projects = [...projects]
     this.mode = mode
     this.repo = resolve(repo)
     this.root = join(root, 'sessions')
@@ -210,6 +218,7 @@ export class Store {
     if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
       throw new Problem('请填写 1～80 个字符的会话名')
     const p = this.project(project)
+    const options = p.options
     if (project === 'judge' && !extra.binding) throw new Problem('请从已冻结的参测会话创建盲评')
     if (
       (project === 'blackbox-reimpl' || project === 'blackbox-selftest') &&
@@ -219,11 +228,11 @@ export class Store {
     if (
       project !== 'judge' &&
       extra.benchmark &&
-      extra.benchmark !== (project === 'html' ? option || p.options?.[0]?.id : project)
+      extra.benchmark !== (project === 'html' ? option || options?.[0]?.id : project)
     )
       throw new Problem('评测与任务不一致')
     if (typeof option !== 'string') throw new Problem('无效的测试范围')
-    if (option && !p.options?.some((o) => o.id === option) && !p.optionTitle?.(option))
+    if (option && !options?.some((o) => o.id === option) && !p.optionTitle?.(option))
       throw new Problem('无效的测试范围')
     const clean = (v?: string) =>
       typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined
@@ -233,7 +242,11 @@ export class Store {
       name: name.trim(),
       createdAt: now(),
       project,
-      option: option || p.options?.[0]?.id || '',
+      projectRevision: p.revision,
+      option: option || options?.[0]?.id || '',
+      range:
+        (option ? options?.find((o) => o.id === option) : options?.[0])?.title ??
+        p.optionTitle?.(option),
       model: clean(extra.model),
       tool: clean(extra.tool),
       effort: clean(extra.effort),
@@ -248,8 +261,14 @@ export class Store {
     this.sessions.unshift(session)
     return session
   }
+  assertRevision(s: Session) {
+    const revision = this.project(s.meta.project).revision
+    if (revision && revision !== s.meta.projectRevision)
+      throw new Problem('题库版本已变化或无法确认原版本，请新建会话。历史成绩仍可查看。', 409)
+  }
   context(s: Session, base = ''): Context {
     return {
+      repo: this.repo,
       dir: join(this.root, s.meta.id),
       base,
       mode: this.mode,
@@ -288,7 +307,11 @@ export class Store {
       ...info,
       title: p.title,
       benchmark: benchmarkForSession(s),
-      range: p.options?.find((o) => o.id === info.option)?.title ?? p.optionTitle?.(info.option),
+      range:
+        info.range ??
+        p.options?.find((o) => o.id === info.option)?.title ??
+        p.optionTitle?.(info.option) ??
+        info.option,
       mode: this.mode,
       taskUrl: info.closedAt ? null : origin + '/s/' + token + '/task',
       busy: !!s.busy || !!s.publishing,
@@ -419,6 +442,7 @@ export class Store {
 
   test(s: Session, input: string | Buffer, query: URLSearchParams) {
     this.writable(s)
+    this.assertRevision(s)
     const data = Buffer.from(input)
     const p = this.project(s.meta.project)
     const r: Report = {

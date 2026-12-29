@@ -1,25 +1,14 @@
 import { isUtf8 } from 'node:buffer'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parse } from 'yaml'
+import { htmlOptions, readBenchmarkDirectory } from '@llmbench/publishing/benchmark-spec'
 import { Problem, type Context, type Project } from '@llmbench/engine/project'
 import { repository, repositoryPaths } from '@llmbench/publishing/paths'
 
 const maxHtmlBytes = 3 * 1024 * 1024
 
 function htmlBenchmarks(dir: string) {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter((id) => !id.startsWith('.') && existsSync(join(dir, id, 'benchmark.yaml')))
-    .sort()
-    .flatMap((id) => {
-      const spec = parse(readFileSync(join(dir, id, 'benchmark.yaml'), 'utf8')) as {
-        title: string
-        scoring: string
-        output?: string
-      }
-      return spec.scoring === 'manual' && spec.output === 'html' ? [{ id, title: spec.title }] : []
-    })
+  return htmlOptions(readBenchmarkDirectory(dir).benchmarks)
 }
 
 function validateHtml(data: Buffer) {

@@ -18,12 +18,8 @@ import { forgeExampleBatch } from '@llmbench/blackbox/forge'
 import { isSameAuthor, puzzleScopes } from '@llmbench/blackbox/puzzles'
 import { runPuzzle } from '@llmbench/blackbox/protocol'
 import { optionsSchema } from '@llmbench/model'
-import { blackbox, updateBlackboxCatalog } from '@llmbench/local/blackbox'
-import {
-  blackboxAuthor,
-  blackboxReimpl,
-  blackboxSelftest,
-} from '@llmbench/local/blackbox-forge'
+import { createBlackboxProject } from '@llmbench/local/blackbox'
+import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
 import { serve } from '../apps/console/server.ts'
 
 async function pollDone(base: string, testId: string) {
@@ -112,7 +108,7 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
   const app = await serve(
     join(work, 'bench'),
     0,
-    [blackboxAuthor, blackboxReimpl, blackboxSelftest, blackbox],
+    [blackboxAuthor, blackboxReimpl, blackboxSelftest, createBlackboxProject(before)],
     'local',
     fakeRepo,
   )
@@ -131,7 +127,9 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
     )
     const liveQuestions = (id: string) => {
       const session = app.db.sessions.find((s) => s.meta.id === id)!
-      const status = blackbox.status!(app.db.context(session)) as { questions: { id: string }[] }
+      const status = app.db.project('blackbox').status!(app.db.context(session)) as {
+        questions: { id: string }[]
+      }
       return status.questions
     }
     const priorSession = app.db.create('收录前', 'blackbox', 'all')
@@ -697,7 +695,6 @@ test('BlackBox 工坊完整 5 步流水线：出题校验 → 人工初审 → �
         ref,
       )
   } finally {
-    updateBlackboxCatalog(before)
     await app.close()
     rmSync(work, { recursive: true, force: true })
   }

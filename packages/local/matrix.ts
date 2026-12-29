@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ensure } from '@llmbench/common'
-import { attemptDigest, makeProfile, type TestRun, type ResultRow } from '@llmbench/experiments'
+import { interruptAttempt, makeProfile, type TestRun, type ResultRow } from '@llmbench/experiments'
 import { prepareJob } from '@llmbench/catalog'
 import type { HarnessConfig } from 'web-harness'
 import type { Workspace } from './workspace.ts'
@@ -88,12 +88,19 @@ export class Matrix {
   }
   active() {
     const ids = new Set<string>()
+    const pausing = new Set<string>()
     for (const { matrix, jobs } of this.groups.values()) {
-      for (const job of jobs)
-        if (job.state === 'running' || (job.state === 'queued' && matrix.state === 'running'))
+      for (const job of jobs) {
+        if (
+          job.state === 'running' ||
+          (job.state === 'queued' && !job.held && matrix.state === 'running')
+        )
           ids.add(job.runId)
+        if (job.state === 'running' && (job.held || matrix.state === 'paused'))
+          pausing.add(job.runId)
+      }
     }
-    return { count: ids.size, runIds: [...ids] }
+    return { count: ids.size, runIds: [...ids], pausing: [...pausing] }
   }
   private find(runId: string) {
     const group = [...this.groups.values()].find((g) => g.matrix.runIds.includes(runId))
@@ -114,6 +121,10 @@ export class Matrix {
   }
   private sync({ matrix, jobs }: Group, affected?: string) {
     if (matrix.state !== 'stopped' && jobs.every(terminal)) matrix.state = 'completed'
+    else if (matrix.state === 'running' && jobs.every((j) => terminal(j) || j.held)) {
+      matrix.state = 'paused'
+      matrix.reason = '批次已暂停，等待当前作答结束'
+    }
     this.db.transaction(() => {
       this.saveMatrix(matrix)
       for (const id of affected ? [affected] : matrix.runIds) {
@@ -122,7 +133,7 @@ export class Matrix {
         const state = list.some((j) => j.state === 'running')
           ? 'running'
           : list.some((j) => j.state === 'queued')
-            ? matrix.state === 'paused'
+            ? matrix.state === 'paused' || list.every((j) => j.state !== 'queued' || j.held)
               ? 'paused'
               : 'ready'
             : list.some((j) => j.state === 'cancelled')
@@ -161,10 +172,13 @@ export class Matrix {
       for (const job of jobs) if (job.state === 'running') job.state = 'interrupted'
     }
   }
-  private stop(g: Group, reason: string) {
-    g.matrix.state = 'stopped'
-    g.matrix.reason = reason
+  private stop(g: Group, reason: string, runId?: string) {
+    if (!runId || g.matrix.runIds.length === 1) {
+      g.matrix.state = 'stopped'
+      g.matrix.reason = reason
+    }
     for (const j of g.jobs) {
+      if (runId && j.runId !== runId) continue
       if (j.state === 'queued') {
         j.state = 'cancelled'
         this.saveJob(j)
@@ -204,7 +218,7 @@ export class Matrix {
             matrix.caps.requests
         )
           break
-        if (j.state !== 'queued') continue
+        if (j.state !== 'queued' || j.held) continue
         let pair
         try {
           pair = this.connections.pair(j.modelId)
@@ -236,10 +250,13 @@ export class Matrix {
         this.sync(g, j.runId)
         const done = this.execute(g, j, controller.signal)
           .catch((e) => {
-            j.state = 'interrupted'
-            j.reason = message(e)
-            matrix.state = 'paused'
-            matrix.reason = j.reason
+            const cancelled = controller.signal.aborted && !this.closing && !this.failed
+            j.state = cancelled ? 'cancelled' : 'interrupted'
+            j.reason = cancelled ? '已中止' : message(e)
+            if (!cancelled && matrix.state !== 'stopped') {
+              matrix.state = 'paused'
+              matrix.reason = j.reason
+            }
             this.saveJob(j)
             this.sync(g)
           })
@@ -291,11 +308,8 @@ export class Matrix {
     const execute = prepareJob(run, q, host, prior, {
       saveAttempt: async (record) => {
         const { attempt: a, trace } = record
-        if (this.closing && a.status === 'aborted') {
-          a.status = 'interrupted'
-          a.error = '服务停止，未重新发送请求'
-          a.digest = await attemptDigest(record)
-        }
+        if (this.closing && a.status === 'aborted')
+          await interruptAttempt(record, '服务停止，未重新发送请求')
         const di = (a.usage.input ?? 0) - input,
           dOut = (a.usage.output ?? 0) - output
         matrix.input += di
@@ -395,45 +409,74 @@ export class Matrix {
         ),
         '题目版本变化，请新建测试',
       )
-    this.retry(g, jobs)
+    this.retry(g, jobs, runId)
     return runId
   }
-  private retry(g: Group, jobs: Job[]) {
+  private retry(g: Group, jobs: Job[], runId?: string) {
     const { matrix } = g
     ensure(!this.closing && !this.failed, '调度已停止，请检查存储并重启服务')
-    ensure(matrix.state !== 'running' && !g.jobs.some((j) => j.state === 'running'), '实验仍在执行')
     ensure(jobs.length, '没有可重试的任务')
+    ensure(
+      !g.jobs.some((j) => (!runId || j.runId === runId) && j.state === 'running'),
+      '批次仍在执行',
+    )
+    if (!runId) ensure(matrix.state !== 'running', '实验仍在执行')
     const reason = reached(matrix)
     ensure(!reason, reason + '，请新建实验')
-    for (const j of jobs) {
-      if (j.state === 'queued') continue
-      j.state = 'queued'
-      j.retries = 0
-      j.nextAt = undefined
-      j.reason = undefined
-      this.saveJob(j)
-    }
-    matrix.state = 'running'
-    matrix.reason = undefined
-    this.sync(g)
+    const selected = new Set(jobs)
+    this.db.transaction(() => {
+      for (const j of g.jobs) {
+        if (selected.has(j)) {
+          if (j.state !== 'queued') {
+            j.state = 'queued'
+            j.retries = 0
+            j.nextAt = undefined
+            j.reason = undefined
+          }
+          delete j.held
+        } else if (!terminal(j)) {
+          // A running sibling can still return a transient error and requeue.
+          // Preserve its group pause before waking the selected batch.
+          if (!runId) delete j.held
+          else if (matrix.state !== 'running' || j.runId === runId) j.held = true
+          else continue
+        } else continue
+        this.saveJob(j)
+      }
+      matrix.state = 'running'
+      matrix.reason = undefined
+      this.sync(g)
+    })
     this.wake()
   }
-  async control(runId: string, action: 'pause' | 'resume' | 'stop') {
-    const g = this.find(runId)
-    if (action === 'stop') this.stop(g, '已中止')
+  private command(g: Group, action: 'pause' | 'resume' | 'stop', runId?: string) {
+    const jobs = runId ? g.jobs.filter((j) => j.runId === runId) : g.jobs
+    if (action === 'stop') this.stop(g, '已中止', runId)
     else if (action === 'resume') {
-      ensure(g.matrix.state === 'paused', '实验没有暂停')
+      ensure(g.matrix.state === 'paused' || (runId && jobs.some((j) => j.held)), '实验没有暂停')
       this.retry(
         g,
-        g.jobs.filter((j) => j.state === 'queued'),
+        jobs.filter((j) => j.state === 'queued'),
+        runId,
       )
     } else {
       ensure(g.matrix.state === 'running', '实验不在执行中')
-      g.matrix.state = 'paused'
-      g.matrix.reason = '手动暂停，等待当前作答结束'
+      if (runId) {
+        for (const j of jobs) {
+          if (terminal(j)) continue
+          j.held = true
+          this.saveJob(j)
+        }
+      } else {
+        g.matrix.state = 'paused'
+        g.matrix.reason = '手动暂停，等待当前作答结束'
+      }
       this.sync(g)
     }
     this.wake()
+  }
+  async control(runId: string, action: 'pause' | 'resume' | 'stop') {
+    this.command(this.find(runId), action, runId)
   }
   private tasks(): TaskView[] {
     return [...this.groups.values()]
@@ -513,7 +556,7 @@ export class Matrix {
               (j) => j.state === 'failed' || j.state === 'interrupted' || j.state === 'cancelled',
             ),
           )
-        else await this.control(g.matrix.runIds[0], command)
+        else this.command(g, command)
         return true
       }
       default:

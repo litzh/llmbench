@@ -22,6 +22,7 @@ type Project = {
 }
 export type Setup = {
   projects: Project[]
+  issues?: string[]
   mode: 'local' | 'docker'
   capabilities?: Capabilities
 }

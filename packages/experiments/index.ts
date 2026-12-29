@@ -9,6 +9,7 @@ export * from './results.ts'
 export * from './store.ts'
 export {
   attemptDigest,
+  interruptAttempt,
   createRun,
   executionIdentity,
   makeProfile,
@@ -19,6 +20,11 @@ export {
 } from './attempt.ts'
 export { exportResults, readResults, savedPlanSchema } from './archive.ts'
 export type { QueueOptions } from './queue.ts'
+
+// A retry restarts a whole question and can consume its full turn budget again.
+export const DEFAULT_BATCH_RETRIES = 2
+export const maxModelRequests = (questions: number, turns: number, retries: number) =>
+  questions * turns * (1 + retries)
 
 /** Bind task creation and grading to this host's trusted question types. */
 export function createExperiments(runtime: QuestionRuntime) {

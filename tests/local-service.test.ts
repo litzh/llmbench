@@ -8,11 +8,13 @@ import { serve } from '../apps/console/server.ts'
 import { designer } from '@llmbench/local/designer'
 import { solo } from '@llmbench/local/solo'
 import { mrbench, loadMR } from '@llmbench/local/mrbench'
-import { blackbox } from '@llmbench/local/blackbox'
+import { createBlackboxProject } from '@llmbench/local/blackbox'
+import { loadBlackbox } from '@llmbench/publishing/blackbox'
 import { arenaProject } from '@llmbench/local/arena'
 import { poker } from '@llmbench/local/poker'
 import { sha } from '@llmbench/common'
 
+const blackbox = createBlackboxProject(await loadBlackbox())
 const upload = (url: string, data: string | Uint8Array) =>
   fetch(url, { method: 'POST', body: typeof data === 'string' ? data : new Uint8Array(data) })
 test('统一服务只展示本项目材料，制图验解、批内查重，MR 只交卷一次，归档可还原', async (t) => {

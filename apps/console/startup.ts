@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
-import { Problem, type Mode, type Project } from '@llmbench/engine/project'
+import { defaultImage } from '@llmbench/sandbox/images'
+import { image as pokerImage } from '@llmbench/publishing/poker-runner'
+import { Problem, projectRequirements, type Mode, type Project } from '@llmbench/engine/project'
 import { STRUDEL_CATALOG } from '@llmbench/strudel-ear/catalog'
 import { arenaProject } from '@llmbench/local/arena'
 import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
@@ -12,22 +14,35 @@ import { judgeProject } from '@llmbench/local/judge'
 import { loadMR, mrbenchInfo, projectionInfo } from '@llmbench/local/mrbench'
 import { createStrudelProject } from '@llmbench/local/strudel'
 import type { Capabilities } from '@llmbench/local/workbench'
+import { blackboxFolder, loadBlackbox } from '@llmbench/publishing/blackbox'
 import { repository, type RepositoryPaths } from '@llmbench/publishing/paths'
 import { findChromeExecutable } from 'strudel-ear/renderer'
 import { serve } from './server.ts'
 
-type Environment = Pick<Capabilities, 'docker' | 'chromium'>
-async function detectEnvironment(mode: Mode): Promise<Environment> {
-  let docker = false
-  if (mode === 'docker') {
-    try {
-      await promisify(execFile)('docker', ['image', 'inspect', 'node:24-slim'], { timeout: 15000 })
-      docker = true
-    } catch {
-      // 隔离不可用时只关闭相关专项，绝不自动切换到本机执行。
-    }
+type Environment = Pick<Capabilities, 'docker' | 'chromium'> & { pokerDocker?: boolean }
+async function hasImage(image: string) {
+  try {
+    await promisify(execFile)('docker', ['image', 'inspect', '--', image], { timeout: 15000 })
+    return true
+  } catch {
+    return false
   }
-  return { docker, chromium: !!findChromeExecutable() || existsSync(chromium.executablePath()) }
+}
+export async function detectEnvironment(
+  mode: Mode,
+  inspect = hasImage,
+  configuredImage = pokerImage,
+): Promise<Environment> {
+  const docker = mode === 'docker' && (await inspect(defaultImage))
+  const pokerDocker =
+    configuredImage === defaultImage
+      ? docker
+      : mode === 'docker' && (await inspect(configuredImage))
+  return {
+    docker,
+    pokerDocker,
+    chromium: !!findChromeExecutable() || existsSync(chromium.executablePath()),
+  }
 }
 
 // 资料缺失时仍需展示该专项的历史会话、成绩与归档。
@@ -41,13 +56,18 @@ function unavailable(info: Pick<Project, 'id' | 'title' | 'filename'>, reason: s
 async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environment) {
   const reasons: Record<string, string> = {}
   const trusted = mode === 'local'
-  const dockerRequired = '缺少 Docker 或 node:24-slim 镜像，容器项目已停用。'
-  const blocked = !trusted && !env.docker
+  function missingImage(id: string) {
+    if (trusted) return
+    const { container } = projectRequirements(id)
+    if (container === 'poker' && !(env.pokerDocker ?? env.docker)) return pokerImage
+    if (container === 'default' && !env.docker) return defaultImage
+  }
   async function isolatedProject(
     info: Pick<Project, 'id' | 'title' | 'filename'>,
     load: () => Promise<Project>,
   ) {
-    if (blocked) return unavailable(info, dockerRequired)
+    const missing = missingImage(info.id)
+    if (missing) return unavailable(info, '缺少 Docker 或 ' + missing + ' 镜像。')
     try {
       return await load()
     } catch {
@@ -71,16 +91,22 @@ async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environ
     ),
     await isolatedProject(
       { id: 'blackbox', title: 'BlackBox 黑盒解谜', filename: 'answers.json' },
-      async () => (await import('@llmbench/local/blackbox')).blackbox,
+      async () => {
+        const { createBlackboxProject } = await import('@llmbench/local/blackbox')
+        return createBlackboxProject(await loadBlackbox(blackboxFolder(paths.root)))
+      },
     ),
     blackboxAuthor,
     blackboxReimpl,
     blackboxSelftest,
   ]
-  if (blocked) for (const p of isolated) reasons[p.id] = dockerRequired
+  for (const p of isolated) {
+    const missing = missingImage(p.id)
+    if (missing) reasons[p.id] = '缺少 Docker 或 ' + missing + ' 镜像，相关专项已停用。'
+  }
 
   const strudel = createStrudelProject(paths)
-  if (!env.chromium)
+  if (projectRequirements(strudel.id).chromium === 'required' && !env.chromium)
     reasons[strudel.id] =
       '缺少 Chromium，Strudel 渲染不可用。请运行 npx playwright install chromium。'
   else if (

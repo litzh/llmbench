@@ -1,5 +1,6 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadBlackbox } from '@llmbench/publishing/blackbox'
+import { blackboxFolder, loadBlackbox } from '@llmbench/publishing/blackbox'
 import {
   parseForgeBatch,
   validateAgainstExisting,
@@ -14,14 +15,14 @@ import { Problem, type Job, type Project } from '@llmbench/engine/project'
 import { verifyPuzzleInSandbox } from '../blackbox-forge-sandbox.ts'
 import { reportForgeError, saveJson } from './io.ts'
 
-async function parseBatch(data: Buffer) {
+async function parseBatch(data: Buffer, repo?: string) {
   let raw: unknown
   try {
     raw = JSON.parse(data.toString())
   } catch {
     throw new Problem('提交内容应为合法的 JSON 数组（1～12 道题）', 422)
   }
-  const existing = await currentCatalog()
+  const existing = await currentCatalog(repo)
   try {
     const batch = parseForgeBatch(raw)
     validateAgainstExisting(batch, existing)
@@ -31,8 +32,14 @@ async function parseBatch(data: Buffer) {
   }
 }
 
-async function currentCatalog() {
-  return (await loadBlackbox()).puzzles
+async function currentCatalog(repo?: string) {
+  const folder = blackboxFolder(repo)
+  if (
+    !existsSync(folder) ||
+    !readdirSync(folder).some((name) => !name.startsWith('.') && name.endsWith('.ts'))
+  )
+    return []
+  return (await loadBlackbox(folder)).puzzles
 }
 
 export const blackboxAuthor: Project = {
@@ -60,12 +67,12 @@ curl -sS --data-binary @puzzles.json "$BASE/test"
 
 请先阅读 \`GUIDE.md\` 和 \`catalog.json\`（避免与现有题库撞题），每批题目尽量覆盖不同机制与交互类型，不要抄袭经典算法原题。`
   },
-  async route(_ctx, method, path) {
+  async route(ctx, method, path) {
     if (method !== 'GET') return
     if (path === '/guide') return { body: forgeAuthorGuide(), type: 'text/markdown; charset=utf-8' }
     if (path === '/example') return { body: forgeExampleBatch() }
     if (path === '/catalog') {
-      const existing = await currentCatalog()
+      const existing = await currentCatalog(ctx.repo)
       return {
         body: existing.map((p) => ({
           id: p.id,
@@ -78,8 +85,8 @@ curl -sS --data-binary @puzzles.json "$BASE/test"
       }
     }
   },
-  async check(_ctx, data) {
-    const { batch } = await parseBatch(data)
+  async check(ctx, data) {
+    const { batch } = await parseBatch(data, ctx.repo)
     return {
       ok: true,
       count: batch.length,
@@ -88,7 +95,7 @@ curl -sS --data-binary @puzzles.json "$BASE/test"
     }
   },
   async test(ctx: Job, data) {
-    const { batch, existing } = await parseBatch(data)
+    const { batch, existing } = await parseBatch(data, ctx.repo)
     const verified: VerifiedForgePuzzle[] = []
     const rows: Record<string, string | number>[] = []
     ctx.progress(0, batch.length, '正在沙箱中校验候选黑盒题')

@@ -12,7 +12,7 @@ import './style.css'
 document.body.classList.add('switch-arena')
 
 function App() {
-  const [setup, setSetup] = useState<Setup>({ projects: [], mode: 'local' })
+  const [setup, setSetup] = useState<Setup>()
   const [sessions, setSessions] = useState<SessionView[]>()
   const [models, setModels] = useState<ModelInfo[]>([])
   const [benchmarks, setBenchmarks] = useState<BenchmarkInfo[]>([])
@@ -30,13 +30,12 @@ function App() {
     Promise.all([
       adminRequest('/projects').then((r) => r.json()),
       adminRequest('/models').then((r) => r.json()),
-      adminRequest('/benchmarks').then((r) => r.json()),
     ])
-      .then(([proj, mods, bench]) => {
+      .then(([proj, mods]) => {
         if (!live) return
         setSetup(proj)
         setModels(mods)
-        setBenchmarks(bench)
+        setBenchmarks(proj.benchmarks)
         setMetaError('')
       })
       .catch((e) => {
@@ -88,9 +87,10 @@ function App() {
           </a>
           <div className="am-local">
             {sessions ? (
-              setup.mode === 'docker' && !setup.capabilities?.docker ? (
+              setup?.mode === 'docker' &&
+              (!setup.capabilities?.docker || setup.capabilities.disabled.length > 0) ? (
                 '部分项目停用'
-              ) : setup.mode === 'docker' ? (
+              ) : setup?.mode === 'docker' ? (
                 <>
                   <ShieldCheck />
                   Docker 隔离
@@ -140,18 +140,32 @@ function App() {
           )}
         </div>
       </header>
-      {sessions && !!setup.capabilities?.disabled.length && (
+      {sessions && !!setup?.capabilities?.disabled.length && (
         <p className="shell am-error">
           已停用 {setup.capabilities.disabled.join('、')}。
           {[...new Set(Object.values(setup.capabilities.reasons ?? {}))].join(' ')}
         </p>
       )}
+      {sessions &&
+        setup?.issues?.map((issue) => (
+          <p key={issue} role="alert" className="shell am-error">
+            已跳过 {issue}
+          </p>
+        ))}
       {(error || metaError) && (
         <p role="alert" className="shell am-error">
           {error || metaError}
         </p>
       )}
-      {sessions ? (
+      {sessions && !setup ? (
+        <section className="panel am-login">
+          {metaError ? (
+            <button onClick={() => reloadMeta((n) => n + 1)}>重新加载项目</button>
+          ) : (
+            '正在加载评测项目…'
+          )}
+        </section>
+      ) : sessions && setup ? (
         <SessionConsole
           setup={setup}
           sessions={sessions}

@@ -13,6 +13,7 @@
     "@llmbench/model": "*",
     "@llmbench/publishing": "*",
     "@llmbench/questions": "*",
+    "@llmbench/sandbox": "*",
     "@llmbench/strudel-ear": "*",
     "@llmbench/workbench-ui": "*",
     "@playwright/test": "^1.61.1",
@@ -22,7 +23,7 @@
     "react-dom": "^19.2.0",
     "strudel-ear": "0.1.0",
     "switch": "0.1.0",
-    "web-harness": "0.1.0",
+    "web-harness": "0.1.1",
     "yaml": "2.9.1"
   },
   "scripts": {

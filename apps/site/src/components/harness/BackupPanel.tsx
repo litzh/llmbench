@@ -6,12 +6,18 @@ import {
   planLibraryMerge,
   applyLibraryMerge,
   wrapHarnessRecord,
-  wrapLocalRecord,
   type HarnessRunRecord,
   type ConflictStrategy,
   type MergePlan,
 } from 'web-harness'
 import { downloadBytes } from 'web-harness/ui/download'
+import {
+  inspectExperiments,
+  mergedExperiment,
+  progressLabel,
+  unknownRevision,
+  wrapExperiment,
+} from '../../lib/localBackup'
 import type { Library, Local } from '../../lib/local'
 import type { HarnessStore } from 'web-harness/ui/browser'
 import type { BrowserExperimentLibrary as Experiments } from '@llmbench/workbench-ui/experimentTypes'
@@ -35,8 +41,10 @@ export default function BackupPanel({
   const [busy, setMerging] = useState(false)
   // Backup & merge state
   const [includeLocalInBackup, setIncludeLocalInBackup] = useState(true)
+  const [preview, setPreview] = useState<Local[]>([])
   const [mergePlan, setMergePlan] = useState<MergePlan | null>(null)
   const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('keep_newer')
+  const needsChoice = conflictStrategy === 'keep_newer' && mergePlan?.items.some(unknownRevision)
   const [backupNotice, setBackupNotice] = useState('')
   const [backupError, setBackupError] = useState('')
   const [extra, setExtra] = useState<Awaited<ReturnType<Experiments['inspectBackup']>>>()
@@ -51,9 +59,7 @@ export default function BackupPanel({
     setBackupNotice('')
     try {
       const harnessRuns = await store.loadAllRuns()
-      const localRecords = includeLocalInBackup
-        ? (lib.records as unknown as Record<string, unknown>[])
-        : []
+      const localRecords = includeLocalInBackup ? lib.records.map((r) => ({ ...r })) : []
       if (!harnessRuns.length && !localRecords.length && !hasQuestions) {
         setBackupError('当前浏览器没有任何可导出的实验记录。')
         return
@@ -81,20 +87,25 @@ export default function BackupPanel({
   }
 
   async function handlePickBackupFile(file: File | undefined) {
-    if (!file) return
+    if (!file || busy) return
+    setMerging(true)
+    setMergePlan(null)
+    setConflictStrategy('keep_newer')
     setBackupError('')
     setBackupNotice('')
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       setExtra(undefined)
-      const incoming = await parseBackupBytes(bytes, file.name, async (files) => {
+      const decoded = await parseBackupBytes(bytes, file.name, async (files) => {
         const library = files['questions/library.json']
         if (library)
           setExtra(await experiments.inspectBackup(library, files['questions/results.zip']))
       })
+      const incoming = await inspectExperiments(decoded, lib.list)
+      setPreview(lib.records)
       const [existingHarness, existingLocal] = await Promise.all([
         store.loadAllRuns().then((list) => Promise.all(list.map(wrapHarnessRecord))),
-        Promise.all((lib.records as unknown as Record<string, unknown>[]).map(wrapLocalRecord)),
+        Promise.all(lib.records.map(wrapExperiment)),
       ])
       const plan = planLibraryMerge([...existingHarness, ...existingLocal], incoming)
       setMergePlan(plan)
@@ -104,11 +115,13 @@ export default function BackupPanel({
     } catch (e) {
       setMergePlan(null)
       setBackupError(e instanceof Error ? e.message : '无法解析备份文件')
+    } finally {
+      setMerging(false)
     }
   }
 
   async function handleApplyBackupMerge() {
-    if (!mergePlan || busy) return
+    if (!mergePlan || busy || needsChoice) return
     setMerging(true)
     setBackupError('')
     setBackupNotice('')
@@ -116,15 +129,18 @@ export default function BackupPanel({
     let localApplied = 0
     try {
       const { toUpsert, skipped, renamed } = applyLibraryMerge(mergePlan, conflictStrategy)
+      const local = await Promise.all(
+        toUpsert.filter((r) => r.scope === 'local').map(mergedExperiment),
+      )
+      if (local.length) {
+        await lib.restore(local, preview)
+        localApplied = local.length
+      }
       for (const rec of toUpsert) {
         if (rec.scope === 'harness') {
           if (!(await store.saveRun(rec.payload as unknown as HarnessRunRecord)))
             throw new Error('Harness 记录写入失败。')
           harnessApplied++
-        } else {
-          if (!(await lib.update(rec.payload as unknown as Local)))
-            throw new Error('我的实验记录写入失败。')
-          localApplied++
         }
       }
       if (extra) await extra.apply()
@@ -174,6 +190,11 @@ export default function BackupPanel({
         </div>
 
         <div className="wh-backup-controls">
+          {includeLocalInBackup && lib.invalid.length > 0 && (
+            <p role="alert">
+              有 {lib.invalid.length} 条不兼容记录未打包，可在「我的实验」下载原始数据。
+            </p>
+          )}
           {hasQuestions && (
             <p className="wh-muted">
               包含 {experiments.rows.length} 次题库作答、{experiments.plans.length} 个测试方案和{' '}
@@ -227,6 +248,11 @@ export default function BackupPanel({
         {mergePlan && (
           <div className="wh-merge-preview">
             {extra && <p>{extra.message}</p>}
+            {needsChoice && (
+              <p role="alert">
+                部分实验缺少更新时间或时间相同，无法判断先后。请核对进度，选择保留两份、覆盖或跳过冲突项。
+              </p>
+            )}
             <div className="wh-merge-bar">
               <div className="wh-run-tags">
                 <span className="wh-pill accent">新增 {mergePlan.newCount}</span>
@@ -251,7 +277,7 @@ export default function BackupPanel({
                 <button
                   type="button"
                   className="primary"
-                  disabled={busy}
+                  disabled={busy || needsChoice}
                   onClick={handleApplyBackupMerge}
                 >
                   <RefreshCw size={14} /> 确认执行合并
@@ -291,7 +317,23 @@ export default function BackupPanel({
                         </span>
                       </td>
                       <td>{item.incoming.scope === 'harness' ? 'Harness' : item.incoming.kind}</td>
-                      <td>{item.incoming.name}</td>
+                      <td>
+                        {item.incoming.name}
+                        {item.status === 'conflict' &&
+                          item.existing &&
+                          item.incoming.scope === 'local' && (
+                            <small className="sub">
+                              本地 {progressLabel(item.existing)}{' '}
+                              {item.existing.payload.updated
+                                ? formatDate(item.existing.updated)
+                                : '更新时间未知'}
+                              {' / '}导入 {progressLabel(item.incoming)}{' '}
+                              {item.incoming.payload.updated
+                                ? formatDate(item.incoming.updated)
+                                : '更新时间未知'}
+                            </small>
+                          )}
+                      </td>
                       <td>
                         <code>{item.incoming.digest.slice(0, 10)}</code>
                       </td>

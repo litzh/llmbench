@@ -82,7 +82,7 @@ function SystemPanel({
                 ? '本机受信任模式，请勿运行外部提交'
                 : c.docker
                   ? 'Docker 隔离'
-                  : '缺少 Docker 或 node:24-slim，容器项目已停用'}
+                  : '默认容器环境不可用，请查看下方各专项提示'}
             </dd>
             <dt>Chromium</dt>
             <dd>{c.chromium ? '可用' : '未检测到，部分取证与渲染不可用'}</dd>
@@ -272,7 +272,7 @@ function App() {
               runId: id,
               attemptId:
                 op?.attemptId ?? rows.find((a) => a.runId === id && a.status === 'running')?.id,
-              pausing: !!op?.pausing,
+              pausing: !!op?.pausing || active.pausing.includes(id),
             }
           : undefined,
         pending: waiting(id),

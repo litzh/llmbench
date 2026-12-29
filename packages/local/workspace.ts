@@ -17,7 +17,7 @@ import {
   appendEvaluation,
   assertAttemptWrite,
   assertRunWrite,
-  attemptDigest,
+  interruptAttempt,
   canImportRun,
   resultRow,
   type AttemptRecord,
@@ -267,14 +267,8 @@ export class Workspace implements ExperimentStore {
     const { rows, runs } = this.library()
     for (const row of rows.filter((r) => r.status === 'running')) {
       const record = this.load(row.id)
-      const a = record.attempt
-      a.status = 'interrupted'
-      a.error = '本地服务中断，未自动重发请求'
-      a.finishedAt = a.startedAt + Math.round(a.elapsedSeconds * 1000)
-      a.digest = await attemptDigest(record)
-      if (record.trace)
-        Object.assign(record.trace, { state: 'aborted', finishedAt: a.finishedAt, error: a.error })
-      this.saveAttempt(record, this.source(a.id))
+      await interruptAttempt(record, '本地服务中断，未自动重发请求')
+      this.saveAttempt(record, this.source(row.id))
     }
     for (const run of runs)
       if (run.state === 'running' && !run.imported) this.saveRun({ ...run, state: 'interrupted' })

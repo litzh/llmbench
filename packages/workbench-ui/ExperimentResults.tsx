@@ -192,6 +192,9 @@ export function BatchPage({
           </div>
           <div className="wh-ex-actions">{batchControls}</div>
         </div>
+        {ex.activityFor && run.profile.mode === 'live' && !run.imported && (
+          <p className="wh-muted">此处仅控制当前批次。要控制整个实验，请前往「测试任务」。</p>
+        )}
         <div className="wh-ex-progress">
           <small>
             {run.imported

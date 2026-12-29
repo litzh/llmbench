@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { useModelLabels } from '../lib/model'
-import { complete, type Library, type Local } from '../lib/local'
+import { boxPayload, complete, type Library, type Local } from '../lib/local'
 import { importRecord, matchesPoker, pokerRecord } from '../lib/live'
 import { summarizePoker } from '@llmbench/poker'
 import { compatible, readable } from '@llmbench/blackbox/version'
@@ -51,6 +51,13 @@ export function NewExperiment({
                 if (item.switchrun || item.scoring === 'blackbox') {
                   close()
                   window.location.assign(benchUrl(item.id) + '#test')
+                } else if (
+                  item.execution === 'external' &&
+                  !item.poker &&
+                  item.scoring !== 'manual'
+                ) {
+                  close()
+                  window.location.assign(benchUrl(item.id))
                 } else select(item)
               }}
             >
@@ -62,9 +69,13 @@ export function NewExperiment({
                     ? '开发通用求解器，导入整批对抗成绩'
                     : item.poker
                       ? '导入策略成绩 JSON'
-                      : item.execution === 'external'
+                      : item.scoring === 'manual'
                         ? '导入本地 HTML 作品'
-                        : '模型测试 · 连接 API'}
+                        : item.scoring === 'strudel-ear'
+                          ? '在线试听 · 本地复现与评分'
+                          : item.execution === 'external'
+                            ? '查看评测与成绩'
+                            : '模型测试 · 连接 API'}
                 </small>
               </span>
               <ChevronRight />
@@ -74,6 +85,12 @@ export function NewExperiment({
       </Dialog>
     )
   if (b.execution === 'browser') return <LiveSetup b={b} ids={config.ids} lib={lib} close={close} />
+  if (!b.poker && b.scoring !== 'manual')
+    return (
+      <Dialog title={b.title} close={close}>
+        <a href={benchUrl(b.id)}>前往专项评测</a>
+      </Dialog>
+    )
   const target = b,
     original = b.suites[0]
   async function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -103,7 +120,7 @@ export function NewExperiment({
           caseId: String(fd.get('case')),
         }
       }
-      if (!(await lib.update(record))) throw new Error('浏览器无法保存此记录，请检查存储空间')
+      await lib.add(record)
       location.assign(benchUrl(target.id) + '?local=' + record.id)
     } catch (err) {
       setError(String(err))
@@ -170,9 +187,12 @@ function state(r: Local, now: number) {
 }
 export function Lab({ lib, list, start }: Props & { start: Start }) {
   const { localLabels } = useModelLabels()
-  const { records, update, now } = lib
+  const { records, now } = lib
   const [notice, notify] = useState(''),
     [resuming, resume] = useState('')
+  function report(error: unknown) {
+    notify(error instanceof Error ? error.message : '浏览器无法保存更改')
+  }
   const active = records.find((x) => x.id === resuming)
   const bench = list.find((b) => b.hash === active?.hash && b.id === active?.benchmark)
   const [filter, choose] = useState('全部'),
@@ -186,7 +206,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   function exportLocal(x: Local) {
     if (x.kind === 'live') return download(x.id + '.json', JSON.stringify(x.experiment, null, 2))
     if (x.kind === 'blackbox')
-      return download('blackbox-' + x.id + '.json', JSON.stringify(x, null, 2))
+      return download('blackbox-' + x.id + '.json', JSON.stringify(boxPayload(x), null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
     if (x.kind === 'poker') return download('poker-rogue.json', JSON.stringify(x.results, null, 2))
     const done = x.ids.slice(0, complete(x, now))
@@ -244,6 +264,32 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
         </label>
         {notice && <small role="status">{notice}</small>}
       </div>
+      {lib.invalid.length > 0 && (
+        <section role="alert">
+          <p>已隔离 {lib.invalid.length} 条格式不兼容的记录，原始数据仍在当前浏览器中。</p>
+          {lib.invalid.map((raw, i) => (
+            <div key={i} className="row">
+              记录 {i + 1}
+              <button
+                onClick={() =>
+                  download('unreadable-' + (i + 1) + '.json', JSON.stringify(raw, null, 2))
+                }
+              >
+                下载原始记录
+              </button>
+              <button
+                className="danger"
+                onClick={() => {
+                  if (confirm('确定永久删除这条隔离记录？建议先下载原始记录。'))
+                    lib.removeInvalid(raw).catch(report)
+                }}
+              >
+                删除隔离记录
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="filters labFilters">
         {['全部', '已完成', '已暂停', '已中断', 'HTML 作品', '策略成绩'].map((k) => (
           <button key={k} className={filter === k ? 'active' : ''} onClick={() => choose(k)}>
@@ -283,7 +329,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 ? a.scoring === 'blackbox' && compatible(x, a.puzzleHashes)
                 : x.kind === 'poker'
                   ? matchesPoker(x, a)
-                  : a.hash === x.hash),
+                  : a.hash === x.hash && (x.kind !== 'html' || a.scoring === 'manual')),
           )
           const source = current?.title ?? '不兼容的版本'
           const status = state(x, now)
@@ -361,11 +407,14 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     className="square"
                     aria-label={x.started ? '暂停' : '继续'}
                     onClick={() =>
-                      update(
-                        x.started
-                          ? { ...x, started: null, elapsed: x.elapsed + Date.now() - x.started }
-                          : { ...x, started: Date.now() },
-                      )
+                      lib
+                        .saveProgress(
+                          x.started
+                            ? { ...x, started: null, elapsed: x.elapsed + Date.now() - x.started }
+                            : { ...x, started: Date.now() },
+                          x,
+                        )
+                        .catch(report)
                     }
                   >
                     {x.started ? <Pause /> : <Play />}
@@ -414,8 +463,10 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
               e.preventDefault()
               const name = String(new FormData(e.currentTarget).get('title')).trim()
               if (name) {
-                update({ ...r, name })
-                open('')
+                lib
+                  .rename(r.id, name)
+                  .then(() => open(''))
+                  .catch(report)
               }
             }}
           >
@@ -448,9 +499,13 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
               className="danger"
               onClick={() => {
                 if (deleting) {
-                  update(r, true)
-                  open('')
-                  setDeleting(false)
+                  lib
+                    .remove(r)
+                    .then(() => {
+                      open('')
+                      setDeleting(false)
+                    })
+                    .catch(report)
                 } else setDeleting(true)
               }}
             >

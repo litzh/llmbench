@@ -1,5 +1,15 @@
+// Shared by the public setup guide and the local console. HTML capture is
+// optional, whereas Strudel cannot render a submission without a browser.
+export function projectRequirements(id: string) {
+  const data = id === 'mrbench' || id === 'mrbench-projection'
+  const chromium = id === 'strudel-ear' ? 'required' : id === 'html' ? 'optional' : undefined
+  const container = data || chromium ? undefined : id === 'poker-rogue' ? 'poker' : 'default'
+  return { data, chromium, container }
+}
+
 export type Mode = 'docker' | 'local'
 export type Context = {
+  repo?: string // repository containing the task catalog for this service
   dir: string // private session folder, never exposed
   base: string // session URL, credentials: only include in task
   mode: Mode
@@ -21,6 +31,7 @@ export type Outcome = {
 export type Project = {
   id: string
   title: string
+  revision?: string // Bind sessions to the task and grading data in effect at creation.
   filename: string // name used to archive submitted request body
   uploadName?: (data: Buffer) => string
   options?: { id: string; title: string }[]

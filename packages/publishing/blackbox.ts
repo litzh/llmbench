@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { repository } from './paths.ts'
 import { blackboxBank } from '@llmbench/engine/blackbox'
 import { registerPuzzles, type Puzzle } from '@llmbench/blackbox/puzzles'
 import { canonical, ensure, sha } from '@llmbench/common'
@@ -14,9 +15,10 @@ function snapshot(p: Puzzle) {
   }
 }
 
-export async function loadBlackbox(
-  folder = resolve(import.meta.dirname, '../../content/benchmarks/blackbox/puzzles'),
-) {
+export const blackboxFolder = (repo = repository.root) =>
+  join(repo, 'content/benchmarks/blackbox/puzzles')
+
+export async function loadBlackbox(folder = blackboxFolder()) {
   const modules: Record<string, unknown> = {}
   const sources = new Map<string, string>()
   for (const file of readdirSync(folder).sort()) {

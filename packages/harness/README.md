@@ -1,15 +1,15 @@
 # LLMBench 的 Harness 工作台
 
-[Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) 负责对话、工具、沙箱、调试、分支和回放。本目录保留平台端的使用说明。网站、控制台与命令行通过同一份锁定版本执行任务。正式评测由 LLMBench 选择题目、隔离和调度作答、冻结提交、判分、复判并保存成绩。
+[Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) 负责对话、工具、沙箱、调试、分支和回放。本目录保留平台端的使用说明。网站、控制台与命令行通过同一份锁定版本执行任务。正式评测由 LLMBench 选择题目、隔离和调度作答、冻结提交、判分、复判并保存成绩。
 
 ## 独立使用
 
 在独立仓库用 Node.js 24+ 执行 `npm ci` 和 `npm run serve`，打开 [自由对话](http://127.0.0.1:4290/)。默认离线运行。可通过「单步调试」暂停，检查即将发出的请求、修改工具参数、拒绝或模拟结果，从历史消息和完整工具轮创建新分支。独立工作台和平台使用不同的本地存储，可用 JSON 或 ZIP 交换运行记录。平台的正式评测队列禁止注入调试操作、自由对话历史及未计入配置的请求扩展。
 
-- [SDK 和任务接口](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/sdk.md)
-- [工作台和单步调试](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/studio.md)
-- [场景编辑和批量运行](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/scenarios.md)
-- [环境与历史分支](https://github.com/litzh/web-harness/blob/77db14cb415924d6521a2f2753ceee5aeecbb14f/docs/environment.md)
+- [SDK 和任务接口](https://github.com/litzh/web-harness/blob/15dc0115c70e25b1556f72e698d1bc36caa1dc57/docs/sdk.md)
+- [工作台和单步调试](https://github.com/litzh/web-harness/blob/15dc0115c70e25b1556f72e698d1bc36caa1dc57/docs/studio.md)
+- [场景编辑和批量运行](https://github.com/litzh/web-harness/blob/15dc0115c70e25b1556f72e698d1bc36caa1dc57/docs/scenarios.md)
+- [环境与历史分支](https://github.com/litzh/web-harness/blob/15dc0115c70e25b1556f72e698d1bc36caa1dc57/docs/environment.md)
 - [旧版第一阶段设计](DESIGN.md)
 
 ## 选择运行环境

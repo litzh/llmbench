@@ -113,6 +113,22 @@ export function attemptDigest({ attempt, frozen }: Pick<AttemptRecord, 'attempt'
   return sha({ fields, answer, evidence: frozen.evidence })
 }
 
+// A crashed worker has no terminal reason. A worker stopped during shutdown
+// reports "aborted". Preserve that distinction and never turn a submission into an interruption.
+export function canInterrupt(reason?: Termination) {
+  return reason === undefined || reason === 'aborted'
+}
+export async function interruptAttempt(record: AttemptRecord, message: string) {
+  const { attempt, trace, frozen } = record
+  ensure(canInterrupt(attempt.termination) && frozen.answer === undefined, '不能中断已交卷的作答')
+  attempt.status = 'interrupted'
+  attempt.error = message
+  attempt.finishedAt ??= attempt.startedAt + Math.round(attempt.elapsedSeconds * 1000)
+  if (trace)
+    Object.assign(trace, { state: 'aborted', finishedAt: attempt.finishedAt, error: message })
+  attempt.digest = await attemptDigest(record)
+}
+
 // The grading rules may change without changing the identity of the original submission.
 export async function verifySubmission(
   q: QuestionRef,

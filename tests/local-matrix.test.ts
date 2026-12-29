@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 import { presetForTier } from 'web-harness'
+import { attemptDigest, exportResults, readResults } from '@llmbench/experiments'
 import { Workspace } from '@llmbench/local/workspace'
 import { Matrix } from '@llmbench/local/matrix'
 import { RequestGate } from '@llmbench/local/connections'
@@ -190,6 +191,22 @@ test('shutdown preserves interrupted attempts and waits for explicit resume befo
   while (!calls) await wait(5)
   await matrix.close()
   await db.recover()
+  const { rows, runs } = db.library()
+  for (const traces of [false, true]) {
+    const zip = await exportResults({ runs, records: rows.map((r) => db.load(r.id)) }, { traces })
+    const { records } = await readResults(zip)
+    assert.equal(records.length, 1)
+    assert.equal(records[0].attempt.status, 'interrupted')
+    assert.equal(records[0].attempt.termination, 'aborted')
+    assert.equal(!!records[0].trace, traces)
+    assert.equal(records[0].frozen.answer, undefined)
+    if (!traces) {
+      records[0].attempt.termination = 'request_error'
+      records[0].attempt.digest = await attemptDigest(records[0])
+      const bad = await exportResults({ runs, records })
+      await assert.rejects(readResults(bad), /作答状态与提交不一致/)
+    }
+  }
   const again = new Matrix(db, async () => {
     calls++
     return answer()
@@ -438,4 +455,97 @@ test('a storage failure while dispatching stops billing even if saving the inter
   assert.equal(task.state, 'paused')
   assert.match(task.reason!, /读写失败/)
   await assert.rejects(matrix.startSingle(single), /调度已停止/)
+})
+
+async function repeated(matrix: Matrix, modelId: string) {
+  const plan = {
+    title: '独立批次',
+    entries: [{ modelId, name: 'L2', config }],
+    questions: ['Q0001', 'Q0002'],
+    repeat: 2,
+  }
+  const { stamp } = (await matrix.handle('preview', plan)) as Preview
+  const id = await matrix.handle('start', { plan, stamp })
+  const [task] = (await matrix.handle('tasks')) as TaskView[]
+  return { id, first: task.runIds[0], second: task.runIds[1] }
+}
+
+test('暂停或中止一个批次不会暂停、取消其他批次，整组命令仍作用于全部批次', async (t) => {
+  let calls = 0
+  const { matrix, single, done } = await fixture(t, async () => {
+    calls++
+    return answer()
+  })
+  for (const action of ['pause', 'stop'] as const) {
+    calls = 0
+    const { id, first, second } = await repeated(matrix, single.modelId)
+    await matrix.control(first, action)
+    assert.deepEqual(matrix.active().runIds, [second])
+    const task = await done()
+    assert.equal(calls, 2)
+    assert.equal(task.runs[0].state, action === 'pause' ? 'paused' : 'aborted')
+    assert.equal(task.runs[1].state, 'completed')
+    await matrix.handle('control', { id, command: action === 'pause' ? 'resume' : 'retry' })
+    assert.equal((await done()).state, 'completed')
+    assert.equal(calls, 4)
+  }
+  const { id } = await repeated(matrix, single.modelId)
+  await matrix.handle('control', { id, command: 'stop' })
+  assert.ok((await done()).jobs.every((j) => j.state === 'cancelled'))
+  assert.equal(calls, 4)
+})
+
+test('整组暂停时仍在途的请求返回 503，恢复另一个批次不会触发该请求重试', async (t) => {
+  let calls = 0
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const { matrix, single, done } = await fixture(t, async () => {
+    if (++calls !== 1) return answer()
+    await pending
+    return new Response('', { status: 503 })
+  })
+  await matrix.handle('settings', { concurrency: 1 })
+  const { id, first, second } = await repeated(matrix, single.modelId)
+  while (!calls) await wait(5)
+  try {
+    await matrix.handle('control', { id, command: 'pause' })
+    await matrix.control(second, 'resume')
+    assert.deepEqual(matrix.active().pausing, [first])
+  } finally {
+    release()
+  }
+  const task = await done()
+  assert.equal(calls, 3)
+  assert.equal(task.jobs[0].retries, 1)
+  assert.equal(task.runs[0].state, 'paused')
+  assert.equal(task.runs[1].state, 'completed')
+})
+
+test('整组暂停后仅恢复选中批次，服务重启也不会激活剩余队列', async (t) => {
+  const { matrix, single, db, done } = await fixture(t)
+  const { id, first, second } = await repeated(matrix, single.modelId)
+  await matrix.handle('control', { id, command: 'pause' })
+  await matrix.startSingle({ ...single, runId: first, ids: ['Q0001', 'Q0002'] })
+  const paused = await done()
+  assert.equal(paused.requests, 2)
+  assert.equal(paused.state, 'paused')
+  assert.equal(paused.runs[1].state, 'paused')
+  assert.ok(
+    paused.jobs.filter((j) => j.runId === second).every((j) => j.state === 'queued' && j.held),
+  )
+  await matrix.close()
+  const again = new Matrix(db, async () => answer())
+  try {
+    assert.equal(again.active().count, 0)
+    await again.control(second, 'resume')
+    assert.deepEqual(again.active().runIds, [second])
+    while (again.active().count) await wait(10)
+    const [task] = (await again.handle('tasks')) as TaskView[]
+    assert.equal(task.requests, 4)
+    assert.equal(task.state, 'completed')
+  } finally {
+    await again.close()
+  }
 })

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { markdownToHast } from 'satteri'
+import { strFromU8, unzipSync } from 'fflate'
 import type { Catalog, ExternalRun } from '../src/lib/data'
 const errors: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -85,13 +86,11 @@ test('作品只在沙箱中执行，导入与重载要求手动预览', async ({
   await expect(frame.getByText('继续')).toBeVisible()
   await page.getByText('并排对比').first().click()
   await page.getByText('导入我的作品').click()
-  await page
-    .locator('[type=file]')
-    .setInputFiles({
-      name: 'demo.html',
-      mimeType: 'text/html',
-      buffer: Buffer.from('<b>导入成功</b>'),
-    })
+  await page.locator('[type=file]').setInputFiles({
+    name: 'demo.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<b>导入成功</b>'),
+  })
   await page.getByText('导入并对比').click()
   await page.getByText('运行本次预览').click()
   await expect(page.locator('iframe')).toHaveCount(2)
@@ -262,6 +261,11 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 const requests: Record<string, any>[] = []
+let hold: ReturnType<typeof Promise.withResolvers<void>> | undefined
+test.afterEach(() => {
+  hold?.resolve()
+  hold = undefined
+})
 const gateway = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://127.0.0.1:4337')
   res.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
@@ -298,6 +302,7 @@ const gateway = createServer(async (req, res) => {
     : { content: 'ANSWER: B' }
   const finish_reason = call ? 'tool_calls' : 'stop'
   const usage = { prompt_tokens: 12, completion_tokens: 5 }
+  if (body.model === 'held') await hold?.promise
   if (body.model === 'slow') await new Promise((done) => setTimeout(done, 350))
   if (body.stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -489,12 +494,21 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
 
 test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标和 PNG', async ({ page }) => {
   const prompts: string[] = []
+  const root = 'dist/data/mrbench-projection/'
+  const bank: { id: string; prompt: string; image?: string }[] = JSON.parse(
+    readFileSync(root + 'questions.json', 'utf8'),
+  )
   for (const mode of ['dsl', 'both']) {
     requests.length = 0
     await start(page, 'benchmarks/mrbench-projection/?bank=1')
     await page.getByLabel('浏览题组').selectOption(mode)
     await expect(page.locator('.numbers button')).toHaveCount(48)
     await page.locator('.numbers button').nth(9).click()
+    await expect(page).toHaveURL((url) => url.searchParams.has('case'))
+    const selected = bank.find((q) => q.id === new URL(page.url()).searchParams.get('case'))!
+    await page.reload()
+    await expect(page.getByLabel('浏览题组')).toHaveValue(mode)
+    await expect(page.locator('.numbers .active')).toHaveText('10')
     if (mode === 'dsl') {
       await expect(page.locator('.projection-grid img')).toHaveCount(10)
       await expect(page.locator('.projection-grid img').first()).toHaveJSProperty(
@@ -518,6 +532,11 @@ test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标�
     }
     const content = requests[1].messages[0].content
     prompts.push(mode === 'dsl' ? content : content[0].text)
+    expect(prompts.at(-1)).toBe(selected.prompt)
+    if (mode === 'both')
+      expect(content[1].image_url.url).toBe(
+        'data:image/png;base64,' + readFileSync(root + selected.image, 'base64'),
+      )
   }
   expect(prompts[0]).toBe(prompts[1])
   expect(prompts[0]).toContain('[TARGET 1]\nV 256 256\nP ')
@@ -527,4 +546,250 @@ test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标�
   await expect(page.locator('.stat')).toHaveCount(2)
   await page.getByText('逐题浏览').click()
   await expect(page.locator('.answergrid .answer')).toHaveCount(2)
+})
+
+async function startHeld(page: Page) {
+  requests.length = 0
+  hold = Promise.withResolvers<void>()
+  await start(page, 'benchmarks/mrbench/')
+  await page.getByRole('button', { name: '模型测试' }).click()
+  await fill(page, 'held')
+  await page.locator('dialog').getByText('开始测试').click()
+  await expect.poll(() => requests.length).toBe(1)
+}
+
+test('跨标签页改名保留已完成成绩，运行中的进度写入也保留新名称', async ({ page, context }) => {
+  await startHeld(page)
+  const other = await context.newPage()
+  await start(other, 'lab/')
+  const detail = other.getByRole('button', { name: '详情' })
+  await detail.click()
+  await expect(other.locator('.liveStats')).toContainText('0 / 4 题')
+  const rename = async (name: string) => {
+    await other.getByLabel('实验名称').fill(name)
+    await other.getByRole('button', { name: '保存名称' }).click()
+    await expect(other.locator('.record .name')).toHaveText(name)
+  }
+  await rename('运行时改名')
+  await detail.click()
+  await other.getByLabel('实验名称').fill('最终名称')
+  hold!.resolve()
+  await expect(page.getByText('查看结果')).toBeVisible()
+  await expect(other.locator('.record .name')).toHaveText('运行时改名')
+  await expect(other.locator('.liveStats')).toContainText('4 / 4 题')
+  await rename('最终名称')
+  await other.reload()
+  await detail.click()
+  await expect(other.locator('.liveStats')).toContainText('4 / 4 题')
+  await expect(other.getByLabel('实验名称')).toHaveValue('最终名称')
+})
+
+test('另一个标签页删除实验后，在途请求不会重建记录或继续派题', async ({ page, context }) => {
+  await startHeld(page)
+  const other = await context.newPage()
+  await start(other, 'lab/')
+  await other.getByRole('button', { name: '详情' }).click()
+  await other.getByRole('button', { name: '删除', exact: true }).click()
+  await other.getByRole('button', { name: '确认删除' }).click()
+  await expect(other.locator('.record')).toHaveCount(0)
+  hold!.resolve()
+  await expect(page.locator('dialog')).toContainText('其他页面更新或删除')
+  await other.reload()
+  await expect(other.getByText('暂无本地记录')).toBeVisible()
+  expect(requests).toHaveLength(1)
+})
+
+async function backupPanel(page: Page) {
+  await start(page, 'harness/')
+  await page.getByRole('button', { name: '数据管理', exact: true }).click()
+}
+async function pickBackup(page: Page, buffer: Buffer, zip = true) {
+  await page.locator('.wh-drop input[type=file]').setInputFiles({
+    name: zip ? 'backup.zip' : 'record.json',
+    mimeType: zip ? 'application/zip' : 'application/json',
+    buffer,
+  })
+}
+async function mergeBackup(page: Page, strategy = 'keep_newer') {
+  await page.getByLabel('冲突策略').selectOption(strategy)
+  await page.getByRole('button', { name: /确认执行合并/ }).click()
+  await expect(page.locator('.wh-alert.info')).toContainText('合并完成')
+}
+
+test('合并前拒绝不兼容的实验，已有坏记录隔离后仍可打开实验列表和下载原件', async ({ page }) => {
+  const raw = { id: 'old-run', name: '旧实验', created: 1700000000000 }
+  await backupPanel(page)
+  for (const record of [raw, { ...raw, kind: 'live', experiment: { id: raw.id }, scored: {} }]) {
+    await pickBackup(page, Buffer.from(JSON.stringify(record)), false)
+    await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入实验')
+    await expect(page.locator('.wh-merge-preview')).toHaveCount(0)
+  }
+  await page.evaluate(
+    (row) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('llmbench')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('records', 'readwrite')
+          tx.objectStore('records').add(row)
+          tx.oncomplete = () => {
+            req.result.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+        req.onerror = () => reject(req.error)
+      }),
+    raw,
+  )
+  await start(page, 'lab/')
+  await expect(page.getByText(/已隔离 1 条/)).toBeVisible()
+  await expect(page.locator('.record')).toHaveCount(0)
+  const download = page.waitForEvent('download')
+  await page.getByText('下载原始记录').click()
+  expect(JSON.parse(readFileSync(await (await download).path(), 'utf8'))).toEqual(raw)
+  page.once('dialog', (d) => d.accept())
+  await page.getByText('删除隔离记录').click()
+  await expect(page.getByText(/已隔离 1 条/)).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('暂无本地记录')).toBeVisible()
+  await expect(page.getByText('删除隔离记录')).toHaveCount(0)
+})
+
+test('整库备份按最近进度合并，保留两份的副本可续跑，单条 JSON 可重新评分', async ({
+  page,
+  browser,
+}) => {
+  const snapshot = async (done: number) => {
+    await page.getByText('暂停派题').click()
+    hold!.resolve()
+    await page.locator('dialog').getByRole('link', { name: '我的实验' }).click()
+    await expect(page.locator('.record .pill')).toHaveText('已暂停')
+    await expect(page.locator('.record')).toContainText(done + ' / 4 题')
+    await backupPanel(page)
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: /导出整库备份/ }).click()
+    return readFileSync(await (await download).path())
+  }
+  const resume = async (p: Page, which: string) => {
+    await p
+      .locator('.record')
+      .filter({ hasText: which })
+      .getByRole('button', { name: '继续', exact: true })
+      .click()
+    await p.getByLabel('服务地址').fill(url)
+    await p.getByLabel('API Key').fill('secret-browser-test')
+    await p.getByText('继续运行').click()
+  }
+  await startHeld(page)
+  const first = await snapshot(1)
+  await start(page, 'lab/')
+  hold = Promise.withResolvers<void>()
+  await resume(page, '1 / 4 题')
+  await expect.poll(() => requests.length).toBe(2)
+  const second = await snapshot(2)
+  const files = unzipSync(first)
+  const { entries } = JSON.parse(strFromU8(files['manifest.json']))
+  const legacy = JSON.parse(strFromU8(files[entries[0].file]))
+  delete legacy.updated
+  // A corrupt entry invalidates the entire preview, including its valid siblings.
+  await pickBackup(page, Buffer.from(JSON.stringify([legacy, { id: 'broken' }])), false)
+  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入实验')
+  await expect(page.locator('.wh-merge-preview')).toHaveCount(0)
+  await pickBackup(page, Buffer.from(JSON.stringify(legacy)), false)
+  await expect(page.locator('.wh-merge-preview')).toContainText(/本地 2\/4 题.*导入 1\/4 题/)
+  const confirm = page.getByRole('button', { name: /确认执行合并/ })
+  await expect(confirm).toBeDisabled()
+  // A manual conflict decision still cannot overwrite changes made after preview.
+  const other = await page.context().newPage()
+  await start(other, 'lab/')
+  await other.getByRole('button', { name: '详情' }).click()
+  await other.getByLabel('实验名称').fill('预览后改名')
+  await other.getByRole('button', { name: '保存名称' }).click()
+  await expect(other.locator('.record .name')).toHaveText('预览后改名')
+  await page.getByLabel('冲突策略').selectOption('overwrite')
+  await confirm.click()
+  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('预览后实验已变化')
+  await other.reload()
+  await expect(other.locator('.record')).toContainText('2 / 4 题')
+  await expect(other.locator('.record .name')).toHaveText('预览后改名')
+  await other.close()
+  const fresh = await browser.newPage()
+  try {
+    for (const [file, strategy, status] of [
+      [first, 'keep_newer', '新增 1'],
+      [second, 'keep_newer', '冲突 1'],
+      [second, 'keep_newer', '完全一致 1'],
+      [first, 'keep_both', '冲突 1'],
+    ] as const) {
+      await backupPanel(fresh)
+      await pickBackup(fresh, file)
+      await expect(fresh.locator('.wh-merge-preview')).toContainText(status)
+      await mergeBackup(fresh, strategy)
+    }
+    await start(fresh, 'lab/')
+    await expect(fresh.locator('.record')).toHaveCount(2)
+    await expect(fresh.locator('.record').filter({ hasText: '合并副本' })).toContainText('1 / 4 题')
+    await resume(fresh, '合并副本')
+    await expect(fresh.getByText('查看结果')).toBeVisible()
+    expect(requests).toHaveLength(5)
+    const download = fresh.waitForEvent('download')
+    await fresh.locator('dialog').getByText('导出').click()
+    const single = readFileSync(await (await download).path())
+    await start(fresh, 'lab/')
+    await expect(fresh.locator('.record').filter({ hasText: '2 / 4 题' })).toHaveCount(1)
+    await backupPanel(page)
+    await pickBackup(page, single, false)
+    await mergeBackup(page)
+    await start(page, 'lab/')
+    await expect(page.locator('.record').filter({ hasText: '导入' })).toContainText('已完成')
+  } finally {
+    await fresh.close()
+  }
+})
+
+test('投影组合题的组别与题号可刷新和分享，旧链接反查题组，失效题号给出提示', async ({ page }) => {
+  const path = 'benchmarks/mrbench-projection/?bank=1'
+  await start(page, path)
+  const suite = page.getByLabel('浏览题组')
+  await suite.selectOption('both')
+  await page.locator('.numbers button').nth(9).click()
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('suite') === 'both' && url.searchParams.has('case'),
+  )
+  const id = new URL(page.url()).searchParams.get('case')!
+  await page.reload()
+  await expect(suite).toHaveValue('both')
+  await expect(page.locator('.numbers .active')).toHaveText('10')
+  for (const suffix of ['&case=' + id, '&suite=png&case=' + id]) {
+    await start(page, path + suffix)
+    await expect(suite).toHaveValue('both')
+    await expect(page.locator('.numbers .active')).toHaveText('10')
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('suite') === 'both' && url.searchParams.get('case') === id,
+    )
+  }
+  await suite.selectOption('png')
+  const clean = (url: URL) =>
+    url.searchParams.get('suite') === 'png' && !url.searchParams.has('case')
+  await expect(page).toHaveURL(clean)
+  await page.reload()
+  await expect(suite).toHaveValue('png')
+  await start(page, path + '&suite=png&case=missing')
+  await expect(page.getByText(/链接中的题目不在当前范围/)).toBeVisible()
+  await expect(page.locator('.numbers .active')).toHaveText('01')
+  await expect(page).toHaveURL(clean)
+})
+
+test('听音复现从新建实验进入在线试听，仅手工评测接受 HTML 作品', async ({ page }) => {
+  await start(page, './')
+  await page.getByRole('button', { name: '新建实验' }).click()
+  const dialog = page.getByRole('dialog')
+  const ear = dialog.getByRole('button', { name: /听音复现/ })
+  await expect(ear).toContainText('在线试听')
+  await expect(dialog.getByRole('button', { name: /导入本地 HTML 作品/ })).toHaveCount(1)
+  await expect(dialog.getByRole('button', { name: /导入本地 HTML 作品/ })).toContainText('魔金永')
+  await ear.click()
+  await expect(page).toHaveURL(/benchmarks\/strudel-ear\//)
+  await expect(page.getByText('曲目列表')).toBeVisible()
+  await expect(page.locator('input[accept*="html"]')).toHaveCount(0)
 })

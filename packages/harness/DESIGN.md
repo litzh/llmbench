@@ -1,6 +1,6 @@
 # Web Harness 第一阶段功能设计
 
-**状态**　设计草案，原型基线为 `gemini/web-harness` 的 `e5a0e08`。最新实现见 [Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f)。本文描述目标行为，文件名和函数名指向基线版本，配置示例供讨论，尚未作为导入格式发布。
+**状态**　设计草案，原型基线为 `gemini/web-harness` 的 `e5a0e08`。最新实现见 [Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57)。本文描述目标行为，文件名和函数名指向基线版本，配置示例供讨论，尚未作为导入格式发布。
 
 **第一阶段的交付目标**　用户能在浏览器里选择一项任务、一个模型和一份可复用的 Harness 配置，独立完成一次作答。结束后，用户能逐轮查看模型收到了什么、调用了什么、环境发生了什么变化，以及系统为什么采用这个答案。换一道题时，同一份 Harness 配置仍可识别和复用。
 

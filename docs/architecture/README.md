@@ -8,9 +8,9 @@ v0.5.2 的三个工作区包已演进为独立的 ModelKit 和 Web Harness，以
 | --- | --- | --- |
 | [Common](../../packages/common/index.ts) | 标识符、断言、规范化序列化和摘要 | 无 |
 | [Model](../../packages/model/README.md) | ModelKit 公开入口和旧版评测配置 | 无 |
-| [Web Harness](https://github.com/litzh/web-harness/tree/77db14cb415924d6521a2f2753ceee5aeecbb14f) | Agent、任务、工具、记忆、虚拟文件、运行记录与回放 | 无，使用外部 ModelKit |
+| [Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) | Agent、任务、工具、记忆、虚拟文件、运行记录与回放 | 无，使用外部 ModelKit |
 
-[ModelKit](https://github.com/litzh/modelkit/tree/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146) 是独立的单次生成 SDK，维护协议映射、模型配置与指纹、工具调用表示、SSE 解析、用量、能力检测和 Web 调试工作台。主仓通过 `@llmbench/model` 引用固定版本，并保留既有配置中并发、限速、重试、计价和 Strict / Checkpoint 选项。Harness 继续管理上下文、工具执行、预算和沙箱，LLMBench 负责实验、调度和成绩。调试工具无需访问评测数据。
+[ModelKit](https://github.com/litzh/modelkit/tree/357555824c2134f6a748f1084bef62c37f6f104f) 是独立的单次生成 SDK，维护协议映射、模型配置与指纹、工具调用表示、SSE 解析、用量、能力检测和 Web 调试工作台。主仓通过 `@llmbench/model` 引用固定版本，并保留既有配置中并发、限速、重试、计价和 Strict / Checkpoint 选项。Harness 继续管理上下文、工具执行、预算和沙箱，LLMBench 负责实验、调度和成绩。调试工具无需访问评测数据。
 
 Web Harness 的独立工作台负责自由对话、运行干预、单步调试、历史分支、场景工坊、批量自测和配置库。平台直接使用 `web-harness` 和 `web-harness/ui`。工作台的调试回调仅在显式传入时启用，评测队列预检拒绝注入调试回调、外部对话历史与扩展请求字段。平台的题库和成绩备份通过附件接入，评测数据模型留在主仓。
 

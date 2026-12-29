@@ -3,7 +3,14 @@ import { ensure, sha } from '@llmbench/common'
 import { harnessConfigSchema } from 'web-harness'
 import { graderVersion, preflightJob } from '@llmbench/catalog'
 import { questionId } from '@llmbench/questions'
-import { createRun, executionIdentity, makeProfile, type TestRun } from '@llmbench/experiments'
+import {
+  DEFAULT_BATCH_RETRIES,
+  maxModelRequests,
+  createRun,
+  executionIdentity,
+  makeProfile,
+  type TestRun,
+} from '@llmbench/experiments'
 import type { Workspace } from './workspace.ts'
 import type { Connections } from './connections.ts'
 
@@ -35,7 +42,7 @@ export const planSchema = z
     order: z.enum(['round', 'config', 'shuffle']).default('round'),
     seed: z.int().default(1),
     missing: z.boolean().default(false),
-    retries: z.int().min(0).max(5).default(2),
+    retries: z.int().min(0).max(5).default(DEFAULT_BATCH_RETRIES),
     caps: limits.default({}),
   })
   .refine(
@@ -55,6 +62,8 @@ export interface Job {
   modelId: string
   order: number
   state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled'
+  /** A queued job on hold must not be dispatched when a sibling batch resumes. */
+  held?: boolean
   attempts: string[]
   retries: number
   nextAt?: number
@@ -188,7 +197,7 @@ export async function expand(db: Workspace, connections: Connections, plan: Matr
         )
         matrix.runIds.push(run.id)
         runs.push(run)
-        requests += todo.length * pair.config.limits.maxTurns
+        requests += maxModelRequests(todo.length, pair.config.limits.maxTurns, plan.retries)
         for (const question of todo)
           jobs.push({
             id: crypto.randomUUID(),
@@ -223,7 +232,7 @@ export async function expand(db: Workspace, connections: Connections, plan: Matr
     count: jobs.length,
     runs: runs.length,
     skipped,
-    requests: requests * (1 + plan.retries),
+    requests,
     sequence: jobs.slice(0, 10).map((j) => j.questionId + ' · ' + names.get(j.runId)),
   }
   return { matrix, runs, jobs, preview }

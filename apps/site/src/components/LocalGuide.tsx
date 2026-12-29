@@ -1,3 +1,5 @@
+import { defaultImage } from '@llmbench/sandbox/images'
+import { projectRequirements } from '@llmbench/engine/project'
 import { useState } from 'react'
 import { ArrowUpRight, Check, Clipboard, ChevronDown, Laptop } from 'lucide-react'
 import './local-guide.css'
@@ -45,7 +47,6 @@ const manualGuides: Partial<Record<keyof typeof projects, string>> = {
   'switchrun-designer': 'domains/switchrun/README.md#准备候选地图',
   'poker-rogue': 'tools/poker-rogue/README.md',
 }
-const start = 'npm ci --ignore-scripts\ndocker pull node:24-slim\nnpm run bench:serve'
 export default function LocalGuide({
   project,
   compact = false,
@@ -58,9 +59,15 @@ export default function LocalGuide({
   const [title, desc] = projects[project]
   const manual = manualGuides[project]
   const [label, setLabel] = useState('复制启动命令')
-  const rotation = project === 'mrbench' || project === 'mrbench-projection'
+  const { data: rotation, container, chromium } = projectRequirements(project)
   const online = rotation || project === 'blackbox'
-  const commands = rotation ? 'npm ci --ignore-scripts\nnpm run data\nnpm run bench:serve' : start
+  const commands = [
+    'npm ci --ignore-scripts',
+    ...(rotation ? ['npm run data'] : []),
+    ...(container ? ['docker pull ' + defaultImage] : []),
+    ...(chromium === 'required' ? ['npx playwright install chromium'] : []),
+    'npm run bench:serve',
+  ].join('\n')
   return (
     <details className="local-guide" open={!compact}>
       <summary>
@@ -75,12 +82,16 @@ export default function LocalGuide({
           <li>
             <b>启动服务</b>
             <span>
-              {!rotation && '先启动 Docker，'}使用 Node.js 24 在
+              {container && '先启动 Docker，'}使用 Node.js 24 在
               <a href="https://github.com/litzh/llmbench" target="_blank" rel="noopener noreferrer">
                 仓库根目录
               </a>
               执行。首次准备后，只需运行最后一行。
-              {project === 'html' && '截图取证需要 Chromium 或 Chrome。'}
+              {chromium === 'optional' &&
+                '截图取证需要 Chromium 或 Chrome，可运行 npx playwright install chromium 安装。'}
+              {chromium === 'required' &&
+                '音频渲染需要 Chromium 或 Chrome。已安装可用浏览器时可跳过安装步骤。'}
+              {container === 'poker' && '若配置了 POKER_AGENT_IMAGE，请改为拉取指定镜像。'}
             </span>
           </li>
           <li>

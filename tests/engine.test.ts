@@ -422,6 +422,66 @@ test('鉴权失败后自动暂停后续题目', async () => {
   assert.equal(result.state, 'paused')
   assert.equal(result.predictions[0].error, 'HTTP 401')
 })
+for (const cause of ['401', '手动暂停', '回调暂停', '检查点续跑鉴权失败']) {
+  test('限速等待在' + cause + '后立即退出，并保留在途作答', { timeout: 3000 }, async () => {
+    const ids = ['one', 'two', 'three']
+    const data = { ...b, suites: [{ id: 'all', title: 'all', ids, hash: await sha(ids) }] }
+    const questions = ids.map((id) => ({ ...bank.questions[0], id }))
+    const resumed = cause === '检查点续跑鉴权失败'
+    const unauthorized = resumed || cause === '401'
+    const options = optionsSchema.parse({
+      model: 'x',
+      concurrency: 3,
+      rpm: 1,
+      retries: 0,
+      protocol: resumed ? 'checkpoint' : 'strict',
+      timeout: 120,
+    })
+    const input = await createRun(data, 'all', ids, options, base)
+    if (resumed)
+      input.active = ids.map((id) => ({
+        id,
+        started: Date.now() - 500,
+        requiresContext: false,
+        attempts: [],
+        checkpoints: [{ elapsed_seconds: 0.2, answer: 'A' }],
+      }))
+    const pause = new AbortController()
+    const stop = new AbortController()
+    const watchdog = setTimeout(() => stop.abort(), 1800)
+    let sent = 0
+    try {
+      const run = await runExperiment(
+        input,
+        data,
+        questions,
+        host(
+          async (_, init) => {
+            sent++
+            if (unauthorized) return new Response('', { status: 401 })
+            pause.abort()
+            await new Promise((resolve) => setTimeout(resolve, 15))
+            assert.equal(init?.signal?.aborted, false)
+            return chat({ content: 'ANSWER: A' })
+          },
+          {
+            signal: stop.signal,
+            pauseSignal: cause === '回调暂停' ? undefined : pause.signal,
+            paused: () => pause.signal.aborted,
+          },
+        ),
+      )
+      assert.equal(stop.signal.aborted, false, '不应等待下一分钟的限速名额')
+      assert.equal(run.state, 'paused')
+      assert.equal(sent, 1)
+      assert.equal(run.predictions.length, 1)
+      assert.equal(run.predictions[0].status, unauthorized ? 'api_error' : 'ok')
+      assert.deepEqual(run.active, input.active.slice(1))
+    } finally {
+      clearTimeout(watchdog)
+    }
+  })
+}
 test('并发限制、题目隔离以及有序结果', async () => {
   const ids = ['one', 'two', 'three', 'four']
   const d = { ...b, suites: [{ id: 'all', title: 'all', ids, hash: await sha(ids) }] }

@@ -14,10 +14,11 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { unzipSync, zipSync } from 'fflate'
 import { Problem, type Context } from '@llmbench/engine/project'
+import { defaultImage } from '@llmbench/sandbox/images'
 import { withContainer } from '@llmbench/sandbox/node'
 import { start, parseManifest, type Launch, type Policy } from 'poker-rogue-engine/runner'
 
-export const image = process.env.POKER_AGENT_IMAGE || 'node:24-slim'
+export const image = process.env.POKER_AGENT_IMAGE || defaultImage
 const exec = promisify(execFile)
 type Run<T> = (launch: Launch) => Promise<T>
 export type Submission = {

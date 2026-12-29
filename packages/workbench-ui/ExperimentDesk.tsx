@@ -18,6 +18,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { DEFAULT_BATCH_RETRIES, maxModelRequests } from '@llmbench/experiments'
 import { inferPreset } from 'web-harness'
 import type { Experiments, TestPlan, TestRun } from './experimentTypes.ts'
 import { publicSetup } from 'web-harness/ui/chatSetup'
@@ -69,6 +70,13 @@ function Plan({
   const [saved, setSaved] = useState('')
   const [save, setSave] = useState(false)
   const { mode, config, draft } = setup
+  const { remote } = useAgentHost()
+  const background = !!remote && mode === 'live'
+  const requests = maxModelRequests(
+    ids.length,
+    config.limits.maxTurns,
+    background ? DEFAULT_BATCH_RETRIES : 0,
+  )
   const tier = inferPreset(config)
   const issues = ex.catalog ? ex.preflight(ids, setup) : []
   const needsModel = mode === 'live' && (!draft.options.model || !draft.base)
@@ -79,7 +87,10 @@ function Plan({
           <div className="wh-ex-title">
             <div>
               <h2>配置测试</h2>
-              <p>{ids.length} 道题 · 按顺序执行，每题单独计时</p>
+              <p>
+                {ids.length} 道题 · {background ? '由本地服务按并发设置执行' : '按顺序执行'}
+                ，每题单独计时
+              </p>
             </div>
             <button
               className="compact"
@@ -200,8 +211,13 @@ function Plan({
           <p className="wh-muted">
             {mode === 'live'
               ? '本次最多发起 ' +
-                ids.length * config.limits.maxTurns +
-                ' 次模型请求，可能产生费用。关闭页面将中断当前题目。'
+                requests +
+                ' 次模型请求，可能产生费用。' +
+                (background
+                  ? '每题遇到临时错误最多自动重试 ' +
+                    DEFAULT_BATCH_RETRIES +
+                    ' 次，已计入上限。关闭页面后仍在本地服务执行，可在「测试任务」中中止。'
+                  : '关闭页面将中断当前题目。')
               : mode === 'manual'
                 ? '手动输入答案或工具调用，等待输入时暂停单题计时。'
                 : '使用题目附带的脚本验证执行与判分流程，无需连接模型。'}

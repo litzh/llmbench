@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
+import { defaultImage } from './images.ts'
 
 const exec = promisify(execFile)
 
@@ -48,7 +49,7 @@ function command(spec: Container) {
   for (const [src, dst] of spec.mounts ?? [])
     flags.push('--mount=type=bind,' + field('src=' + src) + ',' + field('dst=' + dst) + ',readonly')
   if (spec.entrypoint) flags.push('--entrypoint=' + spec.entrypoint)
-  return [...flags, '--', spec.image ?? 'node:24-slim', ...spec.args]
+  return [...flags, '--', spec.image ?? defaultImage, ...spec.args]
 }
 
 async function docker(args: string[], { timeout, maxBuffer }: Limits) {

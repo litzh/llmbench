@@ -1,6 +1,8 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { liveQuery, type Table } from 'dexie'
 import { useEffect, useRef, useState } from 'react'
-import type { ScoredRun } from './data'
+import { canonical, ensure } from '@llmbench/common'
+import { parseLocal } from './localRecords'
+import type { Benchmark, ScoredRun } from './data'
 import type { Experiment } from '@llmbench/engine/types'
 import type { PokerResults } from '@llmbench/poker'
 import type { BoxRecord } from '@llmbench/blackbox/record'
@@ -37,59 +39,141 @@ export interface PokerRecord extends Base {
   kind: 'poker'
   results: PokerResults
 }
-export type Local = BoxRecord | Replay | Artifact | Live | PokerRecord
+export type Local = (BoxRecord | Replay | Artifact | Live | PokerRecord) & { updated?: number }
+export function boxPayload({ updated: _, ...record }: BoxRecord & { updated?: number }) {
+  return record
+}
 export function complete(r: Replay, now: number) {
   return Math.min(
     r.ids.length,
     Math.floor((r.elapsed + (r.started ? Math.max(0, now - r.started) : 0)) / r.step),
   )
 }
-export function useLocal() {
-  const store = useRef<Table<Local> | null>(null)
+function revision(record: Local) {
+  return Math.max(Date.now(), (record.updated ?? record.created) + 1)
+}
+
+export function useLocal(list: Benchmark[]) {
+  const store = useRef<Table<Local, string> | null>(null)
   const [records, set] = useState<Local[]>([])
+  const [invalid, quarantine] = useState<unknown[]>([])
   const [error, setError] = useState(false)
   const [now, time] = useState(0)
   useEffect(() => {
     const db = new Dexie('llmbench')
     db.version(1).stores({ records: 'id,created' })
-    const table = db.table('records') as Table<Local>
+    const table = db.table<Local, string>('records')
     store.current = table
     time(Date.now())
-    table
-      .orderBy('created')
-      .reverse()
-      .toArray()
-      .then(set)
-      .catch(() => setError(true))
+    // Read every key, including legacy entries without a valid created index.
+    const subscription = liveQuery(async () => {
+      const raw = await table.toArray()
+      const parsed = await Promise.allSettled(raw.map(parseLocal))
+      const valid: Local[] = []
+      const rejected: unknown[] = []
+      parsed.forEach((item, i) => {
+        if (item.status === 'fulfilled') valid.push(item.value)
+        else rejected.push(raw[i])
+      })
+      return { valid, rejected }
+    }).subscribe({
+      next({ valid, rejected }) {
+        set(valid.sort((a, b) => b.created - a.created))
+        quarantine(rejected)
+        time(Date.now())
+      },
+      error: () => setError(true),
+    })
     return () => {
+      subscription.unsubscribe()
       store.current = null
       db.close()
     }
   }, [])
-  const active = records.some((r) => r.kind === 'replay' && r.started && complete(r, now) < r.ids.length)
+  const active = records.some(
+    (r) => r.kind === 'replay' && r.started && complete(r, now) < r.ids.length,
+  )
   useEffect(() => {
     if (!active) return
     const timer = setInterval(() => time(Date.now()), 250)
     return () => clearInterval(timer)
   }, [active])
-  async function update(r: Local, remove = false) {
+
+  function write<T>(operation: (table: Table<Local, string>) => Promise<T>) {
     const table = store.current
-    if (!table) return false
-    try {
-      if (remove) await table.delete(r.id)
-      else await table.put(r)
-    } catch {
-      setError(true)
-      return false
-    }
-    time(Date.now())
-    set((prev) => {
-      const list = prev.filter((x) => x.id !== r.id)
-      return remove ? list : [r, ...list].sort((a, b) => b.created - a.created)
-    })
-    return true
+    ensure(table, '浏览器本地存储不可用')
+    return table.db.transaction('rw', table, () => operation(table))
   }
+  const changed = '实验已在其他页面更新或删除，请重新打开后重试'
   const find = (id: string) => store.current?.get(id)
-  return { records, now, update, error, find }
+  const add = (record: Local) =>
+    write(async (table) => {
+      ensure(!(await table.get(record.id)), '此实验已经存在')
+      await table.add(record)
+    })
+  const rename = (id: string, name: string) =>
+    write(async (table) => {
+      const latest = await table.get(id)
+      ensure(latest, changed)
+      await table.update(id, { name, updated: revision(latest) })
+    })
+  const remove = (record: Local) =>
+    write(async (table) => {
+      ensure(canonical(await table.get(record.id)) === canonical(record), changed)
+      await table.delete(record.id)
+    })
+  const removeInvalid = (raw: unknown) =>
+    write(async (table) => {
+      ensure(
+        raw && typeof raw === 'object' && 'id' in raw && typeof raw.id === 'string',
+        '记录缺少编号',
+      )
+      ensure(
+        invalid.includes(raw) && canonical(await table.get(raw.id)) === canonical(raw),
+        changed,
+      )
+      await table.delete(raw.id)
+    })
+  // Only the progress writer can change the journal. A simultaneous rename is independent.
+  function saveProgress<T extends Live | BoxRecord | Replay>(next: T, previous?: T) {
+    return write(async (table) => {
+      const latest = await table.get(next.id)
+      if (previous) {
+        ensure(latest && latest.kind === previous.kind, changed)
+        const data = (x: Local) =>
+          x.kind === 'live' ? x.experiment : x.kind === 'blackbox' ? x.trials : x
+        ensure(canonical(data(latest)) === canonical(data(previous)), changed)
+      } else ensure(!latest, changed)
+      const saved = { ...next, name: latest?.name ?? next.name, updated: revision(latest ?? next) }
+      await table.put(saved)
+      return saved
+    })
+  }
+  const restore = (incoming: Local[], preview: Local[]) =>
+    write(async (table) => {
+      const expected = new Map(preview.map((x) => [x.id, x]))
+      for (const record of incoming) {
+        const latest = await table.get(record.id)
+        ensure(
+          canonical(latest) === canonical(expected.get(record.id)),
+          '预览后实验已变化，请重新选择备份',
+        )
+        await table.put(record)
+      }
+    })
+  return {
+    records,
+    invalid,
+    now,
+    add,
+    rename,
+    remove,
+    removeInvalid,
+    saveProgress,
+    restore,
+    error,
+    find,
+    list,
+  }
 }
 export type Library = ReturnType<typeof useLocal>

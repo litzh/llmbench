@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zipSync, strToU8 } from 'fflate'
 import { grade } from '@llmbench/engine/score'
-import { ensure, sha } from '@llmbench/common'
+import { canonical, ensure, sha } from '@llmbench/common'
 import type { Bank, Dataset, Question } from '@llmbench/engine/types'
 import { Problem, type Project, type Context } from '@llmbench/engine/project'
 
@@ -89,6 +90,19 @@ export function mrbench(dataset: Dataset, bank: Bank, image: (q: Question) => Ui
   const lock = (ctx: Context) => join(ctx.dir, 'mrbench.lock')
   return {
     ...info,
+    // A catalog can be regenerated with new runs, or its keys edited in place.
+    // Bind only the grading inputs, including the actual question/image and key hashes.
+    revision: createHash('sha256')
+      .update(
+        canonical({
+          protocol,
+          id: dataset.id,
+          hash: dataset.hash,
+          suites: suites.map(({ id, ids, hash }) => ({ id, ids, hash })),
+          bank,
+        }),
+      )
+      .digest('hex'),
     options,
     task: (ctx) =>
       rules +

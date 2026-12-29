@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { slug, digest, ensure } from '@llmbench/common'
@@ -107,3 +108,25 @@ export function readBenchmarkSpec(folder: string, id: string): Spec {
   ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
   return spec
 }
+
+// The administrative catalog remains usable while a different benchmark is being
+// edited. Publication still calls readBenchmarkSpec directly and fails on any error.
+export function readBenchmarkDirectory(folder: string) {
+  const benchmarks: Spec[] = []
+  const issues: string[] = []
+  if (existsSync(folder)) {
+    for (const id of readdirSync(folder).sort()) {
+      if (id.startsWith('.') || !existsSync(join(folder, id, 'benchmark.yaml'))) continue
+      try {
+        benchmarks.push(readBenchmarkSpec(join(folder, id), id))
+      } catch {
+        issues.push(id + '/benchmark.yaml 无法读取或配置无效')
+      }
+    }
+  }
+  return { benchmarks, issues }
+}
+export const htmlOptions = (benchmarks: Spec[]) =>
+  benchmarks
+    .filter((b) => b.scoring === 'manual' && b.output === 'html')
+    .map(({ id, title }) => ({ id, title }))

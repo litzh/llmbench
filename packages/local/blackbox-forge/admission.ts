@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zipSync } from 'fflate'
-import { loadBlackbox } from '@llmbench/publishing/blackbox'
+import { blackboxFolder, loadBlackbox } from '@llmbench/publishing/blackbox'
 import { withBuildLock } from '@llmbench/publishing/lock'
 import { renderPuzzleTs } from '@llmbench/blackbox/forge'
 import type { PuzzleAuthor } from '@llmbench/blackbox/puzzles'
@@ -35,7 +35,7 @@ function prepareSources(db: Store, parent: Session, opts: SourceOptions) {
   const date = opts.date?.trim() || parent.final!.submittedAt.slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Problem('日期格式须为 YYYY-MM-DD')
   const { reimpl, selftest } = verification(db, parent, state.items)
-  const puzzlesDir = join(db.repo, 'content/benchmarks/blackbox/puzzles')
+  const puzzlesDir = blackboxFolder(db.repo)
   const files = existsSync(puzzlesDir)
     ? readdirSync(puzzlesDir).filter((f) => /^\d{3,}-.*\.ts$/.test(f))
     : []
@@ -128,9 +128,9 @@ export async function admitForgePuzzles(
           admitted.push({ ...record, admittedAt: new Date().toISOString() })
         }
         const catalog = await loadBlackbox(puzzlesDir)
-        const local = db.projects.some((p) => p.id === 'blackbox')
-          ? await import('../blackbox.ts')
-          : null
+        const index = db.projects.findIndex((p) => p.id === 'blackbox')
+        const project =
+          index < 0 ? undefined : (await import('../blackbox.ts')).createBlackboxProject(catalog)
         const titles = catalog.puzzles.map((p) => p.title)
         if (admitted.some((a) => titles.filter((title) => title === a.title).length > 1))
           throw new Problem('收录标题与现有题库重复', 409)
@@ -140,7 +140,7 @@ export async function admitForgePuzzles(
         }
         state.admitted.push(...admitted)
         saveJson(forgeReviewPath(db, parent), state)
-        if (local && db.projects.includes(local.blackbox)) local.updateBlackboxCatalog(catalog)
+        if (project) db.projects[index] = project
         return { admitted, totalAdmitted: state.admitted.length }
       } catch (err) {
         for (const item of admitted) rmSync(join(puzzlesDir, item.file), { force: true })

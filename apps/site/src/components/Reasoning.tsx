@@ -296,7 +296,24 @@ export default function Reasoning({ b, items, lib, start }: Props) {
   const columns = [source, other]
     .filter((r): r is Run => !!(r && (r.local || data[r.id])))
     .map((run) => ({ run, data: run.local ?? data[run.id] }))
-  const [emptySuite, chooseSuite] = useState(b.suites[0].id)
+  const [emptySuite, chooseSuite] = useState(() => {
+    const current = query.get('case')
+    const requested = b.suites.find((s) => s.id === query.get('suite'))
+    if (requested && (!current || requested.ids.includes(current))) return requested.id
+    return (
+      b.suites.find((s) => current && s.ids.includes(current))?.id ??
+      requested?.id ??
+      b.suites[0].id
+    )
+  })
+  function changeSuite(id: string) {
+    const url = new URL(location.href)
+    url.searchParams.set('bank', '1')
+    url.searchParams.set('suite', id)
+    url.searchParams.delete('case')
+    history.replaceState(null, '', url)
+    chooseSuite(id)
+  }
   const suite = b.suites.find((s) => s.id === (source?.suite || emptySuite)) ?? b.suites[0]
   const localRange =
     replay && source?.id === replay.source && complete(replay, lib.now) > 0 ? replay : null
@@ -368,7 +385,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
               <select
                 value={suite.id}
                 aria-label="浏览题组"
-                onChange={(e) => chooseSuite(e.target.value)}
+                onChange={(e) => changeSuite(e.target.value)}
               >
                 {b.suites.map((s) => (
                   <option value={s.id} key={s.id}>
@@ -464,6 +481,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
               key={[suite.id, source?.id, other?.id, initial.ability, initial.filter].join(':')}
               b={b}
               items={questions}
+              suite={source ? undefined : suite.id}
               columns={columns}
               initial={initial}
               start={start}

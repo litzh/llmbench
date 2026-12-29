@@ -135,6 +135,7 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
           start(true)
         },
         progress,
+        resume,
       )
     } catch (e) {
       if (!ref.current) throw e
@@ -220,7 +221,10 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
                   : '已保留进度，可从我的实验继续。'}
               </p>
               <div className="actions">
-                <a className="actionLink" href={import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'lab/'}>
+                <a
+                  className="actionLink"
+                  href={import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'lab/'}
+                >
                   我的实验
                 </a>
                 <button

@@ -31,14 +31,17 @@ export function SessionConsole({
 }) {
   const [selected, select] = useState('')
   const [test, setTest] = useState('')
-  const requested = new URLSearchParams(location.search).get('project')
+  const params = new URLSearchParams(location.search)
+  const requested = params.get('project')
   const [create, showForm] = useState(!sessions.length || !!requested)
   const [chosen, choose] = useState(requested)
   const project = setup.projects.find((p) => p.id === chosen) ?? setup.projects[0]
-  const [option, setOption] = useState(() => {
-    const id = new URLSearchParams(location.search).get('option')
-    return project?.options?.find((o) => o.id === id)?.id ?? ''
-  })
+  const [option, setOption] = useState(() => params.get('option') || '')
+  const unavailable = chosen && chosen !== project?.id
+  const unknownOption =
+    option &&
+    !(project?.id === 'strudel-ear' && option === 'custom') &&
+    !project?.options?.some((o) => o.id === option)
   const [customTracks, setCustomTracks] = useState<string[]>([])
   function chooseProject(id: string) {
     choose(id)
@@ -63,6 +66,7 @@ export function SessionConsole({
 
   async function createSession(e: SubmitEvent) {
     e.preventDefault()
+    if (unavailable || unknownOption) return
     try {
       const displayName =
         name.trim() || [model.trim(), effort.trim(), tool.trim()].filter(Boolean).join(' · ')
@@ -126,7 +130,17 @@ export function SessionConsole({
                 {create ? <X /> : <Plus />}
               </button>
             </div>
-            {create && project && (
+            {create && (unavailable || unknownOption) && (
+              <p role="alert">
+                {unavailable ? '链接指定的评测项目不可用。' : '链接指定的测试范围不可用。'}
+                {project && (
+                  <button onClick={() => chooseProject(project.id)}>
+                    使用{project.title}的默认范围
+                  </button>
+                )}
+              </p>
+            )}
+            {create && project && !unavailable && !unknownOption && (
               <form className="am-form" onSubmit={createSession}>
                 {setup.projects.length > 1 && (
                   <label>

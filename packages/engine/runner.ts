@@ -47,6 +47,7 @@ export interface Host {
   send?: typeof fetch
   signal: AbortSignal
   paused: () => boolean
+  pauseSignal?: AbortSignal
 }
 const delay = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -61,7 +62,12 @@ const delay = (ms: number, signal: AbortSignal) =>
     }
     signal.addEventListener('abort', stop, { once: true })
   })
-export async function runExperiment(input: Experiment, b: Dataset, questions: Question[], host: Host) {
+export async function runExperiment(
+  input: Experiment,
+  b: Dataset,
+  questions: Question[],
+  host: Host,
+) {
   const run = await verify(input, b)
   ensure(run.state !== 'completed', '该实验已完成')
   const url = endpoint(host.base, run.config.api, run.config.model)
@@ -72,11 +78,18 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
     previous = run.elapsed
   // Monotonic within each session, including elapsed wall time after suspension.
   const origin = performance.now()
-  let last = start,
-    halted = false
-  const clock = () => (last = Math.max(last, Date.now(), start + Math.floor(performance.now() - origin)))
+  let last = start
+  const clock = () =>
+    (last = Math.max(last, Date.now(), start + Math.floor(performance.now() - origin)))
   const controller = new AbortController(),
     signal = AbortSignal.any([controller.signal, host.signal])
+  const halt = new AbortController()
+  const dispatch = AbortSignal.any([
+    signal,
+    halt.signal,
+    ...(host.pauseSignal ? [host.pauseSignal] : []),
+  ])
+  const paused = () => dispatch.aborted || host.paused()
   let chain = Promise.resolve(),
     nextStart = 0
   function save() {
@@ -85,23 +98,35 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
     chain = chain.then(() => host.save(copy))
     return chain
   }
-  async function gate(deadline = Infinity) {
-    const now = clock(),
-      when = Math.max(nextStart, now)
-    if (when >= deadline) {
-      await delay(Math.max(0, deadline - now), signal)
-      return false
+  // Claim a slot only when it becomes available. A cancelled waiter must not
+  // reserve a future minute ahead of a checkpoint on an already started question.
+  async function gate(deadline = Infinity, first = false) {
+    while (true) {
+      if (first && paused()) return false
+      const now = clock()
+      if (now >= deadline) return false
+      if (now >= nextStart) {
+        nextStart = now + (o.rpm ? 60000 / o.rpm : 0)
+        return true
+      }
+      const until = Math.min(nextStart, deadline)
+      // Older embedders expose only a callback, without a pause notification.
+      const poll = first && !host.pauseSignal ? 250 : Infinity
+      try {
+        await delay(Math.min(until - now, poll), first ? dispatch : signal)
+      } catch (error) {
+        if (first && dispatch.aborted) return false
+        throw error
+      }
     }
-    nextStart = when + (o.rpm ? 60000 / o.rpm : 0)
-    if (when > now) await delay(when - now, signal)
-    return true
   }
   const lookup = new Map(questions.map((q) => [q.id, q]))
   const done = new Set(run.predictions.map((p) => p.id))
   const pending = run.ids
     .filter((id) => !done.has(id))
     .sort(
-      (a, b) => Number(run.active.some((p) => p.id === b)) - Number(run.active.some((p) => p.id === a)),
+      (a, b) =>
+        Number(run.active.some((p) => p.id === b)) - Number(run.active.some((p) => p.id === a)),
     )
   async function solve(q: Question) {
     let image: string | undefined
@@ -115,8 +140,7 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
     }
     const prior = run.active.find((p) => p.id === q.id)
     if (!prior || !cp) {
-      await gate()
-      if (halted || host.paused()) return
+      if (!(await gate(Infinity, true)) || paused()) return
     }
     signal.throwIfAborted()
     const p: Progress = prior ?? {
@@ -151,8 +175,15 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
     }
     if (clock() >= deadline) return finish('timeout')
     if (prior?.requiresContext) return finish('api_error', '', '供应商的临时会话已丢失')
+    // A restored checkpoint still has its original deadline, but no request
+    // for it has been sent in this session. Leave it intact on a dispatch stop.
+    if (prior && cp) {
+      const ready = await gate(deadline, true)
+      if (paused()) return
+      if (!ready) return finish('timeout')
+    }
     let retry = 0,
-      wait = !!prior && cp
+      wait = false
     while (true) {
       if (wait && !(await gate(deadline))) return finish('timeout')
       signal.throwIfAborted()
@@ -198,8 +229,12 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
           await delay(ms, signal)
           continue
         }
-        if (!timed && !received && (!http || [400, 401, 402, 403, 404, 422, 429].includes(http.code)))
-          halted = true
+        if (
+          !timed &&
+          !received &&
+          (!http || [400, 401, 402, 403, 404, 422, 429].includes(http.code))
+        )
+          halt.abort()
         return finish(
           timed ? 'timeout' : 'api_error',
           '',
@@ -238,7 +273,7 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
     }
   }
   async function worker() {
-    while (!halted && !signal.aborted && !host.paused()) {
+    while (!paused()) {
       const id = pending.shift()
       if (!id) return
       const question = lookup.get(id)
@@ -262,7 +297,11 @@ export async function runExperiment(input: Experiment, b: Dataset, questions: Qu
   }
   run.predictions.sort((p, q) => run.ids.indexOf(p.id) - run.ids.indexOf(q.id))
   run.state =
-    run.predictions.length === run.ids.length ? 'completed' : host.signal.aborted ? 'stopped' : 'paused'
+    run.predictions.length === run.ids.length
+      ? 'completed'
+      : host.signal.aborted
+        ? 'stopped'
+        : 'paused'
   await save()
   return run
 }

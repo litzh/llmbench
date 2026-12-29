@@ -10,6 +10,7 @@ import {
   Square,
   SlidersHorizontal,
 } from 'lucide-react'
+import { DEFAULT_BATCH_RETRIES } from '@llmbench/experiments'
 import { harnessTiers, type HarnessConfig, presetForTier } from 'web-harness'
 import type { QuestionCatalog, QuestionSet } from '@llmbench/questions'
 import type { ConnectedModel } from '@llmbench/local/connections'
@@ -80,6 +81,7 @@ function Task({
   const failed = count('failed') + count('interrupted') + count('cancelled')
   const running = count('running')
   const queued = count('queued')
+  const held = t.jobs.filter((j) => j.state === 'queued' && (j.held || t.state === 'paused')).length
   const filtered = t.jobs.filter((j) => !filter || j.state === filter)
   const runs = new Map(t.runs.map((r) => [r.id, r]))
   return (
@@ -90,6 +92,7 @@ function Task({
           <small>{states[t.state]}</small>
         </h3>
         <div className="mx-row">
+          {t.runs.length > 1 && <small>操作范围为全部 {t.runs.length} 个批次</small>}
           {t.state === 'running' && (
             <button onClick={() => control('pause')}>
               <Pause size={14} />
@@ -141,7 +144,8 @@ function Task({
           {done} / {t.jobs.length} 已交卷
         </strong>
         <p>
-          {running} 执行中 · {queued} 排队 · {failed} 未完成
+          {running} 执行中 · {queued - held} 排队{held ? ' · ' + held + ' 暂停' : ''} · {failed}{' '}
+          未完成
         </p>
       </div>
       <p>
@@ -183,7 +187,10 @@ function Task({
                 {j.questionId} · {runs.get(j.runId)?.title}
               </strong>
               <span>
-                {states[j.state]} · {j.attempts.length} 次作答 · 限流等待 {j.wait} ms
+                {j.state === 'queued' && (j.held || t.state === 'paused')
+                  ? '已暂停'
+                  : states[j.state]}{' '}
+                · {j.attempts.length} 次作答 · 限流等待 {j.wait} ms
               </span>
             </div>
             {j.reason && (
@@ -259,7 +266,7 @@ const initialPlan = (selected: string[]): MatrixPlan => ({
   order: 'round',
   seed: 42,
   missing: false,
-  retries: 2,
+  retries: DEFAULT_BATCH_RETRIES,
   caps: {},
 })
 function Builder({

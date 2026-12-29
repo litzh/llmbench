@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { ChevronRight, ChevronLeft, ZoomIn, Clock3, Eye, FileText, Play } from 'lucide-react'
 import { Dialog, Badge } from './ui'
 import { assets, label, sec, type Answer, type Benchmark, type Item } from '../lib/data'
@@ -107,12 +107,14 @@ function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
 export default function Cases({
   b,
   items,
+  suite,
   columns,
   initial,
   start,
 }: {
   b: Benchmark
   items: Item[]
+  suite?: string
   columns: Column[]
   initial: { ability: string; filter: string }
   start: Start
@@ -122,6 +124,7 @@ export default function Cases({
     [group, G] = useState(initial.filter)
   const [id, select] = useState(new URLSearchParams(location.search).get('case') || '')
   const [dialog, show] = useState('')
+  const [missing, setMissing] = useState(() => !!id && !items.some((q) => q.id === id))
   const filtered = items.filter(
     (q) =>
       (!ability || q.ability === ability) &&
@@ -133,10 +136,28 @@ export default function Cases({
   function move(next: Item) {
     if (!next) return
     const url = new URL(location.href)
+    if (suite) {
+      url.searchParams.set('bank', '1')
+      url.searchParams.set('suite', suite)
+    }
+    setMissing(false)
     url.searchParams.set('case', next.id)
     history.replaceState(null, '', url)
     select(next.id)
   }
+  // Keep deep links and the visible selection in sync before the first paint.
+  useLayoutEffect(() => {
+    const url = new URL(location.href)
+    if (suite && (id || url.searchParams.has('suite'))) {
+      url.searchParams.set('bank', '1')
+      url.searchParams.set('suite', suite)
+    }
+    if (id && q?.id !== id) {
+      url.searchParams.delete('case')
+      select('')
+    }
+    if (url.href !== location.href) history.replaceState(null, '', url)
+  }, [id, q?.id, suite])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -174,6 +195,7 @@ export default function Cases({
   const lines = q?.prompt.split('\n')
   return (
     <>
+      {missing && <p role="status">链接中的题目不在当前范围，已返回本组第一题。</p>}
       <div className="caseFilters">
         {options('ability').length > 0 && (
           <select value={ability} aria-label="能力" onChange={(e) => A(e.target.value)}>

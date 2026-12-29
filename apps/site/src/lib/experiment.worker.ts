@@ -1,7 +1,7 @@
 import { runExperiment } from '@llmbench/engine/runner'
 import type { Experiment, Question, Dataset } from '@llmbench/engine/types'
 
-let paused = false
+const pause = new AbortController()
 let ack: (() => void) | undefined
 const stop = new AbortController()
 self.onmessage = async ({ data }) => {
@@ -10,7 +10,7 @@ self.onmessage = async ({ data }) => {
     return
   }
   if (data === 'pause') {
-    paused = true
+    pause.abort()
     return
   }
   if (data === 'stop') {
@@ -30,9 +30,13 @@ self.onmessage = async ({ data }) => {
       base,
       key,
       signal: stop.signal,
-      paused: () => paused,
+      paused: () => pause.signal.aborted,
+      pauseSignal: pause.signal,
       image: async (q) => {
-        const res = await fetch(new URL(q.image!, assets), { credentials: 'omit', redirect: 'error' })
+        const res = await fetch(new URL(q.image!, assets), {
+          credentials: 'omit',
+          redirect: 'error',
+        })
         if (!res.ok) throw new Error('题图下载失败')
         return new Uint8Array(await res.arrayBuffer())
       },

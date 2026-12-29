@@ -77,12 +77,12 @@
   },
   "dependencies": {
     "blackbox": "https://codeload.github.com/litzh/blackbox/tar.gz/1434b959ee21eca0b7c463eb1b5ea7ef40a20276",
-    "modelkit": "https://codeload.github.com/litzh/modelkit/tar.gz/f97f23a0ac20a4780bf9b7c3561ddb7815c6f146",
+    "modelkit": "https://codeload.github.com/litzh/modelkit/tar.gz/357555824c2134f6a748f1084bef62c37f6f104f",
     "poker-rogue-engine": "https://codeload.github.com/litzh/poker/tar.gz/6b7678c734b2508de19bc43e28fe3f11c87fb581",
     "rotation": "https://codeload.github.com/litzh/rotation/tar.gz/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9",
     "strudel-ear": "https://codeload.github.com/litzh/strudel-ear/tar.gz/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6",
     "switch": "https://codeload.github.com/litzh/switch/tar.gz/a19bb6e0627d3f7b299f7c3c42fac0d1bd2add20",
-    "web-harness": "https://codeload.github.com/litzh/web-harness/tar.gz/77db14cb415924d6521a2f2753ceee5aeecbb14f"
+    "web-harness": "https://codeload.github.com/litzh/web-harness/tar.gz/15dc0115c70e25b1556f72e698d1bc36caa1dc57"
   },
   "devDependencies": {
     "@llmbench/blackbox": "*",

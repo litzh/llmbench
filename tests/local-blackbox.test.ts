@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { loadBlackbox } from '@llmbench/publishing/blackbox'
-import { blackbox } from '@llmbench/local/blackbox'
+import { createBlackboxProject } from '@llmbench/local/blackbox'
 import { gradeProgram } from '@llmbench/local/blackbox-judge'
 import {
   queryForgePuzzleInSandbox,
@@ -14,7 +14,9 @@ import {
 import { forgeExampleBatch, verifyForgePuzzle } from '@llmbench/blackbox/forge'
 import type { Job } from '@llmbench/engine/project'
 
-const { puzzles } = await loadBlackbox()
+const catalog = await loadBlackbox()
+const blackbox = createBlackboxProject(catalog)
+const { puzzles } = catalog
 const first = puzzles[0]
 const query = new URLSearchParams()
 const encode = (data: unknown) => Buffer.from(JSON.stringify(data))

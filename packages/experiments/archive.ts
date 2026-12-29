@@ -11,6 +11,7 @@ import {
 } from 'web-harness'
 import { questionId, type Question, type QuestionRuntime } from '@llmbench/questions'
 import {
+  canInterrupt,
   gradeRecord,
   outcome,
   profileIdentity,
@@ -365,7 +366,7 @@ export async function readResults(bytes: Uint8Array): Promise<ResultBundle> {
     )
     ensure(
       (a.status === 'interrupted'
-        ? !a.termination
+        ? canInterrupt(a.termination)
         : a.status === outcome(a.termination, a.answerSource)) &&
         (a.status === 'submitted') === (frozen.answer !== undefined) &&
         (a.termination === 'text'

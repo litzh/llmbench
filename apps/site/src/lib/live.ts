@@ -1,9 +1,9 @@
 import { bankHash, type Bank, type Experiment } from '@llmbench/engine/types'
-import { ensure, sha } from '@llmbench/common'
+import { canonical, ensure, sha } from '@llmbench/common'
 import { endpoint } from '@llmbench/model'
 import { score, verify, usage } from '@llmbench/engine/score'
 import { assets, load, type Benchmark, type Run } from './data'
-import type { Live, Library, PokerRecord } from './local'
+import type { Live, Library, PokerRecord, Local } from './local'
 import { parsePoker, POKER_ENGINE, POKER_SUITE } from '@llmbench/poker'
 export async function loadBank(b: Benchmark) {
   const [questions, keys] = await Promise.all([
@@ -73,31 +73,37 @@ export function pokerRecord(raw: unknown, b: Benchmark, name = ''): PokerRecord 
     results,
   }
 }
-export async function importRecord(raw: unknown, list: Benchmark[], lib: Library) {
+export async function prepareRecord(
+  raw: unknown,
+  list: Benchmark[],
+  complete = true,
+): Promise<Local> {
   if ((raw as { kind?: string })?.kind === 'blackbox') {
-    const target = list.find((b) => b.scoring === 'blackbox' && b.id === (raw as Experiment).benchmark)
+    const target = list.find(
+      (b) => b.scoring === 'blackbox' && b.id === (raw as Experiment).benchmark,
+    )
     ensure(target, '未知黑盒评测')
     const { importBox } = await import('../components/blackbox/record')
-    const record = await importBox(raw, target.puzzleHashes)
-    ensure(!(await lib.find(record.id)), '此实验已经存在')
-    ensure(await lib.update(record), '本地存储不可用')
-    return
+    return importBox(raw, target.puzzleHashes)
   }
   if ((raw as { suite?: string })?.suite === POKER_SUITE) {
     const target = list.find((b) => b.poker)
     ensure(target, '未知策略评测')
-    ensure(await lib.update(pokerRecord(raw, target)), '本地存储不可用')
-    return
+    return pokerRecord(raw, target)
   }
   const b = list.find(
     (b) =>
-      b.id === (raw as Experiment)?.benchmark && b.execution === 'browser' && b.scoring !== 'blackbox',
+      b.id === (raw as Experiment)?.benchmark &&
+      b.execution === 'browser' &&
+      b.scoring !== 'blackbox',
   )
   ensure(b, '未知评测')
-  const run = await verify(raw, b, true)
-  ensure(!(await lib.find(run.id)), '此实验已经存在')
+  const run = await verify(raw, b, complete)
   const bank = await loadBank(b)
-  ensure(await lib.update(liveRecord(run, bank, run.config.model + ' · 导入')), '本地存储不可用')
+  return liveRecord(run, bank, run.config.model + ' · 导入')
+}
+export async function importRecord(raw: unknown, list: Benchmark[], lib: Library) {
+  await lib.add(await prepareRecord(raw, list))
 }
 export async function execute(
   run: Experiment,
@@ -108,17 +114,20 @@ export async function execute(
   lib: Library,
   ready: (w: Worker) => void,
   progress: (x: Live) => void,
+  resume?: Live,
 ) {
   ensure((await sha(endpoint(base, run.config.api))) === run.endpointHash, '续跑请使用原服务地址')
   const bank = await loadBank(b)
   const job = async () => {
     const stored = await lib.find(run.id)
-    if (stored)
-      ensure(
-        stored.kind === 'live' && JSON.stringify(stored.experiment) === JSON.stringify(run),
-        '实验已在其他页面更新，请刷新后重试',
-      )
-    const worker = new Worker(new URL('./experiment.worker.ts', import.meta.url), { type: 'module' })
+    ensure(
+      resume ? stored?.kind === 'live' && canonical(stored.experiment) === canonical(run) : !stored,
+      '实验已在其他页面更新或删除，请刷新后重试',
+    )
+    let previous = resume
+    const worker = new Worker(new URL('./experiment.worker.ts', import.meta.url), {
+      type: 'module',
+    })
     ready(worker)
     try {
       await new Promise<void>((resolve, reject) => {
@@ -134,8 +143,8 @@ export async function execute(
           }
           try {
             const next = liveRecord(data.record, bank, name)
-            ensure(await lib.update(next), '本地写入失败，已停止新的请求')
-            progress(next)
+            previous = await lib.saveProgress(next, previous)
+            progress(previous)
             worker.postMessage('saved')
           } catch (error) {
             reject(error)

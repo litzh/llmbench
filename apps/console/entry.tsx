@@ -4,10 +4,8 @@ if (login) {
   history.replaceState(null, '', location.pathname + location.search)
 }
 // Separate entries keep the legacy console's global styles out of the shared Web Harness.
-if (
-  !sessionStorage.getItem('bench-console') ||
-  new URLSearchParams(location.search).has('special')
-) {
+const target = new URLSearchParams(location.search)
+if (!sessionStorage.getItem('bench-console') || target.has('special') || target.has('project')) {
   void import('./main')
 } else {
   void import('./Workbench')

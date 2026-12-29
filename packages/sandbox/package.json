@@ -3,5 +3,5 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { "./node": "./node.ts" }
+  "exports": { "./images": "./images.ts", "./node": "./node.ts" }
 }
