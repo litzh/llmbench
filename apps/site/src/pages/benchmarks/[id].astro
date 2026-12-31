@@ -1,8 +1,9 @@
 ---
+import { spatialTitle } from '../../lib/spatial'
 import Layout from '../../Layout.astro'
 import { loadCatalog } from '../../lib/catalog'
 export function getStaticPaths() {
-  return loadCatalog().benchmarks.map(b=>({params:{id:b.id},props:{title:b.title}}))
+  return loadCatalog().benchmarks.map(b=>({params:{id:b.id},props:{title:b.id === 'mrbench' ? spatialTitle : b.title}}))
 }
 ---
 <Layout page={'benchmarks/'+Astro.params.id} title={Astro.props.title} />

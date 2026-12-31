@@ -25,9 +25,7 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   await expect(formal.getByRole('heading', { level: 3 })).toHaveText([
     /Switch · Run/,
     /BlackBox/,
-    /MRBench 心理旋转/,
-    /MRBench 原创进阶/,
-    /MRBench 投影对照/,
+    /空间推理 · MRBench/,
   ])
   await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
     /Poker Rogue/,
@@ -36,15 +34,15 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   ])
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
-  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/, /原创进阶/, /投影对照/])
+  await expect(formal.locator('.list .benchmark')).toHaveText([/空间推理.*64 道题/])
   await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
   const search = page.getByRole('searchbox', { name: '搜索评测' })
   await search.fill('正式评测')
-  await expect(formal.locator('.benchmark')).toHaveCount(3)
+  await expect(formal.locator('.benchmark')).toHaveCount(1)
   await expect(fun).toHaveCount(0)
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(8)
+  await expect(page.locator('.benchmark')).toHaveCount(6)
   await page.getByRole('button', { name: '卡片视图' }).click()
   await formal.getByRole('link', { name: /Switch · Run/ }).click()
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
@@ -342,7 +340,7 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   await page.locator('.benchmark[href$="/mrbench/"]').click()
   await page.locator('.numbers, .stat').first().waitFor()
   if (await page.locator('.stat').count()) await page.getByText('完整题库').click()
-  await expect(page.locator('.numbers button')).toHaveCount(48)
+  await expect(page.locator('.numbers button')).toHaveCount(64)
   await page.locator('.numbers button').nth(9).click()
   await expect(page.locator('.objectView')).toHaveCount(5)
   await page.getByText('测试本题').click()
@@ -491,7 +489,7 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   await expect(page.locator('.stat').first()).toContainText('test-cli')
   await expect(page.locator('.budget')).toBeVisible()
   await page.getByText('完整题库').click()
-  await expect(page.locator('.numbers button')).toHaveCount(48)
+  await expect(page.locator('.numbers button')).toHaveCount(64)
 })
 
 test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标和 PNG', async ({ page }) => {
@@ -794,4 +792,77 @@ test('听音复现从新建实验进入在线试听，仅手工评测接受 HTML
   await expect(page).toHaveURL(/benchmarks\/strudel-ear\//)
   await expect(page.getByText('曲目列表')).toBeVisible()
   await expect(page.locator('input[accept*="html"]')).toHaveCount(0)
+})
+
+test('空间推理统一选题，跨难度保留选择，投影仅发送支持的题目，成绩按实际题库保存', async ({
+  page,
+}) => {
+  requests.length = 0
+  await start(page, 'benchmarks/mrbench/')
+  await expect(page.locator('.numbers button')).toHaveCount(64)
+  await page.getByLabel('难度', { exact: true }).selectOption('1')
+  await page.getByLabel('选择 MR-01', { exact: true }).check()
+  await page.getByLabel('难度', { exact: true }).selectOption('5')
+  await page.getByLabel('选择 M11', { exact: true }).check()
+  await page.getByLabel('状态', { exact: true }).selectOption('picked')
+  await page.getByLabel('难度', { exact: true }).selectOption('')
+  await expect(page.locator('.numbers button')).toHaveCount(2)
+  await page.locator('.numbers button').last().click()
+  await expect(page.locator('.qarea h3')).toContainText('M11 折返长环')
+  await expect(page.locator('.objectView')).toHaveCount(5)
+  await page.getByRole('button', { name: '测试已选 2 题' }).click()
+  await expect(page.getByLabel('原始图片', { exact: true })).toBeDisabled()
+  await page.getByLabel('投影坐标 DSL').check()
+  await expect(page.locator('.modelFooter')).toContainText('3 题次')
+  await fill(page)
+  await page.locator('dialog').getByText('开始测试').click()
+  await expect(page.getByText('查看结果')).toBeVisible({ timeout: 15000 })
+  expect(requests).toHaveLength(3)
+  for (const [i, bank] of ['mrbench', 'mrbench-hard', 'mrbench-projection'].entries()) {
+    const q = JSON.parse(readFileSync('dist/data/' + bank + '/questions.json', 'utf8'))[
+      [0, 10, 1][i]
+    ]
+    const content = requests[i].messages[0].content
+    expect(i === 2 ? content : content[0].text).toEqual(q.prompt)
+  }
+  await page.reload()
+  await expect(page.locator('.qarea h3')).toContainText('M11 折返长环')
+  await page.getByRole('button', { name: '成绩与比较' }).click()
+  await expect(page.locator('.spatial-record')).toHaveCount(3)
+  const compare = (id: string) =>
+    page
+      .locator('.spatial-entry')
+      .filter({ has: page.locator('a[href*="/' + id + '/"]') })
+      .getByRole('checkbox')
+  await compare('mrbench').check()
+  await compare('mrbench-projection').check()
+  await expect(page.getByRole('table', { name: '共同题目成绩' }).locator('tbody tr')).toHaveText([
+    /MR-01/,
+  ])
+  await compare('mrbench-hard').check()
+  await expect(page.getByText(/所选成绩没有共同题目/)).toBeVisible()
+  await page.locator('.spatial-record[href*="mrbench-hard/"]').click()
+  await expect(page.locator('.stat').first()).toBeVisible()
+})
+
+test('空间推理的选择范围与输入形式独立，原始图片不重复计入投影', async ({ page }) => {
+  await start(page, './')
+  await page.getByRole('button', { name: '新建实验' }).click()
+  const entries = page.getByRole('dialog').getByRole('button', { name: /MRBench/ })
+  await expect(entries).toHaveCount(1)
+  await entries.click()
+  const scope = page.getByLabel('测试范围')
+  await scope.selectOption('spatial-all')
+  await expect(page.getByLabel('原始图片', { exact: true })).toBeDisabled()
+  for (const name of ['投影线稿 PNG', '投影坐标 DSL', '线稿 + 坐标'])
+    await page.getByLabel(name, { exact: true }).check()
+  await expect(page.locator('.modelFooter')).toContainText('208 题次')
+  await scope.selectOption('quick-png')
+  await page.getByLabel('原始图片', { exact: true }).uncheck()
+  await expect(page.getByRole('button', { name: '开始测试' })).toBeDisabled()
+  await page.getByLabel('投影坐标 DSL').check()
+  await expect(page.locator('.modelFooter')).toContainText('48 道题')
+  await scope.selectOption('spatial-focus')
+  await expect(page.getByLabel('投影坐标 DSL')).toBeDisabled()
+  await expect(page.locator('.modelFooter')).toContainText('3 道题')
 })

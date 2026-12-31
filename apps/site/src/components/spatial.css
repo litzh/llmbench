@@ -1,0 +1,180 @@
+.spatial {
+  margin-top: 22px;
+}
+.spatial .casegrid {
+  grid-template-columns: 282px minmax(0, 1fr);
+  margin-bottom: 24px;
+}
+.spatial .caseFilters input {
+  width: 190px;
+  max-width: 100%;
+}
+.spatial .caseNav {
+  padding: 12px;
+}
+.spatial .numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 530px;
+  margin: 6px 0 0;
+  scrollbar-width: thin;
+}
+.spatial .numbers > div,
+.spatial-pick,
+.spatial-pick label,
+.spatial-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spatial-pick,
+.spatial-links {
+  justify-content: space-between;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.spatial-links {
+  margin: 14px 2px;
+  color: var(--muted);
+}
+.spatial-links a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+.spatial-pick {
+  padding: 3px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.spatial-pick .text {
+  font-size: 12px;
+  min-height: 0;
+  padding: 0;
+}
+.spatial input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 0 0 0 3px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.spatial .numbers button {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 6px;
+  padding: 9px 8px;
+  border: 1px solid transparent;
+  text-align: left;
+  white-space: nowrap;
+}
+.spatial .numbers button.active {
+  border-color: var(--accent);
+}
+.spatial .numbers b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.spatial .numbers small {
+  font-size: 11px;
+}
+.spatial-record {
+  padding: 16px;
+  margin-bottom: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.spatial-record span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.spatial-record b {
+  overflow-wrap: anywhere;
+}
+.spatial-inputs {
+  display: grid;
+  gap: 9px;
+  font-size: 13px;
+}
+.spatial-inputs > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.spatial-inputs small {
+  line-height: 1.6;
+}
+@media (max-width: 860px) {
+  .spatial .numbers {
+    flex-direction: row;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+  .spatial .numbers button {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .spatial .numbers button small {
+    display: none;
+  }
+  .spatial .caseFilters input {
+    width: 100%;
+  }
+  .spatial .caseFilters select {
+    min-width: 0;
+    flex: 1;
+    width: 30%;
+  }
+  .spatial .caseNav {
+    min-width: 0;
+  }
+}
+.spatial-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.spatial-entry input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.spatial-entry .spatial-record {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.spatial-compare {
+  overflow: auto;
+  margin: 16px 0;
+  max-height: 440px;
+}
+.spatial-compare table {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.spatial-compare th,
+.spatial-compare td {
+  padding: 12px 16px;
+  min-width: 160px;
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.spatial-compare thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+}
+.spatial-compare tfoot th {
+  position: sticky;
+  bottom: 0;
+  background: var(--tag);
+}

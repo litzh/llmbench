@@ -1,3 +1,5 @@
+import Spatial from './Spatial'
+import { isSpatialReport, projectCards } from '../lib/spatial'
 import LocalGuide from './LocalGuide'
 import { Intro, Badge, BenchmarkCrumb } from './ui'
 import { useState, useEffect, useMemo } from 'react'
@@ -132,7 +134,8 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
   )
 }
 
-function Home({ list }: { list: Benchmark[] }) {
+function Home({ list: catalog }: { list: Benchmark[] }) {
+  const list = projectCards(catalog)
   const [topic, setTopic] = useState(''),
     [search, setSearch] = useState(''),
     [grid, setGrid] = useState(true)
@@ -148,6 +151,7 @@ function Home({ list }: { list: Benchmark[] }) {
       [
         b.title,
         b.description,
+        b.id === 'mrbench' ? '心理旋转 原创进阶 投影对照 DSL 方块计数 近似辨别 结构重建' : '',
         b.topic,
         categories[b.category].title,
         b.id,
@@ -166,7 +170,7 @@ function Home({ list }: { list: Benchmark[] }) {
         .toLowerCase()
         .includes(query),
   )
-  const recent = publishedResults(list)
+  const recent = publishedResults(catalog)
     .sort((a, b) => b.r.date.localeCompare(a.r.date))
     .slice(0, 5)
   return (
@@ -364,6 +368,11 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   return (
     <>
       <BenchmarkCrumb b={b} />
+      {b.scoring === 'mrbench' && (
+        <a href={benchUrl('mrbench')} className="text">
+          返回空间推理题库
+        </a>
+      )}
       <Intro
         title={b.title}
         desc={
@@ -421,6 +430,11 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
   const [dark, setDark] = useState(false),
     [config, setConfig] = useState<{ b?: Benchmark; ids?: string[]; run?: string } | null>(null)
   const lib = useLocal(list)
+  const [resultView, setResultView] = useState(false)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    setResultView(isSpatialReport(params))
+  }, [])
   const start: Start = (b, ids, run) => setConfig({ b, ids, run })
   useEffect(() => setDark(document.documentElement.dataset.theme === 'dark'), [])
   function toggle() {
@@ -481,6 +495,8 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <SwitchRunBench b={b} info={b.switchrun} />
         ) : b?.strudelEar ? (
           <StrudelEar b={b} info={b.strudelEar} />
+        ) : b?.id === 'mrbench' && !resultView ? (
+          <Spatial list={list} lib={lib} start={start} />
         ) : b ? (
           <Detail b={b} start={start} lib={lib} />
         ) : page === 'models' ? (

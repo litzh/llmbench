@@ -1,3 +1,4 @@
+import { inputNames, type SpatialBanks } from '../lib/spatial'
 import { useRef, useState, useEffect } from 'react'
 import { Pause, Square, Download, ArrowRight } from 'lucide-react'
 import { createRun } from '@llmbench/engine/runner'
@@ -85,12 +86,13 @@ export function Progress({ record, running = false }: { record: Live; running?: 
 }
 interface Props {
   b: Benchmark
+  spatial?: SpatialBanks
   ids?: string[]
   resume?: Live
   lib: Library
   close: () => void
 }
-export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
+export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props) {
   const old = resume?.experiment
   const [busy, start] = useState(false)
   const [error, fail] = useState('')
@@ -106,7 +108,10 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
     return () => window.removeEventListener('beforeunload', guard)
   }, [busy])
 
-  async function submit({ options, scope, name, base, key }: TestConfig) {
+  const [batch, setBatch] = useState({ index: 0, total: 0 })
+  const [completed, setCompleted] = useState<Live[]>([])
+  const halted = useRef(false)
+  async function submit({ options, scope, name, base, key, jobs }: TestConfig) {
     const selection = scope.ids
     const group =
       b.suites.find((s) => s.id === scope.id) ??
@@ -115,30 +120,48 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
       ) ??
       b.suites.find((s) => selection.every((id) => s.ids.includes(id))) ??
       b.suites[0]
-    const run = old ?? (await createRun(b, group.id, selection, options, base))
-    const label =
-      name ||
-      [options.model, options.effort, scope.id === 'selection' ? '所选题目' : group.title]
-        .filter(Boolean)
-        .join(' · ')
+    const queue = jobs ?? [{ b, suite: group, ids: selection, mode: 'original' as const }]
+    halted.current = false
     fail('')
+    start(true)
     try {
-      await execute(
-        run,
-        b,
-        base,
-        key,
-        label,
-        lib,
-        (w) => {
-          ref.current = w
-          start(true)
-        },
-        progress,
-        resume,
-      )
+      for (const [index, job] of queue.entries()) {
+        if (halted.current) break
+        setBatch({ index: index + 1, total: queue.length })
+        progress(undefined)
+        const run = old ?? (await createRun(job.b, job.suite.id, job.ids, options, base))
+        const title =
+          name ||
+          [options.model, options.effort, scope.id === 'selection' ? '所选题目' : job.suite.title]
+            .filter(Boolean)
+            .join(' · ')
+        const label =
+          queue.length === 1
+            ? title
+            : title + ' · ' + (job.mode === 'original' ? job.b.title : inputNames[job.mode])
+        let latest: Live | undefined
+        await execute(
+          run,
+          job.b,
+          base,
+          key,
+          label,
+          lib,
+          (w) => {
+            ref.current = w
+          },
+          (next) => {
+            latest = next
+            progress(next)
+          },
+          resume,
+        )
+        ref.current = null
+        if (latest?.experiment.state !== 'completed') break
+        const finished = latest
+        if (queue.length > 1) setCompleted((prev) => [...prev, finished])
+      }
     } catch (e) {
-      if (!ref.current) throw e
       fail(e instanceof Error ? e.message : '实验失败')
     } finally {
       start(false)
@@ -148,14 +171,38 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
   if (!busy && !record && !error) {
     const scopes = b.suites.map((s) => ({
       id: s.id,
-      label: s.title + ' · ' + s.ids.length + ' 题',
+      label:
+        (spatial && s.id === 'quick-png' ? '支持投影的题目' : s.title) +
+        ' · ' +
+        s.ids.length +
+        ' 题',
       ids: s.ids,
     }))
-    if (ids) scopes.unshift({ id: 'selection', label: '当前选择 · ' + ids.length + ' 题', ids })
+    if (spatial) {
+      scopes.unshift({
+        id: 'spatial-all',
+        label: '全部空间题 · ' + spatial.ids.length + ' 题',
+        ids: spatial.ids,
+      })
+      for (const suite of spatial.extra.suites.filter((s) => s.id === 'focus')) {
+        scopes.push({
+          id: 'spatial-focus',
+          label: suite.title + ' · ' + suite.ids.length + ' 题',
+          ids: suite.ids,
+        })
+      }
+    }
+    if (ids)
+      scopes.unshift({
+        id: 'selection',
+        label: '当前选择 · ' + ids.length + ' 题',
+        ids,
+      })
     const original = b.suites.find((s) => s.id === old?.suite)
     return (
       <ModelTest
         b={b}
+        spatial={spatial}
         resume={resume}
         initialScope={old?.suite ?? (ids ? 'selection' : b.suites.at(-1)!.id)}
         scopes={
@@ -187,14 +234,34 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
       kind="drawer"
     >
       <div className="runPanel">
-        {record ? <Progress record={record} running={busy} /> : <p>正在校验题库…</p>}
+        {batch.total > 1 && (
+          <p>
+            第 {batch.index} / {batch.total} 组 · 已完成 {completed.length} 组
+          </p>
+        )}
+        {record ? <Progress record={record} running={busy} /> : busy && <p>正在校验题库…</p>}
+        {completed.map((r) => (
+          <a
+            className="actionLink"
+            key={r.id}
+            href={benchUrl(r.benchmark) + '?run=' + r.id}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {r.name} <ArrowRight />
+          </a>
+        ))}
         {busy ? (
           <>
-            <p>请保持页面打开。暂停后会先完成正在执行的题目。中止请求后服务商仍可能计费。</p>
+            <p>
+              请保持页面打开。暂停后会先完成正在执行的题目。中止请求后服务商仍可能计费。
+              {batch.total > 1 && '暂停或停止后，未启动的组需要重新选择。'}
+            </p>
             <div className="actions">
               <button
                 disabled={pausing || !record}
                 onClick={() => {
+                  halted.current = true
                   pause(true)
                   ref.current?.postMessage('pause')
                 }}
@@ -205,7 +272,10 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
               <button
                 className="danger"
                 disabled={!record}
-                onClick={() => ref.current?.postMessage('stop')}
+                onClick={() => {
+                  halted.current = true
+                  ref.current?.postMessage('stop')
+                }}
               >
                 <Square />
                 停止
@@ -217,7 +287,9 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
             <>
               <p>
                 {record.experiment.state === 'completed'
-                  ? '已完成，结果保存在当前浏览器。'
+                  ? batch.index < batch.total
+                    ? '后续组未启动，已完成的成绩保存在当前浏览器。'
+                    : '已完成，结果保存在当前浏览器。'
                   : '已保留进度，可从我的实验继续。'}
               </p>
               <div className="actions">
@@ -236,7 +308,7 @@ export default function LiveSetup({ b, ids, resume, lib, close }: Props) {
                   导出
                 </button>
                 {record.experiment.predictions.length > 0 && (
-                  <a className="actionLink" href={benchUrl(b.id) + '?run=' + record.id}>
+                  <a className="actionLink" href={benchUrl(record.benchmark) + '?run=' + record.id}>
                     查看结果
                     <ArrowRight />
                   </a>

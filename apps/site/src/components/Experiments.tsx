@@ -1,3 +1,4 @@
+import { projectCards, spatialBanks } from '../lib/spatial'
 import { useState, type SubmitEvent } from 'react'
 import {
   Box,
@@ -44,7 +45,7 @@ export function NewExperiment({
     return (
       <Dialog title="新建实验" close={close}>
         <div className="choices">
-          {list.map((item) => (
+          {projectCards(list).map((item) => (
             <button
               key={item.id}
               onClick={() => {
@@ -58,7 +59,7 @@ export function NewExperiment({
                 ) {
                   close()
                   window.location.assign(benchUrl(item.id))
-                } else select(item)
+                } else select(list.find((x) => x.id === item.id))
               }}
             >
               {item.execution === 'external' ? <Code2 /> : <Box />}
@@ -84,7 +85,16 @@ export function NewExperiment({
         </div>
       </Dialog>
     )
-  if (b.execution === 'browser') return <LiveSetup b={b} ids={config.ids} lib={lib} close={close} />
+  if (b.execution === 'browser')
+    return (
+      <LiveSetup
+        b={b}
+        spatial={b.id === 'mrbench' ? spatialBanks(list) : undefined}
+        ids={config.ids}
+        lib={lib}
+        close={close}
+      />
+    )
   if (!b.poker && b.scoring !== 'manual')
     return (
       <Dialog title={b.title} close={close}>

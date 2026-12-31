@@ -123,7 +123,7 @@ export default function Cases({
     [level, L] = useState(''),
     [group, G] = useState(initial.filter)
   const [id, select] = useState(new URLSearchParams(location.search).get('case') || '')
-  const [dialog, show] = useState('')
+
   const [missing, setMissing] = useState(() => !!id && !items.some((q) => q.id === id))
   const filtered = items.filter(
     (q) =>
@@ -192,7 +192,7 @@ export default function Cases({
     G('')
     L('')
   }
-  const lines = q?.prompt.split('\n')
+
   return (
     <>
       {missing && <p role="status">链接中的题目不在当前范围，已返回本组第一题。</p>}
@@ -300,81 +300,95 @@ export default function Cases({
             )}
           </aside>
           <div className="qarea">
-            <section className="panel question">
-              <div className="row">
-                <h3>
-                  {b.dataset !== 'authored-v1' && <small>#{items.indexOf(q) + 1}</small>}
-                  {q.title || label(q.ability || '')}{' '}
-                  {b.dataset === 'authored-v1' && (
-                    <span className="pill">{label(q.ability || '')}</span>
-                  )}
-                  {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
-                </h3>
-                {q.image && (
-                  <button className="square" aria-label="放大图片" onClick={() => show('原始题图')}>
-                    <ZoomIn />
-                  </button>
-                )}
-              </div>
-              <p className="verbatim">
-                {q.image || q.modality === 'dsl'
-                  ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
-                  : q.prompt}
-              </p>
-              {q.modality === 'dsl' && (
-                <>
-                  <small>按投影 DSL 重绘，模型只收到文本。可在完整提示词中查看坐标。</small>
-                  <div className="projection-grid">
-                    {readDrawings(q.prompt).map(({ label, view, dsl }) => (
-                      <figure key={label + view}>
-                        <figcaption>
-                          {label} · {view}
-                        </figcaption>
-                        <ProjectionView dsl={dsl} title={label + ' 视图 ' + view} />
-                      </figure>
-                    ))}
-                  </div>
-                </>
-              )}
-              {q.modality === 'both' && (
-                <small>模型同时收到以下题图和完整提示词中的投影 DSL。</small>
-              )}
-              {q.image && <Diagram b={b} q={q} zoom={() => show('原始题图')} />}
-              <div className="row">
-                <div className="actions">
-                  <button className="text" onClick={() => show('原始提示词')}>
-                    <FileText />
-                    完整提示词
-                  </button>
-                  <button className="text" onClick={() => show('参考答案')}>
-                    <Eye />
-                    查看答案
-                  </button>
-                </div>
-                {
-                  <button className="compact" onClick={() => start(b, [q.id])}>
-                    <Play />
-                    测试本题
-                  </button>
-                }
-              </div>
-            </section>
+            <QuestionPanel b={b} q={q} number={items.indexOf(q) + 1} start={start} />
             <div className="two answergrid">
               {columns.map((c) => (
                 <Result key={c.run.id + q.id} a={c.data.results[q.id]} name={c.run.name} />
               ))}
             </div>
           </div>
-          {dialog && (
-            <Dialog title={dialog} close={() => show('')} kind="wide">
-              {dialog === '原始题图' ? (
-                <img className="zoom" src={assets(b, q.image!)} alt="原始题图" />
-              ) : (
-                <pre>{dialog === '原始提示词' ? q.prompt : q.answer}</pre>
-              )}
-            </Dialog>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function QuestionPanel({
+  b,
+  q,
+  number,
+  start,
+}: {
+  b: Benchmark
+  q: Item
+  number?: number
+  start: Start
+}) {
+  const [dialog, show] = useState('')
+  const lines = q.prompt.split('\n')
+  return (
+    <>
+      <section className="panel question">
+        <div className="row">
+          <h3>
+            {number && b.dataset !== 'authored-v1' && <small>#{number}</small>}
+            {q.title || label(q.ability || '')}{' '}
+            {b.dataset === 'authored-v1' && <span className="pill">{label(q.ability || '')}</span>}
+            {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
+          </h3>
+          {q.image && (
+            <button className="square" aria-label="放大图片" onClick={() => show('原始题图')}>
+              <ZoomIn />
+            </button>
           )}
         </div>
+        <p className="verbatim">
+          {q.image || q.modality === 'dsl'
+            ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
+            : q.prompt}
+        </p>
+        {q.modality === 'dsl' && (
+          <>
+            <small>按投影 DSL 重绘，模型只收到文本。可在完整提示词中查看坐标。</small>
+            <div className="projection-grid">
+              {readDrawings(q.prompt).map(({ label, view, dsl }) => (
+                <figure key={label + view}>
+                  <figcaption>
+                    {label} · {view}
+                  </figcaption>
+                  <ProjectionView dsl={dsl} title={label + ' 视图 ' + view} />
+                </figure>
+              ))}
+            </div>
+          </>
+        )}
+        {q.modality === 'both' && <small>模型同时收到以下题图和完整提示词中的投影 DSL。</small>}
+        {q.image && <Diagram b={b} q={q} zoom={() => show('原始题图')} />}
+        <div className="row">
+          <div className="actions">
+            <button className="text" onClick={() => show('原始提示词')}>
+              <FileText />
+              完整提示词
+            </button>
+            <button className="text" onClick={() => show('参考答案')}>
+              <Eye />
+              查看答案
+            </button>
+          </div>
+          <button className="compact" onClick={() => start(b, [q.id])}>
+            <Play />
+            测试本题
+          </button>
+        </div>
+      </section>
+      {dialog && (
+        <Dialog title={dialog} close={() => show('')} kind="wide">
+          {dialog === '原始题图' ? (
+            <img className="zoom" src={assets(b, q.image!)} alt="原始题图" />
+          ) : (
+            <pre>{dialog === '原始提示词' ? q.prompt : q.answer}</pre>
+          )}
+        </Dialog>
       )}
     </>
   )

@@ -105,10 +105,10 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 ## 用自己的模型测试
 
-1. 在心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
+1. 在[空间推理 · MRBench](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/) 或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
-3. 心理旋转可从「精选体验」4 题开始，也可以在逐题页测试单题或筛选出的题目。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
-4. 「检测连接」会发送 1～2 次独立的请求，可能计费。原版心理旋转与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
+3. 空间推理可从「精选体验」4 题开始，也可以按能力、难度、状态筛选 64 道题，跨筛选勾选后一起测试。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
+4. 「检测连接」会发送 1～2 次独立的请求，可能计费。空间推理的原始图片与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
 5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
 
 **密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
@@ -318,6 +318,8 @@ npm run build
 ## MRBench 与复现
 
 [Rotation 独立仓库](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)提供三维积木、正交投影、VoxLang、极简点线 DSL、制图与出题工坊、手动解题、自动玩家和批量复测。独立试玩可在游戏仓库运行 `npm ci` 和 `npm run dev`。参见[工坊指南](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/WORKSHOP.md)与[投影 DSL](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/PROJECTION.md)。
+
+网站首页和「新建实验」统一显示「空间推理 · MRBench」。48 道题支持原图、投影线稿、投影坐标和线稿加坐标，另有 16 道仅支持原图。混合选择时保留原图，额外的投影输入只发给支持的题目。多组按顺序运行，按原题库与输入形式分别保存，暂停或停止后未启动的组需要重新选择。在「成绩与比较」勾选本地记录，可以按共同题目对比不同输入的表现。
 
 主仓保留原有 [MRBench 心理旋转](content/benchmarks/mrbench/README.md)。[原创进阶](content/benchmarks/mrbench-hard/README.md) 单独锁定 16 道题的双视图、题面和答案，可选 `pilot`、`advanced`、`focus` 或按能力运行。[MRBench 投影对照](content/benchmarks/mrbench-projection/README.md) 复用原版空间题。选择 `dsl`、`png` 或 `both` 可对同一批 48 道题分别使用投影坐标、线稿、线稿加坐标。三个题组独立发题和记录，网站按配对标识对齐相同题目。纯 DSL 支持文本模型，图片预览由网页本地重绘。
 

@@ -1,3 +1,12 @@
+import {
+  inputNames,
+  modes,
+  spatialPlan,
+  spatialTitle,
+  type SpatialBanks,
+  type InputMode,
+  type SpatialJob,
+} from '../lib/spatial'
 import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react'
 import {
   Check,
@@ -78,11 +87,16 @@ interface Scope {
   ids: string[]
   requests?: number
 }
-export type TestConfig = ReturnType<typeof connection> & { name: string; scope: Scope }
+export type TestConfig = ReturnType<typeof connection> & {
+  name: string
+  scope: Scope
+  jobs?: SpatialJob[]
+}
 interface Props {
   b: Benchmark
   scopes: Scope[]
   initialScope: string
+  spatial?: SpatialBanks
   authors?: Record<string, string>
   requestsFor?: (ids: string[]) => number
   resume?: Live
@@ -94,6 +108,7 @@ export default function ModelTest({
   b,
   scopes,
   initialScope,
+  spatial,
   authors,
   requestsFor,
   resume,
@@ -137,7 +152,11 @@ export default function ModelTest({
           ids: filteredIds,
           requests: requestsFor?.(filteredIds),
         }
-  const count = effectiveScope.ids.length - (old?.predictions.length ?? 0)
+  const [inputs, setInputs] = useState<InputMode[]>(['original'])
+  const plan = spatial && spatialPlan(spatial, effectiveScope.ids, inputs)
+  const count = (plan?.count ?? effectiveScope.ids.length) - (old?.predictions.length ?? 0)
+  const needsImage = plan && plan.supported < effectiveScope.ids.length
+  const incomplete = !!plan && (!count || (!!needsImage && !inputs.includes('original')))
   const checkpoint = o.protocol === 'checkpoint'
   const requests = effectiveScope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
   const disabled = starting || testing
@@ -260,9 +279,11 @@ export default function ModelTest({
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
     try {
       const c = await config()
-      const textOnly = b.suites.some(
-        (s) => s.modality === 'dsl' && effectiveScope.ids.every((id) => s.ids.includes(id)),
-      )
+      const textOnly = plan
+        ? plan.jobs.every((j) => j.mode === 'dsl')
+        : b.suites.some(
+            (s) => s.modality === 'dsl' && effectiveScope.ids.every((id) => s.ids.includes(id)),
+          )
       show(await probe(c.url, c.key, c.options, blackbox, signal, textOnly))
     } catch (e) {
       fail(
@@ -281,7 +302,7 @@ export default function ModelTest({
   }
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (disabled) return
+    if (disabled || incomplete) return
     resetNotice()
     start(true)
     try {
@@ -291,7 +312,12 @@ export default function ModelTest({
       )
       const experimentName =
         resume && name === localLabels(resume).title ? resume.name : name.trim()
-      await run({ ...(await config()), name: experimentName, scope: effectiveScope })
+      await run({
+        ...(await config()),
+        name: experimentName,
+        scope: effectiveScope,
+        jobs: plan?.jobs,
+      })
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -510,7 +536,7 @@ export default function ModelTest({
                 <SlidersHorizontal />
                 测试设置
               </h3>
-              <span className="pill teal">{b.title}</span>
+              <span className="pill teal">{spatial ? spatialTitle : b.title}</span>
             </div>
             <label>
               测试范围
@@ -518,6 +544,7 @@ export default function ModelTest({
                 value={scope.id}
                 onChange={(e) => {
                   choose(e.target.value)
+                  setInputs(['original'])
                   resetNotice()
                 }}
               >
@@ -528,6 +555,40 @@ export default function ModelTest({
                 ))}
               </select>
             </label>
+            {plan && (
+              <div className="spatial-inputs" role="group" aria-label="输入形式">
+                <b>输入形式</b>
+                <div>
+                  {modes.map((mode) => (
+                    <label key={mode} className="check">
+                      <input
+                        type="checkbox"
+                        checked={inputs.includes(mode)}
+                        disabled={mode === 'original' ? needsImage : !plan.supported}
+                        onChange={(e) => {
+                          setInputs(
+                            e.target.checked ? [...inputs, mode] : inputs.filter((x) => x !== mode),
+                          )
+                          resetNotice()
+                        }}
+                      />
+                      {inputNames[mode]}
+                    </label>
+                  ))}
+                </div>
+                <small>
+                  {needsImage
+                    ? '其中 ' + (effectiveScope.ids.length - plan.supported) + ' 题仅支持原始图片。'
+                    : ''}
+                  {plan.supported > 0 && plan.supported + ' 题支持投影对照。'}
+                  {incomplete
+                    ? '请选择输入形式。'
+                    : plan.jobs.length > 1
+                      ? '按题库和输入形式依次执行，分别保存 ' + plan.jobs.length + ' 份成绩。'
+                      : ''}
+                </small>
+              </div>
+            )}
             {authoredIds.length > 0 && (
               <div className="authorWarning" role="note">
                 <span>
@@ -675,13 +736,14 @@ export default function ModelTest({
             <div>
               <b>
                 {old ? '剩余 ' : ''}
-                {count} 道题 · 本轮最多 {requests} 次请求
+                {count} {plan && count > effectiveScope.ids.length ? '题次' : '道题'} · 本轮最多{' '}
+                {requests} 次请求
               </b>
               <small>
                 {old ? '中断题可能重复计费，检查点中断时间计入时限。' : apiMeta[o.api].footer}
               </small>
             </div>
-            <button type="submit" className="primary" disabled={disabled}>
+            <button type="submit" className="primary" disabled={disabled || incomplete}>
               <Play />
               {old ? '继续运行' : '开始测试'}
             </button>

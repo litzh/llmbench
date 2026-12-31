@@ -39,7 +39,7 @@ test('首页进入题库，按新旧批次与能力筛选，重新加载或跨�
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.wh-q-list input:checked')).toHaveCount(0)
   for (const [id, url] of [
-    ['Q0091', '/mrbench-hard/?bank=1&case=f241be4bab27ffae0b2e'],
+    ['Q0091', '/mrbench/?bank=1&case=f241be4bab27ffae0b2e'],
     ['Q0107', '/blackbox/?case=41'],
   ]) {
     await button(page, '预览 ' + id).click()
