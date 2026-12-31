@@ -123,6 +123,39 @@
 .wh-ex-library .wh-ex-actions .square {
   margin-left: auto;
 }
+.wh-ex-benchmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--accent);
+}
+.wh-q-mobile-level {
+  display: none;
+}
+.wh-q-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wh-q-groups button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-weight: 500;
+  background: var(--paper);
+  color: var(--muted);
+}
+.wh-q-groups button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--tag);
+}
+.wh-q-groups button span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .wh-ex-filters .wh-search {
   margin: 0;
   flex: 1 1 min(230px, 100%);
@@ -499,6 +532,13 @@
   }
   .wh-q-level {
     display: none;
+  }
+  .wh-q-mobile-level {
+    display: inline;
+  }
+  .wh-q-groups button {
+    padding: 5px 9px;
+    font-size: 13px;
   }
   .wh-q-row label {
     gap: 8px;

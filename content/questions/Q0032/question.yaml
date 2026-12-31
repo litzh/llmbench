@@ -1,0 +1,24 @@
+id: Q0032
+version: 1
+title: MR-28 路径距离 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 路径距离
+difficulty: 4
+source: mrbench/diagnostic-v1/1c6abda76a91ab31b593
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

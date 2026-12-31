@@ -1,0 +1,22 @@
+id: Q0108
+version: 1
+title: B42 数字串取值
+type: blackbox
+tags:
+  - BlackBox
+  - 追加挑战
+  - 极值策略
+difficulty: 5
+source: blackbox/042-digit-sequence
+prompt: prompt.md
+implementation: p42
+exploration:
+  minQueries: 0
+  maxQueries: 14
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

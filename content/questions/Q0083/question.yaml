@@ -1,0 +1,22 @@
+id: Q0083
+version: 1
+title: B25 两行数字
+type: blackbox
+tags:
+  - BlackBox
+  - 首批原创
+  - 结构规律
+difficulty: 1
+source: blackbox/025-digit-line
+prompt: prompt.md
+implementation: p25
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

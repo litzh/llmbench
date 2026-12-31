@@ -1,0 +1,24 @@
+id: Q0007
+version: 1
+title: MR-01 颜色识别 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 颜色识别
+difficulty: 1
+source: mrbench/diagnostic-v1/7b2b5dc51c4b1c454f1c
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

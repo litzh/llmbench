@@ -1,0 +1,19 @@
+id: Q0025
+version: 1
+title: MR-21 结构重建 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 结构重建
+difficulty: 2
+source: mrbench/diagnostic-v1/676427830c252082553a
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

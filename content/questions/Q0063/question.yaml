@@ -1,0 +1,22 @@
+id: Q0063
+version: 1
+title: B13 第二组数字
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 过程模拟
+difficulty: 5
+source: blackbox/013-second-array
+prompt: prompt.md
+implementation: p13
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

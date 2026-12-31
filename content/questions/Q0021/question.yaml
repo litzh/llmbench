@@ -1,0 +1,22 @@
+id: Q0021
+version: 1
+title: MR-17 相邻判断 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 相邻判断
+difficulty: 2
+source: mrbench/diagnostic-v1/a57c50e0035138fbca46
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

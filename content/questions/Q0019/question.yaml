@@ -1,0 +1,24 @@
+id: Q0019
+version: 1
+title: MR-15 拓扑计数 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 拓扑计数
+difficulty: 2
+source: mrbench/diagnostic-v1/48c76b3167f775d7738c
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

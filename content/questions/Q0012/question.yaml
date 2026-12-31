@@ -1,0 +1,22 @@
+id: Q0012
+version: 1
+title: MR-08 镜像辨别 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 镜像辨别
+difficulty: 1
+source: mrbench/diagnostic-v1/13859b1aee1212a5af70
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

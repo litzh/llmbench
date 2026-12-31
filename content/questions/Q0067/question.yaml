@@ -1,0 +1,22 @@
+id: Q0067
+version: 1
+title: B17 四个按键
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 过程模拟
+difficulty: 4
+source: blackbox/017-four-keys
+prompt: prompt.md
+implementation: p17
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

@@ -95,6 +95,36 @@ body:has(#progress:not(:empty)) #foot {
   margin-left: 3px;
   padding: 2px 8px;
 }
+.intro .browse-bank {
+  gap: 16px;
+}
+.browse-bank a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  white-space: nowrap;
+  font-weight: 600;
+}
+.browse-bank .search {
+  margin: 0;
+  min-width: 0;
+}
+.bx-batches {
+  margin: 20px 0;
+}
+@media (max-width: 860px) {
+  .intro:has(.browse-bank) {
+    flex-wrap: wrap;
+  }
+  .browse-bank {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .browse-bank input[type='search'] {
+    max-width: 100%;
+  }
+}
 .search {
   position: relative;
   color: var(--minor);
@@ -1585,12 +1615,22 @@ pre,
     justify-content: space-between;
   }
   .caseFilters select {
-    max-width: 32%;
+    flex: 1 1 86px;
+    min-width: 0;
     padding: 7px 4px;
     font-size: 12px;
   }
+  .caseFilters.bankFilter select {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
   .caseFilters .actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
     margin-top: 4px;
+  }
+  .caseFilters .actions .compact {
+    margin-right: auto;
   }
   .question,
   .prompt,
@@ -2069,9 +2109,6 @@ dialog:focus {
 @media (max-width: 480px) {
   .prompt .row {
     flex-wrap: wrap;
-  }
-  .caseFilters select {
-    flex: 1;
   }
   .work select {
     max-width: 100%;

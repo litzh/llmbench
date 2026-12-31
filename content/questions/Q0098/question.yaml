@@ -1,0 +1,22 @@
+id: Q0098
+version: 1
+title: B32 字母与整数
+type: blackbox
+tags:
+  - BlackBox
+  - 进阶原创
+  - 过程模拟
+difficulty: 4
+source: blackbox/032-four-letters
+prompt: prompt.md
+implementation: p32
+exploration:
+  minQueries: 0
+  maxQueries: 13
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

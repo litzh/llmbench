@@ -14,7 +14,7 @@ import {
 import { parse, stringify } from 'yaml'
 import { diffLines } from 'diff'
 import type { WorkshopDraft } from '@llmbench/local/workshop'
-import { questionSourceSchema, type QuestionSource } from '@llmbench/catalog'
+import { blackboxRules, questionSourceSchema, type QuestionSource } from '@llmbench/catalog'
 import type { QuestionGrade, QuestionSummary } from '@llmbench/questions'
 import type { TaskInput } from 'web-harness'
 import './workshop.css'
@@ -330,6 +330,7 @@ function Editor({
                 set: '无序集合',
                 structured: '逐字段检查',
                 composite: '分项计分',
+                voxlang: 'VoxLang 三维结构重合',
               }).map(([k, title]) => (
                 <option key={k} value={k}>
                   {title}
@@ -413,8 +414,11 @@ function Editor({
         <label>
           内置规则
           <select value={rule} onChange={(e) => change({ implementation: e.target.value })}>
-            <option value="holes">数字孔洞</option>
-            <option value="histogram">序列柱形图</option>
+            {blackboxRules.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
       ) : (

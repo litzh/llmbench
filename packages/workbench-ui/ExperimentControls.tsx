@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, FileArchive, FileSpreadsheet, Upload } from 'lucide-react'
+import { ArrowUpRight, Download, FileArchive, FileSpreadsheet, Upload } from 'lucide-react'
 import type { HarnessScenario, HarnessConfig } from 'web-harness'
 import type { Experiments, ExportOptions, ImportReport } from './experimentTypes.ts'
 import { Dialog } from 'web-harness/ui/Dialog'
@@ -97,6 +97,7 @@ export function QuestionPreview({
   const [scenario, setScenario] = useState<HarnessScenario>()
   const [error, setError] = useState('')
   const question = ex.catalog?.questions.find((q) => q.id === id)
+  const link = ex.benchmarkLink?.(question?.source)
   useEffect(() => {
     let current = true
     ex.preview(id)
@@ -121,6 +122,11 @@ export function QuestionPreview({
                 {tag}
               </span>
             ))}
+            {link && (
+              <a className="wh-ex-benchmark" href={link} target="_blank" rel="noopener noreferrer">
+                打开专项评测 <ArrowUpRight size={15} />
+              </a>
+            )}
           </div>
         )}
         {error ? (

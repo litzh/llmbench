@@ -1,0 +1,20 @@
+queries:
+  - AB
+cases:
+  - answer:
+      answers:
+        - CC
+        - CBB
+        - BBAC
+        - A
+    score: 4
+  - answer:
+      answers:
+        - C
+        - C
+        - C
+        - C
+    score: 0
+  - answer:
+      answers: []
+    valid: false

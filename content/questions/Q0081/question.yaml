@@ -1,0 +1,19 @@
+id: Q0081
+version: 1
+title: M07 小码头
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 结构重建
+difficulty: 1
+source: mrbench-hard/authored-v1/5041a8fae7591ecc4c54
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

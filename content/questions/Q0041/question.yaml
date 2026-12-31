@@ -1,0 +1,24 @@
+id: Q0041
+version: 1
+title: MR-37 颜色识别 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 颜色识别
+difficulty: 5
+source: mrbench/diagnostic-v1/7614d3cb0ae54beb0508
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

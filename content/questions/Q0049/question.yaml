@@ -1,0 +1,19 @@
+id: Q0049
+version: 1
+title: MR-45 结构重建 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 结构重建
+difficulty: 5
+source: mrbench/diagnostic-v1/a40259d48cbc137a67fb
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

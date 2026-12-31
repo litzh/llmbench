@@ -1,0 +1,22 @@
+id: Q0056
+version: 1
+title: B06 隐形的直线
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 3
+source: blackbox/006-sight
+prompt: prompt.md
+implementation: p06
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

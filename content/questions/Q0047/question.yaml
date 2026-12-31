@@ -1,0 +1,22 @@
+id: Q0047
+version: 1
+title: MR-43 心理旋转 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 心理旋转
+difficulty: 5
+source: mrbench/diagnostic-v1/4f2d9fcb6ac3277d3c07
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

@@ -1,0 +1,22 @@
+id: Q0086
+version: 1
+title: B28 两个正整数
+type: blackbox
+tags:
+  - BlackBox
+  - 首批原创
+  - 代数运算
+difficulty: 3
+source: blackbox/028-two-integers
+prompt: prompt.md
+implementation: p28
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

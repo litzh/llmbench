@@ -12,6 +12,7 @@ test('各发题入口预选项目，保留两种在线 API 和魔金永的独立
     ['benchmarks/poker-rogue/#rules', 'poker-rogue'],
     ['benchmarks/blackbox/', 'blackbox'],
     ['benchmarks/mrbench/', 'mrbench'],
+    ['benchmarks/mrbench-hard/', 'mrbench-hard'],
     ['benchmarks/mrbench-projection/', 'mrbench-projection'],
     ['arena/', 'arena'],
   ]) {

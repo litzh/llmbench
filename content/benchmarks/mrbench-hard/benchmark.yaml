@@ -1,0 +1,34 @@
+id: mrbench-hard
+title: MRBench 原创进阶
+description: 在双视图中数清遮挡的方块、识别近似结构，或用 VoxLang 重建完整物体。
+topic: spatial
+category: formal
+execution: browser
+scoring: mrbench
+dataset:
+  id: authored-v1
+  hash: b7a040ae7e6c78e7d3033281a7ce141f19ff0527330f9ebd2eff190a6b4af426
+suites:
+  all:
+    title: 全部原创
+  pilot:
+    title: 首批原创
+    variant: pilot
+  advanced:
+    title: 进阶原创
+    variant: advanced
+  focus:
+    title: 区分度观察组
+    tag: focus
+  count:
+    title: 方块计数
+    ability: [count]
+  rotation:
+    title: 心理旋转
+    ability: [rotation]
+  discrimination:
+    title: 近似辨别
+    ability: [discrimination]
+  reconstruct:
+    title: 三维重建
+    ability: [reconstruct]

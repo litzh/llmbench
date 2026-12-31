@@ -1,0 +1,24 @@
+id: Q0043
+version: 1
+title: MR-39 拓扑计数 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 拓扑计数
+difficulty: 5
+source: mrbench/diagnostic-v1/b9093b2f09cc31180857
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

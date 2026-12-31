@@ -1,0 +1,22 @@
+id: Q0034
+version: 1
+title: MR-30 方向辨别 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方向辨别
+difficulty: 4
+source: mrbench/diagnostic-v1/a53d6e7ced43ac79ab78
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

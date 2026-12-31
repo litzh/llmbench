@@ -1,7 +1,7 @@
 // Shared by the public setup guide and the local console. HTML capture is
 // optional, whereas Strudel cannot render a submission without a browser.
 export function projectRequirements(id: string) {
-  const data = id === 'mrbench' || id === 'mrbench-projection'
+  const data = id === 'mrbench' || id === 'mrbench-hard' || id === 'mrbench-projection'
   const chromium = id === 'strudel-ear' ? 'required' : id === 'html' ? 'optional' : undefined
   const container = data || chromium ? undefined : id === 'poker-rogue' ? 'poker' : 'default'
   return { data, chromium, container }

@@ -1,0 +1,23 @@
+id: Q0107
+version: 1
+title: B41 黑白方块
+type: blackbox
+tags:
+  - BlackBox
+  - 追加挑战
+  - 极值策略
+  - 区分度观察
+difficulty: 5
+source: blackbox/041-square
+prompt: prompt.md
+implementation: p41
+exploration:
+  minQueries: 0
+  maxQueries: 14
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

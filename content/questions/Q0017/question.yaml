@@ -1,0 +1,24 @@
+id: Q0017
+version: 1
+title: MR-13 颜色识别 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 颜色识别
+difficulty: 2
+source: mrbench/diagnostic-v1/72df5fcdc826690fc586
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

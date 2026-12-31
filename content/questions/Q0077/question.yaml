@@ -1,0 +1,22 @@
+id: Q0077
+version: 1
+title: M03 斜环双梢
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 心理旋转
+difficulty: 4
+source: mrbench-hard/authored-v1/68ce09df5b0a481f23e8
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

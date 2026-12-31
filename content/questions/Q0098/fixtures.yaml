@@ -1,0 +1,20 @@
+queries:
+  - RRUU
+cases:
+  - answer:
+      answers:
+        - 3
+        - 4
+        - 10
+        - 2
+    score: 4
+  - answer:
+      answers:
+        - 4
+        - 1
+        - 4
+        - 4
+    score: 0
+  - answer:
+      answers: []
+    valid: false

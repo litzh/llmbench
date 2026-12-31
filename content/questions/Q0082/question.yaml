@@ -1,0 +1,19 @@
+id: Q0082
+version: 1
+title: M08 回形栈道
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 结构重建
+difficulty: 4
+source: mrbench-hard/authored-v1/2a74ddbbdd7820bbc48e
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

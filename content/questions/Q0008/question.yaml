@@ -1,0 +1,24 @@
+id: Q0008
+version: 1
+title: MR-03 拓扑计数 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 拓扑计数
+difficulty: 1
+source: mrbench/diagnostic-v1/1c48af0daf373d051ef1
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

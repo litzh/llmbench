@@ -1,0 +1,24 @@
+id: Q0079
+version: 1
+title: M05 风标
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 近似辨别
+difficulty: 3
+source: mrbench-hard/authored-v1/c55b1f639e1d7087ef81
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

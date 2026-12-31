@@ -1,0 +1,22 @@
+id: Q0087
+version: 1
+title: B29 一行字母
+type: blackbox
+tags:
+  - BlackBox
+  - 首批原创
+  - 极值策略
+difficulty: 4
+source: blackbox/029-letter-line
+prompt: prompt.md
+implementation: p29
+exploration:
+  minQueries: 0
+  maxQueries: 14
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

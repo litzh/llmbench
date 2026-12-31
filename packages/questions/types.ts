@@ -98,7 +98,7 @@ const answerSpec: z.ZodType<AnswerSpec> = z.lazy(() =>
   ]),
 )
 
-const grader = z.enum(['exact', 'numeric', 'sequence', 'set', 'structured', 'composite'])
+const grader = z.enum(['exact', 'numeric', 'sequence', 'set', 'structured', 'composite', 'voxlang'])
 const file = z
   .string()
   .max(160)

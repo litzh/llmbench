@@ -1,0 +1,23 @@
+expected: |-
+  START
+  MARK v0
+  L 1
+  MARK v1
+  U 1
+  L 1
+  GOTO v1
+  D 1
+  GOTO v0
+  R 1
+  MARK v3
+  R 1
+  R 1
+  D 1
+  GOTO v3
+  U 1
+  GOTO v3
+  F 1
+  F 1
+  L 1
+  GOTO v3
+  D 1

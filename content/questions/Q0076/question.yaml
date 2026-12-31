@@ -1,0 +1,24 @@
+id: Q0076
+version: 1
+title: M02 带托窗框
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 方块计数
+difficulty: 4
+source: mrbench-hard/authored-v1/f38b1130909c99c2abb2
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

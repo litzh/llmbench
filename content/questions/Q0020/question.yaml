@@ -1,0 +1,24 @@
+id: Q0020
+version: 1
+title: MR-16 路径距离 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 路径距离
+difficulty: 2
+source: mrbench/diagnostic-v1/965f2a2a8544f5a9dba6
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

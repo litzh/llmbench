@@ -1,0 +1,22 @@
+id: Q0064
+version: 1
+title: B14 五个字母
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 过程模拟
+difficulty: 5
+source: blackbox/014-five-letters
+prompt: prompt.md
+implementation: p14
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

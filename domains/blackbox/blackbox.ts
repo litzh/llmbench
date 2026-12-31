@@ -260,7 +260,18 @@ async function validateBlackbox(q: BlackboxQuestion, p: Rule, fixtures: unknown)
 // Each host supplies the trusted rule implementations and their original seeded pools.
 export function createBlackboxQuestionType(builtins: Readonly<Record<string, Puzzle>>) {
   const rules = new Map(Object.entries(builtins))
-  const resolve = (q: BlackboxQuestion) => puzzle(rules, q)
+  const resolve = (q: BlackboxQuestion) => {
+    const p = puzzle(rules, q)
+    if (typeof q.implementation !== 'string') return p
+    // The original two built-ins only needed number and list output labels.
+    const labels: Partial<Record<Rule['kind'], string>> = {
+      tiles: '由四个字符串组成的 4×4 图案',
+      grid: '非负整数',
+      digits: '数字字符串',
+      json: '题面规定的 JSON 值',
+    }
+    return { ...p, outputLabel: labels[p.kind] ?? p.outputLabel }
+  }
   const type: QuestionType<BlackboxSource, BlackboxQuestion> = {
     id: 'blackbox',
     version: 'blackbox-1',

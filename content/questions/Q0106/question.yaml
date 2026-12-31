@@ -1,0 +1,22 @@
+id: Q0106
+version: 1
+title: B40 数组中的数
+type: blackbox
+tags:
+  - BlackBox
+  - 追加挑战
+  - 极值策略
+difficulty: 5
+source: blackbox/040-array-value
+prompt: prompt.md
+implementation: p40
+exploration:
+  minQueries: 0
+  maxQueries: 14
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

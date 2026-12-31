@@ -1,0 +1,24 @@
+id: Q0018
+version: 1
+title: MR-14 方块计数 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方块计数
+difficulty: 2
+source: mrbench/diagnostic-v1/4729bd27e0b049d57e1e
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

@@ -2,6 +2,17 @@
 
 题目源文件在 [content/questions](../../content/questions/)，预设题组在 [content/question-sets](../../content/question-sets/)。题库构建、手动试玩、离线验证和复判均无需模型连接。实际测试及结果管理见 [Harness 工作台](../harness/README.md)。
 
+## 专项题号与成绩
+
+[正式题库](../../README.md#用-web-harness-跑通用答题) 与 Harness 使用相同的题目来源。MR、M、B 是方便搜索的专项题号，Q 是保存作答、复判和比较成绩时的稳定标识。选择题在 Harness 中直接提交选项，题面省略专项协议的 `ANSWER:` 行。图片保留原始字节。黑盒的候选池、替换规则和查询上限由已注册的规则提供。
+
+- 入门六题 Q0001–Q0006 保留原文件。MR-02、MR-07、B01、B02 分别复用 Q0003、Q0004、Q0005、Q0006。
+- 原版的其余空间题为 Q0007–Q0052，黑盒题为 Q0053–Q0074。
+- 首批原创新题为 Q0075–Q0088，进阶原创新题为 Q0089–Q0102，追加挑战为 Q0103–Q0108。
+- 空间题的简单、中等、困难、专家四档在 Harness 中对应 1、2、4、5 星，已发布的入门六题保留原难度。新题沿用出题预估的五档难度。难度不等同于实测通过率。
+
+变更专项题时同时检查对应的 `source`、附件、用例、题组和版本基线。运行 `node --test tests/content-banks.test.ts` 可逐题比对两个入口，再用 `npm run bench -- questions check` 验证离线交卷。
+
 ## 在宿主注册题型
 
 `@llmbench/questions` 负责验证题目、加载附件、计算摘要并分发任务和评分。使用静态题的宿主可以只注册一种题型。
@@ -41,12 +52,12 @@ npm run bench -- questions new --type static --title "正整数求和"
 npm run bench -- questions list
 ```
 
-假设新题号为 `Q0007`，编辑 `content/questions/Q0007/` 下的四个文件。
+请使用创建命令返回的题号和目录。以下以 `Q0109` 为例，编辑 `content/questions/Q0109/` 下的四个文件。
 
 **question.yaml** 声明元数据、交卷格式和评分方式。目录名必须与 `id` 一致。题号从 `Q0001` 开始，至少四位，停用后保留原编号。新草稿使用 `status: draft`，进入网页题库时改为 `active`。省略状态表示启用，`retired` 表示停用。
 
 ```yaml
-id: Q0007
+id: Q0109
 version: 1
 title: 正整数求和
 type: static
@@ -85,8 +96,8 @@ cases:
 验证并在工作台试用。
 
 ```sh
-npm run bench -- questions inspect Q0007
-npm run bench -- questions test Q0007
+npm run bench -- questions inspect Q0109
+npm run bench -- questions test Q0109
 npm run bench -- questions check
 npm run data
 ```
@@ -117,6 +128,7 @@ npm run data
 | `sequence` | 数组逐项比较，长度和顺序均须相同 |
 | `set` | 无序比较数组，标准集合不允许重复元素 |
 | `structured` | 逐字段显示比较结果，全部匹配得分 |
+| `voxlang` | 用 `string` 提交完整 VoxLang。允许整体旋转和平移，三维 IoU 为 1 得分，镜像不等价 |
 | `composite` | 按数组下标或对象字段独立计分。默认每项一分，可在评分文件中用 `weights` 为每项指定正权重。数组长度不符得零分 |
 
 例如要对一个整数及一个选择题分别计分，在 `question.yaml` 中使用下面的声明。
@@ -165,7 +177,7 @@ restrictions:
 npm run bench -- questions new --type blackbox
 ```
 
-可参考 [Q0005](../../content/questions/Q0005/) 和 [Q0006](../../content/questions/Q0006/)。通过 `implementation` 从 [已注册的题目规则](../catalog/index.ts) 中选择 `holes` 或 `histogram`。有限输入域的题目也可使用下文的自定义规则，无需修改注册表。结果包不提供可执行的题型实现。
+可参考 [Q0005](../../content/questions/Q0005/) 和 [Q0006](../../content/questions/Q0006/)。通过 `implementation` 选择[已注册的规则](../catalog/puzzles.ts)。原有两题沿用 `holes` 和 `histogram`，其余正式题使用 `p03` 至 `p42`。有限输入域的题目也可使用下文的自定义规则，无需修改注册表。结果包不提供可执行的题型实现。
 
 - `exploration.minQueries` 和 `maxQueries` 控制最低和最高查询次数。有效重复查询照常消耗额度。
 - `paper.predictions` 和 `paper.verification` 分别指定预测数和程序验证数。领卷关闭查询，`paper.policy` 选择 `assisted` 保留辅助工具，或 `closed` 关闭全部工具并要求文本交卷。

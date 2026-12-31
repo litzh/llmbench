@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseVox, reconstruct } from 'rotation/geometry'
 import { canonical, ensure, sha } from '@llmbench/common'
 import type { HarnessTask, TaskInput, VfsFile } from 'web-harness'
 import type { QuestionContext, QuestionType } from './catalog.ts'
@@ -45,10 +46,21 @@ function fields(value: unknown) {
   return Object.entries(value as Record<string, unknown>)
 }
 
+function targetShape(expected: unknown) {
+  ensure(typeof expected === 'string', 'VoxLang 需要文本答案')
+  const points = parseVox(expected)
+  ensure(Array.isArray(points), 'VoxLang 参考答案不是有效结构')
+  return points
+}
+
 export function validateStatic(q: StaticQuestion) {
   const { type, expected, absolute, relative, weights } = q.grading
   const answer = q.answer.type
   ensure(answerSchema(q.answer).safeParse(expected).success, '标准答案与交卷格式不符')
+  if (type === 'voxlang') {
+    ensure(answer === 'string', 'VoxLang 需要文本交卷')
+    targetShape(expected)
+  }
   if (type === 'numeric')
     ensure(answer === 'number' || answer === 'integer', '数值评分需要 number 或 integer')
   else ensure(absolute === undefined && relative === undefined, '只有 numeric 可设置绝对和相对误差')
@@ -116,6 +128,9 @@ export function evaluateStatic(q: StaticQuestion, frozen: FrozenSubmission): Que
       score = Number(checks.every((c) => c.passed))
       maxScore = 1
     }
+  } else if (type === 'voxlang') {
+    const result = reconstruct(targetShape(expected), String(answer))
+    check('三维结构重合', result.correct, answer, expected)
   } else if (type === 'numeric') {
     const distance = Math.abs(Number(answer) - Number(expected))
     check(

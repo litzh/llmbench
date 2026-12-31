@@ -1,0 +1,19 @@
+id: Q0095
+version: 1
+title: M15 交角双拱
+type: static
+tags:
+  - MRBench
+  - 进阶原创
+  - 结构重建
+difficulty: 5
+source: mrbench-hard/authored-v1/0f7aacc4ceaf7d2d56f4
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

@@ -1,0 +1,22 @@
+id: Q0071
+version: 1
+title: B21 七个数字
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 代数运算
+difficulty: 4
+source: blackbox/021-seven-digits
+prompt: prompt.md
+implementation: p21
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

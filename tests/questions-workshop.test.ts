@@ -293,6 +293,11 @@ test(
     await button('返回工坊').click()
     await button('继续编辑').click()
     assert.equal(await page.getByLabel('题目名称').inputValue(), '加法试题')
+    await button('答案与规则').click()
+    assert.match(
+      await page.getByLabel('评分方式').locator('option[value=voxlang]').innerText(),
+      /三维结构/,
+    )
     await page.getByLabel(/提交答案 · JSON/).fill('5')
     await button('运行试玩').click()
     await page.getByText(/回答正确 · 1\/1/).waitFor()
@@ -306,6 +311,19 @@ test(
       readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json'), 'utf8'),
       /加法试题/,
     )
+    await page.getByRole('button', { name: /内置黑盒/ }).click()
+    await button('答案与规则').click()
+    const rules = page.getByLabel('内置规则')
+    assert.equal(await rules.locator('option').count(), 42)
+    await rules.selectOption('p41')
+    await button('保存草稿').click()
+    await page.getByText('草稿已保存在本地工作区。').waitFor()
+    await button('返回工坊').click()
+    await button('继续编辑').click()
+    await button('答案与规则').click()
+    assert.equal(await rules.inputValue(), 'p41')
+    assert.equal(await rules.locator('option:checked').innerText(), 'B41 黑白方块')
+    await button('返回工坊').click()
     await page.getByRole('button', { name: /自定义黑盒/ }).click()
     await button('答案与规则').click()
     const script = page.getByLabel(/规则函数 · JavaScript/)

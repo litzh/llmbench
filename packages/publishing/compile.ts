@@ -146,6 +146,7 @@ async function compile(
       .filter(
         (q) =>
           (!filter.ability || filter.ability.includes(q.ability!)) &&
+          (!filter.tag || q.tags?.includes(filter.tag)) &&
           (!filter.modality || q.modality === filter.modality) &&
           (!filter.variant || q.variant === filter.variant),
       )

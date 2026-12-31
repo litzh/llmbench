@@ -1,0 +1,24 @@
+id: Q0038
+version: 1
+title: MR-34 近似辨别 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 4
+source: mrbench/diagnostic-v1/f43140dfdea4c5a9a7a0
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

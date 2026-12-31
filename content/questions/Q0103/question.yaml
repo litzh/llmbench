@@ -1,0 +1,22 @@
+id: Q0103
+version: 1
+title: B37 两种字母和点
+type: blackbox
+tags:
+  - BlackBox
+  - 追加挑战
+  - 过程模拟
+difficulty: 4
+source: blackbox/037-letters-and-dots
+prompt: prompt.md
+implementation: p37
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

@@ -1,0 +1,22 @@
+id: Q0022
+version: 1
+title: MR-18 方向辨别 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方向辨别
+difficulty: 2
+source: mrbench/diagnostic-v1/a0774c9634aaf9f74fa2
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

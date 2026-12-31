@@ -77,6 +77,7 @@ const config = z.strictObject({
         title: desc,
         ability: z.array(slug).optional(),
         variant: slug.optional(),
+        tag: slug.optional(),
         modality: z.enum(['png', 'dsl', 'both']).optional(),
       }),
     )

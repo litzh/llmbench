@@ -1,0 +1,20 @@
+queries:
+  - "139"
+cases:
+  - answer:
+      answers:
+        - "1235789"
+        - "9514753"
+        - "6852"
+        - "4963"
+    score: 4
+  - answer:
+      answers:
+        - "12369"
+        - "12369"
+        - "12369"
+        - "12369"
+    score: 0
+  - answer:
+      answers: []
+    valid: false

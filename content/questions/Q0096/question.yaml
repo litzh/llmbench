@@ -1,0 +1,25 @@
+id: Q0096
+version: 1
+title: M16 连台叠架
+type: static
+tags:
+  - MRBench
+  - 进阶原创
+  - 方块计数
+  - 区分度观察
+difficulty: 5
+source: mrbench-hard/authored-v1/c36e22668bbdbb1fbf27
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

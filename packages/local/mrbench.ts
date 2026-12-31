@@ -11,18 +11,24 @@ export const mrbenchInfo = {
   id: 'mrbench',
   title: 'MRBench 心理旋转',
   filename: 'answers.json',
-}
+} as const
+export const authoredInfo = {
+  ...mrbenchInfo,
+  id: 'mrbench-hard',
+  title: 'MRBench 原创进阶',
+} as const
 export const projectionInfo = {
   ...mrbenchInfo,
   id: 'mrbench-projection',
   title: 'MRBench 投影对照',
-}
+} as const
+export const mrbenchProjects = [mrbenchInfo, authoredInfo, projectionInfo]
 const protocol = 'mrbench-agent-1'
 const rules = `依次读取本组所有题目及随附的图片或投影坐标，观察不同视角下的积木、颜色和空间关系。根据每题的 prompt 作答，选项或 YES/NO 按题面指定格式给出，重建题用题面要求的多行文本。每个题号对应一个字符串，换行在 JSON 中写成 \\n。只能使用发给你的题目和附件，禁止查阅题库、代码、答案及其他模型的记录。
 
 这是独立的 Agent 作答实验，复用 MRBench 的答案解析和几何评分。整个题组一次性交卷，不提供预判分，不与 Strict 或 Checkpoint 在线调用混排。`
 export function mrbench(dataset: Dataset, bank: Bank, image: (q: Question) => Uint8Array): Project {
-  const info = dataset.id === projectionInfo.id ? projectionInfo : mrbenchInfo
+  const info = mrbenchProjects.find((p) => p.id === dataset.id) ?? mrbenchInfo
   const suites = dataset.suites.toSorted(
     (a, b) => Number(b.id === 'sample') - Number(a.id === 'sample'),
   )
@@ -32,7 +38,7 @@ export function mrbench(dataset: Dataset, bank: Bank, image: (q: Question) => Ui
       id: q.id,
       title:
         '单题 ' +
-        String(i + 1).padStart(2, '0') +
+        (q.title || String(i + 1).padStart(2, '0')) +
         ' · ' +
         q.ability +
         ' · ' +
@@ -187,7 +193,7 @@ curl -sS --data-binary @answers.json "$BASE/test"
     },
   }
 }
-export function loadMR(root: string, id: 'mrbench' | 'mrbench-projection' = 'mrbench') {
+export function loadMR(root: string, id: (typeof mrbenchProjects)[number]['id'] = 'mrbench') {
   const read = (file: string) => JSON.parse(readFileSync(join(root, file), 'utf8'))
   const dataset: Dataset | undefined = read('catalog.json').benchmarks.find(
     (d: Dataset) => d.id === id,

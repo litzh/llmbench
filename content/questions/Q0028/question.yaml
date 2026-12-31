@@ -1,0 +1,24 @@
+id: Q0028
+version: 1
+title: MR-24 近似辨别 · 中等 · 镜像
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 2
+source: mrbench/diagnostic-v1/bba203918405b1428aa7
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

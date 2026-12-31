@@ -1,0 +1,23 @@
+id: Q0074
+version: 1
+title: B24 方向序列
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 规则变体
+  - 过程模拟
+difficulty: 5
+source: blackbox/024-arrow-momentum
+prompt: prompt.md
+implementation: p24
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

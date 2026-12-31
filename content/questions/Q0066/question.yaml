@@ -1,0 +1,22 @@
+id: Q0066
+version: 1
+title: B16 彩色纸带
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 极值策略
+difficulty: 5
+source: blackbox/016-color-strip
+prompt: prompt.md
+implementation: p16
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

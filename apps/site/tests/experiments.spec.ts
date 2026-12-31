@@ -30,7 +30,7 @@ test.afterEach(() => expect(errors).toEqual([]))
 
 test('离线六题、重评、成绩矩阵、导出并在全新浏览器导入', async ({ page, browser }) => {
   await open(page)
-  await page.getByLabel('全选当前页').check()
+  await page.getByLabel('载入题组').selectOption({ label: '入门六题 · 6 题' })
   await start(page, '离线演示')
   await expect(button(page, '比较成绩')).toBeEnabled()
   await expect(page.locator('.wh-ex-table tbody tr')).toHaveCount(6)
@@ -223,7 +223,7 @@ test('手机题库、配置与成绩矩阵可操作且页面不横向溢出', as
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   }
   await checkWidth()
-  await page.getByLabel('全选当前页').check()
+  await page.getByLabel('载入题组').selectOption({ label: '入门六题 · 6 题' })
   await start(page, '离线演示')
   await expect(button(page, '比较成绩')).toBeVisible()
   await checkWidth()

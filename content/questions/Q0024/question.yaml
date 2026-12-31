@@ -1,0 +1,22 @@
+id: Q0024
+version: 1
+title: MR-20 镜像辨别 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 镜像辨别
+difficulty: 2
+source: mrbench/diagnostic-v1/f5e71bfc20c724eda60b
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

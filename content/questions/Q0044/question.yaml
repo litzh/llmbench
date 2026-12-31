@@ -1,0 +1,24 @@
+id: Q0044
+version: 1
+title: MR-40 路径距离 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 路径距离
+difficulty: 5
+source: mrbench/diagnostic-v1/cd0a7e0c6c8a190cef3e
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

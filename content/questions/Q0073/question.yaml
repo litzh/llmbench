@@ -1,0 +1,23 @@
+id: Q0073
+version: 1
+title: B23 字母配对
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 规则变体
+  - 过程模拟
+difficulty: 4
+source: blackbox/023-directed-pairs
+prompt: prompt.md
+implementation: p23
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

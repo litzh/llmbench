@@ -1,0 +1,24 @@
+queries:
+  - - .....
+    - .###.
+    - .#.#.
+    - .###.
+    - .....
+cases:
+  - answer:
+      answers:
+        - 5
+        - 2
+        - 3
+        - 0
+    score: 4
+  - answer:
+      answers:
+        - 0
+        - 0
+        - 0
+        - 2
+    score: 0
+  - answer:
+      answers: []
+    valid: false

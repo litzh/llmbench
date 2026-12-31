@@ -25,7 +25,20 @@ npm run dev
 
 [Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) 的独立工作台以自由对话为首页，支持模型直连、本地服务、单步调试、工具干预、历史分支和自定义场景。进入该仓库运行 `npm ci` 和 `npm run serve` 即可[离线体验](http://127.0.0.1:4290/)。LLMBench 负责题库、评测隔离、批次调度、复判和成绩管理。
 
-进入 [Harness](http://127.0.0.1:4321/llmbench/harness/)，点击左侧「题库」，选题后点击「配置并测试」。选择「离线演示」即可验证六道样题，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
+打开 [Harness 题库](http://127.0.0.1:4321/llmbench/harness/?bank=all)，可按批次、题型、标签或难度浏览 108 题。要快速走完流程，在「载入题组」选择「入门六题」，点击「配置并测试」后选择「离线演示」，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
+
+其中 106 题来自两项正式评测，另有两道数学样题。原有入门六题中的四道专项题沿用原编号。可从 [本轮原创](http://127.0.0.1:4321/llmbench/harness/?bank=originals) 或 [双题对照](http://127.0.0.1:4321/llmbench/harness/?bank=pair) 开始。点击预览中的「打开专项评测」查看原始题面或手动试玩。浏览分类不会改变已选题目。
+
+| 批次 | MRBench | BlackBox | 合计 |
+| --- | --- | --- | ---: |
+| 原版 | MR-01–MR-48 | B01–B24 | 72 |
+| 首批原创 | M01–M08 | B25–B30 | 14 |
+| 进阶原创 | M09–M16 | B31–B36 | 14 |
+| 追加挑战 | — | B37–B42 | 6 |
+
+可按原题号载入[首轮试测 22 题](http://127.0.0.1:4321/llmbench/harness/?bank=pilot-full)（14 道新题、8 道原题）或[第二批原创 20 题](http://127.0.0.1:4321/llmbench/harness/?bank=hard)（14 道进阶、6 道挑战）。首轮试测中的 R01–R04 是 MR-02、MR-31、MR-46 和 MR-21 的搜索别名。
+
+[区分度观察](http://127.0.0.1:4321/llmbench/harness/?bank=focus) 收录 M10、M11、M16 和 B41。盲测与复测中，M11 与 B41 的逐题对错组合可区分当时参与对照的三种配置，两题总分会掩盖部分差异。样本较小，成绩受时限和工具设置影响。
 
 自行开发 Agent 或接入自定义任务时，可直接使用 [Harness 核心包](packages/harness/README.md#独立使用)。安装项目依赖和 Chromium 后，执行 `npm run test:harness:standalone` 可在独立目录验证 Node.js 与浏览器中的对话、工具、任务和轨迹回放，无需启动网站或生成题库。
 
@@ -306,9 +319,10 @@ npm run build
 
 [Rotation 独立仓库](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)提供三维积木、正交投影、VoxLang、极简点线 DSL、制图与出题工坊、手动解题、自动玩家和批量复测。独立试玩可在游戏仓库运行 `npm ci` 和 `npm run dev`。参见[工坊指南](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/WORKSHOP.md)与[投影 DSL](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/PROJECTION.md)。
 
-主仓保留原有 [MRBench 心理旋转](content/benchmarks/mrbench/README.md)，并新增 [MRBench 投影对照](content/benchmarks/mrbench-projection/README.md)。选择 `dsl`、`png` 或 `both` 可对同一批 48 道题分别使用投影坐标、线稿、线稿加坐标。三个题组独立发题和记录，网站按配对标识对齐相同题目。纯 DSL 支持文本模型，图片预览由网页本地重绘。
+主仓保留原有 [MRBench 心理旋转](content/benchmarks/mrbench/README.md)。[原创进阶](content/benchmarks/mrbench-hard/README.md) 单独锁定 16 道题的双视图、题面和答案，可选 `pilot`、`advanced`、`focus` 或按能力运行。[MRBench 投影对照](content/benchmarks/mrbench-projection/README.md) 复用原版空间题。选择 `dsl`、`png` 或 `both` 可对同一批 48 道题分别使用投影坐标、线稿、线稿加坐标。三个题组独立发题和记录，网站按配对标识对齐相同题目。纯 DSL 支持文本模型，图片预览由网页本地重绘。
 
 ```sh
+npm run bench -- run mrbench-hard --model example-model --suite focus --dry-run
 npm run bench -- run mrbench-projection --model example-model --suite dsl --dry-run
 npm run test:rotation
 ```

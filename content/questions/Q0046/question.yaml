@@ -1,0 +1,22 @@
+id: Q0046
+version: 1
+title: MR-42 方向辨别 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方向辨别
+difficulty: 5
+source: mrbench/diagnostic-v1/3ade88a996319d9dc6e4
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

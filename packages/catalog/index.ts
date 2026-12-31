@@ -3,10 +3,13 @@
 import { createQuestionRegistry, staticQuestionType } from '@llmbench/questions'
 import { createBlackboxQuestionType } from '@llmbench/blackbox'
 import { createExperiments } from '@llmbench/experiments'
-import holes from '../../content/benchmarks/blackbox/puzzles/001-holes.ts'
-import histogram from '../../content/benchmarks/blackbox/puzzles/002-histogram.ts'
+import { builtins } from './puzzles.ts'
 
-const blackbox = createBlackboxQuestionType({ holes: holes('01'), histogram: histogram('02') })
+const blackbox = createBlackboxQuestionType(builtins)
+export const blackboxRules = Object.entries(builtins).map(([value, puzzle]) => ({
+  value,
+  label: 'B' + puzzle.id + ' ' + puzzle.title,
+}))
 export const { previewPaper, validateBlackbox } = blackbox
 export const registry = createQuestionRegistry([staticQuestionType, blackbox])
 export const {

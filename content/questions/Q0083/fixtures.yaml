@@ -1,0 +1,20 @@
+queries:
+  - "777"
+cases:
+  - answer:
+      answers:
+        - "12212"
+        - "1123112"
+        - "123456789"
+        - "1231245314"
+    score: 4
+  - answer:
+      answers:
+        - "111"
+        - "111"
+        - "111"
+        - "111"
+    score: 0
+  - answer:
+      answers: []
+    valid: false

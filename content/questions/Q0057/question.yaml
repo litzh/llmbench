@@ -1,0 +1,22 @@
+id: Q0057
+version: 1
+title: B07 第三组数字
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 3
+source: blackbox/007-third-array
+prompt: prompt.md
+implementation: p07
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

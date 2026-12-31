@@ -1,0 +1,22 @@
+id: Q0078
+version: 1
+title: M04 错位把手
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 心理旋转
+difficulty: 3
+source: mrbench-hard/authored-v1/d186b3ad9434f940909c
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

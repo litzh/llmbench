@@ -1,0 +1,24 @@
+id: Q0015
+version: 1
+title: MR-11 近似辨别 · 简单 · 换序
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 1
+source: mrbench/diagnostic-v1/34f0a245e375d4d1fc09
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

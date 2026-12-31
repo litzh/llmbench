@@ -1,0 +1,24 @@
+id: Q0026
+version: 1
+title: MR-22 近似辨别 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 2
+source: mrbench/diagnostic-v1/bfc3ce1b9f31c3ff3c94
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

@@ -1,0 +1,22 @@
+id: Q0062
+version: 1
+title: B12 两个按钮
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 过程模拟
+difficulty: 4
+source: blackbox/012-two-buttons
+prompt: prompt.md
+implementation: p12
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

@@ -1,0 +1,24 @@
+id: Q0027
+version: 1
+title: MR-23 近似辨别 · 中等 · 换序
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 2
+source: mrbench/diagnostic-v1/0e375a3b0a686d5c3a44
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

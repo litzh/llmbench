@@ -1,0 +1,22 @@
+id: Q0085
+version: 1
+title: B27 六个位置
+type: blackbox
+tags:
+  - BlackBox
+  - 首批原创
+  - 过程模拟
+difficulty: 3
+source: blackbox/027-six-numbers
+prompt: prompt.md
+implementation: p27
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

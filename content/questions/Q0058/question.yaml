@@ -1,0 +1,22 @@
+id: Q0058
+version: 1
+title: B08 神秘的数字串
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 4
+source: blackbox/008-keypad
+prompt: prompt.md
+implementation: p08
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

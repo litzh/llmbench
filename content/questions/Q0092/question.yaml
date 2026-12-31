@@ -1,0 +1,24 @@
+id: Q0092
+version: 1
+title: M12 三向叉架
+type: static
+tags:
+  - MRBench
+  - 进阶原创
+  - 近似辨别
+difficulty: 5
+source: mrbench-hard/authored-v1/9bd976c691bf00c3159e
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

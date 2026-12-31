@@ -1,0 +1,22 @@
+id: Q0054
+version: 1
+title: B04 成双的字母
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 3
+source: blackbox/004-pairs
+prompt: prompt.md
+implementation: p04
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

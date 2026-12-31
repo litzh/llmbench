@@ -1,0 +1,20 @@
+queries:
+  - "0011"
+cases:
+  - answer:
+      answers:
+        - 3
+        - 4
+        - 5
+        - 3
+    score: 4
+  - answer:
+      answers:
+        - 0
+        - 0
+        - 0
+        - 0
+    score: 0
+  - answer:
+      answers: []
+    valid: false

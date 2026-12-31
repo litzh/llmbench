@@ -20,6 +20,7 @@ export interface ExperimentDetail {
 }
 export interface Experiments {
   catalog?: QuestionCatalog
+  benchmarkLink?: (source?: string) => string | undefined
   runs: TestRun[] // newest first
   rows: ResultRow[] // newest first, see row.evaluation?.grade
   plans: TestPlan[]

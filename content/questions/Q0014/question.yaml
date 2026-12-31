@@ -1,0 +1,24 @@
+id: Q0014
+version: 1
+title: MR-10 近似辨别 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 1
+source: mrbench/diagnostic-v1/9393bbc031207fe3cd4b
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

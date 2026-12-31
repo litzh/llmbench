@@ -1,0 +1,22 @@
+id: Q0101
+version: 1
+title: B35 二字符数组
+type: blackbox
+tags:
+  - BlackBox
+  - 进阶原创
+  - 过程模拟
+difficulty: 5
+source: blackbox/035-pair-sequence
+prompt: prompt.md
+implementation: p35
+exploration:
+  minQueries: 0
+  maxQueries: 14
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

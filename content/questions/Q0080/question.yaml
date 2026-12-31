@@ -1,0 +1,24 @@
+id: Q0080
+version: 1
+title: M06 折页双框
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 近似辨别
+difficulty: 5
+source: mrbench-hard/authored-v1/aa5a6e065edcf1287b87
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

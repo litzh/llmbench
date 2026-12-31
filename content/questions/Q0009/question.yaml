@@ -1,0 +1,24 @@
+id: Q0009
+version: 1
+title: MR-04 路径距离 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 路径距离
+difficulty: 1
+source: mrbench/diagnostic-v1/06cd7d9ddf227242ebf4
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

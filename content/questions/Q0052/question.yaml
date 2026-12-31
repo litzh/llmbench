@@ -1,0 +1,24 @@
+id: Q0052
+version: 1
+title: MR-48 近似辨别 · 专家 · 镜像
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 5
+source: mrbench/diagnostic-v1/a4e3a98b4cdc951833ea
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

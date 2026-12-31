@@ -1,0 +1,24 @@
+id: Q0039
+version: 1
+title: MR-35 近似辨别 · 困难 · 换序
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 4
+source: mrbench/diagnostic-v1/fd899b8cebbb2bfbfb45
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

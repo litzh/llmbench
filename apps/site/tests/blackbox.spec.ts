@@ -23,7 +23,9 @@ test('从首页和新建实验进入黑盒', async ({ page }) => {
     questions.map((q: { id: string }) => q.id),
   )
   const tagIds = [...new Set(questions.flatMap((q: { tags?: string[] }) => q.tags ?? []))]
-  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(total + 2 + tagIds.length)
+  await expect(page.getByLabel('测试范围').locator('option')).toHaveCount(
+    total + 2 + 4 + tagIds.length,
+  )
   await expect(page.getByLabel('测试范围').locator('option[value="featured"]')).toHaveText(
     '精选题组 · 10 题',
   )

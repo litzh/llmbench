@@ -1,0 +1,25 @@
+id: Q0090
+version: 1
+title: M10 偏心门轴
+type: static
+tags:
+  - MRBench
+  - 进阶原创
+  - 近似辨别
+  - 区分度观察
+difficulty: 5
+source: mrbench-hard/authored-v1/0e4885264eb1474d6b9b
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

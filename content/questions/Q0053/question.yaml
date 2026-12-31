@@ -1,0 +1,22 @@
+id: Q0053
+version: 1
+title: B03 图案发生器
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 2
+source: blackbox/003-pattern
+prompt: prompt.md
+implementation: p03
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

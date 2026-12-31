@@ -1,0 +1,19 @@
+id: Q0037
+version: 1
+title: MR-33 结构重建 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 结构重建
+difficulty: 4
+source: mrbench/diagnostic-v1/ae3d809f552fb6fc0584
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

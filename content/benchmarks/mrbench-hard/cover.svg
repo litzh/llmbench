@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="38" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 0L38 20M38 0L0 20" stroke="#137d80" opacity=".12"/>
+    </pattern>
+    <g id="cube" stroke="#155c68" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M-19 0L0 10V32L-19 22Z" fill="#2caaab"/>
+      <path d="M19 0L0 10V32L19 22Z" fill="#117b8a"/>
+      <path d="M0-10L19 0L0 10L-19 0Z"/>
+    </g>
+  </defs>
+  <rect width="560" height="236" fill="#dcf3f5"/>
+  <rect width="560" height="236" fill="url(#grid)"/>
+  <g>
+    <use href="#cube" x="177" y="88" fill="#c8f7eb"/>
+    <use href="#cube" x="196" y="98" fill="#c8f7eb"/>
+    <use href="#cube" x="177" y="66" fill="#71e5cb"/>
+    <use href="#cube" x="215" y="108" fill="#c8f7eb"/>
+    <use href="#cube" x="196" y="76" fill="#71e5cb"/>
+    <use href="#cube" x="158" y="76" fill="#71e5cb"/>
+    <use href="#cube" x="177" y="150" fill="#ffbd74"/>
+    <use href="#cube" x="196" y="118" fill="#c8f7eb"/>
+    <use href="#cube" x="139" y="86" fill="#71e5cb"/>
+    <use href="#cube" x="177" y="128" fill="#c8f7eb"/>
+    <use href="#cube" x="196" y="96" fill="#71e5cb"/>
+    <use href="#cube" x="101" y="128" fill="#c8f7eb"/>
+    <use href="#cube" x="120" y="96" fill="#71e5cb"/>
+    <use href="#cube" x="158" y="138" fill="#c8f7eb"/>
+    <use href="#cube" x="120" y="138" fill="#c8f7eb"/>
+    <use href="#cube" x="101" y="106" fill="#71e5cb"/>
+    <use href="#cube" x="139" y="148" fill="#c8f7eb"/>
+    <use href="#cube" x="120" y="116" fill="#71e5cb"/>
+  </g>
+  <path d="M263 108a20 20 0 1 1-1 19m-2 10 2-10 10 4" fill="none" stroke="#147987" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <g>
+    <use href="#cube" x="383" y="84" fill="#c8f7eb"/>
+    <use href="#cube" x="421" y="126" fill="#ffbd74"/>
+    <use href="#cube" x="402" y="94" fill="#c8f7eb"/>
+    <use href="#cube" x="364" y="94" fill="#c8f7eb"/>
+    <use href="#cube" x="421" y="104" fill="#c8f7eb"/>
+    <use href="#cube" x="402" y="72" fill="#71e5cb"/>
+    <use href="#cube" x="364" y="72" fill="#71e5cb"/>
+    <use href="#cube" x="345" y="104" fill="#c8f7eb"/>
+    <use href="#cube" x="440" y="114" fill="#c8f7eb"/>
+    <use href="#cube" x="345" y="82" fill="#71e5cb"/>
+    <use href="#cube" x="459" y="124" fill="#c8f7eb"/>
+    <use href="#cube" x="364" y="92" fill="#71e5cb"/>
+    <use href="#cube" x="440" y="134" fill="#c8f7eb"/>
+    <use href="#cube" x="383" y="102" fill="#71e5cb"/>
+    <use href="#cube" x="440" y="112" fill="#71e5cb"/>
+    <use href="#cube" x="421" y="144" fill="#c8f7eb"/>
+    <use href="#cube" x="402" y="112" fill="#71e5cb"/>
+    <use href="#cube" x="421" y="122" fill="#71e5cb"/>
+  </g>
+</svg>

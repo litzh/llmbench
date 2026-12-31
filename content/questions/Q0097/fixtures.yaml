@@ -1,0 +1,20 @@
+queries:
+  - "234432"
+cases:
+  - answer:
+      answers:
+        - "24"
+        - "433"
+        - "44"
+        - "44342"
+    score: 4
+  - answer:
+      answers:
+        - "234432"
+        - "234432"
+        - "234432"
+        - "234432"
+    score: 0
+  - answer:
+      answers: []
+    valid: false

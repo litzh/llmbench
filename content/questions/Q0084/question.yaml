@@ -1,0 +1,22 @@
+id: Q0084
+version: 1
+title: B26 五行图案
+type: blackbox
+tags:
+  - BlackBox
+  - 首批原创
+  - 结构规律
+difficulty: 2
+source: blackbox/026-five-rows
+prompt: prompt.md
+implementation: p26
+exploration:
+  minQueries: 0
+  maxQueries: 10
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

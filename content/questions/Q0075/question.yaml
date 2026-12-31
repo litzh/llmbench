@@ -1,0 +1,24 @@
+id: Q0075
+version: 1
+title: M01 折角看台
+type: static
+tags:
+  - MRBench
+  - 首批原创
+  - 方块计数
+difficulty: 2
+source: mrbench-hard/authored-v1/458a63b9233932351d62
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

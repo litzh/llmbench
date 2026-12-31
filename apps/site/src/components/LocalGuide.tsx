@@ -33,6 +33,10 @@ const projects = {
     '听音复现 · Strudel Ear',
     'AI 下载目标音频与离线音色干声，使用本地分析工具编写 Strudel 代码，在有限的离线 REPL 渲染次数和字符上限内复现原曲，冻结后按 4 维声学自动评分。',
   ],
+  'mrbench-hard': [
+    'MRBench 原创进阶',
+    '选择首批、进阶、区分度观察组、专项或单题。AI 按原始题面和双视图作答，整组一次性交卷。',
+  ],
   'mrbench-projection': [
     'MRBench 投影对照',
     '选择投影 DSL、线稿 PNG 或两者结合。AI 仅获得指定的公开题面，整组一次性交卷。',

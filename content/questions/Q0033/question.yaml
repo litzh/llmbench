@@ -1,0 +1,22 @@
+id: Q0033
+version: 1
+title: MR-29 相邻判断 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 相邻判断
+difficulty: 4
+source: mrbench/diagnostic-v1/ab5726b00a6329afdfa7
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

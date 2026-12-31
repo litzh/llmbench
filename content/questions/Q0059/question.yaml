@@ -1,0 +1,22 @@
+id: Q0059
+version: 1
+title: B09 黑白序列
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 过程模拟
+difficulty: 4
+source: blackbox/009-binary
+prompt: prompt.md
+implementation: p09
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

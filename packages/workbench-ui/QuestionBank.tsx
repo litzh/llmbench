@@ -16,9 +16,41 @@ import {
 } from 'lucide-react'
 import type { Experiments, TestPlan } from './experimentTypes.ts'
 import type { HarnessConfig } from 'web-harness'
+import type { QuestionCatalog } from '@llmbench/questions'
 import { QuestionPreview, SaveDialog, useAction } from './ExperimentControls.tsx'
 
 const pageSize = 50
+
+// Keep the six original questions and saved records intact. Aliases are for browsing only.
+function browseRows(catalog?: QuestionCatalog) {
+  if (!catalog) return []
+  const ids = (name: string) => catalog.sets.find((s) => s.id === name)?.questions ?? []
+  const mr = ids('mrbench-all')
+  const bb = ids('blackbox-all')
+  const controls = ids('pilot-controls').filter((id) => mr.includes(id))
+  const starter = new Set(ids('starter'))
+  const padded = (index: number) => String(index + 1).padStart(2, '0')
+  return catalog.questions.map((q) => {
+    const spatial = mr.indexOf(q.id)
+    const blackbox = bb.indexOf(q.id)
+    const control = controls.indexOf(q.id)
+    let { title, tags } = q
+    if (starter.has(q.id) && spatial >= 0) {
+      title = 'MR-' + padded(spatial) + ' ' + title
+      tags = ['MRBench', '原版', q.tags.includes('count') ? '方块计数' : '心理旋转']
+    } else if (starter.has(q.id) && blackbox >= 0) {
+      title = 'B' + padded(blackbox) + ' ' + title
+      tags = ['BlackBox', '原版', '结构规律']
+    }
+    const codes = [q.id]
+    const code = title.match(/^(MR-|M|B)\d+\b/)?.[0]
+    if (code) codes.push(code)
+    if (blackbox >= 0) codes.push('BB-' + padded(blackbox))
+    if (control >= 0) codes.push('R' + padded(control))
+    const keywords = [title, ...q.tags, ...tags, ...codes].join(' ').toLowerCase()
+    return { ...q, title, tags, codes, keywords }
+  })
+}
 
 export function QuestionBank({
   ex,
@@ -41,6 +73,9 @@ export function QuestionBank({
   const [level, setLevel] = useState('')
   const [kind, setKind] = useState('')
   const [tag, setTag] = useState('')
+  const [collection, setCollection] = useState(
+    () => new URLSearchParams(location.search).get('bank') ?? 'all',
+  )
   const [state, setState] = useState('')
   const [page, setPage] = useState(1)
   const [preview, setPreview] = useState('')
@@ -52,14 +87,39 @@ export function QuestionBank({
     for (const row of ex.rows) counts.set(row.questionId, (counts.get(row.questionId) ?? 0) + 1)
     return counts
   }, [ex.rows])
-  useEffect(() => setPage(1), [search, level, kind, tag, state])
-  const questions = ex.catalog?.questions ?? []
+  useEffect(() => setPage(1), [search, level, kind, tag, state, collection])
+  const groups = ex.catalog?.sets ?? []
+  const group = groups.find((s) => s.id === collection)
+  const questions = useMemo(() => browseRows(ex.catalog), [ex.catalog])
+  const byId = new Map(questions.map((q) => [q.id, q]))
+  const pool = group ? group.questions.flatMap((id) => byId.get(id) ?? []) : questions
+  const tabs = [
+    ['starter', '入门六题'],
+    ['classic', '原版'],
+    ['originals', '本轮原创'],
+    ['mrbench-all', 'MRBench'],
+    ['blackbox-all', 'BlackBox'],
+    ['focus', '区分度观察'],
+  ].flatMap(([id, label]) => {
+    const match = groups.find((s) => s.id === id)
+    return match ? [{ id, label, count: match.questions.length }] : []
+  })
+  if (group && !tabs.some((t) => t.id === group.id))
+    tabs.push({ id: group.id, label: group.title, count: group.questions.length })
+  function browse(id: string) {
+    setCollection(id)
+    const url = new URL(location.href)
+    if (url.searchParams.has('bank')) {
+      url.searchParams.set('bank', id)
+      history.replaceState(history.state, '', url)
+    }
+  }
   const tags = Array.from(new Set(questions.flatMap((q) => q.tags))).sort()
   const selected = new Set(ids)
   const query = search.trim().toLowerCase()
-  const numbers = query.split(/[\s，、,;；]+/)
-  const grouped = numbers.length > 1 && numbers.every((n) => /^q\d+$/.test(n))
-  const filtered = questions.filter(
+  const numbers = query.toUpperCase().split(/[\s，、,;；]+/)
+  const grouped = numbers.every((n) => /^(?:Q\d{4,}|(?:[RMB]|MR-|BB-)\d{2,})$/.test(n))
+  const filtered = pool.filter(
     (q) =>
       (!level || String(q.difficulty) === level) &&
       (!kind ||
@@ -75,9 +135,7 @@ export function QuestionBank({
           : state === 'done'
             ? counts.has(q.id)
             : !counts.has(q.id))) &&
-      (grouped
-        ? numbers.includes(q.id.toLowerCase())
-        : [q.id, q.title, ...q.tags].join(' ').toLowerCase().includes(query)),
+      (grouped ? q.codes.some((code) => numbers.includes(code)) : q.keywords.includes(query)),
   )
   const total = Math.max(1, Math.ceil(filtered.length / pageSize))
   const current = Math.min(page, total)
@@ -89,6 +147,7 @@ export function QuestionBank({
   }
   const sets = [...(ex.catalog?.sets ?? []), ...ex.sets]
   function reset() {
+    browse('all')
     setKind('')
     setTag('')
     setSearch('')
@@ -201,6 +260,25 @@ export function QuestionBank({
               {error}
             </p>
           )}
+          {tabs.length > 0 && (
+            <div className="wh-q-groups" role="group" aria-label="按题组浏览">
+              {[{ id: 'all', label: '全部', count: questions.length }, ...tabs].map((t) => (
+                <button
+                  key={t.id}
+                  aria-pressed={(group?.id ?? 'all') === t.id}
+                  onClick={() => browse(t.id)}
+                >
+                  {t.label} <span>{t.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {group?.id === 'focus' && (
+            <p className="wh-muted">
+              这四题在小样本盲测和复测中都出现了稳定分歧。可先对照 M11 与 B41 的逐题结果，再看 M10
+              和 M16。
+            </p>
+          )}
           <div className="wh-ex-filters">
             <div className="wh-search">
               <Search size={16} />
@@ -309,6 +387,9 @@ export function QuestionBank({
                       <b>{q.title}</b>
                       <small>
                         <code>{q.id}</code>
+                        {q.difficulty && (
+                          <span className="wh-q-mobile-level">难度 {q.difficulty} · </span>
+                        )}
                         {q.type === 'blackbox' ? '黑盒' : q.hasImages ? '图片' : '文字'} ·{' '}
                         {q.tags.join(' / ') || '未分类'}
                       </small>

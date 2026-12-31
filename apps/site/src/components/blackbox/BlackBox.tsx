@@ -4,7 +4,7 @@ import { Bot, Download, FileText, Square } from 'lucide-react'
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import { boxPayload, type BoxRecord, type Library } from '../../lib/local'
-import { puzzleScopes } from '@llmbench/blackbox/puzzles'
+import { boxCollections, puzzleScopes } from '@llmbench/blackbox/puzzles'
 import { gradeAnswers, snapshot, type SavedTrial } from '@llmbench/blackbox/record'
 import { compatible, puzzleSetVersion, selectionVersion } from '@llmbench/blackbox/version'
 import { puzzles } from './registry'
@@ -15,7 +15,15 @@ import { checkCode } from 'blackbox/sandbox/browser'
 import ModelTest, { useModelTestLink, type TestConfig } from '../ModelTest'
 import 'blackbox/ui/style.css'
 
-const scopes = puzzleScopes(puzzles).map(({ id, title, puzzles: group }) => ({
+const groups = puzzleScopes(puzzles)
+const batches = boxCollections
+  .map(({ id, title }) => ({
+    id,
+    title,
+    puzzles: groups.find((g) => g.id === 'batch:' + id)?.puzzles ?? [],
+  }))
+  .filter((batch) => batch.puzzles.length)
+const scopes = groups.map(({ id, title, puzzles: group }) => ({
   id,
   label: title,
   ids: group.map((q) => q.id),
@@ -26,6 +34,31 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const { localLabels, modelLabel } = useModelLabels()
   const [selected, select] = useState(puzzles[0].id)
   const [tag, setTag] = useState('')
+  const [batch, setBatch] = useState('')
+  const active = batches.find((g) => g.id === batch)
+  const pool = active?.puzzles ?? puzzles
+  function filterTag(value: string) {
+    setTag(value)
+    const url = new URL(location.href)
+    if (value) url.searchParams.set('tag', value)
+    else url.searchParams.delete('tag')
+    window.history.replaceState(null, '', url)
+  }
+  function pick(id: string, group = batch) {
+    select(id)
+    const params = new URLSearchParams(location.search)
+    params.set('case', id)
+    if (group) params.set('batch', group)
+    else params.delete('batch')
+    params.delete('local')
+    window.history.replaceState(null, '', location.pathname + '?' + params)
+  }
+  function pickBatch(id: string) {
+    const next = batches.find((g) => g.id === id)?.puzzles ?? puzzles
+    setBatch(id)
+    filterTag('')
+    pick(next.find((q) => q.id === selected)?.id ?? next[0].id, id)
+  }
   const [record, view] = useState<BoxRecord>()
   const target = useRef<string | null>(null)
   const [modal, open] = useState('')
@@ -44,6 +77,8 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     target.current = null
     window.history.replaceState(null, '', location.pathname + (r ? '?local=' + r.id : ''))
     view(r)
+    setBatch('')
+    setTag('')
     notify('')
     select(r?.ids[0] ?? puzzles[0].id)
   }
@@ -51,7 +86,16 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     if (!handle.current) open('setup')
   })
   useEffect(() => {
-    target.current = new URLSearchParams(location.search).get('local')
+    const params = new URLSearchParams(location.search)
+    target.current = params.get('local')
+    const group = batches.find((g) => g.id === params.get('batch'))
+    const available = group?.puzzles ?? puzzles
+    const requested = params.get('tag') ?? ''
+    const tagged = available.filter((q) => q.tags.includes(requested))
+    const initial = tagged.length ? tagged : available
+    setBatch(group?.id ?? '')
+    setTag(tagged.length ? requested : '')
+    select(initial.find((q) => q.id === params.get('case'))?.id ?? initial[0].id)
     return () => {
       handle.current?.abort()
     }
@@ -73,7 +117,17 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       window.removeEventListener('beforeunload', guard)
     }
   }, [running])
-  const list = record?.questions ?? (tag ? puzzles.filter((q) => q.tags.includes(tag)) : puzzles)
+  const filtered = tag ? pool.filter((q) => q.tags.includes(tag)) : pool
+  const list = record?.questions ?? filtered
+  const intersection =
+    !record && active && tag
+      ? {
+          id: 'filtered',
+          label: active.title + ' · 当前筛选 · ' + filtered.length + ' 题',
+          ids: filtered.map((q) => q.id),
+          requests: filtered.reduce((n, q) => n + q.limit + 1, 0),
+        }
+      : undefined
   const p = list.find((q) => q.id === selected) ?? list[0]
   const scored = list.filter((q) => q.group !== 'tool')
   const scoredTrials = record?.trials.filter((t) => scored.some((q) => q.id === t.id)) ?? []
@@ -213,12 +267,27 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           {scored.length < list.length && <small>工具测试单独计分</small>}
         </div>
       )}
+      {!record && (
+        <div className="filters bx-batches" role="group" aria-label="按批次筛选">
+          {[{ id: '', title: '全部批次', puzzles }, ...batches].map((g) => (
+            <button
+              key={g.id}
+              aria-pressed={batch === g.id}
+              className={batch === g.id ? 'active' : ''}
+              disabled={running}
+              onClick={() => pickBatch(g.id)}
+            >
+              {g.title} <span>{g.puzzles.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <Playground
-        puzzles={puzzles}
+        puzzles={record ? puzzles : pool}
         selected={selected}
-        select={select}
+        select={record ? select : pick}
         tag={tag}
-        setTag={setTag}
+        setTag={filterTag}
         record={record}
         player={record ? modelLabel(record) : undefined}
         live={live}
@@ -276,7 +345,11 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       {modal === 'setup' && (
         <ModelTest
           b={b}
-          initialScope={!record && tag ? 'tag:' + tag : p.id}
+          initialScope={
+            record
+              ? p.id
+              : (intersection?.id ?? (batch ? 'batch:' + batch : tag ? 'tag:' + tag : p.id))
+          }
           authors={Object.fromEntries(
             puzzles.filter((q) => q.author).map((q) => [q.id, q.author!.model]),
           )}
@@ -285,7 +358,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           }
           close={() => open('')}
           run={run}
-          scopes={scopes}
+          scopes={intersection ? [intersection, ...scopes] : scopes}
         />
       )}
       {modal === 'prompt' && (

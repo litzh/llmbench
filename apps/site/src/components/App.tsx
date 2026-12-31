@@ -3,6 +3,7 @@ import { Intro, Badge, BenchmarkCrumb } from './ui'
 import { useState, useEffect, useMemo } from 'react'
 import {
   ArrowRight,
+  BookOpen,
   ArrowUpRight,
   Layers,
   Box,
@@ -171,16 +172,22 @@ function Home({ list }: { list: Benchmark[] }) {
   return (
     <>
       <Intro title="探索评测" desc="选择你感兴趣的问题，比较不同模型的实际表现。">
-        <label className="search">
-          <Search size={18} />
-          <input
-            type="search"
-            aria-label="搜索评测"
-            placeholder="搜索评测…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
+        <div className="actions browse-bank">
+          <a href={base + 'harness/?bank=all'}>
+            <BookOpen />
+            浏览题库
+          </a>
+          <label className="search">
+            <Search size={18} />
+            <input
+              type="search"
+              aria-label="搜索评测"
+              placeholder="搜索评测…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+        </div>
       </Intro>
       <div className="row filter">
         <div className="filters">
@@ -379,7 +386,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           </button>
         )}
       </Intro>
-      {(b.id === 'mrbench' || b.id === 'mrbench-projection') && (
+      {(b.id === 'mrbench' || b.id === 'mrbench-hard' || b.id === 'mrbench-projection') && (
         <LocalGuide project={b.id} compact />
       )}
       {b.scoring === 'manual' && b.count === 1 && (

@@ -1,0 +1,7 @@
+cases:
+  - answer: D
+    score: 1
+  - answer: A
+    score: 0
+  - answer: X
+    valid: false

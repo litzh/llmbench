@@ -1,0 +1,22 @@
+id: Q0023
+version: 1
+title: MR-19 心理旋转 · 中等
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 心理旋转
+difficulty: 2
+source: mrbench/diagnostic-v1/46ac303444f37fada057
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

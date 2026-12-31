@@ -8,6 +8,12 @@ export function BenchmarkCrumb({ b }: { b: Benchmark }) {
     <div className="crumb">
       <a href={base}>评测</a>
       <ChevronRight />
+      {(b.scoring === 'mrbench' || b.scoring === 'blackbox') && (
+        <>
+          <a href={base + 'harness/?bank=' + b.scoring + '-all'}>题库</a>
+          <ChevronRight />
+        </>
+      )}
       {b.topic}
       {b.switchrun && (
         <>

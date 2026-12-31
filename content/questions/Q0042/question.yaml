@@ -1,0 +1,24 @@
+id: Q0042
+version: 1
+title: MR-38 方块计数 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方块计数
+difficulty: 5
+source: mrbench/diagnostic-v1/b8391df5df657d393704
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

@@ -25,6 +25,10 @@ export function HarnessShell({
 
   // 先与服务端渲染的初始页面保持一致，挂载后再恢复标签页中的批次。
   useEffect(() => {
+    if (new URLSearchParams(location.search).has('bank')) {
+      setDesk({ page: 'bank' })
+      return
+    }
     try {
       const id = sessionStorage.getItem(batchKey)
       if (id) setDesk({ page: 'run', id })
@@ -41,6 +45,11 @@ export function HarnessShell({
     )
       return false
     setDesk(view)
+    if (view?.page !== 'bank' && new URLSearchParams(location.search).has('bank')) {
+      const url = new URL(location.href)
+      url.searchParams.delete('bank')
+      history.replaceState(history.state, '', url)
+    }
     try {
       if (view?.page === 'run') sessionStorage.setItem(batchKey, view.id)
       else sessionStorage.removeItem(batchKey)

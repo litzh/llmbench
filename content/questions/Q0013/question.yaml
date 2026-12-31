@@ -1,0 +1,19 @@
+id: Q0013
+version: 1
+title: MR-09 结构重建 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 结构重建
+difficulty: 1
+source: mrbench/diagnostic-v1/591c5f7be479d94fd89c
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

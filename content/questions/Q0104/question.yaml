@@ -1,0 +1,22 @@
+id: Q0104
+version: 1
+title: B38 一列数
+type: blackbox
+tags:
+  - BlackBox
+  - 追加挑战
+  - 结构规律
+difficulty: 5
+source: blackbox/038-short-sequence
+prompt: prompt.md
+implementation: p38
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

@@ -1,0 +1,22 @@
+id: Q0035
+version: 1
+title: MR-31 心理旋转 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 心理旋转
+difficulty: 4
+source: mrbench/diagnostic-v1/e51aa92acf8f60623b50
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

@@ -1,0 +1,22 @@
+id: Q0045
+version: 1
+title: MR-41 相邻判断 · 专家
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 相邻判断
+difficulty: 5
+source: mrbench/diagnostic-v1/f198e2ad1753153ff074
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

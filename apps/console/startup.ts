@@ -11,7 +11,7 @@ import { arenaProject } from '@llmbench/local/arena'
 import { blackboxAuthor, blackboxReimpl, blackboxSelftest } from '@llmbench/local/blackbox-forge'
 import { createHtmlProject } from '@llmbench/local/html'
 import { judgeProject } from '@llmbench/local/judge'
-import { loadMR, mrbenchInfo, projectionInfo } from '@llmbench/local/mrbench'
+import { loadMR, mrbenchProjects } from '@llmbench/local/mrbench'
 import { createStrudelProject } from '@llmbench/local/strudel'
 import type { Capabilities } from '@llmbench/local/workbench'
 import { blackboxFolder, loadBlackbox } from '@llmbench/publishing/blackbox'
@@ -116,9 +116,9 @@ async function registerProjects(paths: RepositoryPaths, mode: Mode, env: Environ
   )
     reasons[strudel.id] = '缺少 Strudel 参考音频，请补齐曲目后重启控制台。'
 
-  const rotation = [mrbenchInfo, projectionInfo].map((info) => {
+  const rotation = mrbenchProjects.map((info) => {
     try {
-      return loadMR(paths.publicData, info === mrbenchInfo ? 'mrbench' : 'mrbench-projection')
+      return loadMR(paths.publicData, info.id)
     } catch {
       reasons[info.id] = info.title + '资料缺失或不完整，请运行 npm run data 后重启控制台。'
       return unavailable(info, reasons[info.id])

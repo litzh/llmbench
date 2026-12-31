@@ -1,0 +1,24 @@
+id: Q0030
+version: 1
+title: MR-26 方块计数 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 方块计数
+difficulty: 4
+source: mrbench/diagnostic-v1/2bcbe02a14bff45c9df6
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

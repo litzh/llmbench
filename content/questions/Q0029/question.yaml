@@ -1,0 +1,24 @@
+id: Q0029
+version: 1
+title: MR-25 颜色识别 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 颜色识别
+difficulty: 4
+source: mrbench/diagnostic-v1/179a38a3e4aeb72e822f
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

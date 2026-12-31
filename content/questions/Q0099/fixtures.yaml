@@ -1,0 +1,23 @@
+queries:
+  - - 1
+    - 2
+    - 3
+    - 2
+cases:
+  - answer:
+      answers:
+        - 17
+        - 13
+        - 8
+        - 0
+    score: 4
+  - answer:
+      answers:
+        - 0
+        - 0
+        - 0
+        - 3
+    score: 0
+  - answer:
+      answers: []
+    valid: false

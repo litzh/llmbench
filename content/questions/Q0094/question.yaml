@@ -1,0 +1,19 @@
+id: Q0094
+version: 1
+title: M14 分级悬臂
+type: static
+tags:
+  - MRBench
+  - 进阶原创
+  - 结构重建
+difficulty: 5
+source: mrbench-hard/authored-v1/7f8ef37eb4ad30b2d49c
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: string
+grading:
+  type: voxlang

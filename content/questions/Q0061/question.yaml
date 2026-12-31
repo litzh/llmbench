@@ -1,0 +1,22 @@
+id: Q0061
+version: 1
+title: B11 散落的棋子
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 极值策略
+difficulty: 4
+source: blackbox/011-rooks
+prompt: prompt.md
+implementation: p11
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

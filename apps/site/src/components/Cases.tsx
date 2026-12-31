@@ -74,13 +74,13 @@ function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
   const file = assets(b, q.image!)
   const count =
     q.ability === 'discrimination' ? 5 : ['chirality', 'rotation'].includes(q.ability || '') ? 2 : 1
-  if (count === 1 || !['diagnostic-v1', 'projection-v1'].includes(b.dataset))
+  if (count === 1 || !['diagnostic-v1', 'projection-v1', 'authored-v1'].includes(b.dataset))
     return (
       <button className="questionImg" onClick={zoom}>
         <img alt="原始题图" src={file} />
       </button>
     )
-  // Both Rotation composites are 542 px wide. Keep both 256 px views together.
+  // Rotation composites are 542 px wide. Keep both 256 px views together.
   const labels = count === 5 ? ['目标', 'A', 'B', 'C', 'D'] : ['A', 'B']
   return (
     <div className={'views views' + count}>
@@ -277,7 +277,9 @@ export default function Cases({
                   onClick={() => move(x)}
                   className={q.id === x.id ? 'active' : ''}
                 >
-                  {String(items.indexOf(x) + 1).padStart(2, '0')}
+                  {b.dataset === 'authored-v1' && x.title
+                    ? x.title.split(' ')[0]
+                    : String(items.indexOf(x) + 1).padStart(2, '0')}
                   <span>
                     {columns.map((c) => (
                       <i
@@ -301,8 +303,11 @@ export default function Cases({
             <section className="panel question">
               <div className="row">
                 <h3>
-                  <small>#{items.indexOf(q) + 1}</small>
+                  {b.dataset !== 'authored-v1' && <small>#{items.indexOf(q) + 1}</small>}
                   {q.title || label(q.ability || '')}{' '}
+                  {b.dataset === 'authored-v1' && (
+                    <span className="pill">{label(q.ability || '')}</span>
+                  )}
                   {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
                 </h3>
                 {q.image && (

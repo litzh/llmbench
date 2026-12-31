@@ -1,0 +1,22 @@
+id: Q0010
+version: 1
+title: MR-05 相邻判断 · 简单
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 相邻判断
+difficulty: 1
+source: mrbench/diagnostic-v1/dc3fcda24af6b479724f
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

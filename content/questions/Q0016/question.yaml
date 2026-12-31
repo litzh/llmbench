@@ -1,0 +1,24 @@
+id: Q0016
+version: 1
+title: MR-12 近似辨别 · 简单 · 镜像
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 1
+source: mrbench/diagnostic-v1/a4ff64afb2bdbacd9856
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

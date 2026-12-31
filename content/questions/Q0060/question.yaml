@@ -1,0 +1,22 @@
+id: Q0060
+version: 1
+title: B10 方格纸
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 结构规律
+difficulty: 4
+source: blackbox/010-grid-paper
+prompt: prompt.md
+implementation: p10
+exploration:
+  minQueries: 0
+  maxQueries: 15
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

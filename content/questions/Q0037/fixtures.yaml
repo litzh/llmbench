@@ -1,0 +1,54 @@
+cases:
+  - answer: |-
+      START
+      MARK v0
+      L 1
+      MARK v1
+      U 1
+      L 1
+      GOTO v1
+      D 1
+      GOTO v0
+      R 1
+      MARK v3
+      R 1
+      R 1
+      D 1
+      GOTO v3
+      U 1
+      GOTO v3
+      F 1
+      F 1
+      L 1
+      GOTO v3
+      D 1
+    score: 1
+  - name: 等价旋转
+    answer: |-
+      START
+      MARK v0
+      U 1
+      MARK v1
+      R 1
+      U 1
+      GOTO v1
+      L 1
+      GOTO v0
+      D 1
+      MARK v5
+      D 1
+      D 1
+      L 1
+      GOTO v5
+      R 1
+      GOTO v5
+      F 1
+      F 1
+      U 1
+      GOTO v5
+      L 1
+    score: 1
+  - answer: START
+    score: 0
+  - answer: []
+    valid: false

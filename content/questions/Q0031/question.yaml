@@ -1,0 +1,24 @@
+id: Q0031
+version: 1
+title: MR-27 拓扑计数 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 拓扑计数
+difficulty: 4
+source: mrbench/diagnostic-v1/fd628d53af24875a2589
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

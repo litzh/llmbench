@@ -1,0 +1,22 @@
+id: Q0036
+version: 1
+title: MR-32 镜像辨别 · 困难
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 镜像辨别
+difficulty: 4
+source: mrbench/diagnostic-v1/eb8c5fb846a124925a6d
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - YES
+    - NO
+grading:
+  type: exact

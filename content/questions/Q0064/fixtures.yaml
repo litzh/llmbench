@@ -1,0 +1,21 @@
+queries:
+  - - AB
+    - CD
+cases:
+  - answer:
+      answers:
+        - 2
+        - 14
+        - 11
+        - 12
+    score: 4
+  - answer:
+      answers:
+        - 4
+        - 4
+        - 4
+        - 4
+    score: 0
+  - answer:
+      answers: []
+    valid: false

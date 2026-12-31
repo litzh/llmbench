@@ -1,0 +1,21 @@
+queries:
+  - x: 1
+    y: 5
+cases:
+  - answer:
+      answers:
+        - 18
+        - 32
+        - 21
+        - 24
+    score: 4
+  - answer:
+      answers:
+        - 5
+        - 5
+        - 5
+        - 5
+    score: 0
+  - answer:
+      answers: []
+    valid: false

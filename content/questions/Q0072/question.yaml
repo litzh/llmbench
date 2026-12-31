@@ -1,0 +1,23 @@
+id: Q0072
+version: 1
+title: B22 第四组数字
+type: blackbox
+tags:
+  - BlackBox
+  - 原版
+  - 规则变体
+  - 过程模拟
+difficulty: 5
+source: blackbox/022-pingpong-array
+prompt: prompt.md
+implementation: p22
+exploration:
+  minQueries: 0
+  maxQueries: 12
+paper:
+  predictions: 4
+  verification: 64
+  policy: assisted
+program:
+  language: javascript
+  optional: true

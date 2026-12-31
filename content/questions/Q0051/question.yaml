@@ -1,0 +1,24 @@
+id: Q0051
+version: 1
+title: MR-47 近似辨别 · 专家 · 换序
+type: static
+tags:
+  - MRBench
+  - 原版
+  - 近似辨别
+difficulty: 5
+source: mrbench/diagnostic-v1/1d315a95e2d41532f4ee
+prompt: prompt.md
+assets:
+  - path: assets/blocks.png
+    type: image
+    delivery: model
+answer:
+  type: choice
+  options:
+    - A
+    - B
+    - C
+    - D
+grading:
+  type: exact

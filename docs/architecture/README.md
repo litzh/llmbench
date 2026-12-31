@@ -16,7 +16,7 @@ Web Harness 的独立工作台负责自由对话、运行干预、单步调试�
 
 Harness 按宿主提供 `/browser` 与 `/node` 沙箱入口，自测场景通过 `/testing` 按需引入。旧版题库和实验类型由 `@llmbench/engine/types` 提供，传统答题的提示、候选答案和计时反馈留在 `@llmbench/engine/checkpoint`。执行语义版本仍为 4。
 
-v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静态题型与 BlackBox 题型，绑定实验调度和复判服务。[Questions](../../packages/questions/README.md) 依照本地可信目录重建版本与评分摘要。[BlackBox](../../domains/blackbox/) 接收原有两项内置规则和自定义规则，旧题仍使用原路径调用 `definePuzzle`。实验核心不读取存储设备。三个宿主使用同一套批次、作答和评价写入规则。
+v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静态题型与 BlackBox 题型，绑定实验调度和复判服务。[Questions](../../packages/questions/README.md) 依照本地可信目录重建版本与评分摘要。[BlackBox](../../domains/blackbox/) 接收 [42 项内置规则](../../packages/catalog/puzzles.ts) 和自定义规则，旧题仍使用原路径调用 `definePuzzle`。实验核心不读取存储设备。三个宿主使用同一套批次、作答和评价写入规则。
 
 [Poker Rogue](https://github.com/litzh/poker) 可独立手动闯关、自动对局和批量模拟。LLMBench 使用 `poker-rogue-engine` 版本 `0.1.0`，锁定[提交 `6b7678c`](https://github.com/litzh/poker/tree/6b7678c734b2508de19bc43e28fe3f11c87fb581)。游戏包提供规则、图鉴、存档、JSON Lines 服务、策略协议、Runner、卡牌组件和回放。LLMBench 选择评测集、校验提交、控制额度、注入隔离执行器、调度批次并管理成绩。正式评测保留原局动作，生成回放时只重跑可信贪心策略。平台核对两侧成绩后才允许收录。[兼容层](../../tools/poker-rogue/engine.mjs)选择服务时依次检查 `--engine`、`ENGINE_ROOT` 和锁定依赖，仍支持旧版源码目录。
 
@@ -28,7 +28,7 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 [Strudel Ear](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) 维护 Strudel 表达式解析与音符展开、固定音色、浏览器与无头合成、四维声学评分、Live Coding、出题、挑战、AI Runner 和回放。LLMBench 锁定 `strudel-ear@0.1.0`，保留正式曲目与参考 WAV、曲目组合、隔离与调度、额度持久化、冻结复测和榜单。每个版本的音频和代码可以独立回放。收录仅使用冻结后的最终渲染计分。
 
-[Rotation](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) 维护三维几何、VoxLang、正交投影、可见性裁剪、投影 DSL、渲染、出题、判分、工坊和 Runner。主仓锁定 `rotation@0.1.0` 的[提交 `09a2486`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)。Publishing 从正式配置选择旧版 PNG 生成器或配对投影生成器，核验题库与文件摘要。Engine 保留几何兼容入口、Strict 与 Checkpoint 计时、重试和成绩计算。Local 负责按题组发题、收卷和冻结。
+[Rotation](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) 维护三维几何、VoxLang、正交投影、可见性裁剪、投影 DSL、渲染、出题、判分、工坊和 Runner。主仓锁定 `rotation@0.1.0` 的[提交 `09a2486`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)。Publishing 按正式配置生成原版 PNG 和配对投影，或载入 [原创进阶](../../content/benchmarks/mrbench-hard/) 的固定题图，并核验题库与文件摘要。Engine 保留几何兼容入口、Strict 与 Checkpoint 计时、重试和成绩计算。Local 负责按题组发题、收卷和冻结。
 
 [投影对照](../../content/benchmarks/mrbench-projection/README.md)用同一份可见几何生成三种题面。每道题有独立题号，配对标识只用于比较。纯 DSL 模式向模型发送文本，网站复用 `rotation/ui/projection` 预览。切换输入类型不会改写历史题库与答卷。
 
