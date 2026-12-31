@@ -2,6 +2,7 @@ import {
   inputNames,
   modes,
   spatialPlan,
+  taskOptions,
   spatialTitle,
   type SpatialBanks,
   type InputMode,
@@ -34,6 +35,7 @@ import { probe } from '../lib/probe'
 import type { Benchmark } from '../lib/data'
 import { useModelLabels } from '../lib/model'
 import type { Live } from '../lib/local'
+import { StructureSelection } from './StructureSelection'
 import { Dialog } from './ui'
 import './model-test.css'
 
@@ -128,6 +130,7 @@ export default function ModelTest({
   const [o, set] = useState<Options>(old?.config ?? defaults)
   const [name, title] = useState(resume ? localLabels(resume).title : '')
   const [scopeId, choose] = useState(initialScope)
+  const [picked, setPicked] = useState<string[]>([])
   const [skipAuthored, setSkipAuthored] = useState(true)
   const [testing, test] = useState(false)
   const [starting, start] = useState(false)
@@ -140,23 +143,25 @@ export default function ModelTest({
     !old && authors && o.model.trim()
       ? scope.ids.filter((id) => isSameAuthor(authors[id], o.model))
       : []
-  const filteredIds =
-    authoredIds.length && skipAuthored
+  const filteredIds = picked.length
+    ? picked
+    : authoredIds.length && skipAuthored
       ? scope.ids.filter((id) => !authoredIds.includes(id))
       : scope.ids
   const effectiveScope: Scope =
-    filteredIds.length === scope.ids.length
+    filteredIds === scope.ids
       ? scope
       : {
           ...scope,
           ids: filteredIds,
           requests: requestsFor?.(filteredIds),
         }
-  const [inputs, setInputs] = useState<InputMode[]>(['original'])
-  const plan = spatial && spatialPlan(spatial, effectiveScope.ids, inputs)
+  const initialCondition = spatial?.conditions.get(scopes[0].ids[0])
+  const [inputs, setInputs] = useState<InputMode[]>([initialCondition?.mode ?? 'original'])
+  const [task, setTask] = useState(initialCondition?.task ?? 'combined')
+  const plan = spatial && !old ? spatialPlan(spatial, effectiveScope.ids, inputs, task) : undefined
   const count = (plan?.count ?? effectiveScope.ids.length) - (old?.predictions.length ?? 0)
-  const needsImage = plan && plan.supported < effectiveScope.ids.length
-  const incomplete = !!plan && (!count || (!!needsImage && !inputs.includes('original')))
+  const incomplete = !!plan && (!count || !plan.complete)
   const checkpoint = o.protocol === 'checkpoint'
   const requests = effectiveScope.requests ?? count * (checkpoint ? 9 : 1) * (1 + (o.retries ?? 0))
   const disabled = starting || testing
@@ -544,7 +549,6 @@ export default function ModelTest({
                 value={scope.id}
                 onChange={(e) => {
                   choose(e.target.value)
-                  setInputs(['original'])
                   resetNotice()
                 }}
               >
@@ -555,8 +559,41 @@ export default function ModelTest({
                 ))}
               </select>
             </label>
+            {spatial && plan && (
+              <StructureSelection
+                bank={spatial}
+                scope={scope.ids}
+                picked={picked}
+                change={(ids) => {
+                  setPicked(ids)
+                  resetNotice()
+                }}
+              />
+            )}
             {plan && (
               <div className="spatial-inputs" role="group" aria-label="输入形式">
+                <label>
+                  作答方式
+                  <select
+                    aria-label="作答方式"
+                    value={task}
+                    onChange={(e) => {
+                      setTask(e.target.value as typeof task)
+                      resetNotice()
+                    }}
+                  >
+                    {taskOptions.map(([id, title]) => (
+                      <option key={id} value={id}>
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  {task === 'combined'
+                    ? '每个结构一次提交方块数、直角拐点数和辨识选项。'
+                    : '每个结构只发送所选问题及所需视图。'}
+                </small>
                 <b>输入形式</b>
                 <div>
                   {modes.map((mode) => (
@@ -564,7 +601,6 @@ export default function ModelTest({
                       <input
                         type="checkbox"
                         checked={inputs.includes(mode)}
-                        disabled={mode === 'original' ? needsImage : !plan.supported}
                         onChange={(e) => {
                           setInputs(
                             e.target.checked ? [...inputs, mode] : inputs.filter((x) => x !== mode),
@@ -577,15 +613,13 @@ export default function ModelTest({
                   ))}
                 </div>
                 <small>
-                  {needsImage
-                    ? '其中 ' + (effectiveScope.ids.length - plan.supported) + ' 题仅支持原始图片。'
-                    : ''}
-                  {plan.supported > 0 && plan.supported + ' 题支持投影对照。'}
-                  {incomplete
-                    ? '请选择输入形式。'
-                    : plan.jobs.length > 1
-                      ? '按题库和输入形式依次执行，分别保存 ' + plan.jobs.length + ' 份成绩。'
-                      : ''}
+                  {plan.supported < effectiveScope.ids.length
+                    ? '所选结构中只有 ' + plan.supported + ' 题支持此问，请调整作答方式或范围。'
+                    : !inputs.length
+                      ? '请选择输入形式。'
+                      : plan.jobs.length > 1
+                        ? '按输入形式依次执行，分别保存 ' + plan.jobs.length + ' 份成绩。'
+                        : '同一结构在各输入形式下使用相同选项顺序。'}
                 </small>
               </div>
             )}

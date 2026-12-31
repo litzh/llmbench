@@ -1,3 +1,9 @@
 id: starter
 title: 入门六题
-questions: [Q0001, Q0002, Q0003, Q0004, Q0005, Q0006]
+questions:
+  - Q0001
+  - Q0002
+  - Q0109
+  - Q0113
+  - Q0005
+  - Q0006

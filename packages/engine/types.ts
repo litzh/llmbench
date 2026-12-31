@@ -17,6 +17,7 @@ export interface Dataset {
   id: string
   hash: string
   suites: Suite[]
+  structures?: { id: string; hash: string }[]
 }
 export const eventSchema = z.strictObject({
   elapsed_seconds: z.number().nonnegative(),
@@ -59,6 +60,7 @@ export const experimentSchema = z.strictObject({
   hash: digest,
   suite: slug,
   suiteHash: digest,
+  structureHashes: z.record(slug, digest).optional(),
   ids: z.array(slug).min(1),
   config: optionsSchema,
   endpointHash: digest,
@@ -68,6 +70,19 @@ export const experimentSchema = z.strictObject({
   elapsed: z.number().nonnegative(),
 })
 export type Experiment = z.infer<typeof experimentSchema>
+// Append-only catalog growth should not invalidate answers to unchanged structures.
+// Only this project has stable case IDs across bank revisions. All other banks
+// continue to require their original, complete hash.
+export function matchesDataset(r: Experiment, b: Dataset) {
+  if (r.benchmark !== b.id) return false
+  if (b.id !== 'mrbench-structures' || !r.structureHashes || !b.structures) return r.hash === b.hash
+  const current = new Map(b.structures.map((s) => [s.id, s.hash]))
+  return r.ids.every((id) => {
+    const base = id.split('-')[0]
+    const hash = current.get(base)
+    return typeof hash === 'string' && hash === r.structureHashes?.[base]
+  })
+}
 export interface Answer extends Grade {
   seconds: number
   response: string

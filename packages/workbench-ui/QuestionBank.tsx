@@ -21,32 +21,24 @@ import { QuestionPreview, SaveDialog, useAction } from './ExperimentControls.tsx
 
 const pageSize = 50
 
-// Keep the six original questions and saved records intact. Aliases are for browsing only.
+// Structure titles use their global Q number. BlackBox still accepts its existing aliases.
 function browseRows(catalog?: QuestionCatalog) {
   if (!catalog) return []
   const ids = (name: string) => catalog.sets.find((s) => s.id === name)?.questions ?? []
-  const mr = ids('mrbench-all')
   const bb = ids('blackbox-all')
-  const controls = ids('pilot-controls').filter((id) => mr.includes(id))
   const starter = new Set(ids('starter'))
   const padded = (index: number) => String(index + 1).padStart(2, '0')
   return catalog.questions.map((q) => {
-    const spatial = mr.indexOf(q.id)
     const blackbox = bb.indexOf(q.id)
-    const control = controls.indexOf(q.id)
     let { title, tags } = q
-    if (starter.has(q.id) && spatial >= 0) {
-      title = 'MR-' + padded(spatial) + ' ' + title
-      tags = ['MRBench', '原版', q.tags.includes('count') ? '方块计数' : '心理旋转']
-    } else if (starter.has(q.id) && blackbox >= 0) {
+    if (starter.has(q.id) && blackbox >= 0) {
       title = 'B' + padded(blackbox) + ' ' + title
       tags = ['BlackBox', '原版', '结构规律']
     }
     const codes = [q.id]
-    const code = title.match(/^(MR-|M|B)\d+\b/)?.[0]
+    const code = title.match(/^(B)\d+\b/)?.[0]
     if (code) codes.push(code)
     if (blackbox >= 0) codes.push('BB-' + padded(blackbox))
-    if (control >= 0) codes.push('R' + padded(control))
     const keywords = [title, ...q.tags, ...tags, ...codes].join(' ').toLowerCase()
     return { ...q, title, tags, codes, keywords }
   })
@@ -95,11 +87,10 @@ export function QuestionBank({
   const pool = group ? group.questions.flatMap((id) => byId.get(id) ?? []) : questions
   const tabs = [
     ['starter', '入门六题'],
-    ['classic', '原版'],
-    ['originals', '本轮原创'],
+    ['classic', 'BlackBox 原版'],
+    ['originals', 'BlackBox 原创'],
     ['mrbench-all', 'MRBench'],
     ['blackbox-all', 'BlackBox'],
-    ['focus', '区分度观察'],
   ].flatMap(([id, label]) => {
     const match = groups.find((s) => s.id === id)
     return match ? [{ id, label, count: match.questions.length }] : []
@@ -118,7 +109,7 @@ export function QuestionBank({
   const selected = new Set(ids)
   const query = search.trim().toLowerCase()
   const numbers = query.toUpperCase().split(/[\s，、,;；]+/)
-  const grouped = numbers.every((n) => /^(?:Q\d{4,}|(?:[RMB]|MR-|BB-)\d{2,})$/.test(n))
+  const grouped = numbers.every((n) => /^(?:Q\d{4,}|(?:B|BB-)\d{2,})$/.test(n))
   const filtered = pool.filter(
     (q) =>
       (!level || String(q.difficulty) === level) &&
@@ -272,12 +263,6 @@ export function QuestionBank({
                 </button>
               ))}
             </div>
-          )}
-          {group?.id === 'focus' && (
-            <p className="wh-muted">
-              这四题在小样本盲测和复测中都出现了稳定分歧。可先对照 M11 与 B41 的逐题结果，再看 M10
-              和 M16。
-            </p>
           )}
           <div className="wh-ex-filters">
             <div className="wh-search">

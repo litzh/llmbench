@@ -1,12 +1,10 @@
+import { structureInputs } from '@llmbench/engine/project'
+import { tasks, type Task } from 'rotation/family'
 import type { Benchmark, Suite } from './data'
 
 export const spatialTitle = '空间推理 · MRBench'
-export const inputNames = {
-  original: '原始图片',
-  png: '投影线稿 PNG',
-  dsl: '投影坐标 DSL',
-  both: '线稿 + 坐标',
-}
+export const spatialId = 'mrbench-structures'
+export const inputNames = structureInputs
 export type InputMode = keyof typeof inputNames
 export const modes = Object.keys(inputNames) as InputMode[]
 export type SpatialJob = {
@@ -20,77 +18,63 @@ export const isSpatialReport = (params: URLSearchParams) =>
   ['run', 'local', 'compare', 'suite'].some((key) => params.has(key))
 
 export function spatialBanks(list: Benchmark[]) {
-  const find = (id: string) => list.find((b) => b.id === id)!
-  const main = find('mrbench'),
-    extra = find('mrbench-hard'),
-    projection = find('mrbench-projection')
-  const original = main.suites.find((s) => s.id === 'quick-png')!
-  const authored = extra.suites.find((s) => s.id === 'all')!
-  const ids = [...original.ids, ...authored.ids]
-  // Only full modality suites share the order of the original bank. A sample
-  // suite can contain a sparse subset and must never supply an ordinal.
-  const canonical = new Map(ids.map((id) => [id, id]))
-  const variants = new Map<string, Suite>()
-  for (const suite of projection.suites) {
-    if (!['png', 'dsl', 'both'].includes(suite.id)) continue
-    variants.set(suite.id, suite)
-    suite.ids.forEach((id, i) => canonical.set(id, original.ids[i]))
+  const main = list.find((b) => b.id === spatialId)!
+  const ids = main.suites.find((s) => s.id === 'combined-original')!.ids
+  const variants = new Map(main.suites.map((s) => [s.id, s]))
+  const canonical = new Map<string, string>()
+  const conditions = new Map<string, { task: Task; mode: InputMode }>()
+  for (const [key, suite] of variants) {
+    const [task, mode] = key.split('-') as [Task, InputMode]
+    for (const id of suite.ids) {
+      const base = id.split('-')[0]
+      if (!ids.includes(base)) throw Error('结构题号不存在')
+      canonical.set(id, base)
+      conditions.set(id, { task, mode })
+    }
   }
-  return { main, extra, projection, original, authored, ids, canonical, variants }
+  const archived = list.filter((b) => b.scoring === 'mrbench' && b.id !== main.id)
+  return { main, archived, ids, canonical, conditions, variants }
 }
 export type SpatialBanks = ReturnType<typeof spatialBanks>
 
-// Presentation only. Execution, scoring and saved runs always use the real bank.
 export function projectCards(list: Benchmark[]) {
-  return list
-    .filter((b) => b.id !== 'mrbench-hard' && b.id !== 'mrbench-projection')
-    .map((b) =>
-      b.id !== 'mrbench'
-        ? b
-        : {
-            ...b,
-            title: spatialTitle,
-            count: spatialBanks(list).ids.length,
-            description: '从不同视角观察积木，数清方块、辨别旋转与镜像，重建三维结构。',
-            runs: list.filter((x) => x.scoring === 'mrbench').flatMap((x) => x.runs),
-          },
-    )
+  return list.filter((b) => b.scoring !== 'mrbench' || b.id === spatialId)
 }
 
-export function spatialPlan(banks: SpatialBanks, selection: string[], inputs: InputMode[]) {
-  const { main, extra, projection, original, authored } = banks
-  const classic = selection.filter((id) => original.ids.includes(id))
-  const fixed = selection.filter((id) => authored.ids.includes(id))
+// Keep the bank's order even when selections span several tag filters.
+export function pickStructures(ids: string[], picked: string[], scope: string[], checked: boolean) {
+  const next = new Set(picked)
+  for (const id of scope) {
+    if (checked) next.add(id)
+    else next.delete(id)
+  }
+  return ids.filter((id) => next.has(id))
+}
+
+export function spatialPlan(
+  banks: SpatialBanks,
+  selection: string[],
+  inputs: InputMode[],
+  task: Task = 'combined',
+) {
+  const chosen = new Set(selection.map((id) => banks.canonical.get(id)))
   const jobs: SpatialJob[] = []
-  if (inputs.includes('original')) {
-    if (classic.length)
-      jobs.push({
-        b: main,
-        suite:
-          main.suites.find(
-            (s) => s.ids.length === classic.length && s.ids.every((id, i) => classic[i] === id),
-          ) ?? original,
-        ids: classic,
-        mode: 'original',
-      })
-    if (fixed.length) {
-      const suite =
-        extra.suites.find(
-          (s) => s.ids.length === fixed.length && s.ids.every((id, i) => id === fixed[i]),
-        ) ?? authored
-      jobs.push({ b: extra, suite, ids: fixed, mode: 'original' })
-    }
-  }
-  // The three projection suites follow the original bank's order, not their interleaved file order.
   for (const mode of modes) {
-    if (mode === 'original' || !inputs.includes(mode) || !classic.length) continue
-    const suite = banks.variants.get(mode)!
-    const ids = classic.map((id) => suite.ids[original.ids.indexOf(id)])
-    jobs.push({ b: projection, suite, ids, mode })
+    if (!inputs.includes(mode)) continue
+    const suite = banks.variants.get(task + '-' + mode)
+    if (!suite) continue
+    const ids = suite.ids.filter((id) => chosen.has(banks.canonical.get(id)))
+    if (ids.length) jobs.push({ b: banks.main, suite, ids, mode })
   }
+  const supported =
+    banks.variants.get(task + '-original')?.ids.filter((id) => chosen.has(banks.canonical.get(id)))
+      .length ?? 0
   return {
     jobs,
-    supported: classic.length,
+    supported,
     count: jobs.reduce((sum, j) => sum + j.ids.length, 0),
+    complete:
+      jobs.length === inputs.length && jobs.every((job) => job.ids.length === selection.length),
   }
 }
+export const taskOptions = Object.entries(tasks) as [Task, string][]

@@ -26,6 +26,19 @@ function Result({ a, name }: { a: Answer; name: string }) {
           {label(a.status)}
         </span>
       </div>
+      {a.parts && (
+        <p>
+          {Object.entries(a.parts)
+            .map(
+              ([k, ok]) =>
+                ((
+                  ({ count: '方块数', bends: '直角拐点', match: '辨识' }) as Record<string, string>
+                )[k] || k) + (ok ? ' ✓' : ' ×'),
+            )
+            .join(' · ')}
+        </p>
+      )}
+      {a.difference && <p>误选类型 · {a.difference}</p>}
       <div className="row">
         <small>
           <Clock3 />
@@ -72,9 +85,15 @@ function Result({ a, name }: { a: Answer; name: string }) {
 }
 function Diagram({ q, b, zoom }: { q: Item; b: Benchmark; zoom: () => void }) {
   const file = assets(b, q.image!)
-  const count =
-    q.ability === 'discrimination' ? 5 : ['chirality', 'rotation'].includes(q.ability || '') ? 2 : 1
-  if (count === 1 || !['diagnostic-v1', 'projection-v1', 'authored-v1'].includes(b.dataset))
+  const count = ['combined', 'discrimination'].includes(q.ability || '')
+    ? 5
+    : ['chirality', 'rotation'].includes(q.ability || '')
+      ? 2
+      : 1
+  if (
+    count === 1 ||
+    !['diagnostic-v1', 'projection-v1', 'authored-v1', 'structures-v1'].includes(b.dataset)
+  )
     return (
       <button className="questionImg" onClick={zoom}>
         <img alt="原始题图" src={file} />
@@ -122,7 +141,13 @@ export default function Cases({
   const [ability, A] = useState(initial.ability),
     [level, L] = useState(''),
     [group, G] = useState(initial.filter)
-  const [id, select] = useState(new URLSearchParams(location.search).get('case') || '')
+  const structured = b.id === 'mrbench-structures'
+  const [id, select] = useState(() => {
+    const requested = new URLSearchParams(location.search).get('case') || ''
+    return structured
+      ? (items.find((q) => q.pairId === requested.toLowerCase())?.id ?? requested)
+      : requested
+  })
 
   const [missing, setMissing] = useState(() => !!id && !items.some((q) => q.id === id))
   const filtered = items.filter(
@@ -141,7 +166,7 @@ export default function Cases({
       url.searchParams.set('suite', suite)
     }
     setMissing(false)
-    url.searchParams.set('case', next.id)
+    url.searchParams.set('case', structured ? next.pairId!.toUpperCase() : next.id)
     history.replaceState(null, '', url)
     select(next.id)
   }
@@ -225,7 +250,7 @@ export default function Cases({
           </button>
         )}
         <span className="actions push">
-          {filtered.length > 1 && (
+          {filtered.length > 1 && (b.scoring !== 'mrbench' || b.dataset === 'structures-v1') && (
             <button
               className="compact"
               onClick={() =>
@@ -277,7 +302,7 @@ export default function Cases({
                   onClick={() => move(x)}
                   className={q.id === x.id ? 'active' : ''}
                 >
-                  {b.dataset === 'authored-v1' && x.title
+                  {['authored-v1', 'structures-v1'].includes(b.dataset) && x.title
                     ? x.title.split(' ')[0]
                     : String(items.indexOf(x) + 1).padStart(2, '0')}
                   <span>
@@ -331,7 +356,9 @@ export function QuestionPanel({
       <section className="panel question">
         <div className="row">
           <h3>
-            {number && b.dataset !== 'authored-v1' && <small>#{number}</small>}
+            {number && !['structures-v1', 'authored-v1'].includes(b.dataset) && (
+              <small>#{number}</small>
+            )}
             {q.title || label(q.ability || '')}{' '}
             {b.dataset === 'authored-v1' && <span className="pill">{label(q.ability || '')}</span>}
             {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
@@ -343,9 +370,11 @@ export function QuestionPanel({
           )}
         </div>
         <p className="verbatim">
-          {q.image || q.modality === 'dsl'
-            ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
-            : q.prompt}
+          {b.dataset === 'structures-v1'
+            ? q.prompt.split('\n\n')[0]
+            : q.image || q.modality === 'dsl'
+              ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
+              : q.prompt}
         </p>
         {q.modality === 'dsl' && (
           <>
@@ -375,10 +404,12 @@ export function QuestionPanel({
               查看答案
             </button>
           </div>
-          <button className="compact" onClick={() => start(b, [q.id])}>
-            <Play />
-            测试本题
-          </button>
+          {(b.scoring !== 'mrbench' || b.dataset === 'structures-v1') && (
+            <button className="compact" onClick={() => start(b, [q.id])}>
+              <Play />
+              测试本题
+            </button>
+          )}
         </div>
       </section>
       {dialog && (

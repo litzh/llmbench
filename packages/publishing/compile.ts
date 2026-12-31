@@ -22,6 +22,7 @@ import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
 import { strudelSuite } from '@llmbench/strudel-ear/results'
 import { rubricFor, validScores } from './rubrics.ts'
 import { loadBlackbox } from './blackbox.ts'
+import { structureProject, structureSuites } from './structures.ts'
 import { readQuestions } from './questions.ts'
 import { readPublications } from './question-results.ts'
 import { compileMRBench } from './mrbench.ts'
@@ -140,6 +141,19 @@ async function compile(
     for (const q of bank.questions) q.images = images
   }
   const hash = await bankHash(id, dataset, bank)
+  const structures =
+    id === structureProject
+      ? await Promise.all(
+          bank.questions
+            .filter((q) => q.variant === 'combined-original')
+            .map(async ({ id, title, tags }) => {
+              const papers = bank.questions
+                .filter((q) => q.pairId === id)
+                .map((q) => [q.variant, q.prompt, q.imageHash ?? null, bank.keys[q.id]])
+              return { id, title: title!, tags: tags ?? [], hash: await sha([dataset, papers]) }
+            }),
+        )
+      : undefined
   const suites = []
   for (const [key, filter] of Object.entries(spec.suites ?? { all: { title: '全部' } })) {
     const ids = bank.questions
@@ -161,6 +175,7 @@ async function compile(
       ...(filter.modality && { modality: filter.modality }),
     })
   }
+  if (id === structureProject) suites.push(...(await structureSuites(bank)))
   ensure(suites.length, '请至少定义一个题组')
   write(join(out, 'questions.json'), bank.questions)
   write(join(out, 'scoring.json'), bank.keys)
@@ -177,7 +192,8 @@ async function compile(
     const m = models.get(info.model)
     ensure(m, '请在 content/models 中注册模型 ' + info.model + '（' + id + '/' + key + '）')
     ensure(
-      info.example === m.example && (!info.dataset_hash || info.dataset_hash === hash),
+      info.example === m.example &&
+        (!info.dataset_hash || info.dataset_hash === hash || id === structureProject),
       '模型示例标记或题库摘要不符',
     )
     const meta = { ...info, id: key, model: m.id, name: m.name }
@@ -262,23 +278,37 @@ async function compile(
       })
       runs.push({ ...meta, suite: 'all', protocol: 'external' })
     } else {
-      const r = await verify(read(join(path, 'experiment.json')), { id, hash, suites }, true)
-      ensure(r.suiteHash === suites.find((s) => s.id === r.suite)?.hash, '公开实验必须完成整个题组')
+      const r = await verify(
+        read(join(path, 'experiment.json')),
+        { id, hash, suites, structures },
+        true,
+      )
+      // A structure experiment freezes the selected global IDs. verify() above
+      // requires every selected item and checks its materials against this build.
+      if (id === structureProject)
+        ensure(!info.dataset_hash || info.dataset_hash === r.hash, '实验与登记的题库摘要不符')
+      else
+        ensure(
+          r.suiteHash === suites.find((s) => s.id === r.suite)?.hash,
+          '公开实验必须完成整个题组',
+        )
       write(dest, { ...score(bank, r), review, reviewTree })
-      runs.push({ ...meta, ...metadata(r, bank) })
+      runs.push({ ...meta, ...metadata(r, bank), ...(id === structureProject && { ids: r.ids }) })
     }
   }
   if (strudel) suites.sort((a, b) => b.ids.length - a.ids.length || a.id.localeCompare(b.id))
   const cover = existsSync(join(folder, 'cover.svg'))
   if (cover) copyFileSync(join(folder, 'cover.svg'), join(out, 'cover.svg'))
-  console.log(
-    id,
-    bank.questions.length,
-    '题',
-    runs.filter((r) => !r.reference).length,
-    '项公开结果',
-    hash.slice(0, 12),
-  )
+  // Historical banks are still compiled to validate and replay saved experiments.
+  if (spec.scoring !== 'mrbench' || id === structureProject)
+    console.log(
+      id,
+      structures?.length ?? bank.questions.length,
+      '题',
+      runs.filter((r) => !r.reference).length,
+      '项公开结果',
+      hash.slice(0, 12),
+    )
   return {
     id,
     title: spec.title,
@@ -297,7 +327,8 @@ async function compile(
     hash,
     suites,
     runs,
-    count: bank.questions.length,
+    structures,
+    count: id === structureProject ? suites[0].ids.length : bank.questions.length,
     cover,
     method: existsText(join(folder, 'README.md')),
   }

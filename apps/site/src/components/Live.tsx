@@ -132,13 +132,15 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
         const run = old ?? (await createRun(job.b, job.suite.id, job.ids, options, base))
         const title =
           name ||
-          [options.model, options.effort, scope.id === 'selection' ? '所选题目' : job.suite.title]
+          [
+            options.model,
+            options.effort,
+            scope.id === 'selection' && !spatial ? '所选题目' : job.suite.title,
+          ]
             .filter(Boolean)
             .join(' · ')
         const label =
-          queue.length === 1
-            ? title
-            : title + ' · ' + (job.mode === 'original' ? job.b.title : inputNames[job.mode])
+          queue.length === 1 || (spatial && !name) ? title : title + ' · ' + inputNames[job.mode]
         let latest: Live | undefined
         await execute(
           run,
@@ -169,27 +171,24 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
     }
   }
   if (!busy && !record && !error) {
-    const scopes = b.suites.map((s) => ({
-      id: s.id,
-      label:
-        (spatial && s.id === 'quick-png' ? '支持投影的题目' : s.title) +
-        ' · ' +
-        s.ids.length +
-        ' 题',
-      ids: s.ids,
-    }))
-    if (spatial) {
-      scopes.unshift({
-        id: 'spatial-all',
-        label: '全部空间题 · ' + spatial.ids.length + ' 题',
-        ids: spatial.ids,
-      })
-      for (const suite of spatial.extra.suites.filter((s) => s.id === 'focus')) {
-        scopes.push({
-          id: 'spatial-focus',
-          label: suite.title + ' · ' + suite.ids.length + ' 题',
-          ids: suite.ids,
-        })
+    const scopes = spatial
+      ? [
+          {
+            id: 'spatial-all',
+            label: '全部结构 · ' + spatial.ids.length + ' 题',
+            ids: spatial.ids,
+          },
+        ]
+      : b.suites.map((s) => ({
+          id: s.id,
+          label: s.title + ' · ' + s.ids.length + ' 题',
+          ids: s.ids,
+        }))
+    if (spatial && b.structures) {
+      const tags = [...new Set(b.structures.flatMap((s) => s.tags))]
+      for (const tag of tags) {
+        const ids = b.structures.filter((s) => s.tags.includes(tag)).map((s) => s.id)
+        scopes.push({ id: 'tag-' + tag, label: '标签 · ' + tag + ' · ' + ids.length + ' 题', ids })
       }
     }
     if (ids)
@@ -204,7 +203,9 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
         b={b}
         spatial={spatial}
         resume={resume}
-        initialScope={old?.suite ?? (ids ? 'selection' : b.suites.at(-1)!.id)}
+        initialScope={
+          old?.suite ?? (ids ? 'selection' : spatial ? 'spatial-all' : b.suites.at(-1)!.id)
+        }
         scopes={
           old
             ? [

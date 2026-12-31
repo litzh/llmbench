@@ -1,3 +1,4 @@
+import { structureIds, shortIds, withTag } from './structure-fixture'
 import { test, expect, type Page } from '@playwright/test'
 import { markdownToHast } from 'satteri'
 import { strFromU8, unzipSync } from 'fflate'
@@ -34,7 +35,9 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   ])
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
-  await expect(formal.locator('.list .benchmark')).toHaveText([/空间推理.*64 道题/])
+  await expect(formal.locator('.list .benchmark')).toHaveText([
+    new RegExp('空间推理.*' + structureIds.length + ' 道题'),
+  ])
   await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
   const search = page.getByRole('searchbox', { name: '搜索评测' })
   await search.fill('正式评测')
@@ -299,7 +302,15 @@ const gateway = createServer(async (req, res) => {
           },
         ],
       }
-    : { content: 'ANSWER: B' }
+    : {
+        content: JSON.stringify(body.messages).includes('bends')
+          ? JSON.stringify({
+              count: 7,
+              bends: 2,
+              match: body.model === 'Gemini Helium' ? 'B' : 'C',
+            })
+          : 'ANSWER: B',
+      }
   const finish_reason = call ? 'tool_calls' : 'stop'
   const usage = { prompt_tokens: 12, completion_tokens: 5 }
   if (body.model === 'held') await hold?.promise
@@ -334,14 +345,15 @@ async function fill(page: Page, model = 'test') {
   await page.getByLabel('思考档位').fill('high')
 }
 test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async ({ page }) => {
+  test.setTimeout(90000)
   requests.length = 0
   await start(page, './')
   await page.getByRole('searchbox').fill('心理')
   await page.locator('.benchmark[href$="/mrbench/"]').click()
   await page.locator('.numbers, .stat').first().waitFor()
   if (await page.locator('.stat').count()) await page.getByText('完整题库').click()
-  await expect(page.locator('.numbers button')).toHaveCount(64)
-  await page.locator('.numbers button').nth(9).click()
+  await expect(page.locator('.numbers button')).toHaveCount(structureIds.length)
+  await page.locator('.numbers button').first().click()
   await expect(page.locator('.objectView')).toHaveCount(5)
   await page.getByText('测试本题').click()
   await fill(page, 'kimi-k3.2-flash')
@@ -354,13 +366,15 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   expect(requests.length).toBe(1)
   const req = requests[0]
   expect(req.model).toBe('kimi-k3.2-flash')
-  await expect(page.locator('.liveStats h3')).toHaveText('Kimi-K3.2-Flash (high) · 所选题目')
+  await expect(page.locator('.liveStats h3')).toHaveText(
+    'Kimi-K3.2-Flash (high) · 综合三问 · 双视图',
+  )
   expect(req.tools).toBeUndefined()
   expect(req.messages).toHaveLength(1)
   expect(req.messages[0].content[1].image_url.url).toMatch(/^data:image\/png;base64,/)
   expect(req.reasoning_effort).toBe('high')
   expect(req.messages[0].content[0].text).toEqual(
-    JSON.parse(readFileSync('dist/data/mrbench/questions.json', 'utf8'))[9].prompt,
+    JSON.parse(readFileSync('dist/data/mrbench-structures/questions.json', 'utf8'))[0].prompt,
   )
   const event = page.waitForEvent('download')
   await page.getByText('导出').click()
@@ -387,10 +401,12 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   await page.getByLabel('思考档位').fill('')
   await page.locator('dialog').getByText('开始测试').click()
   await page.getByText('查看结果').click()
-  await expect(page.locator('.stat')).toHaveCount(2)
+  await expect(page.locator('.stat')).toHaveCount(2, { timeout: 15000 })
   await expect(page.locator('.buckets')).toBeVisible()
-  await expect(page.locator('.buckets')).toContainText('仅 Kimi-K3.2-Flash (high) · 所选题目 答对')
-  await expect(page.locator('.buckets')).toContainText('仅 Gemini-Helium · 所选题目 答对')
+  await expect(page.locator('.buckets')).toContainText(
+    '仅 Kimi-K3.2-Flash (high) · 综合三问 · 双视图 答对',
+  )
+  await expect(page.locator('.buckets')).toContainText('仅 Gemini-Helium · 综合三问 · 双视图 答对')
   await page.getByLabel('对比实验 2').selectOption({ label: '仅看本次' })
   await expect(page.locator('.stat')).toHaveCount(1)
   await page.reload()
@@ -408,8 +424,8 @@ test('流式 Checkpoint 续轮、导出、删除与重新导入', async ({ page 
   await expect(page.getByText(/工具往返成功/)).toBeVisible()
   requests.length = 0
   await page.locator('dialog').getByText('开始测试').click()
-  await expect(page.getByText('查看结果')).toBeVisible()
-  expect(requests.length).toBe(8)
+  await expect(page.getByText('查看结果')).toBeVisible({ timeout: 15000 })
+  expect(requests.length).toBe(structureIds.length * 2)
   expect(requests[1].messages[1].reasoning_content).toBe('never-store-reasoning')
   expect(requests[1].messages[2].tool_call_id).toBe('abc')
   expect(requests[1].messages[2].content).not.toContain('correct')
@@ -449,13 +465,14 @@ test('暂停派题、刷新和续跑不重问已完成题目', async ({ page }) 
   await page.getByLabel('服务地址').fill(url)
   await page.getByLabel('API Key').fill('secret-browser-test')
   await page.getByText('继续运行').click()
-  await expect(page.getByText('查看结果')).toBeVisible()
-  expect(requests.length).toBe(4)
+  await expect(page.getByText('查看结果')).toBeVisible({ timeout: 15000 })
+  expect(requests.length).toBe(structureIds.length)
 })
 
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page }, info) => {
+  test.setTimeout(90000)
   requests.length = 0
   const file = info.outputPath('cli.json')
   await promisify(execFile)(
@@ -469,7 +486,9 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
       '--base-url',
       url,
       '--suite',
-      'sample',
+      'combined-original',
+      '--tag',
+      '无闭环',
       '--protocol',
       'checkpoint',
       '--no-stream',
@@ -481,7 +500,7 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   const str = readFileSync(file, 'utf8')
   expect(str).not.toContain('secret-browser-test')
   expect(str).not.toContain('never-store-reasoning')
-  expect(requests).toHaveLength(8)
+  expect(requests).toHaveLength(withTag('无闭环').length * 2)
   expect(requests[0].stream).toBe(false)
   await start(page, 'lab/')
   await page.getByLabel('导入实验').setInputFiles(file)
@@ -489,26 +508,28 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   await expect(page.locator('.stat').first()).toContainText('test-cli')
   await expect(page.locator('.budget')).toBeVisible()
   await page.getByText('完整题库').click()
-  await expect(page.locator('.numbers button')).toHaveCount(64)
+  await expect(page.locator('.numbers button')).toHaveCount(structureIds.length)
 })
 
 test('投影对照逐题预览，DSL 只发文本，合并组发送相同坐标和 PNG', async ({ page }) => {
   const prompts: string[] = []
-  const root = 'dist/data/mrbench-projection/'
+  const root = 'dist/data/mrbench-structures/'
   const bank: { id: string; prompt: string; image?: string }[] = JSON.parse(
     readFileSync(root + 'questions.json', 'utf8'),
   )
   for (const mode of ['dsl', 'both']) {
     requests.length = 0
-    await start(page, 'benchmarks/mrbench-projection/?bank=1')
-    await page.getByLabel('浏览题组').selectOption(mode)
-    await expect(page.locator('.numbers button')).toHaveCount(48)
-    await page.locator('.numbers button').nth(9).click()
-    await expect(page).toHaveURL((url) => url.searchParams.has('case'))
-    const selected = bank.find((q) => q.id === new URL(page.url()).searchParams.get('case'))!
+    await start(page, 'benchmarks/mrbench/')
+    await page.getByLabel('预览输入').selectOption(mode)
+    await expect(page.locator('.numbers button')).toHaveCount(structureIds.length)
+    await page.locator('.numbers button').nth(2).click()
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('case') === 'Q0111' && url.searchParams.get('input') === mode,
+    )
+    const selected = bank.find((q) => q.id === 'q0111-combined-' + mode)!
     await page.reload()
-    await expect(page.getByLabel('浏览题组')).toHaveValue(mode)
-    await expect(page.locator('.numbers .active')).toHaveText('10')
+    await expect(page.getByLabel('预览输入')).toHaveValue(mode)
+    await expect(page.locator('.numbers .active')).toContainText('Q0111')
     if (mode === 'dsl') {
       await expect(page.locator('.projection-grid img')).toHaveCount(10)
       await expect(page.locator('.projection-grid img').first()).toHaveJSProperty(
@@ -552,7 +573,8 @@ async function startHeld(page: Page) {
   requests.length = 0
   hold = Promise.withResolvers<void>()
   await start(page, 'benchmarks/mrbench/')
-  await page.getByRole('button', { name: '模型测试' }).click()
+  for (const id of structureIds.slice(0, 4)) await page.getByLabel('选择 ' + id).check()
+  await page.getByRole('button', { name: '测试已选 4 题' }).click()
   await fill(page, 'held')
   await page.locator('dialog').getByText('开始测试').click()
   await expect.poll(() => requests.length).toBe(1)
@@ -794,58 +816,57 @@ test('听音复现从新建实验进入在线试听，仅手工评测接受 HTML
   await expect(page.locator('input[accept*="html"]')).toHaveCount(0)
 })
 
-test('空间推理统一选题，跨难度保留选择，投影仅发送支持的题目，成绩按实际题库保存', async ({
-  page,
-}) => {
+test('空间推理跨标签保留手动勾选，不同输入按同一结构配对并分别保存', async ({ page }) => {
   requests.length = 0
   await start(page, 'benchmarks/mrbench/')
-  await expect(page.locator('.numbers button')).toHaveCount(64)
-  await page.getByLabel('难度', { exact: true }).selectOption('1')
-  await page.getByLabel('选择 MR-01', { exact: true }).check()
+  await expect(page.locator('.numbers button')).toHaveCount(structureIds.length)
+  await page.getByLabel('标签', { exact: true }).selectOption('短结构')
+  await page.getByLabel('选择 Q0109', { exact: true }).check()
+  await page.getByLabel('标签', { exact: true }).selectOption('长结构')
   await page.getByLabel('难度', { exact: true }).selectOption('5')
-  await page.getByLabel('选择 M11', { exact: true }).check()
-  await page.getByLabel('状态', { exact: true }).selectOption('picked')
-  await page.getByLabel('难度', { exact: true }).selectOption('')
+  await page.getByLabel('选择 Q0116', { exact: true }).check()
+  await page.getByRole('button', { name: '查看已选 (2)' }).click()
+  await expect(page.getByLabel('状态', { exact: true })).toHaveValue('picked')
+  await expect(page.getByLabel('标签', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('难度', { exact: true })).toHaveValue('')
   await expect(page.locator('.numbers button')).toHaveCount(2)
   await page.locator('.numbers button').last().click()
-  await expect(page.locator('.qarea h3')).toContainText('M11 折返长环')
+  await expect(page.locator('.question h3')).toContainText('Q0116 分级悬臂')
   await expect(page.locator('.objectView')).toHaveCount(5)
   await page.getByRole('button', { name: '测试已选 2 题' }).click()
-  await expect(page.getByLabel('原始图片', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('双视图', { exact: true })).toBeChecked()
   await page.getByLabel('投影坐标 DSL').check()
-  await expect(page.locator('.modelFooter')).toContainText('3 题次')
+  await expect(page.locator('.modelFooter')).toContainText('4 题次')
   await fill(page)
   await page.locator('dialog').getByText('开始测试').click()
   await expect(page.getByText('查看结果')).toBeVisible({ timeout: 15000 })
-  expect(requests).toHaveLength(3)
-  for (const [i, bank] of ['mrbench', 'mrbench-hard', 'mrbench-projection'].entries()) {
-    const q = JSON.parse(readFileSync('dist/data/' + bank + '/questions.json', 'utf8'))[
-      [0, 10, 1][i]
-    ]
+  expect(requests).toHaveLength(4)
+  const bank = JSON.parse(readFileSync('dist/data/mrbench-structures/questions.json', 'utf8'))
+  for (const [i, id] of ['q0109', 'q0116', 'q0109-combined-dsl', 'q0116-combined-dsl'].entries()) {
+    const q = bank.find((v: { id: string }) => v.id === id)
     const content = requests[i].messages[0].content
-    expect(i === 2 ? content : content[0].text).toEqual(q.prompt)
+    expect(i >= 2 ? content : content[0].text).toEqual(q.prompt)
+    expect(JSON.stringify(requests[i])).not.toMatch(
+      /"edits"|"blocks"|"differences"|"fields"|"pose"/,
+    )
   }
   await page.reload()
-  await expect(page.locator('.qarea h3')).toContainText('M11 折返长环')
+  await expect(page.locator('.question h3')).toContainText('Q0116 分级悬臂')
   await page.getByRole('button', { name: '成绩与比较' }).click()
-  await expect(page.locator('.spatial-record')).toHaveCount(3)
-  const compare = (id: string) =>
-    page
-      .locator('.spatial-entry')
-      .filter({ has: page.locator('a[href*="/' + id + '/"]') })
-      .getByRole('checkbox')
-  await compare('mrbench').check()
-  await compare('mrbench-projection').check()
+  await expect(page.locator('.spatial-record')).toHaveCount(2)
+  const compare = page.locator('.spatial-entry input')
+  await compare.first().check()
+  await compare.last().check()
   await expect(page.getByRole('table', { name: '共同题目成绩' }).locator('tbody tr')).toHaveText([
-    /MR-01/,
+    /Q0109/,
+    /Q0116/,
   ])
-  await compare('mrbench-hard').check()
-  await expect(page.getByText(/所选成绩没有共同题目/)).toBeVisible()
-  await page.locator('.spatial-record[href*="mrbench-hard/"]').click()
+  await page.locator('.spatial-record').first().click()
   await expect(page.locator('.stat').first()).toBeVisible()
 })
 
-test('空间推理的选择范围与输入形式独立，原始图片不重复计入投影', async ({ page }) => {
+test('新建实验只有一个 MRBench，范围、问题和输入形式可独立选择', async ({ page }) => {
+  requests.length = 0
   await start(page, './')
   await page.getByRole('button', { name: '新建实验' }).click()
   const entries = page.getByRole('dialog').getByRole('button', { name: /MRBench/ })
@@ -853,16 +874,37 @@ test('空间推理的选择范围与输入形式独立，原始图片不重复�
   await entries.click()
   const scope = page.getByLabel('测试范围')
   await scope.selectOption('spatial-all')
-  await expect(page.getByLabel('原始图片', { exact: true })).toBeDisabled()
   for (const name of ['投影线稿 PNG', '投影坐标 DSL', '线稿 + 坐标'])
     await page.getByLabel(name, { exact: true }).check()
-  await expect(page.locator('.modelFooter')).toContainText('208 题次')
-  await scope.selectOption('quick-png')
-  await page.getByLabel('原始图片', { exact: true }).uncheck()
+  await expect(page.locator('.modelFooter')).toContainText(structureIds.length * 4 + ' 题次')
+  await scope.selectOption('tag-短结构')
+  await expect(page.locator('.modelFooter')).toContainText(shortIds.length * 4 + ' 题次')
+  for (const name of ['双视图', '投影线稿 PNG', '投影坐标 DSL', '线稿 + 坐标'])
+    await page.getByLabel(name, { exact: true }).uncheck()
   await expect(page.getByRole('button', { name: '开始测试' })).toBeDisabled()
   await page.getByLabel('投影坐标 DSL').check()
-  await expect(page.locator('.modelFooter')).toContainText('48 道题')
-  await scope.selectOption('spatial-focus')
-  await expect(page.getByLabel('投影坐标 DSL')).toBeDisabled()
-  await expect(page.locator('.modelFooter')).toContainText('3 道题')
+  await page.getByLabel('作答方式').selectOption('reconstruct')
+  await expect(page.locator('.modelFooter')).toContainText(shortIds.length + ' 道题')
+  await page.getByRole('button', { name: '手动勾选题目' }).click()
+  const choices = page.getByRole('group', { name: '手动勾选结构题' })
+  await choices.getByLabel(/全选当前/).check()
+  await page.getByRole('button', { name: '清空勾选' }).click()
+  await expect(choices.getByLabel(/Q0109/)).not.toBeChecked()
+  await choices.getByLabel(/Q0113/).check()
+  await scope.selectOption('tag-长结构')
+  await expect(page.locator('.modelFooter')).toContainText('1 道题')
+  await choices.getByLabel(/Q0117/).check()
+  await scope.selectOption('tag-短结构')
+  await expect(page.locator('.modelPick')).toContainText('Q0113、Q0117')
+  await expect(page.locator('.modelFooter')).toContainText('2 道题')
+  await expect(page.getByLabel('投影坐标 DSL')).toBeChecked()
+  await fill(page)
+  await page.getByRole('button', { name: '开始测试' }).click()
+  await expect(page.getByText('查看结果')).toBeVisible({ timeout: 15000 })
+  const bank = JSON.parse(readFileSync('dist/data/mrbench-structures/questions.json', 'utf8'))
+  expect(requests.map((request) => request.messages[0].content).sort()).toEqual(
+    ['q0113', 'q0117']
+      .map((id) => bank.find((q: { id: string }) => q.id === id + '-reconstruct-dsl').prompt)
+      .sort(),
+  )
 })

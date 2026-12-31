@@ -29,6 +29,13 @@ export async function createRun(
       suite,
       ids,
       suiteHash: await sha(ids),
+      ...(b.structures && {
+        structureHashes: Object.fromEntries(
+          b.structures
+            .filter((s) => ids.some((id) => id.split('-')[0] === s.id))
+            .map((s) => [s.id, s.hash]),
+        ),
+      }),
       endpointHash: await sha(endpoint(base, parsed.api, parsed.model)),
       config: parsed,
       state: 'paused',

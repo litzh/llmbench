@@ -2,6 +2,7 @@ import { grade as gradeRotation } from 'rotation/grading'
 import { ensure, sha } from '@llmbench/common'
 import {
   experimentSchema,
+  matchesDataset,
   type Bank,
   type Key,
   type Grade,
@@ -14,7 +15,7 @@ import {
 } from './types.ts'
 export const invalid = (status: string): Grade => ({ valid: false, correct: false, status })
 export function grade(key: Key, raw: string): Grade {
-  if (key.points || key.labels) return gradeRotation(key, raw)
+  if (key.points || key.labels || key.fields || key.format) return gradeRotation(key, raw)
   const text = raw.trim()
   if (!text) return invalid('empty_response')
   const correct = text === key.answer.trim()
@@ -47,14 +48,19 @@ export function scoreOne(
     '超时后不能提交',
   )
   checkTrace(p.checkpoints, p.latency_seconds, timeout)
-  const events = p.checkpoints.map((e) => ({ ...e, ...(e.answer == null ? {} : grade(key, e.answer)) }))
+  const events = p.checkpoints.map((e) => ({
+    ...e,
+    ...(e.answer == null ? {} : grade(key, e.answer)),
+  }))
   const recovery = cp && p.status === 'timeout' ? events.findLast((e) => e.valid) : undefined
   const response = recovery?.answer ?? p.response
   return {
     seconds: p.latency_seconds,
     response,
     ...(recovery || p.status === 'ok' ? grade(key, response) : invalid(p.status)),
-    ...(cp ? { checkpoints: events, timed_out: p.status === 'timeout', recovered: !!recovery } : {}),
+    ...(cp
+      ? { checkpoints: events, timed_out: p.status === 'timeout', recovered: !!recovery }
+      : {}),
   }
 }
 export function score(bank: Bank, run: Experiment): ScoredRun {
@@ -90,7 +96,8 @@ export function score(bank: Bank, run: Experiment): ScoredRun {
     results,
     checkpoint: {
       budget_curve: curve,
-      checkpoint_coverage: rows.filter((r) => r.checkpoints!.some((e) => e.answer != null)).length / n,
+      checkpoint_coverage:
+        rows.filter((r) => r.checkpoints!.some((e) => e.answer != null)).length / n,
       first_answer_seconds: first.length
         ? (first[Math.floor((first.length - 1) / 2)] + first[Math.floor(first.length / 2)]) / 2
         : null,
@@ -106,7 +113,7 @@ export function score(bank: Bank, run: Experiment): ScoredRun {
 // Always validate raw records before importing, resuming or publishing them. Never accept client-supplied scores.
 export async function verify(raw: unknown, b: Dataset, complete = false) {
   const r = experimentSchema.parse(raw)
-  ensure(r.hash === b.hash && r.benchmark === b.id, '评测或题库版本不一致')
+  ensure(matchesDataset(r, b), '评测或题库版本不一致')
   const suite = b.suites.find((s) => s.id === r.suite)
   ensure(
     suite &&

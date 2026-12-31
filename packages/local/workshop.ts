@@ -16,10 +16,12 @@ import { parse, parseDocument, stringify } from 'yaml'
 import { z } from 'zod'
 import { withBuildLock } from '@llmbench/publishing/lock'
 import {
+  checkStructure,
   nextQuestionId,
   published,
   questionFiles,
   questionTemplate,
+  structureDraft,
   testQuestion,
   validateQuestion,
 } from '@llmbench/publishing/questions'
@@ -40,6 +42,7 @@ import { presetForTier } from 'web-harness'
 import type { Workspace } from './workspace.ts'
 
 const fields = z.strictObject({
+  structure: z.literal(true).optional(),
   source: z.string().max(256 * 1024),
   prompt: z.string().max(1024 * 1024),
   grading: z.string().max(1024 * 1024),
@@ -60,10 +63,18 @@ const yaml = (s: string): unknown => parse(s, { maxAliasCount: 0 })
 const digest = (files: Files) => createHash('sha256').update(canonical(files)).digest('hex')
 const table = 'drafts'
 
+// A structure draft persists only the author document. Generate all student
+// materials again on preview, validation and publication.
+function structureFields(source: string): Files {
+  return { structure: true, source, prompt: '', grading: '', fixtures: '', assets: {} }
+}
+
 function readOriginal(content: string, id: string) {
   assertDirectory(content)
   assertDirectory(join(content, 'questions'))
-  const { source, prompt, grading, fixtures, definition, read } = questionFiles(content, id)
+  const files = questionFiles(content, id)
+  if ('structure' in files) return structureFields(files.structure)
+  const { source, prompt, grading, fixtures, definition, read } = files
   const assets =
     definition.type === 'static'
       ? Object.fromEntries(definition.assets.map((a) => [a.path, read(a.path).toString('base64')]))
@@ -72,7 +83,8 @@ function readOriginal(content: string, id: string) {
 }
 
 async function compile(files: Files, id: string) {
-  const spec = questionSourceSchema.parse(yaml(files.source))
+  const generated = files.structure ? structureDraft(id, files.source) : undefined
+  const spec = generated?.definition ?? questionSourceSchema.parse(yaml(files.source))
   ensure(spec.id === id, '草稿绑定题号 ' + id + '，请使用新建或复制分配新题号')
   ensure(
     spec.type === 'static' ||
@@ -80,18 +92,19 @@ async function compile(files: Files, id: string) {
       spec.implementation.type === 'custom',
     '请提供 solve(input) 脚本',
   )
-  const grading = spec.type === 'static' ? yaml(files.grading) : undefined
+  const grading = spec.type === 'static' ? yaml(generated?.grading ?? files.grading) : undefined
   const question = await materializeQuestion(
     spec,
-    files.prompt,
+    generated?.prompt ?? files.prompt,
     grading,
     async (path) => {
+      if (generated) return generated.read(path)
       ensure(Object.hasOwn(files.assets, path), '缺少附件 ' + path)
       return Buffer.from(files.assets[path], 'base64')
     },
     createNodeSandbox(),
   )
-  return { question, spec }
+  return { question, spec, fixtures: generated?.fixtures ?? files.fixtures }
 }
 
 function actualInput(q: Question) {
@@ -128,17 +141,24 @@ function stage(folder: string, dest: string, files: Files, spec: QuestionSource)
       const stat = lstatSync(join(folder, file))
       ensure(stat.isDirectory() || stat.isFile(), '题目目录内只允许普通文件和目录')
     }
-    const previous = questionSourceSchema.parse(
-      yaml(readFileSync(join(folder, 'question.yaml'), 'utf8')),
-    )
-    const existing = new Set(names(previous))
-    for (const name of planned)
-      ensure(
-        !existsSync(join(folder, name)) || existing.has(name),
-        '目录中已有其他同名文件 ' + name,
+    ensure(existsSync(join(folder, 'structure.json')) === !!files.structure, '不能更换题目来源')
+    if (!files.structure) {
+      const previous = questionSourceSchema.parse(
+        yaml(readFileSync(join(folder, 'question.yaml'), 'utf8')),
       )
+      const existing = new Set(names(previous))
+      for (const name of planned)
+        ensure(
+          !existsSync(join(folder, name)) || existing.has(name),
+          '目录中已有其他同名文件 ' + name,
+        )
+    }
     cpSync(folder, dest, { recursive: true })
   } else mkdirSync(dest)
+  if (files.structure) {
+    writeFileSync(join(dest, 'structure.json'), files.source)
+    return
+  }
   const doc = parseDocument(files.source)
   if (spec.status !== 'active') doc.set('status', 'active')
   writeFileSync(
@@ -180,6 +200,7 @@ export class Workshop {
     this.checkCredentials(files)
     const title = (() => {
       try {
+        if (files.structure) return structureDraft(meta.questionId, files.source).definition.title
         return questionSourceSchema.parse(yaml(files.source)).title
       } catch {
         return '未完成的草稿'
@@ -234,6 +255,7 @@ export class Workshop {
 
   private async review(draft: WorkshopDraft, q: Question) {
     const prior = this.original(draft)
+    if (draft.structure) checkStructure(this.content, draft.source, prior ? q.id : undefined)
     const before = prior ? (await compile(prior, q.id)).question : undefined
     const baseline = published(this.content)[q.id]
     const version = Math.max(before?.version ?? 0, baseline?.version ?? 0)
@@ -280,8 +302,8 @@ export class Workshop {
         assertDirectory(content)
         const questions = join(content, 'questions')
         assertDirectory(questions)
-        const { question: q, spec } = await compile(draft, id)
-        await validateQuestion(q, yaml(draft.fixtures))
+        const { question: q, spec, fixtures } = await compile(draft, id)
+        await validateQuestion(q, yaml(fixtures))
         await testQuestion(q)
         const review = await this.review(draft, q)
         ensure(token === review.token, '发布前请重新验证当前草稿')
@@ -329,7 +351,7 @@ export class Workshop {
         }
         db.invalidateQuestions()
         db.remove(table, draft.id)
-        return { id, version: q.version, backup }
+        return { id, version: q.version, backup, ...(draft.structure && { structure: true }) }
       })
     } finally {
       this.publishing.delete(draft.id)
@@ -350,19 +372,27 @@ export class Workshop {
       return { drafts, questions: (await this.db.questions()).catalog.questions }
     }
     if (action === 'new') {
-      const { type, existing } = z
+      const { type, existing, structure } = z
         .strictObject({
-          type: z.enum(['static', 'blackbox', 'custom', 'edit', 'copy']),
+          type: z.enum(['static', 'blackbox', 'custom', 'edit', 'copy', 'structure']),
           existing: questionId.optional(),
+          structure: fields.shape.source.optional(),
         })
         .parse(payload)
       const reserved = this.db.list<WorkshopDraft>(table).map((d) => d.questionId)
       const id =
         type === 'edit' ? questionId.parse(existing) : nextQuestionId(this.content, reserved)
       let files: Files
+      let originalHash: string | undefined
       if (type === 'edit' || type === 'copy') {
         files = readOriginal(this.content, questionId.parse(existing))
-        if (type === 'copy') {
+        if (type === 'edit') originalHash = digest(files)
+        if (files.structure) {
+          const family = JSON.parse(files.source)
+          family.revision = type === 'copy' ? 1 : family.revision + 1
+          if (type === 'copy') family.title = family.title.slice(0, 61) + ' 副本'
+          files = structureFields(JSON.stringify(family, null, 2) + '\n')
+        } else if (type === 'copy') {
           const spec = questionSourceSchema.parse(yaml(files.source))
           files.source = stringify({
             ...spec,
@@ -372,13 +402,17 @@ export class Workshop {
             status: 'draft',
           })
         }
+      } else if (type === 'structure') {
+        ensure(structure, '请先在 Rotation 编辑器中配置结构')
+        structureDraft(id, structure)
+        files = structureFields(structure)
       } else files = { ...questionTemplate(id, type, '新题目'), assets: {} }
       return this.save(
         {
           id: randomUUID(),
           revision: 0,
           questionId: id,
-          originalHash: type === 'edit' ? digest(files) : undefined,
+          originalHash,
         },
         files,
       )
@@ -391,13 +425,21 @@ export class Workshop {
       this.db.remove(table, id)
       return { removed: true }
     }
-    if (action === 'save') return this.save(draft, z.object({ files: fields }).parse(payload).files)
+    if (action === 'save') {
+      const files = z.object({ files: fields }).parse(payload).files
+      ensure(files.structure === draft.structure, '不能更换题目来源')
+      if (files.structure) {
+        structureDraft(draft.questionId, files.source)
+        return this.save(draft, structureFields(files.source))
+      }
+      return this.save(draft, files)
+    }
     if (action === 'publish') {
       const { token } = z.object({ token: z.string(), confirm: z.literal(true) }).parse(payload)
       return this.publish(draft, token)
     }
     ensure(['preview', 'check', 'trial'].includes(action), '未知工坊操作')
-    const { question: q } = await compile(draft, draft.questionId)
+    const { question: q, fixtures } = await compile(draft, draft.questionId)
     if (action === 'trial') {
       const { queries, answer } = z
         .object({ queries: z.array(z.json()).max(60).optional(), answer: z.json().optional() })
@@ -416,12 +458,12 @@ export class Workshop {
     }
     const preview = { question: questionSummary(q), input: actualInput(q) }
     if (action === 'preview') return preview
-    await validateQuestion(q, yaml(draft.fixtures))
+    await validateQuestion(q, yaml(fixtures))
     const result = await testQuestion(q)
     return { ...preview, review: await this.review(draft, q), demo: result.grade }
   }
 }
 
-function pickFiles({ source, prompt, fixtures, grading, assets }: Files): Files {
-  return { source, prompt, fixtures, grading, assets }
+function pickFiles({ source, prompt, fixtures, grading, assets, structure }: Files): Files {
+  return { source, prompt, fixtures, grading, assets, ...(structure && { structure }) }
 }

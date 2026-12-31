@@ -1,6 +1,6 @@
 # 架构与迁移记录
 
-[MRBench 结构题组设计与离线原型](mrbench/README.md)涵盖结构定义、选项差异、评分边界和旧题迁移。
+[MRBench 结构题管理与迁移](mrbench/README.md)涵盖结构定义、选项差异、评分边界和旧题迁移。
 
 [实施方案](v0.5.x.md)列出六个里程碑和最终验收场景。v0.5.1 以 `8c11c96` 的行为为基线，分支起点 `8788a66` 仅增加规划文档。这个里程碑增加检查、样本和测试入口，保持 Harness 执行语义版本 4、Poker 引擎版本 0.1.0 以及已发布的内容身份。
 
@@ -30,9 +30,9 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 
 [Strudel Ear](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) 维护 Strudel 表达式解析与音符展开、固定音色、浏览器与无头合成、四维声学评分、Live Coding、出题、挑战、AI Runner 和回放。LLMBench 锁定 `strudel-ear@0.1.0`，保留正式曲目与参考 WAV、曲目组合、隔离与调度、额度持久化、冻结复测和榜单。每个版本的音频和代码可以独立回放。收录仅使用冻结后的最终渲染计分。
 
-[Rotation](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) 维护三维几何、VoxLang、正交投影、可见性裁剪、投影 DSL、渲染、出题、判分、工坊和 Runner。主仓锁定 `rotation@0.1.0` 的[提交 `09a2486`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)。Publishing 按正式配置生成原版 PNG 和配对投影，或载入 [原创进阶](../../content/benchmarks/mrbench-hard/) 的固定题图，并核验题库与文件摘要。Engine 保留几何兼容入口、Strict 与 Checkpoint 计时、重试和成绩计算。Local 负责按题组发题、收卷和冻结。
+[Rotation](https://github.com/litzh/rotation) 维护三维几何、VoxLang、正交投影、可见性裁剪、投影 DSL、渲染、结构题工坊和判分。LLMBench 锁定 [Rotation 源码快照](../../vendor/README.md)。每份 `content/questions/Qxxxx/structure.json` 保存一个目标结构、观察视角和相对于目标的选项变换。Publishing 从这一份源文件生成专项题面、评分键、解析和通用题库的综合三问。
 
-[投影对照](../../content/benchmarks/mrbench-projection/README.md)用同一份可见几何生成三种题面。每道题有独立题号，配对标识只用于比较。纯 DSL 模式向模型发送文本，网站复用 `rotation/ui/projection` 预览。切换输入类型不会改写历史题库与答卷。
+[空间推理 · MRBench](mrbench/README.md) 以全局题号管理结构，支持按标签和手动勾选圈定一次测试。问题与输入形式是本次测试的设置。Engine 根据所选结构的题面和评分摘要验证实验，负责 Strict 与 Checkpoint 计时、重试和成绩计算。Local 负责按所选题号发卷、验收和冻结。历史题库保留原摘要，供旧成绩复算。
 
 ## 专项评测与发布
 
@@ -43,7 +43,7 @@ v0.5.3 由 [Catalog](../../packages/catalog/index.ts) 为三个宿主注册静�
 | 调整容器隔离与资源限制 | [Sandbox](../../packages/sandbox/README.md) 统一处理 Docker 参数和生命周期。各专项声明挂载、内存、启动程序和通信方式。 |
 | 接入正式复测 | 在[复测执行器](../../packages/local/formal-evaluators.ts)中登记执行方法及是否需要正式结果。[复测队列](../../packages/local/evaluation.ts)在运行前后校验冻结提交，计算结果文件摘要并持久化状态。 |
 | 收录成绩 | [专项文件处理](../../packages/publishing/run-artifacts.ts)校验并准备临时目录。[发布流程](../../packages/publishing/publish.ts)管理构建锁、登记、归档、站点重建和失败回退。 |
-| 修改静态题库 | [评测配置](../../packages/publishing/benchmark-spec.ts)校验评测类型、执行方式和输出格式。[MRBench](../../packages/publishing/mrbench.ts)负责题图生成和缓存校验。[编译器](../../packages/publishing/compile.ts)生成公开目录。 |
+| 修改静态题库 | [评测配置](../../packages/publishing/benchmark-spec.ts)校验评测类型、执行方式和输出格式。[结构题编译器](../../packages/publishing/structures.ts)按全局题号生成 MRBench 题图和判分材料。[编译器](../../packages/publishing/compile.ts)生成公开目录。 |
 | 修改专项界面和工坊 | 控制台的[会话组件](../../apps/console/sessions/)按发题、结果、复测和收录划分。[BlackBox 工坊](../../packages/local/blackbox-forge/)按出题、盲写、自测、审核和收录划分，原入口继续提供相同的接口。 |
 
 ## 当前运行路径

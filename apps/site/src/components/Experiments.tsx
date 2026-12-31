@@ -1,3 +1,4 @@
+import { matchesDataset } from '@llmbench/engine/types'
 import { projectCards, spatialBanks } from '../lib/spatial'
 import { useState, type SubmitEvent } from 'react'
 import {
@@ -89,7 +90,7 @@ export function NewExperiment({
     return (
       <LiveSetup
         b={b}
-        spatial={b.id === 'mrbench' ? spatialBanks(list) : undefined}
+        spatial={b.id === 'mrbench-structures' ? spatialBanks(list) : undefined}
         ids={config.ids}
         lib={lib}
         close={close}
@@ -204,7 +205,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
     notify(error instanceof Error ? error.message : '浏览器无法保存更改')
   }
   const active = records.find((x) => x.id === resuming)
-  const bench = list.find((b) => b.hash === active?.hash && b.id === active?.benchmark)
+  const bench = list.find((b) => active?.kind === 'live' && matchesDataset(active.experiment, b))
   const [filter, choose] = useState('全部'),
     [detail, open] = useState(''),
     [deleting, setDeleting] = useState(false)
@@ -339,7 +340,9 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 ? a.scoring === 'blackbox' && compatible(x, a.puzzleHashes)
                 : x.kind === 'poker'
                   ? matchesPoker(x, a)
-                  : a.hash === x.hash && (x.kind !== 'html' || a.scoring === 'manual')),
+                  : x.kind === 'live'
+                    ? matchesDataset(x.experiment, a)
+                    : a.hash === x.hash && (x.kind !== 'html' || a.scoring === 'manual')),
           )
           const source = current?.title ?? '不兼容的版本'
           const status = state(x, now)

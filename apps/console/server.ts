@@ -3,7 +3,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { htmlOptions, readBenchmarkDirectory } from '@llmbench/publishing/benchmark-spec'
-import { repository } from '@llmbench/publishing/paths'
+import { repository, repositoryPaths } from '@llmbench/publishing/paths'
+import { loadMR, structureInfo } from '@llmbench/local/mrbench'
 import {
   listRegisteredModels,
   registerModel,
@@ -24,6 +25,13 @@ interface ConsoleSetup {
 function requireProject(capabilities: Capabilities, id: string) {
   if (capabilities.disabled.includes(id))
     throw new Problem(capabilities.reasons?.[id] ?? '专项运行环境不可用', 503)
+}
+function archivedProject(db: Store, capabilities: Capabilities, id: string) {
+  return (
+    ['mrbench', 'mrbench-hard', 'mrbench-projection'].includes(id) &&
+    db.projects.some((p) => p.id === structureInfo.id) &&
+    !capabilities.disabled.includes(structureInfo.id)
+  )
 }
 
 function json(res: ServerResponse, value: unknown, status = 200) {
@@ -161,6 +169,31 @@ async function route(
             await work.import(await body(req, 128 * 1024 * 1024), action === 'import'),
           )
         const result = await work.handle(scope, action, await object(req, 32 * 1024 * 1024))
+        if (
+          scope === 'workshop' &&
+          action === 'publish' &&
+          result &&
+          typeof result === 'object' &&
+          'structure' in result &&
+          result.structure
+        ) {
+          const index = db.projects.findIndex((p) => p.id === structureInfo.id)
+          if (index >= 0) {
+            // The workshop has atomically rebuilt its public data. New sessions
+            // should be able to use the new question without a server restart.
+            const caps = work.capabilities
+            try {
+              db.projects[index] = loadMR(repositoryPaths(db.repo).publicData, structureInfo.id)
+              caps.disabled = caps.disabled.filter((id) => id !== structureInfo.id)
+              if (caps.reasons) delete caps.reasons[structureInfo.id]
+            } catch {
+              if (!caps.disabled.includes(structureInfo.id)) caps.disabled.push(structureInfo.id)
+              if (caps.reasons)
+                caps.reasons[structureInfo.id] =
+                  '结构题已保存，但专项数据加载失败，请检查题库并重启控制台。'
+            }
+          }
+        }
         if (result instanceof Uint8Array)
           return send(res, {
             body: result,
@@ -190,6 +223,7 @@ async function route(
         projects: db.projects
           .filter((p) => !work.capabilities.disabled.includes(p.id))
           .filter((p) => !['judge', 'blackbox-reimpl', 'blackbox-selftest'].includes(p.id))
+          .filter((p) => !archivedProject(db, work.capabilities, p.id))
           .map((p) => ({
             id: p.id,
             title: p.title,
@@ -224,6 +258,8 @@ async function route(
           db.sessions.map((s) => db.view(s, origin)),
         )
       const { name, project, option, model, tool, effort, benchmark } = await object(req)
+      if (archivedProject(db, work.capabilities, project))
+        throw new Problem('这份题库已归档，请选择空间推理 · MRBench')
       requireProject(work.capabilities, project ?? db.projects[0]?.id)
       return json(
         res,

@@ -1,4 +1,9 @@
-import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '@llmbench/publishing/run'
+import type {
+  AdditionalPrompt,
+  Execution,
+  JudgeMeta,
+  RecordedUsage,
+} from '@llmbench/publishing/run'
 import type { MetricsSpec, MetricsResult } from '@llmbench/publishing/build'
 import type { SwitchRunData, SwitchRunSummary } from '@llmbench/publishing/switchrun'
 import type { StrudelEarData, StrudelRunSummary } from '@llmbench/publishing/strudel-ear'
@@ -100,6 +105,7 @@ export interface Benchmark {
     labels: Record<string, string>
   }
   runs: Run[]
+  structures?: { id: string; title: string; tags: string[]; hash: string }[]
   suites: Suite[]
   count: number
 }
@@ -110,6 +116,7 @@ export interface Catalog {
   benchmarks: Benchmark[]
 }
 export interface Item {
+  tags?: string[]
   id: string
   title?: string
   ability?: string
@@ -124,6 +131,8 @@ export interface Item {
   answer: string | string[] | null
 }
 export interface Answer {
+  parts?: Record<string, boolean>
+  difference?: string
   seconds: number
   valid: boolean
   correct: boolean
@@ -173,7 +182,9 @@ export function formatMetric(value: number, col: MetricsSpec['columns'][number])
 export function runResult(r: Run, short = false, b?: Benchmark) {
   if (r.protocol === 'external' && r.switchrun) {
     const { private: hidden, public: open } = r.switchrun
-    return [`保密 ${hidden.solved}/${hidden.total}`, `公开 ${open.solved}/${open.total}`].join(short ? '\n' : ' · ')
+    return [`保密 ${hidden.solved}/${hidden.total}`, `公开 ${open.solved}/${open.total}`].join(
+      short ? '\n' : ' · ',
+    )
   }
   if (r.protocol === 'external' && r.poker) return '通关率 ' + pct(r.poker.wins, r.poker.count)
   if (r.protocol === 'external' && r.strudelEar)
@@ -192,6 +203,7 @@ export const protocolName = { strict: 'Strict', checkpoint: 'Checkpoint', extern
 export const fmt = (val: number) => val.toLocaleString('zh-CN')
 export const sec = (n: number) => n.toFixed(1) + ' s'
 export const names: Record<string, string> = {
+  combined: '综合三问',
   color: '颜色识别',
   count: '方块计数',
   adjacency: '相邻判断',

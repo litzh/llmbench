@@ -31,6 +31,7 @@ const {
     'base-url': string,
     suite: string,
     case: string,
+    tag: string,
     protocol: string,
     'reasoning-effort': string,
     thinking: string,
@@ -87,8 +88,10 @@ async function main() {
       [
         'npm run bench -- list | inspect <id> | generate',
         '  questions list | inspect <题号> | new --type static|blackbox|custom [--title <标题>]',
+        '  questions import-structure <structure.json> [--id Q0109]',
         '  questions check | test [题号] | lock | regrade <结果包>',
         '  run <id> --model <model> | resume <file> | score <file> | compare <file> <file>',
+        '  run mrbench --model <model> [--suite count-dsl] [--tag 短结构] [--case Q0109,Q0113] [--dry-run]',
         '  models | models add <id> <name>',
         '  new-benchmark <id> --title <标题> --kind html|exact|metrics [--topic agent] [--category formal|fun]',
         '  publish <benchmark> --model <模型> [--id <实验ID>] [--register-model] [--tool ...] [--effort ...]',
@@ -210,6 +213,8 @@ async function main() {
   }
   const catalog = await build()
   if (cmd === 'generate' || cmd === 'list') return
+  const selectedId = target === 'mrbench' ? 'mrbench-structures' : target
+  const globalId = (id: string) => id.split('-')[0].toUpperCase()
   const get = (id: string) => {
     const b = catalog.benchmarks.find((b) => b.id === id)
     ensure(b && b.execution === 'browser', '请选择可执行的推理评测')
@@ -222,10 +227,15 @@ async function main() {
     return { raw, r: await verify(raw, b, complete), b, bank: bankFor(b) }
   }
   if (cmd === 'inspect') {
-    const b = get(target)
+    const b = get(selectedId)
+    const suites = b.suites.filter((s) => !f.suite || f.suite === s.id)
     console.log(
       JSON.stringify(
-        { hash: b.hash, suites: b.suites.filter((s) => !f.suite || f.suite === s.id) },
+        {
+          hash: b.hash,
+          suites: b.structures ? suites.map((s) => ({ ...s, ids: s.ids.map(globalId) })) : suites,
+          structures: b.structures?.map((q) => ({ ...q, id: globalId(q.id) })),
+        },
         null,
         2,
       ),
@@ -247,20 +257,28 @@ async function main() {
     } else if (cmd === 'compare') {
       const second = (await load(other, true)).r
       ensure(
-        second.hash === r.hash &&
+        second.benchmark === r.benchmark &&
+          (b.structures
+            ? second.suite.split('-')[0] === r.suite.split('-')[0]
+            : second.hash === r.hash) &&
           second.config.protocol === r.config.protocol &&
           second.config.timeout === r.config.timeout,
-        '请比较同一题库、协议及时限',
+        '请比较同一题库、问题、协议及时限',
       )
       const otherScores = score(bank, second)
-      const ids = r.ids.filter((id) => second.ids.includes(id))
+      const pair = b.structures ? globalId : (id: string) => id
+      const right = new Map(second.ids.map((id) => [pair(id), id]))
+      const ids = r.ids.filter((id) => right.has(pair(id)))
       ensure(ids.length, '没有共同题目')
       const counts = [0, 0, 0, 0]
       for (const id of ids)
-        counts[(scored.results[id].correct ? 0 : 2) + (otherScores.results[id].correct ? 0 : 1)]++
+        counts[
+          (scored.results[id].correct ? 0 : 2) +
+            (otherScores.results[right.get(pair(id))!].correct ? 0 : 1)
+        ]++
       console.log(
         JSON.stringify({
-          ids,
+          ids: ids.map(pair),
           both: counts[0],
           onlyFirst: counts[1],
           onlySecond: counts[2],
@@ -271,7 +289,10 @@ async function main() {
       const id = runId.parse(f.id),
         model = slug.parse(f['model-id'])
       ensure(!yaml(join(content, 'models', model + '.yaml')).example, '请指定公开模型')
-      ensure(r.suiteHash === b.suites.find((s) => s.id === r.suite)?.hash, '只能发布完整题组')
+      ensure(
+        b.structures || r.suiteHash === b.suites.find((s) => s.id === r.suite)?.hash,
+        '只能发布完整题组',
+      )
       const { dir: dest } = await publishRun({
         benchmark: b.id,
         id,
@@ -287,7 +308,11 @@ async function main() {
   ensure(cmd === 'run' || cmd === 'resume', '未知命令')
   const resume = cmd === 'resume'
   const old = resume ? await load(target) : null
-  const b = old?.b ?? get(target)
+  const b = old?.b ?? get(selectedId)
+  ensure(
+    resume || b.scoring !== 'mrbench' || b.id === 'mrbench-structures',
+    '该题库已归档，请使用 mrbench-structures',
+  )
   const api = old?.r.config.api ?? apiProtocolSchema.parse(f.api)
   const defaultBase =
     api === 'gemini'
@@ -298,13 +323,26 @@ async function main() {
   const base = f['base-url'] ?? defaultBase
   const suite = b.suites.find((s) => s.id === (f.suite ?? b.suites[0].id))
   ensure(suite, '未知题组')
+  let selection = f.case ? f.case.split(',') : suite.ids
+  if (b.id === 'mrbench-structures' && !resume) {
+    const requested = f.case?.split(',').map((s) => s.trim().toLowerCase())
+    selection = suite.ids.filter(
+      (id) => !requested || requested.includes(id) || requested.includes(id.split('-')[0]),
+    )
+    ensure(!requested || selection.length === requested.length, '题号重复或当前问题不支持所选结构')
+    if (f.tag)
+      selection = selection.filter((id) =>
+        b.structures?.find((q) => q.id === id.split('-')[0])?.tags?.includes(f.tag!),
+      )
+    ensure(selection.length, '未选择结构题')
+  } else ensure(!f.tag, '标签筛选仅支持新建结构题测试')
   ensure(!f['max-tokens'] || !f['max-completion-tokens'], '输出上限选项不能同时指定')
   const r =
     old?.r ??
     (await createRun(
       b,
       suite.id,
-      f.case ? f.case.split(',') : suite.ids,
+      selection,
       optionsSchema.parse({
         api,
         model:
@@ -334,6 +372,7 @@ async function main() {
   const file = resume ? resolve(target) : resolve(f.out ?? join(root, 'runs', r.id + '.json'))
   ensure(resume || !existsSync(file), '文件已存在')
   console.log(endpoint(base, r.config.api, r.config.model), r.config, r.ids.length, '题', file)
+  if (b.structures) console.log('本次题号', r.ids.map(globalId).join('、'))
   if (f['dry-run']) return
   const key = providerKey(r.config.api, base, process.env)
   ensure(!key || !JSON.stringify(r).includes(key), '实验参数不能包含密钥')

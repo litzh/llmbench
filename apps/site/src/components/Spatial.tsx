@@ -1,11 +1,23 @@
+import { matchesDataset } from '@llmbench/engine/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react'
-import type { QuestionCatalog } from '@llmbench/questions'
-import { base, benchUrl, label, load, type Benchmark, type Item } from '../lib/data'
+import type { Task } from 'rotation/family'
+import { StructureTry } from './StructureTry'
+import { assets, benchUrl, label, load, type Benchmark, type Item } from '../lib/data'
 import { loadBank, asRun } from '../lib/live'
 import type { Library } from '../lib/local'
 import { useModelLabels } from '../lib/model'
-import { isSpatialReport, spatialBanks, spatialTitle, type SpatialBanks } from '../lib/spatial'
+import {
+  type InputMode,
+  inputNames,
+  taskOptions,
+  modes,
+  pickStructures,
+  isSpatialReport,
+  spatialBanks,
+  spatialTitle,
+  type SpatialBanks,
+} from '../lib/spatial'
 import { BenchmarkCrumb, Intro, Method, Tabs } from './ui'
 import { QuestionPanel } from './Cases'
 import type { Start } from './Experiments'
@@ -13,33 +25,27 @@ import { useModelTestLink } from './ModelTest'
 import LocalGuide from './LocalGuide'
 import './spatial.css'
 
-async function readSpatial({ main, extra, ids }: SpatialBanks) {
-  const [bank, more, catalog] = await Promise.all([
-    loadBank(main),
-    loadBank(extra),
-    load<QuestionCatalog>(base + 'data/questions/catalog.json'),
-  ])
-  const metadata = new Map(catalog.questions.map((q) => [q.source, q]))
-  const rows = [bank, more].flatMap((data, i) => {
-    const b = i ? extra : main
-    return data.questions.map((q, index) => {
-      const meta = metadata.get([b.id, b.dataset, q.id].join('/'))
-      if (!meta) throw Error('缺少题目资料')
-      const code = i ? q.title!.split(' ')[0] : 'MR-' + String(index + 1).padStart(2, '0')
-      const title = i ? q.title! : code + ' ' + label(q.ability!)
-      const item: Item = {
-        ...q,
-        title,
-        difficulty: 'Lv.' + meta.difficulty,
-        answer: data.keys[q.id].answer,
-      }
-      return { b, item, code, meta }
-    })
+async function readSpatial({ main, ids }: SpatialBanks) {
+  const bank = await loadBank(main)
+  const byStructure = new Map<string, Map<string, Item>>()
+  for (const q of bank.questions) {
+    const variants = byStructure.get(q.pairId!) ?? new Map<string, Item>()
+    variants.set(q.variant!, { ...q, answer: bank.keys[q.id].answer })
+    byStructure.set(q.pairId!, variants)
+  }
+  return ids.map((id) => {
+    const variants = byStructure.get(id)!
+    const item = variants.get('combined-original')!
+    return {
+      item,
+      variants,
+      code: id.toUpperCase(),
+      tags: item.tags ?? [],
+      level: item.difficulty?.slice(3),
+    }
   })
-  if (rows.length !== ids.length || rows.some((row, i) => row.item.id !== ids[i]))
-    throw Error('题库顺序不一致')
-  return rows
 }
+type Archived = { id: string; source: string; target: string | null; projections?: string[] }
 type Row = Awaited<ReturnType<typeof readSpatial>>[number]
 
 export default function Spatial({
@@ -52,33 +58,69 @@ export default function Spatial({
   start: Start
 }) {
   const banks = useMemo(() => spatialBanks(list), [list])
-  const { main, extra, projection, ids } = banks
+  const { main, archived, ids } = banks
   const [rows, setRows] = useState<Row[]>([])
   const [error, fail] = useState(false)
-  const [missing, setMissing] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [task, setTask] = useState<Task>('combined')
+  const [mode, setMode] = useState<InputMode>('original')
   const [compare, setCompare] = useState<string[]>([])
   const [view, tab] = useState('questions')
   const [selected, setSelected] = useState<string[]>([])
   const [current, select] = useState('')
-  const [ability, setAbility] = useState(''),
+  const [tag, setTag] = useState(''),
     [level, setLevel] = useState(''),
     [query, search] = useState(''),
     [status, setStatus] = useState('')
   const nav = useRef<HTMLDivElement>(null)
   const { localLabels } = useModelLabels()
-  const launch = () => start(main, selected.length ? selected : undefined)
-  useModelTestLink(true, launch)
+  const launch = () => {
+    const chosen = selected.length ? selected : visible
+    if (!rows.length) return start(main)
+    if (!chosen.length) return
+    const hasFilter =
+      chosen.length !== ids.length || selected.length || task !== 'combined' || mode !== 'original'
+    const suite = banks.variants.get(task + '-' + mode)
+    const requested = suite?.ids.filter((id) => chosen.includes(banks.canonical.get(id)!))
+    start(main, hasFilter ? (requested?.length === chosen.length ? requested : chosen) : undefined)
+  }
+  useModelTestLink(rows.length > 0, launch)
   useEffect(() => {
     let active = true
     const params = new URLSearchParams(location.search)
     // Old result links are handled by the per-dataset report after hydration.
     if (isSpatialReport(params)) return
-    select(params.get('case') || '')
     readSpatial(banks)
-      .then((data) => {
+      .then(async (data) => {
+        const requested = params.get('case')?.toLowerCase()
+        let id = requested && banks.canonical.get(requested)
+        let message = ''
+        if (requested && !id) {
+          const entries = await load<Archived[]>(assets(main, 'archive.json'))
+          const old = entries.find(
+            (r) =>
+              r.id.toLowerCase() === requested ||
+              r.source.endsWith('/' + requested) ||
+              r.projections?.includes(requested),
+          )
+          if (old?.target) {
+            id = old.target.toLowerCase()
+            message = '该链接对应的历史题已归档，当前展示关联结构 ' + old.target + '。'
+          } else
+            message = old ? '该题缺少完整坐标，已归档。' : '找不到链接中的题目，已显示完整题库。'
+        }
         if (!active) return
-        const requested = params.get('case')
-        setMissing(!!requested && !data.some((r) => r.item.id === requested))
+        const condition = requested ? banks.conditions.get(requested) : undefined
+        const task = params.get('task') as Task
+        const mode = params.get('input') as InputMode
+        if (condition) {
+          setTask(condition.task)
+          setMode(condition.mode)
+        }
+        if (taskOptions.some(([k]) => k === task)) setTask(task)
+        if (modes.includes(mode)) setMode(mode)
+        setNotice(message)
+        select(id || '')
         setRows(data)
       })
       .catch(() => {
@@ -88,12 +130,12 @@ export default function Spatial({
       active = false
     }
   }, [banks])
-  const records = [main, extra, projection]
+  const records = [main, ...archived]
     .flatMap((b) => [
       ...lib.records.flatMap((r) =>
         r.kind === 'live' &&
         r.benchmark === b.id &&
-        r.hash === b.hash &&
+        matchesDataset(r.experiment, b) &&
         r.experiment.predictions.length
           ? [{ b, run: asRun(r, localLabels(r).title) }]
           : [],
@@ -102,11 +144,13 @@ export default function Spatial({
     ])
     .sort((a, b) => b.run.date.localeCompare(a.run.date))
   const tested = new Set(
-    records.flatMap(({ b, run }) => {
-      const suite = b.suites.find((s) => s.id === run.suite)
-      const keys = run.ids ?? suite?.ids ?? []
-      return keys.map((id) => banks.canonical.get(id))
-    }),
+    records
+      .filter((r) => r.b === main)
+      .flatMap(({ b, run }) => {
+        const suite = b.suites.find((s) => s.id === run.suite)
+        const keys = run.ids ?? suite?.ids ?? []
+        return keys.map((id) => banks.canonical.get(id))
+      }),
   )
   const columns = records.flatMap(({ run }) => {
     if (!run.local || !compare.includes(run.id)) return []
@@ -117,33 +161,47 @@ export default function Spatial({
   })
   const shared = rows.filter((r) => columns.every((c) => c.answers.has(r.item.id)))
   const filtered = rows.filter(
-    ({ meta, code, item: q }) =>
-      (!level || level === String(meta.difficulty)) &&
-      (!ability || ability === q.ability) &&
+    ({ tags, code, level: difficulty, item: q }) =>
+      (!level || level === difficulty) &&
+      (!tag || tags.includes(tag)) &&
       (!status ||
         (status === 'picked'
           ? selected.includes(q.id)
           : tested.has(q.id) === (status === 'done'))) &&
-      [meta.id, code, q.title, label(q.ability!)]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      [code, q.title, ...tags].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
   const row = filtered.find((r) => r.item.id === current) ?? filtered[0]
   const index = filtered.indexOf(row)
   const id = row?.item.id
+  const paper = row?.variants.get(task + '-' + mode)
+  const reference = columns[0]?.run
+  const activeTask = reference?.suite.split('-')[0]
   function move(next?: Item) {
     if (next) {
-      setMissing(false)
+      setNotice('')
       select(next.id)
     }
   }
   useEffect(() => {
     if (!rows.length) return
     const url = new URL(location.href)
-    if (id && (current || ability || level || query || status || url.searchParams.has('case')))
-      url.searchParams.set('case', id)
+    if (
+      id &&
+      (task !== 'combined' ||
+        mode !== 'original' ||
+        current ||
+        tag ||
+        level ||
+        query ||
+        status ||
+        url.searchParams.has('case'))
+    )
+      url.searchParams.set('case', id.toUpperCase())
     else url.searchParams.delete('case')
+    if (task === 'combined') url.searchParams.delete('task')
+    else url.searchParams.set('task', task)
+    if (mode === 'original') url.searchParams.delete('input')
+    else url.searchParams.set('input', mode)
     if (url.href !== location.href) history.replaceState(history.state, '', url)
     if (id && current && id !== current) select(id)
     const el = nav.current?.querySelector<HTMLElement>('.is-current')
@@ -152,7 +210,7 @@ export default function Spatial({
       n.scrollTop = el.offsetTop - (n.clientHeight - el.offsetHeight) / 2
       n.scrollLeft = el.offsetLeft - (n.clientWidth - el.offsetWidth) / 2
     }
-  }, [id, current, rows, view, index, ability, level, query, status])
+  }, [id, current, rows, view, index, tag, level, query, status, task, mode, paper])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -170,7 +228,7 @@ export default function Spatial({
     return () => window.removeEventListener('keydown', key)
   })
   function reset() {
-    setAbility('')
+    setTag('')
     setLevel('')
     setStatus('')
     search('')
@@ -178,18 +236,26 @@ export default function Spatial({
   const visible = filtered.map((r) => r.item.id)
   const all = visible.length > 0 && visible.every((x) => selected.includes(x))
   function toggle(scope: string[], checked: boolean) {
-    setSelected((old) => ids.filter((x) => (scope.includes(x) ? checked : old.includes(x))))
+    setSelected((old) => pickStructures(ids, old, scope, checked))
   }
+  const scope = selected.length ? selected : visible
+  const unsupported = scope.some(
+    (id) => !rows.find((r) => r.item.id === id)?.variants.has(task + '-' + mode),
+  )
   return (
     <>
       <BenchmarkCrumb b={main} />
       <Intro
         title={spatialTitle}
-        desc={ids.length + ' 道题 · 从不同视角观察积木，辨认、计数与重建三维结构。'}
+        desc={ids.length + ' 道结构题 · 同一个立体结构可以计数、辨识或重建。'}
       >
-        <button className="primary" onClick={launch}>
+        <button className="primary" disabled={!scope.length || unsupported} onClick={launch}>
           <Bot />
-          {selected.length ? '测试已选 ' + selected.length + ' 题' : '模型测试'}
+          {selected.length
+            ? '测试已选 ' + selected.length + ' 题'
+            : visible.length !== ids.length
+              ? '测试筛选结果 ' + visible.length + ' 题'
+              : '模型测试'}
         </button>
       </Intro>
       <Tabs
@@ -204,24 +270,23 @@ export default function Spatial({
           <p>正在加载题目…</p>
         ) : (
           <>
-            {missing && <p role="status">找不到链接中的题目，已显示完整题库。</p>}
+            {notice && <p role="status">{notice}</p>}
+            {unsupported && (
+              <p role="alert">所选结构未全部支持当前作答方式，请更换作答方式或调整选择。</p>
+            )}
             <div className="caseFilters">
               <input
                 type="search"
                 aria-label="搜索空间题"
                 value={query}
-                placeholder="题号、名称或能力"
+                placeholder="题号、名称或标签"
                 onChange={(e) => search(e.target.value)}
               />
-              <select
-                aria-label="能力"
-                value={ability}
-                onChange={(e) => setAbility(e.target.value)}
-              >
-                <option value="">全部能力</option>
-                {[...new Set(rows.map((r) => r.item.ability!))].map((a) => (
+              <select aria-label="标签" value={tag} onChange={(e) => setTag(e.target.value)}>
+                <option value="">全部标签</option>
+                {[...new Set(rows.flatMap((r) => r.tags))].map((a) => (
                   <option key={a} value={a}>
-                    {label(a)}
+                    {a}
                   </option>
                 ))}
               </select>
@@ -239,7 +304,7 @@ export default function Spatial({
                 <option value="done">已测试</option>
                 <option value="todo">未测试</option>
               </select>
-              {(ability || level || query || status) && (
+              {(tag || level || query || status) && (
                 <button className="text" onClick={reset}>
                   清除筛选
                 </button>
@@ -283,13 +348,30 @@ export default function Spatial({
                     全选当前 {filtered.length} 题
                   </label>
                   {selected.length > 0 && (
-                    <button className="text" onClick={() => setSelected([])}>
-                      清空 ({selected.length})
-                    </button>
+                    <>
+                      <button
+                        className="text"
+                        onClick={() => {
+                          reset()
+                          setStatus('picked')
+                        }}
+                      >
+                        查看已选 ({selected.length})
+                      </button>
+                      <button
+                        className="text"
+                        onClick={() => {
+                          setSelected([])
+                          if (status === 'picked') setStatus('')
+                        }}
+                      >
+                        清空
+                      </button>
+                    </>
                   )}
                 </div>
                 <div className="numbers" ref={nav}>
-                  {filtered.map(({ item: q, code, meta }) => (
+                  {filtered.map(({ item: q, code, level }) => (
                     <div key={q.id} className={q.id === id ? 'is-current' : ''}>
                       <input
                         type="checkbox"
@@ -304,7 +386,7 @@ export default function Spatial({
                       >
                         <b>{code}</b>
                         <span>{q.title!.slice(code.length + 1)}</span>
-                        <small>Lv.{meta.difficulty}</small>
+                        <small>Lv.{level}</small>
                       </button>
                     </div>
                   ))}
@@ -312,30 +394,67 @@ export default function Spatial({
               </aside>
               {row ? (
                 <div className="qarea">
-                  <QuestionPanel
-                    key={id}
-                    b={row.b}
-                    q={row.item}
-                    start={() => start(main, [row.item.id])}
-                  />
-                  <div className="spatial-links">
-                    <span>
-                      {row.meta.id} · {row.b === main ? '支持图片与投影输入' : '仅支持原始图片'}
-                    </span>
-                    {row.b === main && (
-                      <a
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        href={
-                          benchUrl(projection.id) +
-                          '?bank=1&suite=dsl&case=' +
-                          banks.variants.get('dsl')!.ids[banks.original.ids.indexOf(row.item.id)]
-                        }
+                  <div className="spatial-controls">
+                    <label>
+                      问题
+                      <select
+                        aria-label="预览问题"
+                        value={task}
+                        onChange={(e) => setTask(e.target.value as Task)}
                       >
-                        预览本题投影 <ArrowUpRight size={15} />
-                      </a>
-                    )}
+                        {taskOptions.map(([key, title]) => (
+                          <option
+                            key={key}
+                            value={key}
+                            disabled={!row.variants.has(key + '-' + mode)}
+                          >
+                            {title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      输入
+                      <select
+                        aria-label="预览输入"
+                        value={mode}
+                        onChange={(e) => setMode(e.target.value as InputMode)}
+                      >
+                        {modes.map((key) => (
+                          <option key={key} value={key}>
+                            {inputNames[key]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div>
+                      {row.tags.map((t) => (
+                        <button
+                          key={t}
+                          className="pill"
+                          aria-pressed={t === tag}
+                          onClick={() => setTag(t === tag ? '' : t)}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  {paper ? (
+                    <>
+                      <QuestionPanel
+                        key={paper.id}
+                        b={main}
+                        q={paper}
+                        start={() => start(main, [paper.id])}
+                      />
+                      {(task === 'combined' || task === 'discrimination') && (
+                        <StructureTry key={'try-' + paper.id} b={main} item={paper} />
+                      )}
+                    </>
+                  ) : (
+                    <p>本结构不支持该项问题。</p>
+                  )}
                 </div>
               ) : (
                 <div className="empty">
@@ -345,7 +464,7 @@ export default function Spatial({
             </div>
           </>
         )}
-        <LocalGuide project={row?.b === extra ? 'mrbench-hard' : 'mrbench'} compact />
+        <LocalGuide project="mrbench-structures" compact />
       </div>
       {view === 'records' && (
         <div className="section">
@@ -354,8 +473,10 @@ export default function Spatial({
               暂无成绩。选择题目并运行模型测试后，可在这里查看答卷和比较结果。
             </div>
           )}
-          {records.filter((r) => r.run.local).length > 1 && (
-            <p>勾选本地成绩，按相同题目比较不同模型或输入形式。仅统计共同作答的题目。</p>
+          {records.filter((r) => r.run.local && r.b === main).length > 1 && (
+            <p>
+              勾选问题、协议和时限相同的本地成绩，比较不同模型或输入形式。仅统计共同作答的题目。
+            </p>
           )}
           {columns.length >= 2 &&
             (shared.length ? (
@@ -414,10 +535,16 @@ export default function Spatial({
             ))}
           {records.map(({ b, run }) => (
             <div className="spatial-entry" key={b.id + run.id}>
-              {run.local && (
+              {run.local && b === main && (
                 <input
                   type="checkbox"
                   aria-label={'比较 ' + run.name}
+                  disabled={
+                    !!reference &&
+                    (run.suite.split('-')[0] !== activeTask ||
+                      run.protocol !== reference.protocol ||
+                      run.timeout_seconds !== reference.timeout_seconds)
+                  }
                   checked={compare.includes(run.id)}
                   onChange={(e) =>
                     setCompare(
@@ -431,10 +558,9 @@ export default function Spatial({
               <a className="panel row spatial-record" href={benchUrl(b.id) + '?run=' + run.id}>
                 <b>{run.name}</b>
                 <span>
-                  {b.id === projection.id
-                    ? b.suites.find((s) => s.id === run.suite)?.title
-                    : '原始图片'}{' '}
-                  · {run.date} · {run.id.slice(0, 6)}
+                  {b !== main ? '归档 · ' : ''}
+                  {b.suites.find((s) => s.id === run.suite)?.title} · {run.date} ·{' '}
+                  {run.id.slice(0, 6)}
                 </span>
                 <span>
                   {run.correct} / {run.total} 题正确
@@ -447,16 +573,7 @@ export default function Spatial({
       )}
       {view === 'method' && (
         <div className="section">
-          <p>
-            题目按独立任务计数。{banks.original.ids.length} 道题可用线稿、坐标或两者组合做对照，其余{' '}
-            {banks.authored.ids.length} 道使用原始图片。难度沿用题库的五级标注。
-          </p>
-          {[main, extra, projection].map((b) => (
-            <details key={b.id}>
-              <summary>{b.title}</summary>
-              <Method b={b} />
-            </details>
-          ))}
+          <Method b={main} />
         </div>
       )}
     </>

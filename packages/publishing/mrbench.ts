@@ -8,6 +8,7 @@ import { generateProjections } from 'rotation/diagnostic'
 import { ensure, sha, slug } from '@llmbench/common'
 import type { Bank, Key } from '@llmbench/engine/types'
 import type { Spec } from './benchmark-spec.ts'
+import { compileStructures, structureProject } from './structures.ts'
 import { repository } from './paths.ts'
 import { read, text, write, yaml } from './files.ts'
 
@@ -75,6 +76,7 @@ async function fixedBank(dir: string, items: z.infer<typeof authored>[], out: st
 
 export async function compileMRBench(folder: string, spec: Spec, out: string, generated: string) {
   ensure(spec.dataset && spec.suites, '缺少题库或题组')
+  if (spec.id === structureProject) return compileStructures(join(folder, '..', '..'), out)
   const dir = join(folder, 'datasets', spec.dataset.id)
   const cfg = z
     .union([

@@ -59,7 +59,7 @@
     "build:rotation": "node tools/build-rotation.mjs",
     "test:rotation:game": "npm run build:rotation && npm test --ignore-scripts --prefix node_modules/rotation",
     "test:rotation:install": "npm run build:rotation && npm run test:install --ignore-scripts --prefix node_modules/rotation",
-    "test:rotation": "npm run build:games && npm run test:rotation:game && node --test tests/engine.test.ts tests/rotation.test.ts tests/local-startup.test.ts",
+    "test:rotation": "npm run build:games && npm run test:rotation:game && node --test tests/engine.test.ts tests/rotation.test.ts tests/structures.test.ts tests/content-banks.test.ts tests/local-startup.test.ts",
     "build:blackbox": "node tools/build-blackbox.mjs",
     "test:blackbox:game": "npm run build:blackbox && npm test --ignore-scripts --prefix node_modules/blackbox",
     "test:blackbox:install": "npm run build:blackbox && npm run test:install --ignore-scripts --prefix node_modules/blackbox",
@@ -79,7 +79,7 @@
     "blackbox": "https://codeload.github.com/litzh/blackbox/tar.gz/1434b959ee21eca0b7c463eb1b5ea7ef40a20276",
     "modelkit": "https://codeload.github.com/litzh/modelkit/tar.gz/357555824c2134f6a748f1084bef62c37f6f104f",
     "poker-rogue-engine": "https://codeload.github.com/litzh/poker/tar.gz/6b7678c734b2508de19bc43e28fe3f11c87fb581",
-    "rotation": "https://codeload.github.com/litzh/rotation/tar.gz/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9",
+    "rotation": "file:vendor/rotation-15edb0e42069.tar.gz",
     "strudel-ear": "https://codeload.github.com/litzh/strudel-ear/tar.gz/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6",
     "switch": "https://codeload.github.com/litzh/switch/tar.gz/a19bb6e0627d3f7b299f7c3c42fac0d1bd2add20",
     "web-harness": "https://codeload.github.com/litzh/web-harness/tar.gz/15dc0115c70e25b1556f72e698d1bc36caa1dc57"

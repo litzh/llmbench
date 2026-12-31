@@ -236,14 +236,15 @@ export class Store {
       throw new Problem('无效的测试范围')
     const clean = (v?: string) =>
       typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined
+    const selected = option || options?.[0]?.id || ''
     const meta: Metadata = {
       id: random(),
       token: random(32),
       name: name.trim(),
       createdAt: now(),
       project,
-      projectRevision: p.revision,
-      option: option || options?.[0]?.id || '',
+      projectRevision: p.revisionFor?.(selected) ?? p.revision,
+      option: selected,
       range:
         (option ? options?.find((o) => o.id === option) : options?.[0])?.title ??
         p.optionTitle?.(option),
@@ -262,7 +263,8 @@ export class Store {
     return session
   }
   assertRevision(s: Session) {
-    const revision = this.project(s.meta.project).revision
+    const project = this.project(s.meta.project)
+    const revision = project.revisionFor?.(s.meta.option) ?? project.revision
     if (revision && revision !== s.meta.projectRevision)
       throw new Problem('题库版本已变化或无法确认原版本，请新建会话。历史成绩仍可查看。', 409)
   }

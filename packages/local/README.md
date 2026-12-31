@@ -61,8 +61,7 @@ npm run bench:serve
 | BlackBox | `/questions`、`/query`、`/paper`、`/example`。提交每题的四个预测、规则和 JS 函数 | 领卷后关闭该题查询，整组只判一次。额外 64 个隐藏输入验证程序 |
 | BlackBox 工坊 · AI 出题 | `/guide`、`/catalog`、`/example`。提交 1～12 题的 `puzzles.json`（含自然语言 `rule` 与纯 JS `validate/generate/solve`） | 冻结后依次完成人工初审、盲写复现、新上下文自测，再由组织者审核源码并确认收录 |
 | 听音复现 · Strudel Ear | `/sounds`、`/sounds/:id.wav`、`/tracks`、`/tracks/:id/audio`、`/check`、`/render`。以 `patterns.json` 提交每首曲目的 Strudel 代码 | 检查通过后冻结，组织者点击「开始评分」，完成后可收录及下载正式音频 |
-| MRBench 投影对照 | 通过 `/kit` 或 `/questions` 下载坐标题、线稿或二者结合的同题版本。纯 DSL 不附图 | 选择单题或一个题组，一次性交卷。按题面分别记录成绩 |
-| MRBench | `/kit` 包含所选图片、题目与空白答卷，也可经 `/questions` 逐张获取图片 | 只接收答案 JSON，整组一次性交卷，使用原判分器。支持精选、心理旋转专项、Quick PNG 或单题 |
+| MRBench | 选择问题与输入形式，按标签或跨标签手动勾选。通过 `/kit` 下载题面、图片及空答卷，纯坐标题无图片 | 按全局 Q 号一次交卷。综合三问填写含 count、bends、match 的 JSON 对象，单项填字符串。分项单列，整题全对才通过 |
 | LLM-as-Judge 盲评 | `/rubric`、`/evidence`、`/files/:file`。提交结构化 `verdict.json` | 下载 `/evidence.zip`，按固定维度打分并冻结。组织者检查匿名性后发题，在原会话选择裁判并收录 |
 
 BlackBox 和 MRBench 的 Agent 测试允许 AI 操作外部工具，单独记录，不并入原有在线 API 实验。两者的 `/check` 只验格式，`/test` 会锁定答卷。

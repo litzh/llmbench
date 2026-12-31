@@ -8,6 +8,7 @@ import { Workspace } from '@llmbench/local/workspace'
 import { Workshop, type WorkshopDraft } from '@llmbench/local/workshop'
 import { scaffoldBenchmark } from '@llmbench/publishing/publish'
 import { newQuestion, readQuestions, testQuestion } from '@llmbench/publishing/questions'
+import { repository } from '@llmbench/publishing/paths'
 import { loadQuestion, evaluateQuestion, previewPaper, prepareQueue } from '@llmbench/catalog'
 import { compileRule, customPuzzle } from '@llmbench/blackbox'
 import { createNodeSandbox } from 'web-harness/node'
@@ -30,11 +31,11 @@ async function project(t: TestContext) {
   const create = (type: string, existing?: string) =>
     workshop.handle('new', { type, existing }) as Promise<WorkshopDraft>
   const save = (d: WorkshopDraft, changes: Partial<WorkshopDraft>) => {
-    const { id, revision, source, prompt, grading, fixtures, assets } = d
+    const { id, revision, source, prompt, grading, fixtures, assets, structure } = d
     return workshop.handle('save', {
       id,
       revision,
-      files: { source, prompt, grading, fixtures, assets, ...changes },
+      files: { source, prompt, grading, fixtures, assets, structure, ...changes },
     }) as Promise<WorkshopDraft>
   }
   const check = (d: WorkshopDraft) =>
@@ -53,6 +54,49 @@ async function project(t: TestContext) {
     })
   return { repo, db, content, create, save, check, publish, workshop }
 }
+
+test('结构草稿只发布原始 JSON，原题保留编号，拒绝重复形状及篡改生成材料', async (t) => {
+  const { workshop, db, content, create, save, check, publish } = await project(t)
+  const source = (id: string) =>
+    readFileSync(join(repository.content, 'questions', id, 'structure.json'), 'utf8')
+  const initial = (await workshop.handle('new', {
+    type: 'structure',
+    structure: source('Q0109'),
+  })) as WorkshopDraft
+  assert.equal(initial.questionId, 'Q0001')
+  assert.equal(initial.structure, true)
+  assert.deepEqual(initial.assets, {})
+  await assert.rejects(save(initial, { structure: undefined }), /不能更换题目来源/)
+  const safe = await save(initial, { prompt: '伪造的题面', grading: '伪造的答案', fixtures: 'bad' })
+  assert.equal(safe.prompt, '')
+  assert.equal(safe.grading, '')
+  const folder = join(content, 'questions', initial.questionId)
+  assert.equal(existsSync(folder), false)
+  const preview = (await workshop.handle('preview', safe)) as { input: { content: unknown[] } }
+  assert.match(JSON.stringify(preview.input.content), /单位方块/)
+  await publish(safe)
+  assert.equal(existsSync(join(folder, 'question.yaml')), false)
+  assert.equal(readFileSync(join(folder, 'structure.json'), 'utf8'), initial.source)
+  const stale = await create('edit', initial.questionId)
+  const editable = await create('edit', initial.questionId)
+  const family = JSON.parse(editable.source)
+  assert.equal(family.revision, 2)
+  family.tags = ['桥形']
+  const edited = await save(editable, { source: JSON.stringify(family) })
+  await publish(edited)
+  assert.equal((await db.question(initial.questionId)).version, 2)
+  assert.deepEqual((await db.question(initial.questionId)).tags, ['MRBench', '桥形'])
+  await assert.rejects(check(stale), /仓库题目已改动/)
+  const copy = await create('copy', initial.questionId)
+  await assert.rejects(check(copy), /已收录.*Q0001/)
+  const added = await save(copy, { source: source('Q0113') })
+  await publish(added)
+  assert.equal(added.questionId, 'Q0002')
+  assert.deepEqual(
+    (await db.questions()).catalog.sets.find((s) => s.id === 'mrbench-all')?.questions,
+    ['Q0001', 'Q0002'],
+  )
+})
 
 test('本地私有草稿允许临时错误，校验、试玩、预览与正式发布分离，保留冻结版本并发检测', async (t) => {
   const { db, repo, content, create, save, check, publish, workshop } = await project(t)
@@ -173,7 +217,10 @@ test('工坊附件按授权投递，拒绝路径穿越，重建失败时回滚�
   writeFileSync(join(content, 'benchmarks/test/benchmark.yaml'), 'id: invalid\n')
   await assert.rejects(publish(next))
   assert.deepEqual(readFileSync(join(content, 'question-versions.json')), previous)
-  assert.deepEqual(readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json')), baseline)
+  assert.deepEqual(
+    readFileSync(join(repo, 'apps/site/public/data/questions/catalog.json')),
+    baseline,
+  )
   assert.equal(readFileSync(join(content, 'questions/Q0001/prompt.md'), 'utf8'), valid.prompt)
   assert.equal(db.list('drafts').length, 1)
 })

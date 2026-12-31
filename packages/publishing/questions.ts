@@ -30,6 +30,13 @@ import {
   type QuestionSet,
   validateStaticFixtures,
 } from '@llmbench/questions'
+import {
+  readStructure,
+  structureFiles,
+  structureIds,
+  registerStructure,
+  structureSource,
+} from './structures.ts'
 import { blackboxExample } from '@llmbench/blackbox'
 
 const versions = z.record(
@@ -68,6 +75,8 @@ export function published(contentDir: string) {
 export function questionFiles(contentDir: string, id: string) {
   const dir = join(contentDir, 'questions', questionId.parse(id))
   ensure(!lstatSync(dir).isSymbolicLink(), '题库不允许符号链接 ' + dir)
+  if (existsSync(join(dir, 'structure.json')))
+    return structureFiles(id, readStructure(contentDir, id))
   const source = file(dir, 'question.yaml').toString('utf8')
   const definition = questionSourceSchema.parse(parse(source, { maxAliasCount: 0 }))
   ensure(
@@ -85,8 +94,9 @@ export function questionFiles(contentDir: string, id: string) {
   return { source, prompt, grading, fixtures, definition, read: (path: string) => file(dir, path) }
 }
 
-async function readSource(contentDir: string, id: string, output?: string) {
-  const { definition, prompt, grading: raw, fixtures, read } = questionFiles(contentDir, id)
+async function readSource(files: ReturnType<typeof questionFiles>, output?: string) {
+  const { definition, prompt, grading: raw, fixtures, read } = files
+  const id = definition.id
   const grading = definition.type === 'static' ? parse(raw, { maxAliasCount: 0 }) : undefined
   const dest = output && definition.status === 'active' ? join(output, id) : undefined
   if (dest) mkdirSync(dest, { recursive: true })
@@ -128,12 +138,15 @@ export async function validateQuestion(q: Question, fixtures: unknown) {
 
 export async function readQuestions(contentDir: string, output?: string) {
   const questions: Question[] = []
+  const byGeometry = new Map<string, string>()
   const previous = published(contentDir)
   const dir = join(contentDir, 'questions')
   const ids = names(dir).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
   for (const id of ids) {
     try {
-      const q = await readSource(contentDir, id, output)
+      const files = questionFiles(contentDir, id)
+      if ('geometry' in files) registerStructure(byGeometry, files.geometry, id)
+      const q = await readSource(files, output)
       const old = previous[q.id]
       if (old)
         ensure(
@@ -158,6 +171,11 @@ export async function readQuestions(contentDir: string, output?: string) {
     for (const id of set.questions)
       ensure(available.has(id), set.title + ' 引用的题目不存在或已停用 ' + id)
     sets.push(set)
+  }
+  const structures = [...byGeometry.values()]
+  if (structures.length) {
+    ensure(!sets.some((s) => s.id === 'mrbench-all'), '结构题集合由题库自动生成')
+    sets.push({ id: 'mrbench-all', title: 'MRBench 全部', questions: structures })
   }
   const catalog: QuestionCatalog = { questions: active.map(questionSummary), sets }
   if (output) {
@@ -288,4 +306,48 @@ export async function testQuestion(q: Question) {
   )
 
   return result
+}
+
+export function structureDraft(id: string, raw: string) {
+  return structureFiles(questionId.parse(id), structureSource(raw))
+}
+
+export function checkStructure(contentDir: string, raw: string, replace?: string) {
+  const {
+    family: { source },
+    geometry,
+  } = structureSource(raw)
+  const structures = structureIds(contentDir)
+  if (replace !== undefined)
+    ensure(structures.includes(questionId.parse(replace)), '只能更新已存在的结构题')
+  for (const id of structures) {
+    const existing = readStructure(contentDir, id)
+    if (replace === id)
+      ensure(
+        source.revision >
+          Math.max(existing.family.source.revision, published(contentDir)[id]?.version ?? 0),
+        '更新已有题目请递增结构版本',
+      )
+    else ensure(existing.geometry !== geometry, '已收录该结构 ' + id)
+  }
+  return source
+}
+
+export function importStructure(contentDir: string, path: string, replace?: string) {
+  const raw = readFileSync(path, 'utf8')
+  const source = checkStructure(contentDir, raw, replace)
+  const id = replace ?? nextQuestionId(contentDir)
+  structureDraft(id, raw)
+  const folder = join(contentDir, 'questions', id)
+  const file = join(folder, 'structure.json')
+  if (replace === undefined) {
+    mkdirSync(dirname(folder), { recursive: true })
+    mkdirSync(folder)
+    json(file, source)
+  } else {
+    const tmp = file + '.' + crypto.randomUUID()
+    json(tmp, source)
+    renameSync(tmp, file)
+  }
+  return { id, folder }
 }

@@ -249,7 +249,7 @@ test('已知模型限制在发出请求前同时提示图片和题目工具冲�
     ),
   )
   await open(page)
-  await page.getByLabel('选择 Q0003').check()
+  await page.getByLabel('选择 Q0109').check()
   await page.getByLabel('选择 Q0005').check()
   await button(page, '配置并测试').click()
   await button(page, '真实模型').click()
@@ -259,7 +259,7 @@ test('已知模型限制在发出请求前同时提示图片和题目工具冲�
   await page.getByLabel('不支持图片输入').check()
   await page.getByLabel('不支持工具调用').check()
   await button(page, '应用设置').click()
-  await expect(page.getByText(/Q0003 需要图片输入/)).toBeVisible()
+  await expect(page.getByText(/Q0109 需要图片输入/)).toBeVisible()
   await expect(page.getByText(/Q0005 需要调用题目工具/)).toBeVisible()
   await expect(button(page, '开始测试')).toBeDisabled()
 })

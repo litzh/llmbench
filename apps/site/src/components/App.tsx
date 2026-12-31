@@ -1,3 +1,4 @@
+import { matchesDataset } from '@llmbench/engine/types'
 import Spatial from './Spatial'
 import { isSpatialReport, projectCards } from '../lib/spatial'
 import LocalGuide from './LocalGuide'
@@ -79,7 +80,10 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
   return (
     <a
       className={'benchmark ' + (ext ? 'html' : 'mr')}
-      href={benchUrl(b.id) + (example ? '?example=' + example.id : '')}
+      href={
+        benchUrl(b.id === 'mrbench-structures' ? 'mrbench' : b.id) +
+        (example ? '?example=' + example.id : '')
+      }
     >
       <div className="art">
         {b.cover ? (
@@ -151,7 +155,7 @@ function Home({ list: catalog }: { list: Benchmark[] }) {
       [
         b.title,
         b.description,
-        b.id === 'mrbench' ? '心理旋转 原创进阶 投影对照 DSL 方块计数 近似辨别 结构重建' : '',
+        b.scoring === 'mrbench' ? '心理旋转 投影对照 DSL 方块计数 近似辨别 结构重建' : '',
         b.topic,
         categories[b.category].title,
         b.id,
@@ -336,7 +340,8 @@ function Models({ list }: { list: Benchmark[] }) {
   )
 }
 function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start }) {
-  useModelTestLink(b.execution === 'browser', () => start(b))
+  const archived = b.scoring === 'mrbench' && b.id !== 'mrbench-structures'
+  useModelTestLink(!archived && b.execution === 'browser', () => start(b))
   const [items, setItems] = useState<Item[]>([]),
     [error, setError] = useState(false)
   useEffect(() => {
@@ -354,7 +359,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
       runs: [
         ...lib.records.flatMap((r) =>
           r.kind === 'live' &&
-          r.hash === b.hash &&
+          matchesDataset(r.experiment, b) &&
           r.benchmark === b.id &&
           r.experiment.predictions.length
             ? [asRun(r, localLabels(r).title)]
@@ -381,7 +386,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
             : `${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地模型测试'}`
         }
       >
-        {external ? (
+        {archived ? null : external ? (
           !b.poker && b.scoring !== 'manual' ? null : (
             <button className="primary" onClick={() => start(b)}>
               <Upload />
@@ -395,9 +400,8 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
           </button>
         )}
       </Intro>
-      {(b.id === 'mrbench' || b.id === 'mrbench-hard' || b.id === 'mrbench-projection') && (
-        <LocalGuide project={b.id} compact />
-      )}
+      {b.id === 'mrbench-structures' && <LocalGuide project={b.id} compact />}
+      {archived && <p role="status">这份题库已归档，仅供查阅历史题面和成绩。</p>}
       {b.scoring === 'manual' && b.count === 1 && (
         <LocalGuide project="html" benchmark={b.id} compact />
       )}
@@ -495,7 +499,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <SwitchRunBench b={b} info={b.switchrun} />
         ) : b?.strudelEar ? (
           <StrudelEar b={b} info={b.strudelEar} />
-        ) : b?.id === 'mrbench' && !resultView ? (
+        ) : (b?.id === 'mrbench' || b?.id === 'mrbench-structures') && !resultView ? (
           <Spatial list={list} lib={lib} start={start} />
         ) : b ? (
           <Detail b={b} start={start} lib={lib} />

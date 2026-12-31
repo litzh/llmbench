@@ -152,7 +152,7 @@ export async function execute(
         }
         worker.postMessage({
           run,
-          dataset: { id: b.id, hash: b.hash, suites: b.suites },
+          dataset: { id: b.id, hash: b.hash, suites: b.suites, structures: b.structures },
           questions: bank.questions,
           base,
           key,

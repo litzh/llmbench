@@ -17,6 +17,7 @@ import { loadBlackbox } from '@llmbench/publishing/blackbox'
 import { readQuestions } from '@llmbench/publishing/questions'
 import { repository } from '@llmbench/publishing/paths'
 import { readBenchmarkSpec } from '../packages/publishing/benchmark-spec.ts'
+import { structureIds } from '../packages/publishing/structures.ts'
 import { compileMRBench } from '../packages/publishing/mrbench.ts'
 
 function temporary(t: TestContext) {
@@ -29,38 +30,47 @@ const { catalog, questions } = await readQuestions(repository.content)
 const sets = Object.fromEntries(catalog.sets.map((s) => [s.id, s.questions]))
 const folders = (id: string) => join(repository.content, 'benchmarks', id)
 
-test('题组按原题、首批、进阶和挑战分区，沿用四道已有样题的题号', () => {
+test('MRBench 按结构去重，仅展示全局 Q 号，历史题和 BlackBox 保持原编号', () => {
   const all = [...sets['mrbench-all'], ...sets['blackbox-all']]
-  assert.equal(sets['mrbench-all'].length, 64)
+  assert.deepEqual(sets['mrbench-all'], structureIds(repository.content))
   assert.equal(sets['blackbox-all'].length, 42)
-  assert.equal(new Set(all).size, 106)
-  assert.deepEqual(sets.starter, ['Q0001', 'Q0002', 'Q0003', 'Q0004', 'Q0005', 'Q0006'])
-  assert.deepEqual(
-    all.filter((id) => sets.starter.includes(id)),
-    sets.starter.slice(2),
-  )
+  assert.equal(new Set(all).size, all.length)
+  assert.deepEqual(sets.starter, ['Q0001', 'Q0002', 'Q0109', 'Q0113', 'Q0005', 'Q0006'])
+  assert.deepEqual(sets.spatial, ['Q0109', 'Q0113'])
+  assert.equal(catalog.questions.length, all.length + 2)
   assert.deepEqual(sets.originals, [...sets.pilot, ...sets.advanced, ...sets.challenge])
   assert.deepEqual(
     [sets.classic.length, sets.pilot.length, sets.advanced.length, sets.challenge.length],
-    [72, 14, 14, 6],
+    [24, 6, 6, 6],
   )
-  assert.deepEqual([...sets.classic, ...sets.originals].sort(), all.sort())
-  const codes = (ids: string[]) =>
-    ids.map((id) => questions.find((q) => q.id === id)!.title.split(' ')[0])
-  assert.deepEqual(codes(sets.focus), ['M10', 'M11', 'M16', 'B41'])
-  assert.deepEqual(codes(sets.pair), ['M11', 'B41'])
-  assert.deepEqual(sets['pilot-controls'], [
-    'Q0003',
-    'Q0035',
-    'Q0050',
-    'Q0025',
-    'Q0006',
-    'Q0055',
-    'Q0061',
-    'Q0064',
-  ])
+  assert.deepEqual([...sets.classic, ...sets.originals].sort(), sets['blackbox-all'].slice().sort())
   assert.deepEqual(sets['pilot-full'], [...sets.pilot, ...sets['pilot-controls']])
   assert.deepEqual(sets.hard, [...sets.advanced, ...sets.challenge])
+  assert.deepEqual(
+    sets['mrbench-all'].slice(0, 9),
+    Array.from({ length: 9 }, (_, i) => 'Q0' + (109 + i)),
+  )
+  const archive = JSON.parse(
+    readFileSync(join(folders('mrbench-structures'), 'archive.json'), 'utf8'),
+  ) as {
+    id: string
+    target: string | null
+    source: string
+    mirror?: boolean
+    projections?: string[]
+  }[]
+  assert.equal(archive.length, 64)
+  assert.equal(archive.filter((q) => !q.target).length, 11)
+  assert.equal(archive.filter((q) => q.mirror).length, 4)
+  assert.equal(new Set(archive.flatMap((q) => q.projections ?? [])).size, 144)
+  for (const row of archive) {
+    assert.ok(!row.target || sets['mrbench-all'].includes(row.target))
+    assert.equal(
+      questions.find((q) => q.id === row.id && q.source === row.source)?.status,
+      'retired',
+    )
+    assert.ok(!catalog.questions.some((q) => q.id === row.id))
+  }
 })
 
 test('Harness 与两套 MRBench 的题图、选项、题意和几何判分一致', async (t) => {
@@ -116,7 +126,10 @@ test('Harness 与两套 MRBench 的题图、选项、题意和几何判分一致
     }
   }
   assert.equal(reconstructed, 9)
-  assert.deepEqual(ids, sets['mrbench-all'])
+  const previous = parse(
+    readFileSync(join(repository.root, 'archive/mrbench-question-sets/mrbench-all.yaml'), 'utf8'),
+  )
+  assert.deepEqual(ids, previous.questions)
 })
 
 test('BlackBox 42 个真实规则与 Harness 配对，已查询的试题在两种入口按同一顺序替换', async () => {

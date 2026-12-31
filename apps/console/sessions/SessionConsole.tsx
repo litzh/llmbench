@@ -1,5 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { ChevronRight, CirclePlus, History, LockKeyhole, Plus, Radio, X } from 'lucide-react'
+import { structureInputs } from '@llmbench/engine/project'
+import { tasks } from 'rotation/family'
 import type { SessionView } from '@llmbench/local/store'
 import { strudelSuite } from '@llmbench/strudel-ear/results'
 import { request } from './api'
@@ -43,7 +45,22 @@ export function SessionConsole({
     !(project?.id === 'strudel-ear' && option === 'custom') &&
     !project?.options?.some((o) => o.id === option)
   const [customTracks, setCustomTracks] = useState<string[]>([])
+  const [picked, pick] = useState<string[]>([])
+  const [tag, setTag] = useState('')
+  const current = project?.options?.find((o) => o.id === option) ?? project?.options?.[0]
+  const structures = project?.options?.[0]?.structures
+  const [task, mode] = (current?.id ?? '').split('-')
+  const shown = structures?.filter((q) => !tag || q.tags.includes(tag)) ?? []
+  const scopeIds = picked.length ? picked : shown.map((q) => q.id)
+  const available = new Set(current?.structures?.map((q) => q.id))
+  const unsupported = scopeIds.filter((id) => !available.has(id))
+  const blocked = !!structures && (!scopeIds.length || !!unsupported.length)
+  function resetScope() {
+    pick([])
+    setTag('')
+  }
   function chooseProject(id: string) {
+    resetScope()
     choose(id)
     setOption('')
     showForm(true)
@@ -66,13 +83,16 @@ export function SessionConsole({
 
   async function createSession(e: SubmitEvent) {
     e.preventDefault()
-    if (unavailable || unknownOption) return
+    if (unavailable || unknownOption || blocked) return
     try {
       const displayName =
         name.trim() || [model.trim(), effort.trim(), tool.trim()].filter(Boolean).join(' · ')
       if (!displayName) throw Error('请填写会话名称或选择模型')
-      const scope =
-        project.id === 'strudel-ear' && option === 'custom' ? strudelSuite(customTracks).id : option
+      const scope = structures
+        ? current!.id + '~' + scopeIds.join(',')
+        : project.id === 'strudel-ear' && option === 'custom'
+          ? strudelSuite(customTracks).id
+          : option
       const created = await (
         await request('', {
           name: displayName,
@@ -158,13 +178,52 @@ export function SessionConsole({
                     </select>
                   </label>
                 )}
-                {!!project.options?.length && (
+                {structures && (
+                  <>
+                    <label>
+                      作答方式
+                      <select
+                        aria-label="作答方式"
+                        value={task}
+                        onChange={(e) => setOption(e.target.value + '-' + mode)}
+                      >
+                        {Object.entries(tasks).map(([id, title]) =>
+                          project.options?.some((s) => s.id === id + '-' + mode) ? (
+                            <option key={id} value={id}>
+                              {title}
+                            </option>
+                          ) : null,
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      输入形式
+                      <select
+                        aria-label="输入形式"
+                        value={mode}
+                        onChange={(e) => setOption(task + '-' + e.target.value)}
+                      >
+                        {Object.entries(structureInputs).map(([id, title]) =>
+                          project.options?.some((s) => s.id === task + '-' + id) ? (
+                            <option key={id} value={id}>
+                              {title}
+                            </option>
+                          ) : null,
+                        )}
+                      </select>
+                    </label>
+                  </>
+                )}
+                {!structures && !!project.options?.length && (
                   <label>
                     {project.id === 'html' ? '目标评测' : '测试范围'}
                     <select
                       aria-label="测试范围"
                       value={option || project.options[0].id}
-                      onChange={(e) => setOption(e.target.value)}
+                      onChange={(e) => {
+                        resetScope()
+                        setOption(e.target.value)
+                      }}
                     >
                       {project.options.map((p) => (
                         <option value={p.id} key={p.id}>
@@ -174,6 +233,59 @@ export function SessionConsole({
                       {project.id === 'strudel-ear' && <option value="custom">自选曲目组合</option>}
                     </select>
                   </label>
+                )}
+                {structures && (
+                  <div className="lm-track-scope" role="group" aria-label="选择结构题">
+                    <label>
+                      标签
+                      <select value={tag} onChange={(e) => setTag(e.target.value)}>
+                        <option value="">全部标签</option>
+                        {[...new Set(structures.flatMap((q) => q.tags))].map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>
+                      {picked.length
+                        ? '已勾选 ' + picked.length + ' 题'
+                        : '测试当前筛选的 ' + shown.length + ' 题'}
+                    </small>
+                    {picked.length > 0 && <small>{picked.join('、')}</small>}
+                    {unsupported.length > 0 && (
+                      <small role="alert">
+                        {unsupported.join('、')} 不支持当前作答方式，请调整勾选或切换问题。
+                      </small>
+                    )}
+                    {shown.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => pick([...new Set([...picked, ...shown.map((q) => q.id)])])}
+                      >
+                        全选当前 {shown.length} 题
+                      </button>
+                    )}
+                    {shown.map((q) => (
+                      <label className="lm-check" key={q.id}>
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(q.id)}
+                          onChange={(e) =>
+                            pick(
+                              e.target.checked
+                                ? [...picked, q.id]
+                                : picked.filter((id) => id !== q.id),
+                            )
+                          }
+                        />
+                        {q.title}
+                      </label>
+                    ))}
+                    {picked.length > 0 && (
+                      <button type="button" onClick={() => pick([])}>
+                        清空勾选
+                      </button>
+                    )}
+                  </div>
                 )}
                 {project.id === 'strudel-ear' && option === 'custom' && (
                   <div className="lm-track-scope" role="group" aria-label="选择考核曲目">
@@ -238,7 +350,10 @@ export function SessionConsole({
                     maxLength={80}
                   />
                 </label>
-                <button className="am-primary" disabled={!name.trim() && !model.trim()}>
+                <button
+                  className="am-primary"
+                  disabled={blocked || (!name.trim() && !model.trim())}
+                >
                   <CirclePlus />
                   创建会话
                 </button>

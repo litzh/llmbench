@@ -1,0 +1,49 @@
+{
+  "format": "rotation-family-v1",
+  "revision": 1,
+  "title": "折角支架",
+  "tags": ["短结构", "有分支", "无闭环"],
+  "difficulty": 1,
+  "blocks": {
+    "a": [0, 0, 0],
+    "b": [0, -1, 0],
+    "c": [0, -2, 0],
+    "d": [-1, 0, 0],
+    "e": [1, -1, 0],
+    "f": [0, -3, 0],
+    "g": [0, -3, -1]
+  },
+  "cameras": [
+    {
+      "azimuth": 31,
+      "elevation": 24
+    },
+    {
+      "azimuth": 121,
+      "elevation": 24
+    }
+  ],
+  "options": [
+    [
+      {
+        "op": "mirror",
+        "axis": "x"
+      }
+    ],
+    [
+      {
+        "op": "move",
+        "block": "g",
+        "to": [0, -2, -1]
+      }
+    ],
+    [
+      {
+        "op": "remove",
+        "block": "g"
+      }
+    ],
+    []
+  ],
+  "seed": 3290
+}

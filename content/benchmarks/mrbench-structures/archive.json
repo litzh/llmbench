@@ -1,0 +1,418 @@
+[
+  {
+    "id": "Q0003",
+    "source": "mrbench/diagnostic-v1/03ceb6e55301e1a95772",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["c609ad20d9e97fbb33d7", "14651a20f6c72030269f", "39d615dd0967166f58f7"]
+  },
+  {
+    "id": "Q0004",
+    "source": "mrbench/diagnostic-v1/5cff3ffdc671b0f4ae47",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["8a583460bdbbc439607a", "beb8a6dc284320db4705", "db18fb40cb6a1d81295d"]
+  },
+  {
+    "id": "Q0007",
+    "source": "mrbench/diagnostic-v1/7b2b5dc51c4b1c454f1c",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["0d915c1d60f8de22285c", "63d32598dcf1b1d5c054", "d893c9b10f0d9dd876eb"]
+  },
+  {
+    "id": "Q0008",
+    "source": "mrbench/diagnostic-v1/1c48af0daf373d051ef1",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["4af10518e014e25208f2", "1efef0bf328cc30b52fc", "b1225f4d249931a3b8a5"]
+  },
+  {
+    "id": "Q0009",
+    "source": "mrbench/diagnostic-v1/06cd7d9ddf227242ebf4",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["ae4396f12b9be34b92b7", "76c7922668b21684d04a", "e70c9658434e3fa25f5f"]
+  },
+  {
+    "id": "Q0010",
+    "source": "mrbench/diagnostic-v1/dc3fcda24af6b479724f",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["258a87f10de1caa10c84", "4f1622696f8c78c5876a", "9e8fe831721a5eff273a"]
+  },
+  {
+    "id": "Q0011",
+    "source": "mrbench/diagnostic-v1/e0542e21d929e031496d",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["99adc7aff4672114fc1c", "b848ed5b234ff6d4bc17", "f89dabce2f2754f0cc8d"]
+  },
+  {
+    "id": "Q0012",
+    "source": "mrbench/diagnostic-v1/13859b1aee1212a5af70",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["3dd392025fb517d66094", "e20763052ddd9b6eafab", "ba9bd0313a7e1ff04688"]
+  },
+  {
+    "id": "Q0013",
+    "source": "mrbench/diagnostic-v1/591c5f7be479d94fd89c",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["995cc5a103fca0d9e774", "83934d014ef7df43a0f4", "7893f29acd7537bb0ccb"]
+  },
+  {
+    "id": "Q0014",
+    "source": "mrbench/diagnostic-v1/9393bbc031207fe3cd4b",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["43ca3058438d6842fb9d", "c4165d9781e8e03b5c0d", "efa96a53e78d05814c65"]
+  },
+  {
+    "id": "Q0015",
+    "source": "mrbench/diagnostic-v1/34f0a245e375d4d1fc09",
+    "target": "Q0109",
+    "mirror": false,
+    "projections": ["da2ab145e2f2f7a02023", "667ead960c0e609de0c5", "add9f5fe3fb64f43f18b"]
+  },
+  {
+    "id": "Q0016",
+    "source": "mrbench/diagnostic-v1/a4ff64afb2bdbacd9856",
+    "target": "Q0109",
+    "mirror": true,
+    "projections": ["5cdea333a277fa8d635d", "a4bdd772019a40c771da", "8735e8375d179de3b088"]
+  },
+  {
+    "id": "Q0017",
+    "source": "mrbench/diagnostic-v1/72df5fcdc826690fc586",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["36acb905b9ba3ced7b09", "f819e0ac88189331058f", "99647a962e9689f0b76d"]
+  },
+  {
+    "id": "Q0018",
+    "source": "mrbench/diagnostic-v1/4729bd27e0b049d57e1e",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["2f4709f2f41673ff7316", "bd7f7842b347923a3bc4", "a801fd53273345ee06ad"]
+  },
+  {
+    "id": "Q0019",
+    "source": "mrbench/diagnostic-v1/48c76b3167f775d7738c",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["e39a22b2d1c589a81a53", "09f39a6fd4c9ec1d4d39", "2d4d4738ca37a7d95b86"]
+  },
+  {
+    "id": "Q0020",
+    "source": "mrbench/diagnostic-v1/965f2a2a8544f5a9dba6",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["9f1c59e3f6adbddd0bf9", "09347d226005426d9929", "2503701c9856b57a5a4f"]
+  },
+  {
+    "id": "Q0021",
+    "source": "mrbench/diagnostic-v1/a57c50e0035138fbca46",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["d3023316c96f659ea149", "15856afbebb7d17d6de3", "06d6535a91ba3263259e"]
+  },
+  {
+    "id": "Q0022",
+    "source": "mrbench/diagnostic-v1/a0774c9634aaf9f74fa2",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["3c735b36b1eb6619019f", "5e7fd6cdd850a2b8e4b5", "c46e24fa17cf2ddb20a8"]
+  },
+  {
+    "id": "Q0023",
+    "source": "mrbench/diagnostic-v1/46ac303444f37fada057",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["b8e4b5d7bc0727818580", "09de83c0df1e038a83fc", "ab2d58f98d1a92816b90"]
+  },
+  {
+    "id": "Q0024",
+    "source": "mrbench/diagnostic-v1/f5e71bfc20c724eda60b",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["28d814d125f8e4a2e56e", "c4dd47b4ddf39ae97ee6", "abbdd801c8142fb08aef"]
+  },
+  {
+    "id": "Q0025",
+    "source": "mrbench/diagnostic-v1/676427830c252082553a",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["6680362f003d76351be7", "e9c9babeb78616bdc9f8", "a50af66ce54b18d7a12c"]
+  },
+  {
+    "id": "Q0026",
+    "source": "mrbench/diagnostic-v1/bfc3ce1b9f31c3ff3c94",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["d51e56345979ee52a3c5", "9ab68dd077f5df8b9b36", "4c5914ddd5a39ba31d92"]
+  },
+  {
+    "id": "Q0027",
+    "source": "mrbench/diagnostic-v1/0e375a3b0a686d5c3a44",
+    "target": "Q0110",
+    "mirror": false,
+    "projections": ["7eb980b19c852d01ad88", "267f78f57284e63197f6", "617b2afe6ed213c88195"]
+  },
+  {
+    "id": "Q0028",
+    "source": "mrbench/diagnostic-v1/bba203918405b1428aa7",
+    "target": "Q0110",
+    "mirror": true,
+    "projections": ["740145897ba4feffb9d7", "47a4a593a7f0b5cbf4a8", "40c3d7def1ce8a951ac0"]
+  },
+  {
+    "id": "Q0029",
+    "source": "mrbench/diagnostic-v1/179a38a3e4aeb72e822f",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["21d3ecf5d791b58f16a8", "c5d6d5b618940d218f99", "d5b7ee2d8f0d9c8cb55d"]
+  },
+  {
+    "id": "Q0030",
+    "source": "mrbench/diagnostic-v1/2bcbe02a14bff45c9df6",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["143e8082171b7d25c5b7", "b5fb747c68faf86d4483", "d5ce74ee23c304e7091b"]
+  },
+  {
+    "id": "Q0031",
+    "source": "mrbench/diagnostic-v1/fd628d53af24875a2589",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["fc5f7b94aa4ea75ff4f4", "641dad7d5046f9ed314a", "867e573c8ca4f66aed64"]
+  },
+  {
+    "id": "Q0032",
+    "source": "mrbench/diagnostic-v1/1c6abda76a91ab31b593",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["6c3aab06037cb3848159", "bcbdf39f6323db1be271", "6709f5025d969ef236a9"]
+  },
+  {
+    "id": "Q0033",
+    "source": "mrbench/diagnostic-v1/ab5726b00a6329afdfa7",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["8850c00311c77ab5bd23", "2631dc2ed81dd1a699cf", "04044c10a152b3991794"]
+  },
+  {
+    "id": "Q0034",
+    "source": "mrbench/diagnostic-v1/a53d6e7ced43ac79ab78",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["d6dc0f7ab192ee8c6a1a", "2aee6acb3570d90dbb1e", "06d5156072c5b1b3dbee"]
+  },
+  {
+    "id": "Q0035",
+    "source": "mrbench/diagnostic-v1/e51aa92acf8f60623b50",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["69c433d2233f77cb1170", "1b885da2e3c0ef578f9f", "d6a5903cb4cd032d2b89"]
+  },
+  {
+    "id": "Q0036",
+    "source": "mrbench/diagnostic-v1/eb8c5fb846a124925a6d",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["bb48b6a50f3f9d66b7a5", "192d15bf039f6e6c16f1", "6316c8ef0cd880502c3d"]
+  },
+  {
+    "id": "Q0037",
+    "source": "mrbench/diagnostic-v1/ae3d809f552fb6fc0584",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["d165bbd85df80f6ae228", "d2bee18014dc2080e229", "f12bca2bf0ebde96ff77"]
+  },
+  {
+    "id": "Q0038",
+    "source": "mrbench/diagnostic-v1/f43140dfdea4c5a9a7a0",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["c241926239539d83f775", "2000c70ed71ce84d489a", "d060d000e3754ea6e2f0"]
+  },
+  {
+    "id": "Q0039",
+    "source": "mrbench/diagnostic-v1/fd899b8cebbb2bfbfb45",
+    "target": "Q0111",
+    "mirror": false,
+    "projections": ["43ace8129808eea81e9d", "6c8b492f80f70b5cb5b9", "d128fa7065f4faf3de97"]
+  },
+  {
+    "id": "Q0040",
+    "source": "mrbench/diagnostic-v1/8c1488a7b85aac9d68b9",
+    "target": "Q0111",
+    "mirror": true,
+    "projections": ["fc6d33f70bb4da9cdbd8", "c0cacbbaa60d465c9cec", "d8d6f2933082f658efc4"]
+  },
+  {
+    "id": "Q0041",
+    "source": "mrbench/diagnostic-v1/7614d3cb0ae54beb0508",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["1b952fe7a41911b1119f", "18ddcf2c1e4690ede604", "dd666048bf1a586c00ac"]
+  },
+  {
+    "id": "Q0042",
+    "source": "mrbench/diagnostic-v1/b8391df5df657d393704",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["bee0d6fc3134b75ebcec", "b73719f7d0e61fcbcc27", "e2cebd9972e57197b93b"]
+  },
+  {
+    "id": "Q0043",
+    "source": "mrbench/diagnostic-v1/b9093b2f09cc31180857",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["b5690df1e1d991b8a4c6", "9457c4de70175bc14c49", "2cbb83d5a2b43c265659"]
+  },
+  {
+    "id": "Q0044",
+    "source": "mrbench/diagnostic-v1/cd0a7e0c6c8a190cef3e",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["1e0d0fbe9d6777f41fd5", "d345b0e3937497852c02", "324f33b204b2442672cc"]
+  },
+  {
+    "id": "Q0045",
+    "source": "mrbench/diagnostic-v1/f198e2ad1753153ff074",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["819027d52b3262c19b5a", "14b2f565b8fab22e8c7e", "57a3fa3a4c05f4d0a8d4"]
+  },
+  {
+    "id": "Q0046",
+    "source": "mrbench/diagnostic-v1/3ade88a996319d9dc6e4",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["15960c43e1b9510e0e9f", "0f9e73c03a72f1a15114", "f4dd9819b018f402b23d"]
+  },
+  {
+    "id": "Q0047",
+    "source": "mrbench/diagnostic-v1/4f2d9fcb6ac3277d3c07",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["bee9a4dbc8c814eb8f0a", "8ba509aec78912da071d", "e0c91cb99a3c13afc227"]
+  },
+  {
+    "id": "Q0048",
+    "source": "mrbench/diagnostic-v1/a23255c106d0583777c7",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["3a5785488b549721c0d6", "42e908585ed464e7baec", "83d6e21636dbee364541"]
+  },
+  {
+    "id": "Q0049",
+    "source": "mrbench/diagnostic-v1/a40259d48cbc137a67fb",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["1917f0b4043ebc02d215", "4bdfa8c8457b7037b48d", "8c7117f278d95c4f1e92"]
+  },
+  {
+    "id": "Q0050",
+    "source": "mrbench/diagnostic-v1/f4953e96609600c3dc7b",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["e0ef8f46e5e43d51b4bf", "2165ecfe77ea767d0e91", "7efbe3dafcc6ed411bf7"]
+  },
+  {
+    "id": "Q0051",
+    "source": "mrbench/diagnostic-v1/1d315a95e2d41532f4ee",
+    "target": "Q0112",
+    "mirror": false,
+    "projections": ["bcc3f175d5a2a709043f", "59fec78ff4fd253862d8", "625e01cf9218ed8afdd9"]
+  },
+  {
+    "id": "Q0052",
+    "source": "mrbench/diagnostic-v1/a4e3a98b4cdc951833ea",
+    "target": "Q0112",
+    "mirror": true,
+    "projections": ["0dfdd03d9f83878b33e9", "a41a975d85eb0c0e9dac", "9306f68ac075265ccb81"]
+  },
+  {
+    "id": "Q0075",
+    "source": "mrbench-hard/authored-v1/458a63b9233932351d62",
+    "target": null
+  },
+  {
+    "id": "Q0076",
+    "source": "mrbench-hard/authored-v1/f38b1130909c99c2abb2",
+    "target": null
+  },
+  {
+    "id": "Q0077",
+    "source": "mrbench-hard/authored-v1/68ce09df5b0a481f23e8",
+    "target": null
+  },
+  {
+    "id": "Q0078",
+    "source": "mrbench-hard/authored-v1/d186b3ad9434f940909c",
+    "target": null
+  },
+  {
+    "id": "Q0079",
+    "source": "mrbench-hard/authored-v1/c55b1f639e1d7087ef81",
+    "target": null
+  },
+  {
+    "id": "Q0080",
+    "source": "mrbench-hard/authored-v1/aa5a6e065edcf1287b87",
+    "target": null
+  },
+  {
+    "id": "Q0081",
+    "source": "mrbench-hard/authored-v1/5041a8fae7591ecc4c54",
+    "target": "Q0113"
+  },
+  {
+    "id": "Q0082",
+    "source": "mrbench-hard/authored-v1/2a74ddbbdd7820bbc48e",
+    "target": "Q0114"
+  },
+  {
+    "id": "Q0089",
+    "source": "mrbench-hard/authored-v1/0fb5a285c684b432b85a",
+    "target": null
+  },
+  {
+    "id": "Q0090",
+    "source": "mrbench-hard/authored-v1/0e4885264eb1474d6b9b",
+    "target": null
+  },
+  {
+    "id": "Q0091",
+    "source": "mrbench-hard/authored-v1/f241be4bab27ffae0b2e",
+    "target": null
+  },
+  {
+    "id": "Q0092",
+    "source": "mrbench-hard/authored-v1/9bd976c691bf00c3159e",
+    "target": null
+  },
+  {
+    "id": "Q0093",
+    "source": "mrbench-hard/authored-v1/24bf274499174086802a",
+    "target": "Q0115"
+  },
+  {
+    "id": "Q0094",
+    "source": "mrbench-hard/authored-v1/7f8ef37eb4ad30b2d49c",
+    "target": "Q0116"
+  },
+  {
+    "id": "Q0095",
+    "source": "mrbench-hard/authored-v1/0f7aacc4ceaf7d2d56f4",
+    "target": "Q0117"
+  },
+  {
+    "id": "Q0096",
+    "source": "mrbench-hard/authored-v1/c36e22668bbdbb1fbf27",
+    "target": null
+  }
+]

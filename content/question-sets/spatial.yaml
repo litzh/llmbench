@@ -1,3 +1,5 @@
 id: spatial
 title: 空间推理
-questions: [Q0003, Q0004]
+questions:
+  - Q0109
+  - Q0113

@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
+import { lazy, Suspense, useEffect, useState, useRef } from 'react'
+import type { Family } from 'rotation/family'
 import {
   ArrowLeft,
   FilePlus2,
@@ -18,6 +19,7 @@ import { blackboxRules, questionSourceSchema, type QuestionSource } from '@llmbe
 import type { QuestionGrade, QuestionSummary } from '@llmbench/questions'
 import type { TaskInput } from 'web-harness'
 import './workshop.css'
+const StructureEditor = lazy(() => import('./StructureEditor.tsx'))
 
 type Call = <T>(action: string, payload?: unknown) => Promise<T>
 type DraftRef = Pick<WorkshopDraft, 'id' | 'revision' | 'title' | 'questionId' | 'updated'>
@@ -529,6 +531,8 @@ export default function WorkshopPanel({
 }) {
   const [index, setIndex] = useState<Index>({ drafts: [], questions: [] })
   const [draft, setDraft] = useState<WorkshopDraft>()
+  const [editingStructure, showStructure] = useState(false)
+  const structure: Family | undefined = draft?.structure ? JSON.parse(draft.source) : undefined
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -584,7 +588,7 @@ export default function WorkshopPanel({
     const { source, prompt, grading, fixtures, assets } = draft
     const saved = await call<WorkshopDraft>('save', {
       ...refOf(draft),
-      files: { source, prompt, grading, fixtures, assets },
+      files: { source, prompt, grading, fixtures, assets, structure: draft.structure },
     })
     setDraft(saved)
     setDirty(false)
@@ -618,6 +622,20 @@ export default function WorkshopPanel({
   const allowed = review && preview && preview.question.version >= review.minimum
   return (
     <div className="qw-scroll" ref={pane}>
+      {editingStructure && (
+        <Suspense fallback={<small role="status">正在打开结构编辑器…</small>}>
+          <StructureEditor
+            source={structure}
+            close={() => showStructure(false)}
+            apply={(family) => {
+              const source = JSON.stringify(family, null, 2) + '\n'
+              showStructure(false)
+              if (draft?.structure) edit({ source, title: family.title })
+              else open('new', { type: 'structure', structure: source })
+            }}
+          />
+        </Suspense>
+      )}
       <fieldset className="qw-root" disabled={busy}>
         <div className="qw-row">
           {draft ? (
@@ -678,6 +696,12 @@ export default function WorkshopPanel({
         {!draft ? (
           <>
             <div className="qw-choices">
+              <button onClick={() => showStructure(true)}>
+                <Boxes size={21} />
+                <span>
+                  新建结构题<small>搭建目标、编辑选项或导入 Rotation 文件</small>
+                </span>
+              </button>
               <button onClick={() => open('new', { type: 'static' })}>
                 <FilePlus2 size={21} />
                 <span>
@@ -735,14 +759,21 @@ export default function WorkshopPanel({
                 />
               </div>
               {index.questions
-                .filter((q) => (q.id + ' ' + q.title).toLowerCase().includes(search.toLowerCase()))
+                .filter((q) =>
+                  [q.id, q.title, ...q.tags].join(' ').toLowerCase().includes(search.toLowerCase()),
+                )
                 .map((q) => (
                   <div className="qw-row" key={q.id}>
                     <span>
                       {q.id} · {q.title}
                     </span>
                     <small>
-                      v{q.version} · {q.type === 'static' ? '静态题' : '黑盒'}
+                      v{q.version} ·{' '}
+                      {q.source?.startsWith('mrbench-structures/')
+                        ? '结构题'
+                        : q.type === 'static'
+                          ? '静态题'
+                          : '黑盒'}
                     </small>
                     <span className="qw-space" />
                     <button onClick={() => open('new', { type: 'edit', existing: q.id })}>
@@ -835,16 +866,44 @@ export default function WorkshopPanel({
               </div>
             )}
             <div className="qw-grid">
-              <div className="qw-card">
-                <div className="qw-row">
-                  {(['题面与附件', '答案与规则', '校验用例', '源文件'] as const).map((t) => (
-                    <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
-                      {t}
+              {structure ? (
+                <div className="qw-card">
+                  <div className="qw-row">
+                    <h3>{structure.title}</h3>
+                    <small>
+                      v{structure.revision} · Lv.{structure.difficulty}
+                    </small>
+                    <span className="qw-space" />
+                    <button onClick={() => showStructure(true)}>
+                      <Pencil size={15} />
+                      编辑立体结构
                     </button>
-                  ))}
+                  </div>
+                  <small>标签　{structure.tags.join('、') || '无'}</small>
+                  <p>
+                    共 {Object.keys(structure.blocks).length}{' '}
+                    个方块。计数、直角拐点、近似辨识等问题共用这一结构。
+                  </p>
+                  <small>
+                    可在编辑器里调整标签、视角和选项，或导入、导出结构文件。复制为新题时需要改变目标形状。
+                  </small>
+                  <details>
+                    <summary>查看结构源文件</summary>
+                    <pre>{draft.source}</pre>
+                  </details>
                 </div>
-                <Editor draft={draft} tab={tab} edit={edit} fail={setError} />
-              </div>
+              ) : (
+                <div className="qw-card">
+                  <div className="qw-row">
+                    {(['题面与附件', '答案与规则', '校验用例', '源文件'] as const).map((t) => (
+                      <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <Editor draft={draft} tab={tab} edit={edit} fail={setError} />
+                </div>
+              )}
               <div className="qw-stack">
                 <div className="qw-card">
                   <h3>参测者视图</h3>
@@ -904,9 +963,11 @@ export default function WorkshopPanel({
                         setTrial(undefined)
                       }}
                       placeholder={
-                        source(draft)?.type === 'blackbox'
-                          ? '留空可预览试卷与参考答案'
-                          : '例如 5 或 "A"'
+                        structure
+                          ? '{"count": 7, "bends": 2, "match": "A"}'
+                          : source(draft)?.type === 'blackbox'
+                            ? '留空可预览试卷与参考答案'
+                            : '例如 5 或 "A"'
                       }
                     />
                   </label>

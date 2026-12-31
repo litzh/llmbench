@@ -25,20 +25,9 @@ npm run dev
 
 [Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) 的独立工作台以自由对话为首页，支持模型直连、本地服务、单步调试、工具干预、历史分支和自定义场景。进入该仓库运行 `npm ci` 和 `npm run serve` 即可[离线体验](http://127.0.0.1:4290/)。LLMBench 负责题库、评测隔离、批次调度、复判和成绩管理。
 
-打开 [Harness 题库](http://127.0.0.1:4321/llmbench/harness/?bank=all)，可按批次、题型、标签或难度浏览 108 题。要快速走完流程，在「载入题组」选择「入门六题」，点击「配置并测试」后选择「离线演示」，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
+打开 [Harness 题库](http://127.0.0.1:4321/llmbench/harness/?bank=all)，可按批次、题型、标签或难度浏览 53 题。要快速走完流程，在「载入题组」选择「入门六题」，点击「配置并测试」后选择「离线演示」，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
 
-其中 106 题来自两项正式评测，另有两道数学样题。原有入门六题中的四道专项题沿用原编号。可从 [本轮原创](http://127.0.0.1:4321/llmbench/harness/?bank=originals) 或 [双题对照](http://127.0.0.1:4321/llmbench/harness/?bank=pair) 开始。点击预览中的「打开专项评测」查看原始题面或手动试玩。浏览分类不会改变已选题目。
-
-| 批次 | MRBench | BlackBox | 合计 |
-| --- | --- | --- | ---: |
-| 原版 | MR-01–MR-48 | B01–B24 | 72 |
-| 首批原创 | M01–M08 | B25–B30 | 14 |
-| 进阶原创 | M09–M16 | B31–B36 | 14 |
-| 追加挑战 | — | B37–B42 | 6 |
-
-可按原题号载入[首轮试测 22 题](http://127.0.0.1:4321/llmbench/harness/?bank=pilot-full)（14 道新题、8 道原题）或[第二批原创 20 题](http://127.0.0.1:4321/llmbench/harness/?bank=hard)（14 道进阶、6 道挑战）。首轮试测中的 R01–R04 是 MR-02、MR-31、MR-46 和 MR-21 的搜索别名。
-
-[区分度观察](http://127.0.0.1:4321/llmbench/harness/?bank=focus) 收录 M10、M11、M16 和 B41。盲测与复测中，M11 与 B41 的逐题对错组合可区分当时参与对照的三种配置，两题总分会掩盖部分差异。样本较小，成绩受时限和工具设置影响。
+当前启用 9 道 [MRBench 结构题](http://127.0.0.1:4321/llmbench/harness/?bank=mrbench-all)、42 道 [BlackBox](http://127.0.0.1:4321/llmbench/harness/?bank=blackbox-all) 和 2 道数学样题。可通过标签、难度或多个全局题号筛选。预览中的「打开专项评测」可以查看其他问法或手动试玩。浏览分类不会改变已选题目。
 
 自行开发 Agent 或接入自定义任务时，可直接使用 [Harness 核心包](packages/harness/README.md#独立使用)。安装项目依赖和 Chromium 后，执行 `npm run test:harness:standalone` 可在独立目录验证 Node.js 与浏览器中的对话、工具、任务和轨迹回放，无需启动网站或生成题库。
 
@@ -107,8 +96,8 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 1. 在[空间推理 · MRBench](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/) 或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
-3. 空间推理可从「精选体验」4 题开始，也可以按能力、难度、状态筛选 64 道题，跨筛选勾选后一起测试。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
-4. 「检测连接」会发送 1～2 次独立的请求，可能计费。空间推理的原始图片与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
+3. 空间推理可从「短结构」标签开始，也可以按难度、状态筛选，跨筛选勾选后一起测试。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
+4. 「检测连接」会发送 1～2 次独立的请求，可能计费。空间推理的双视图与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
 5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
 
 **密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
@@ -119,14 +108,14 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 ```sh
 npm run bench -- list
-npm run bench -- inspect mrbench --suite sample
-npm run bench -- run mrbench --model example-model --suite sample --dry-run
+npm run bench -- inspect mrbench-structures --suite combined-original
+npm run bench -- run mrbench-structures --model example-model --suite combined-original --dry-run
 ```
 
 真实运行前由当前终端或密钥管理器提供对应密钥环境变量（`OPENAI_API_KEY`、`GEMINI_API_KEY` / `GOOGLE_API_KEY` 或 `ANTHROPIC_API_KEY`），可用 `--api openai-chat|openai-responses|gemini|anthropic` 切换接口协议，并用 `--base-url`（或 `OPENAI_BASE_URL` / `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL`）指定地址。API Key 不接受命令行参数。未传 `--model` 时，模型 ID 按协议从 `OPENAI_MODEL`、`GEMINI_MODEL` 或 `ANTHROPIC_MODEL` 读取。CLI 只读取所选协议的专用密钥，只有回环服务允许不提供密钥。Gemini 完整地址中的模型名必须与实验模型 ID 一致。
 
 ```sh
-npm run bench -- run mrbench --model example-model --suite sample \
+npm run bench -- run mrbench-structures --model example-model --suite combined-original \
   --protocol checkpoint --reasoning-effort high \
   --timeout 600 --concurrency 2 --max-retries 0 \
   --out runs/sample.json
@@ -136,7 +125,7 @@ npm run bench -- score runs/sample.json --out runs/report.json
 npm run bench -- compare runs/sample.json runs/another.json
 ```
 
-- 题组可选 `sample`、`rotation`、`quick-png`。默认是声明中的首个题组。`--case` 可以传入该题组内一个或多个逗号分隔的题号。
+- MRBench 用 `--suite` 选择问题和输入形式，默认 `combined-original`。用 `--tag 有闭环` 或 `--case Q0109,Q0113` 选题，同时提供两者时取交集。
 - `--api` 指定接口协议（默认 `openai-chat`），`--base-url` 指定服务地址，`--no-stream` 关闭 SSE，`--no-stream-usage` 兼容不支持流式计量的 OpenAI Chat 服务。
 - `--thinking enabled|disabled`、`--reasoning-effort`、`--temperature` 按需设置。`--max-tokens` 与 `--max-completion-tokens` 二选一。`--rpm` 按请求限流。
 - `--input-price` 和 `--output-price` 以美元每百万 Token 为单位。只有用量完整且提供价格时才显示费用估计。缺失的计量不会按免费计算。
@@ -313,26 +302,27 @@ npm run check
 npm run build
 ```
 
-此命令校验题库、题号、版本和完成状态，在评测的 `runs/<实验ID>/` 下写入 `run.yaml` 和 `experiment.json`。正式发布要求完整题组。请核对模型归属、回答原文和检查点是否适合公开，再提交 Git。只写入本地文件，不会自动推送。网站每次构建都由共享评分器重新计算结果。
+此命令校验题库、题号、版本和完成状态，在评测的 `runs/<实验ID>/` 下写入 `run.yaml` 和 `experiment.json`。MRBench 必须完成本次所选的全部题号，发布记录将保留这份清单。其他推理评测要求完成整个题组。请核对模型归属、回答原文和检查点是否适合公开，再提交 Git。只写入本地文件，不会自动推送。网站每次构建都由共享评分器重新计算结果。
 
 ## MRBench 与复现
 
-[Rotation 独立仓库](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)提供三维积木、正交投影、VoxLang、极简点线 DSL、制图与出题工坊、手动解题、自动玩家和批量复测。独立试玩可在游戏仓库运行 `npm ci` 和 `npm run dev`。参见[工坊指南](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/WORKSHOP.md)与[投影 DSL](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/PROJECTION.md)。
+首页与新建实验只有一个[空间推理入口](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/)。每个结构只有一个全局题号。先按标签或难度筛选，直接测试筛选结果，或勾选题目跨筛选组卷。手动勾选优先。「测试本题」仅运行右侧当前题。问题和输入形式可以在预览区或测试弹窗中切换。
 
-网站首页和「新建实验」统一显示「空间推理 · MRBench」。48 道题支持原图、投影线稿、投影坐标和线稿加坐标，另有 16 道仅支持原图。混合选择时保留原图，额外的投影输入只发给支持的题目。多组按顺序运行，按原题库与输入形式分别保存，暂停或停止后未启动的组需要重新选择。在「成绩与比较」勾选本地记录，可以按共同题目对比不同输入的表现。
+使用本地控制台的「题目工坊 → 新建结构题」可直接搭建、导入或编辑结构，验证并发布后自动进入统一题库。详见[按题管理和迁移说明](docs/architecture/mrbench/README.md)。
 
-主仓保留原有 [MRBench 心理旋转](content/benchmarks/mrbench/README.md)。[原创进阶](content/benchmarks/mrbench-hard/README.md) 单独锁定 16 道题的双视图、题面和答案，可选 `pilot`、`advanced`、`focus` 或按能力运行。[MRBench 投影对照](content/benchmarks/mrbench-projection/README.md) 复用原版空间题。选择 `dsl`、`png` 或 `both` 可对同一批 48 道题分别使用投影坐标、线稿、线稿加坐标。三个题组独立发题和记录，网站按配对标识对齐相同题目。纯 DSL 支持文本模型，图片预览由网页本地重绘。
+综合三问共用同一份材料。提交方块数、直角拐点数与辨识选项，报告显示分项和整题全对率。也可以只考一项，例如单独重建 VoxLang。双视图、线稿、投影坐标与图文组合按相同结构和选项顺序配对。多种输入依次运行，各自保存记录。暂停或停止后未开始的组需要另行选择。
 
 ```sh
-npm run bench -- run mrbench-hard --model example-model --suite focus --dry-run
-npm run bench -- run mrbench-projection --model example-model --suite dsl --dry-run
+npm run bench -- run mrbench-structures --model example-model --suite count-dsl --tag 短结构 --dry-run
+npm run bench -- run mrbench-structures --model example-model --suite combined-original --case Q0109,Q0116 --dry-run
 npm run test:rotation
 ```
 
-[diagnostic-v1](content/benchmarks/mrbench/benchmark.yaml) 使用固定的 32 位随机序列、整数几何、双视角正交投影和内置字形。默认生成 48 张题图，涵盖四档难度。题库会验证可见性、镜像、选项唯一性及重建答案。`questions.json` 和 `scoring.json` 分离，网站可以查看参考答案，发送给模型的内容只取提示词和原始 PNG。
+[结构题管理指南](docs/architecture/mrbench/README.md)说明如何使用 [Rotation](https://github.com/litzh/rotation) 编辑方块和差异选项、导入结构、更新原题、核对历史映射。当前版本通过仓库内的源码归档锁定 Rotation，见 [依赖说明](vendor/README.md)。
 
-- `dataset.hash` 锁定生成器输出，包括每张 PNG 的 SHA-256。实验另外保存题库、题号顺序、服务地址摘要和引擎版本。缓存由生成配置、源代码和锁文件决定，命中后仍验证摘要。
-- 首次创建新题库可暂时省略 `dataset.hash`，将 `npm run data` 打印的 `bank hash` 写回声明。已经发布的题库应保留原声明，改题另建评测 ID。勿通过替换旧摘要让新题与旧答卷混合。
+- 每次实验保存题库摘要、所选结构的材料和答案摘要、题号顺序、服务地址摘要及引擎版本。增加其他结构或调整检索标签后，未改题目的实验仍可导入和续跑。题面、图像或评分键不一致时拒绝跨版本复用。
+- 旧版 diagnostic-v1、authored-v1 和 projection-v1 仅供查阅与复判。归档文件保留原始摘要、图片和判分键。与新结构的对应关系用于追溯，历史成绩不并入新题。
+
 - Strict 单轮不使用工具。Checkpoint 提示模型尽早暂存，每轮最多一次，单题合计最多 8 次。所有续轮、后续限流和重试共享同一个时限。按 50%、80%、95% 给出不同提醒，最后阶段或第 8 次工具调用后只允许交卷。工具不会提供判题反馈。正常终答优先，只有超时可以恢复最后一个格式有效的候选。超时恢复和各时间点曲线由评分器复算。
 - 旧版 Python 的开发答卷不计入新版本。新格式使用单个带版本的 JSON 文件。旧版程序及原始数据格式可查阅 Git 提交 `ed9b5e9`。
 
@@ -356,7 +346,7 @@ npm run test:rotation
 | [`tools/poker-rogue/`](tools/poker-rogue/README.md) | 连接[独立引擎](https://github.com/litzh/poker)、开发服务、策略评测与回放导出 |
 | [`modelkit`](https://github.com/litzh/modelkit/tree/357555824c2134f6a748f1084bef62c37f6f104f) | 四种模型协议、消息、工具调用、流式输出与用量，附独立调试工作台 |
 | [`strudel-ear`](https://github.com/litzh/strudel-ear/tree/25bed8b7806e4620ffdbdee53f80fdcaa1a9cec6) | 独立音乐工作台、离线合成、声学判分、出题与听音 Runner |
-| [`rotation`](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9) | 独立积木工坊、出题、投影制图、几何判分与解题 Runner |
+| [`rotation`](vendor/README.md) | 独立积木工坊、出题、投影制图、几何判分与解题 Runner |
 | `apps/cli/` | 命令行参数、调用、输出与退出状态 |
 | `apps/harness-demo/` | [独立 Agent 示例](apps/harness-demo/README.md)，支持内存与浏览器存储 |
 | `packages/publishing/` | 题库读写、模型登记、发布与归档、静态编译及共享复测 |

@@ -1,9 +1,130 @@
+import { shortIds } from './structure-fixture'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { unzipSync, strFromU8 } from 'fflate'
 import { repository, repositoryPaths } from '@llmbench/publishing/paths'
+import { build } from '@llmbench/publishing/build'
 import { startConsole } from '../../console/startup.ts'
 import { test, expect } from '@playwright/test'
+
+test('结构工坊按题号发布，新增题后原有发卷可用，修改所选题面后阻止继续发卷', async ({ page }) => {
+  test.setTimeout(90000)
+  const paths = repositoryPaths(mkdtempSync(join(tmpdir(), 'llmbench-family-')))
+  for (const part of ['questions/Q0109', 'benchmarks/mrbench-structures', 'topics/spatial.yaml']) {
+    cpSync(join(repository.content, part), join(paths.content, part), { recursive: true })
+  }
+  await build(paths.root)
+  const app = await startConsole({ port: 0, paths, mode: 'local' })
+  try {
+    const original = app.db.create('原有试卷', 'mrbench-structures', 'combined-original~Q0109')
+    const questionUrl = app.origin + '/s/' + original.meta.token + '/questions'
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const publish = async (id: string) => {
+      await button('验证并检查变更').click()
+      const confirm = button('发布到题库')
+      await expect(confirm).toBeEnabled({ timeout: 15000 })
+      page.once('dialog', (d) => d.accept())
+      await confirm.click()
+      await expect(page.getByText(new RegExp(id + ' 已写入题库并重建'))).toBeVisible({
+        timeout: 20000,
+      })
+    }
+    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    await page.goto(app.origin)
+    await button('题目工坊').click()
+    await page.getByRole('button', { name: /新建结构题/ }).click()
+    const editor = page.getByRole('dialog', { name: '制作结构题组' })
+    await editor
+      .getByLabel('导入结构')
+      .setInputFiles(join(repository.content, 'questions/Q0113/structure.json'))
+    await expect(editor.getByLabel('题名')).toHaveValue('小码头')
+    await editor.getByLabel('题名').fill('工坊试题')
+    await editor.getByLabel('标签').fill('临时标签')
+    await button('应用到草稿').click()
+    await expect(page.getByRole('heading', { name: 'Q0110' })).toBeVisible()
+    await button('预览').click()
+    await expect(page.getByAltText('题面图片')).toBeVisible()
+    await publish('Q0110')
+    expect((await page.request.get(questionUrl)).status()).toBe(200)
+    const published = JSON.parse(
+      readFileSync(join(paths.content, 'questions/Q0110/structure.json'), 'utf8'),
+    )
+    expect(published.tags).toEqual(['临时标签'])
+    await page.getByLabel('筛选已发布题目').fill('Q0109')
+    await button('编辑').click()
+    await button('编辑立体结构').click()
+    await expect(editor.getByLabel('题名')).toHaveValue('折角支架')
+    await expect(editor.getByLabel('版本')).toHaveValue('2')
+    await editor.getByLabel('种子').fill('9999')
+    await button('应用到草稿').click()
+    await publish('Q0109')
+    expect((await page.request.get(questionUrl)).status()).toBe(409)
+    await page.goto(app.origin + '/?project=mrbench-structures')
+    const scope = page.getByRole('group', { name: '选择结构题' })
+    await scope.getByRole('combobox').selectOption('临时标签')
+    await expect(scope.getByRole('checkbox')).toHaveCount(1)
+    await expect(scope.getByLabel(/Q0110 工坊试题/)).toBeVisible()
+  } finally {
+    await app.close()
+    rmSync(paths.root, { recursive: true, force: true })
+  }
+})
+
+test('本地 MRBench 按标签发卷，手动勾选可跨标签，试卷与空白答卷只含所选题号', async ({ page }) => {
+  const paths = repositoryPaths(mkdtempSync(join(tmpdir(), 'llmbench-scope-')))
+  paths.publicData = repository.publicData
+  cpSync(join(repository.content, 'questions/Q0001'), join(paths.content, 'questions/Q0001'), {
+    recursive: true,
+  })
+  const app = await startConsole({ port: 0, paths, mode: 'local' })
+  try {
+    await page.addInitScript((key) => sessionStorage.setItem('bench-console', key), app.db.admin)
+    for (const manual of [false, true]) {
+      await page.goto(app.origin + '/?project=mrbench-structures')
+      const project = page.getByLabel('评测项目', { exact: true })
+      await expect(project).toHaveValue('mrbench-structures')
+      await expect(project.locator('option[value^=mrbench]')).toHaveCount(1)
+      const scope = page.getByRole('group', { name: '选择结构题' })
+      await scope.getByRole('combobox').selectOption('短结构')
+      await expect(scope.getByRole('checkbox')).toHaveCount(shortIds.length)
+      if (manual) {
+        await scope.getByLabel(/Q0113/).check()
+        await scope.getByRole('combobox').selectOption('长结构')
+        await scope.getByLabel(/Q0117/).check()
+        await expect(scope).toContainText('已勾选 2 题')
+      }
+      await page.getByLabel('作答方式', { exact: true }).selectOption('count')
+      await page.getByLabel('输入形式', { exact: true }).selectOption('dsl')
+      if (manual) await expect(scope).toContainText('Q0113、Q0117')
+      const ids = manual ? ['Q0113', 'Q0117'] : shortIds
+      await page.getByLabel('会话名称').fill(manual ? '手动选题' : '标签选题')
+      const posted = page.waitForResponse(
+        (r) => r.url().endsWith('/admin/sessions') && r.request().method() === 'POST',
+      )
+      await page.getByRole('button', { name: '创建会话' }).click()
+      const response = await posted
+      expect(response.status()).toBe(201)
+      const session = await response.json()
+      expect(session.option).toBe('count-dsl~' + ids.join(','))
+      const kit = await page.request.get(new URL('kit', session.taskUrl).href)
+      expect(kit.ok()).toBe(true)
+      const files = unzipSync(await kit.body())
+      expect(Object.keys(files).sort()).toEqual(['RULES.md', 'answers.json', 'questions.json'])
+      expect(JSON.parse(strFromU8(files['answers.json']))).toEqual(
+        Object.fromEntries(ids.map((id) => [id, ''])),
+      )
+      const items = JSON.parse(strFromU8(files['questions.json']))
+      expect(items.map((q: { id: string }) => q.id)).toEqual(ids)
+      expect(items.every((q: object) => Object.keys(q).sort().join(',') === 'id,prompt,type')).toBe(
+        true,
+      )
+    }
+  } finally {
+    await app.close()
+    rmSync(paths.root, { recursive: true, force: true })
+  }
+})
 test('各发题入口预选项目，保留两种在线 API 和魔金永的独立提示词', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   for (const [url, id] of [
@@ -11,9 +132,7 @@ test('各发题入口预选项目，保留两种在线 API 和魔金永的独立
     ['benchmarks/switchrun/#designer', 'switchrun-designer'],
     ['benchmarks/poker-rogue/#rules', 'poker-rogue'],
     ['benchmarks/blackbox/', 'blackbox'],
-    ['benchmarks/mrbench/', 'mrbench'],
-    ['benchmarks/mrbench-hard/', 'mrbench-hard'],
-    ['benchmarks/mrbench-projection/', 'mrbench-projection'],
+    ['benchmarks/mrbench/', 'mrbench-structures'],
     ['arena/', 'arena'],
   ]) {
     await page.goto(url)

@@ -1,7 +1,18 @@
+export const structureInputs = {
+  original: '双视图',
+  png: '投影线稿 PNG',
+  dsl: '投影坐标 DSL',
+  both: '线稿 + 坐标',
+}
+
 // Shared by the public setup guide and the local console. HTML capture is
 // optional, whereas Strudel cannot render a submission without a browser.
 export function projectRequirements(id: string) {
-  const data = id === 'mrbench' || id === 'mrbench-hard' || id === 'mrbench-projection'
+  const data =
+    id === 'mrbench-structures' ||
+    id === 'mrbench' ||
+    id === 'mrbench-hard' ||
+    id === 'mrbench-projection'
   const chromium = id === 'strudel-ear' ? 'required' : id === 'html' ? 'optional' : undefined
   const container = data || chromium ? undefined : id === 'poker-rogue' ? 'poker' : 'default'
   return { data, chromium, container }
@@ -32,9 +43,14 @@ export type Project = {
   id: string
   title: string
   revision?: string // Bind sessions to the task and grading data in effect at creation.
+  revisionFor?: (option: string) => string // Allow an explicit selection to survive unrelated additions.
   filename: string // name used to archive submitted request body
   uploadName?: (data: Buffer) => string
-  options?: { id: string; title: string }[]
+  options?: {
+    id: string
+    title: string
+    structures?: { id: string; title: string; tags: string[] }[]
+  }[]
   optionTitle?: (option: string) => string // Validate and name a custom combination.
   task: (ctx: Context) => string
   route?: (

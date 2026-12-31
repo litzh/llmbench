@@ -1,0 +1,48 @@
+{
+  "format": "rotation-family-v1",
+  "revision": 1,
+  "title": "小码头",
+  "tags": ["短结构", "有分支", "有闭环"],
+  "difficulty": 1,
+  "blocks": {
+    "b1": [0, 0, 0],
+    "b2": [0, -1, 0],
+    "b3": [0, -2, 0],
+    "b4": [0, 0, 1],
+    "b5": [0, -1, 1],
+    "b6": [1, 0, 1]
+  },
+  "cameras": [
+    {
+      "azimuth": 31,
+      "elevation": 24
+    },
+    {
+      "azimuth": 121,
+      "elevation": 24
+    }
+  ],
+  "options": [
+    [
+      {
+        "op": "mirror",
+        "axis": "x"
+      }
+    ],
+    [
+      {
+        "op": "move",
+        "block": "b6",
+        "to": [1, 0, 0]
+      }
+    ],
+    [
+      {
+        "op": "remove",
+        "block": "b6"
+      }
+    ],
+    []
+  ],
+  "seed": 5758
+}

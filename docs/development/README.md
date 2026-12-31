@@ -92,18 +92,20 @@ npm test -w apps/site -- strudel-ear
 
 ## 验证 Rotation
 
-LLMBench 使用[锁定的 Rotation 0.1.0](https://github.com/litzh/rotation/tree/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9)。在主仓根目录验证两个独立的 MRBench 评测。第一次构建会完整生成旧题图和新题组。
+LLMBench 使用[锁定的 Rotation 源码](../../vendor/README.md)。[结构题管理](../architecture/mrbench/README.md)说明工坊、单题导入、更新与发卷方式。在主仓验证统一题库以及历史题重放。
 
 ```sh
 npm run test:rotation
 npm run test:rotation:install
+npm run build:console
 npm run build
-npm test -w apps/site -- site.spec.ts -g 投影对照
+node docs/architecture/mrbench/audit.mjs
+npm test -w apps/site -- spatial.spec.ts local-guide.spec.ts question-bank.spec.ts
 ```
 
-旧版 [diagnostic-v1](../../content/benchmarks/mrbench/benchmark.yaml) 的 48 张原图和重建答案由基线测试验证。新版 [projection-v1](../../content/benchmarks/mrbench-projection/benchmark.yaml) 包含 48 组配对的 PNG、DSL 和两者结合的题面。升级前核对像素、坐标、配对、提交格式和题库摘要。若正式题库内容改变，发布新版本并保留已有声明。
+结构题各自维护 `structure.json`，问题和输入形式由构建器生成。审计会核对 48 条历史生成题、144 条配对投影、16 道手工题和当前结构的几何归属。历史题库保留基线摘要，避免改写旧成绩。
 
-独立开发时在 Rotation 仓库运行 `npm ci`、`npm run dev`。参见[工坊指南](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/WORKSHOP.md)、[DSL 参考](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/PROJECTION.md)与[Runner 说明](https://github.com/litzh/rotation/blob/09a2486f98ae3e21b8ee354a3461e5f8df44e7b9/kit/RUNNER.md)。
+独立开发时在 [Rotation 仓库](https://github.com/litzh/rotation)运行 `npm ci`、`npm run dev`。使用 `npm run check`、`npm test` 和 `npm run test:web` 验证工坊及出题与评分接口。
 
 ## 验证 BlackBox
 

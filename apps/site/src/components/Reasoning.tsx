@@ -87,6 +87,13 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
         {api} 次接口错误 · {n - valid - api} 次其他无效回答{' '}
         {usage && n === run.total && ' · ' + usage.requests + ' 次请求'}
       </small>
+      {run.suite.startsWith('combined-') && (
+        <p className="structure-summary">
+          三问全对 {correct}/{n} · 方块数 {rows.filter((r) => r.parts?.count).length}/{n} · 直角拐点{' '}
+          {rows.filter((r) => r.parts?.bends).length}/{n} · 辨识{' '}
+          {rows.filter((r) => r.parts?.match).length}/{n}
+        </p>
+      )}
       {open && (
         <Dialog title={run.name} close={() => set(false)}>
           <p>完整实验 · {run.date}</p>
@@ -261,6 +268,8 @@ export default function Reasoning({ b, items, lib, start }: Props) {
     if (a.id === c.id || a.protocol !== c.protocol || a.timeout_seconds !== c.timeout_seconds)
       return false
     if (a.suite !== c.suite && !pairs.size) return false
+    if (b.dataset === 'structures-v1' && a.suite.split('-')[0] !== c.suite.split('-')[0])
+      return false
     const available = comparisonIds(c)
     const contains = (id: string) => available.has(pair(id))
     return all ? scope(a).every(contains) : scope(a).some(contains)
@@ -331,8 +340,10 @@ export default function Reasoning({ b, items, lib, start }: Props) {
       ...secondary,
       results: Object.fromEntries(ids.map((id) => [id, secondary.results[aligned.get(pair(id))!]])),
     }
-    for (const col of columns)
-      col.run = { ...col.run, name: col.run.name + ' · ' + suiteTitle(col.run) }
+    for (const col of columns) {
+      const suffix = ' · ' + suiteTitle(col.run)
+      if (!col.run.name.endsWith(suffix)) col.run = { ...col.run, name: col.run.name + suffix }
+    }
   }
   const selectedIDs = new Set(ids)
   const questions = items.filter((q) => selectedIDs.has(q.id))

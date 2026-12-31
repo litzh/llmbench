@@ -1,3 +1,4 @@
+import { matchesDataset } from '@llmbench/engine/types'
 import { ensure } from '@llmbench/common'
 import { verify } from '@llmbench/engine/score'
 import { wrapLocalRecord, type BackupRecord, type MergePlanItem } from 'web-harness'
@@ -48,7 +49,7 @@ export async function inspectExperiments(incoming: BackupRecord[], list: Benchma
           return await wrapExperiment(await prepareRecord(raw, list, false))
         const record = await parseLocal(raw)
         const b = list.find((item) => item.id === record.benchmark)
-        if (record.kind === 'live' && b?.hash === record.hash) {
+        if (record.kind === 'live' && b && matchesDataset(record.experiment, b)) {
           ensure(b.execution === 'browser' && b.scoring !== 'blackbox', '实验类型错误')
           const run = await verify(record.experiment, b)
           if (!banks.has(b.id)) banks.set(b.id, loadBank(b))

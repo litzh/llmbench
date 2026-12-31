@@ -18,7 +18,11 @@ type Project = {
   id: string
   title: string
   filename: string
-  options?: { id: string; title: string }[]
+  options?: {
+    id: string
+    title: string
+    structures?: { id: string; title: string; tags: string[] }[]
+  }[]
 }
 export type Setup = {
   projects: Project[]
@@ -41,6 +45,7 @@ export const hints: Record<string, string> = {
   'blackbox-selftest': '在新上下文中自测候选题，每题最多查询 60 次，冻结后可查看结果和建议额度。',
   'strudel-ear':
     '选择考核曲目后发题，按曲目限制试听次数。冻结后由组织者评分，相同曲目组合进入同一榜单。',
+  'mrbench-structures': '选择问题、输入形式与结构题号，按标签或手动勾选本次测试范围。',
   'mrbench-hard': '按批次或能力选择原创双视图题，整组一次性交卷。',
   'mrbench-projection': '选择投影 DSL、线稿 PNG 或两者结合，按相同题序比较结果。',
   mrbench: '下载题图，整组一次性交卷。与在线 API 成绩分开记录。',
@@ -57,6 +62,7 @@ const icons: Record<string, typeof Box> = {
   'blackbox-reimpl': ShieldCheck,
   'blackbox-selftest': CircleHelp,
   'strudel-ear': Music,
+  'mrbench-structures': Boxes,
   mrbench: Boxes,
   'mrbench-hard': Boxes,
   'mrbench-projection': Boxes,

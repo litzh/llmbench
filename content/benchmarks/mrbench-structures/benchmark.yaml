@@ -1,0 +1,13 @@
+id: mrbench-structures
+title: 空间推理 · MRBench
+description: 从两个视角观察同一个积木结构，计数、寻找直角拐点、辨别相近结构，或重建完整模型。
+topic: spatial
+category: formal
+execution: browser
+scoring: mrbench
+dataset:
+  id: structures-v1
+suites:
+  combined-original:
+    title: 综合三问 · 双视图
+    variant: combined-original

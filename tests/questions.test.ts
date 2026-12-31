@@ -74,7 +74,7 @@ describe('通用题库构建', () => {
   it('按目录发现题目和题组，目录不带答案，按需加载验证图像和判分配置', async (t) => {
     const out = temp(t)
     const { catalog, questions } = await readQuestions(source, out)
-    for (const id of ['Q0001', 'Q0002', 'Q0003', 'Q0004', 'Q0005', 'Q0006']) {
+    for (const id of ['Q0001', 'Q0002', 'Q0109', 'Q0113', 'Q0005', 'Q0006']) {
       const summary = catalog.questions.find((q) => q.id === id)!
       assert.ok(summary)
       questionSummarySchema.parse(summary)

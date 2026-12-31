@@ -66,7 +66,7 @@ test('72 planned jobs share concurrency, preflight, independent repeats and curr
     entries: models.flatMap((modelId) =>
       (['L2', 'L3', 'L4'] as const).map((name) => ({ modelId, name, config: presetForTier(name) })),
     ),
-    questions: ['Q0001', 'Q0002', 'Q0003', 'Q0004', 'Q0005', 'Q0006'],
+    questions: ['Q0001', 'Q0002', 'Q0109', 'Q0113', 'Q0005', 'Q0006'],
     repeat: 2,
   }
   const p = (await matrix.handle('preview', plan)) as Preview
@@ -159,7 +159,7 @@ test('preflight checks all capabilities, budgets halt further requests and probe
   const plan = {
     title: '限制',
     entries: [{ name: '测试', modelId, config }],
-    questions: ['Q0001', 'Q0003'],
+    questions: ['Q0001', 'Q0109'],
     caps: { requests: 1 },
   }
   const bad = (await matrix.handle('preview', plan)) as Preview

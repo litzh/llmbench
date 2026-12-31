@@ -178,3 +178,113 @@
   bottom: 0;
   background: var(--tag);
 }
+.spatial-controls,
+.spatial-controls > div,
+.structure-try form,
+.structure-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.spatial-controls {
+  margin-bottom: 12px;
+}
+.spatial-controls label,
+.structure-try label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.spatial-controls select,
+.structure-try :is(input, select) {
+  min-width: 0;
+  font-size: 13px;
+}
+.spatial-controls > div {
+  margin-left: auto;
+  gap: 5px;
+}
+.spatial-controls button.pill {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  padding: 5px 8px;
+  min-height: 26px;
+}
+.spatial-controls button[aria-pressed='true'],
+.structure-marks [aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.structure-try {
+  margin: 14px 0;
+  padding: 18px;
+}
+.structure-try h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.structure-try input {
+  width: 74px;
+}
+.structure-marks {
+  margin: 10px 0;
+}
+.structure-marks .text {
+  margin-left: auto;
+}
+.structure-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+.structure-pair > div {
+  background: var(--tag);
+  min-width: 0;
+  text-align: center;
+  padding: 10px;
+  border-radius: 12px;
+}
+.structure-pair svg.rot-model {
+  display: block;
+  width: 100%;
+  height: clamp(130px, 25vw, 240px);
+  touch-action: none;
+  cursor: grab;
+}
+.structure-pair svg.rot-moving {
+  cursor: grabbing;
+}
+.structure-try small {
+  line-height: 1.6;
+}
+.spatial .numbers button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 700px) {
+  .spatial-controls > div {
+    margin-left: 0;
+  }
+  .spatial-controls label {
+    flex: 1;
+    min-width: 125px;
+  }
+  .spatial-controls select {
+    flex: 1;
+    max-width: 100%;
+  }
+  .structure-try {
+    padding: 14px;
+  }
+  .structure-try form {
+    align-items: flex-end;
+  }
+  .structure-try label {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
