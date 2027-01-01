@@ -98,7 +98,7 @@ export async function parseLocal(raw: unknown): Promise<Local> {
           r.created === x.created &&
           r.benchmark === x.benchmark &&
           r.hash === x.hash,
-        '实验标识或题库信息不匹配',
+        '试验标识或题库信息不匹配',
       )
       const attempts = [...x.active, ...x.predictions]
       ensure(
@@ -106,16 +106,16 @@ export async function parseLocal(raw: unknown): Promise<Local> {
           new Set(attempts.map((p) => p.id)).size === attempts.length &&
           attempts.every((p) => x.ids.includes(p.id)) &&
           (x.state !== 'completed' || x.predictions.length === x.ids.length),
-        '实验题号或状态不一致',
+        '试验题号或状态不一致',
       )
       ensure(
         x.predictions.length === Object.keys(r.scored.results).length &&
           x.predictions.every((p) => Object.hasOwn(r.scored.results, p.id)),
-        '实验成绩不完整',
+        '试验成绩不完整',
       )
       return r
     }
     default:
-      throw new Error('不支持的实验记录类型')
+      throw new Error('不支持的试验记录类型')
   }
 }

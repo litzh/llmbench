@@ -279,7 +279,7 @@ export default function ChallengePage({ b, lib }: { b: Benchmark; lib: Library }
                 </div>
               )}
               <small className="pc-storage">
-                记录仅保存在当前浏览器。可在<a href={base + 'lab/'}>我的实验</a>导出和导入。
+                记录仅保存在当前浏览器。可在<a href={base + 'lab/'}>我的试验</a>导出和导入。
               </small>
             </>
           )}

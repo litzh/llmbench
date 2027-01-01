@@ -6,12 +6,14 @@ async function open(page: Page) {
   await page.locator('astro-island:not([ssr])').waitFor()
 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-test('从首页和新建实验进入黑盒', async ({ page }) => {
+test('从首页和新建试验进入黑盒', async ({ page }) => {
   await page.goto('./')
   await page.locator('.benchmark[href$="/blackbox/"]').click()
   await page.locator('astro-island:not([ssr])').waitFor()
   await expect(button(page, '调用 F')).toBeVisible()
-  await button(page, '新建实验').click()
+  await page.getByRole('navigation').getByText('评测', {exact:true}).click()
+  await page.locator('astro-island:not([ssr])').waitFor()
+  await button(page, '新建试验').click()
   await page.getByRole('dialog').getByText('BlackBox 黑盒解谜').click()
   await expect(page.getByRole('dialog', { name: '模型测试' })).toBeVisible()
   await expect(page.getByLabel('测试范围')).toHaveValue('01')
@@ -228,7 +230,7 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
   await button(page, '模型测试').click()
   await page.getByLabel('本地预设').selectOption('本地黑盒')
   await expect(page.getByLabel('API Key')).toHaveValue('fake-test-secret')
-  await page.getByLabel('实验名称').fill('本次黑盒实验')
+  await page.getByLabel('试验名称').fill('本次黑盒实验')
   await button(page, '开始测试').click()
   await expect(page.getByText('程序复测 64 / 64')).toBeVisible()
   expect(bodies).toHaveLength(4)
@@ -273,7 +275,7 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
   await page.locator('astro-island:not([ssr])').waitFor()
   const changed = structuredClone(record)
   changed.puzzleHashes['02'] = '0'.repeat(64)
-  await page.getByLabel('导入实验').setInputFiles({
+  await page.getByLabel('导入试验').setInputFiles({
     name: 'wrong-version.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(changed)),
@@ -283,13 +285,13 @@ test('模型请求、程序隔离复测、实验回看和密钥保护', async ({
   await page.locator('astro-island:not([ssr])').waitFor()
   const edited = structuredClone(record)
   edited.trials[0].paper.tests[0] = [3, 3, 1]
-  await page.getByLabel('导入实验').setInputFiles({
+  await page.getByLabel('导入试验').setInputFiles({
     name: 'edited.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(edited)),
   })
   await expect(page.getByText(/导入失败/)).toBeVisible()
-  await page.getByLabel('导入实验').setInputFiles({
+  await page.getByLabel('导入试验').setInputFiles({
     name: 'test.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(record)),
@@ -348,7 +350,7 @@ test('拒绝导入与当前题库版本不一致或缺少版本的黑盒记录',
     ],
   }
   const upload = async (data: unknown) =>
-    page.getByLabel('导入实验').setInputFiles({
+    page.getByLabel('导入试验').setInputFiles({
       name: 'archive.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(data)),
@@ -419,7 +421,7 @@ test('批量测试逐题隔离，复测异常保留直接答案，停止后不�
   await expect(page.getByText('程序执行超时')).toBeVisible()
   await expect(page.getByText('工具测试单独计分')).toBeVisible()
   expect(requests).toBe(4)
-  await expect(page.getByLabel('本机实验').locator('option:checked')).toContainText(
+  await expect(page.getByLabel('本机试验').locator('option:checked')).toContainText(
     'Gemini-Helium (high) · 全部例题',
   )
 })

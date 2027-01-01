@@ -45,6 +45,7 @@ function browseRows(catalog?: QuestionCatalog) {
 }
 
 export function QuestionBank({
+  embedded,
   ex,
   config,
   ids,
@@ -53,6 +54,7 @@ export function QuestionBank({
   plan,
   scores,
 }: {
+  embedded?: boolean
   ex: Experiments
   config: HarnessConfig
   ids: string[]
@@ -92,6 +94,7 @@ export function QuestionBank({
     ['mrbench-all', 'MRBench'],
     ['blackbox-all', 'BlackBox'],
   ].flatMap(([id, label]) => {
+    if (embedded && !id.endsWith('-all')) return []
     const match = groups.find((s) => s.id === id)
     return match ? [{ id, label, count: match.questions.length }] : []
   })
@@ -100,7 +103,7 @@ export function QuestionBank({
   function browse(id: string) {
     setCollection(id)
     const url = new URL(location.href)
-    if (url.searchParams.has('bank')) {
+    if (embedded || url.searchParams.has('bank')) {
       url.searchParams.set('bank', id)
       history.replaceState(history.state, '', url)
     }

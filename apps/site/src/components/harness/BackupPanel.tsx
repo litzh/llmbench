@@ -18,6 +18,7 @@ import {
   unknownRevision,
   wrapExperiment,
 } from '../../lib/localBackup'
+import { base } from '../../lib/data'
 import type { Library, Local } from '../../lib/local'
 import type { HarnessStore } from 'web-harness/ui/browser'
 import type { BrowserExperimentLibrary as Experiments } from '@llmbench/workbench-ui/experimentTypes'
@@ -61,7 +62,7 @@ export default function BackupPanel({
       const harnessRuns = await store.loadAllRuns()
       const localRecords = includeLocalInBackup ? lib.records.map((r) => ({ ...r })) : []
       if (!harnessRuns.length && !localRecords.length && !hasQuestions) {
-        setBackupError('当前浏览器没有任何可导出的实验记录。')
+        setBackupError('当前浏览器没有任何可导出的试验记录。')
         return
       }
       const questions = hasQuestions ? await experiments.backup() : undefined
@@ -79,7 +80,7 @@ export default function BackupPanel({
       downloadBytes(`llmbench-backup-${stamp}.zip`, bytes, 'application/zip')
       store.markBackedUp()
       setBackupNotice(
-        `已导出备份包，包含 Harness ${mf.harnessCount} 条、我的实验 ${mf.localCount} 条和题库作答 ${experiments.rows.length} 条。请保管好私人备份。`,
+        `已导出备份包，包含 Harness ${mf.harnessCount} 条、我的试验 ${mf.localCount} 条和题库作答 ${experiments.rows.length} 条。请保管好私人备份。`,
       )
     } catch (e) {
       setBackupError(e instanceof Error ? e.message : '导出备份失败')
@@ -145,13 +146,13 @@ export default function BackupPanel({
       }
       if (extra) await extra.apply()
       setBackupNotice(
-        `合并完成，写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，跳过 ${skipped} 条${renamed ? `，保留副本 ${renamed} 条` : ''}。` +
+        `合并完成，写入 Harness ${harnessApplied} 条、我的试验 ${localApplied} 条，跳过 ${skipped} 条${renamed ? `，保留副本 ${renamed} 条` : ''}。` +
           (extra?.message ?? ''),
       )
     } catch (e) {
       const reason = e instanceof Error ? e.message : '应用合并失败。'
       setBackupError(
-        `${reason}已停止合并。已写入 Harness ${harnessApplied} 条、我的实验 ${localApplied} 条，请重新导入备份后再试。`,
+        `${reason}已停止合并。已写入 Harness ${harnessApplied} 条、我的试验 ${localApplied} 条，请重新导入备份后再试。`,
       )
     } finally {
       setMergePlan(null)
@@ -164,7 +165,7 @@ export default function BackupPanel({
     <div className="wh-backup-layout">
       <section className="panel wh-card">
         <div className="wh-section-head">
-          <h3>浏览器存储健康与整库备份导出</h3>
+          <h3>备份本地试验</h3>
           <span className={'wh-backup-pill ' + (store.persisted ? 'ok' : 'warn')}>
             {store.persisted ? '已获持久化配额' : '浏览器常规配额（建议定期导出）'}
           </span>
@@ -172,16 +173,16 @@ export default function BackupPanel({
 
         <div className="wh-backup-stats">
           <div className="wh-stat-box">
-            <small>Harness 记录</small>
+            <small>历史会话与自测</small>
             <b>{store.summaries.length}</b>
           </div>
           <div className="wh-stat-box">
-            <small>「我的实验」记录</small>
+            <small>专项记录</small>
             <b>{lib.records.length}</b>
           </div>
           <div className="wh-stat-box">
-            <small>距上次备份新增</small>
-            <b>{store.unsavedCount}</b>
+            <small>题库作答</small>
+            <b>{experiments.rows.length}</b>
           </div>
           <div className="wh-stat-box">
             <small>上次备份时间</small>
@@ -192,7 +193,7 @@ export default function BackupPanel({
         <div className="wh-backup-controls">
           {includeLocalInBackup && lib.invalid.length > 0 && (
             <p role="alert">
-              有 {lib.invalid.length} 条不兼容记录未打包，可在「我的实验」下载原始数据。
+              有 {lib.invalid.length} 条不兼容记录未打包，可在「试验记录」下载原始数据。
             </p>
           )}
           {hasQuestions && (
@@ -208,7 +209,7 @@ export default function BackupPanel({
               checked={includeLocalInBackup}
               onChange={(e) => setIncludeLocalInBackup(e.target.checked)}
             />
-            <span>同时打包「我的实验」中的历史记录（BlackBox / MRBench / HTML / Poker）</span>
+            <span>同时打包专项记录（BlackBox / MRBench / HTML / Poker）</span>
           </label>
           <button type="button" className="primary" disabled={busy} onClick={handleExportZip}>
             <Download size={15} /> 导出整库备份（.zip）
@@ -218,10 +219,14 @@ export default function BackupPanel({
 
       <section className="panel wh-card">
         <div className="wh-section-head">
-          <h3>跨浏览器导入与无损合并</h3>
+          <h3>导入与合并记录</h3>
           <small className="wh-muted">支持 .zip 备份包或单条 .json，自动按哈希去重</small>
         </div>
 
+        <p className="wh-muted">
+          如需复判成绩 ZIP，请<a href={base + 'lab/?tab=compare'}>导入题库成绩</a>。 如需迁移
+          Harness 设置，请单独<a href={base + 'lab/?tab=settings'}>管理配置预设</a>。
+        </p>
         <label className="drop wh-drop">
           <Upload size={18} />
           <b>选择备份包（.zip 或 .json）以预览合并计划</b>
@@ -250,7 +255,7 @@ export default function BackupPanel({
             {extra && <p>{extra.message}</p>}
             {needsChoice && (
               <p role="alert">
-                部分实验缺少更新时间或时间相同，无法判断先后。请核对进度，选择保留两份、覆盖或跳过冲突项。
+                部分试验缺少更新时间或时间相同，无法判断先后。请核对进度，选择保留两份、覆盖或跳过冲突项。
               </p>
             )}
             <div className="wh-merge-bar">

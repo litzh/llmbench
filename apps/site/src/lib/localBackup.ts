@@ -54,7 +54,7 @@ export async function inspectExperiments(incoming: BackupRecord[], list: Benchma
             b.execution === 'browser' &&
               b.scoring !== 'blackbox' &&
               b.scoring !== 'poker-challenge',
-            '实验类型错误',
+            '试验类型错误',
           )
           const run = await verify(record.experiment, b)
           if (!banks.has(b.id)) banks.set(b.id, loadBank(b))
@@ -68,15 +68,15 @@ export async function inspectExperiments(incoming: BackupRecord[], list: Benchma
               '无效的作品题号',
             )
         }
-        if (record.kind === 'blackbox' && b) ensure(b.scoring === 'blackbox', '实验类型错误')
+        if (record.kind === 'blackbox' && b) ensure(b.scoring === 'blackbox', '试验类型错误')
         if (record.kind === 'poker-challenge') {
           const { verifyChallengeRecord } = await import('./pokerChallenge')
           await verifyChallengeRecord(record, list)
         }
-        if (record.kind === 'poker' && b) ensure(b.poker, '实验类型错误')
+        if (record.kind === 'poker' && b) ensure(b.poker, '试验类型错误')
         return await wrapExperiment(record)
       } catch {
-        throw new Error('无法导入实验「' + entry.name + '」，请检查记录格式、题库版本和答题数据。')
+        throw new Error('无法导入试验「' + entry.name + '」，请检查记录格式、题库版本和答题数据。')
       }
     }),
   )

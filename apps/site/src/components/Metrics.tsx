@@ -155,7 +155,7 @@ export default function Metrics({ b, items }: { b: Benchmark; items: Item[] }) {
           </div>
           <WorkMetrics run={active} />
           <div style={{ marginTop: 16 }}>
-            <WorkDetails run={active} title="实验信息" />
+            <WorkDetails run={active} title="试验信息" />
           </div>
           {active.judge?.scores && (
             <div style={{ marginTop: 16 }}>

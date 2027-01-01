@@ -73,7 +73,7 @@ test('首页、可交互到达率和逐局数据下载，基线不算作参评�
     'href',
     /protocol\.md$/,
   )
-  await page.getByRole('navigation').getByText('模型').click()
+  await page.getByRole('navigation').getByText('榜单').click()
   await expect(page.locator('a.modelrow[href*="poker-rogue"]')).toHaveCount(entries.length)
 })
 
@@ -145,13 +145,13 @@ test('本地策略文件校验、重新评分、持久化和删除', async ({ pa
     mimeType: 'application/json',
     buffer: readFileSync('dist/data/poker-rogue/baselines/greedy.json'),
   })
-  await d.getByLabel('实验名称').fill('本地复测')
+  await d.getByLabel('试验名称').fill('本地复测')
   await d.getByText('导入并对比').click()
   await expect(page.locator('.pk-active')).toContainText('本地复测')
   await expect(page.locator('.pk-active')).toContainText('3.14')
   await page.reload()
   await expect(page.locator('.pk-results tbody tr')).toHaveCount(total + 1)
-  await page.getByRole('navigation').getByText('我的实验').click()
+  await page.getByRole('navigation').getByText('我的试验').click()
   await expect(page.locator('.record')).toContainText('平均底注 3.14')
   await expect(page.locator('.record').getByRole('link', { name: '对比' })).toBeVisible()
   await page.locator('.record').getByText('本地复测').click()

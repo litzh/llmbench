@@ -255,7 +255,7 @@ test('导入真实通关轨迹按次排名，排除固定种子胜利及伪造�
       output: 0,
       progress: { challenge: replay.config.challengeId, attempts, note: '', summary: '' },
     }
-    await page.getByLabel('导入实验').setInputFiles({
+    await page.getByLabel('导入试验').setInputFiles({
       name: 'play.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(raw)),
@@ -329,7 +329,7 @@ test('恢复已打到最终首领的记录，模型连续出牌后自动计分�
   record.id = await challengeKey(record)
   await page.goto('lab/')
   await page.locator('astro-island:not([ssr])').waitFor()
-  await page.getByLabel('导入实验').setInputFiles({
+  await page.getByLabel('导入试验').setInputFiles({
     name: 'final.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(record)),

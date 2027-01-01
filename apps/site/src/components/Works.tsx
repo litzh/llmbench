@@ -33,7 +33,7 @@ interface Entry extends Omit<Work, 'results'> {
 }
 type Panel = 'source' | 'preview' | 'review' | 'details' | 'prompts'
 const sandboxPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; worker-src 'none'">`
-function Preview({ work }: { work: Entry }) {
+export function Preview({ work }: { work: Pick<Entry, 'html' | 'local'> }) {
   const [trusted, allow] = useState(!work.local)
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)

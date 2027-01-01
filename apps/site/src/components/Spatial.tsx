@@ -2,6 +2,7 @@ import { matchesDataset } from '@llmbench/engine/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react'
 import type { Task } from 'rotation/family'
+import { questionLink } from '../lib/questionLinks'
 import { StructureTry } from './StructureTry'
 import { assets, benchUrl, label, load, type Benchmark, type Item } from '../lib/data'
 import { loadBank, asRun } from '../lib/live'
@@ -249,14 +250,30 @@ export default function Spatial({
         title={spatialTitle}
         desc={ids.length + ' 道结构题 · 同一个立体结构可以计数、辨识或重建。'}
       >
-        <button className="primary" disabled={!scope.length || unsupported} onClick={launch}>
-          <Bot />
-          {selected.length
-            ? '测试已选 ' + selected.length + ' 题'
-            : visible.length !== ids.length
-              ? '测试筛选结果 ' + visible.length + ' 题'
-              : '模型测试'}
-        </button>
+        <div className="actions">
+          {scope.length > 0 && !unsupported && task === 'combined' && mode === 'original' && (
+            <a
+              className="bench-action"
+              href={questionLink('mrbench-all', scope)}
+              title="使用 Web Harness 测试综合三问，可在题库继续选题"
+            >
+              到题库配置 · {scope.length} 题 <ArrowUpRight size={15} />
+            </a>
+          )}
+          <button
+            className="primary"
+            disabled={!scope.length || unsupported}
+            onClick={launch}
+            title="使用 MRBench 专项协议，可对比多种输入形式"
+          >
+            <Bot />
+            {selected.length
+              ? '测试已选 ' + selected.length + ' 题'
+              : visible.length !== ids.length
+                ? '测试筛选结果 ' + visible.length + ' 题'
+                : '模型测试'}
+          </button>
+        </div>
       </Intro>
       <Tabs
         items={{ questions: '题目', records: '成绩与比较', method: '评测说明' }}

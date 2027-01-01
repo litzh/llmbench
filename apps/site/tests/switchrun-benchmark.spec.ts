@@ -189,10 +189,10 @@ test('回放加载失败或地图标识不符时拒绝播放，仍可查看原�
   await expect(page.locator('.sr-breakdown')).toBeVisible()
 })
 
-test('首页和模型页只链接已收录的正式提交', async ({ page }) => {
+test('首页和榜单只链接已收录的正式提交', async ({ page }) => {
   for (const [url, selector] of [
     ['./', '.feed a'],
-    ['models/', 'a.modelrow'],
+    ['leaderboard/', 'a.modelrow'],
   ]) {
     await page.goto(url)
     await page.locator('astro-island:not([ssr])').waitFor()
@@ -428,11 +428,11 @@ test('试跑轨迹按地图自动匹配，逐帧复验，支持异常首帧与�
   expect(errors).toEqual([])
 })
 
-test('新建实验进入测试步骤，手机端各页和表格不撑宽页面', async ({ page }) => {
+test('新建试验进入测试步骤，手机端各页和表格不撑宽页面', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 820 })
   await page.goto('./')
   await page.locator('astro-island:not([ssr])').waitFor()
-  await button(page, '新建实验').click()
+  await button(page, '新建试验').click()
   await page.getByRole('button', { name: /Switch · Run/ }).click()
   await expect(button(page, '如何测试')).toHaveAttribute('aria-pressed', 'true')
   for (const name of ['如何测试', '开发地图', '评测说明', '公开地图', '求解器对比', '正式提交']) {

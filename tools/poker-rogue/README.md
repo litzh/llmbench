@@ -156,7 +156,7 @@ npm run poker -- --agent "$AGENT" --mode paired --workers 2 --out "$RUN/paired"
 
 ## 4. 导入并比较
 
-**只在本机查看**时，运行 `npm run dev`，打开终端给出的地址。进入「Poker Rogue → 导入策略成绩」，选择 `$RUN/paired/results.json`，填写可区分模型和版本的实验名称，点击「导入并对比」。可以逐个添加模型。网站校验 1,000 局的字段、版本和种子顺序，重新计算成绩与到达率。结果保存在当前浏览器的本地数据库，可在「我的实验」管理。更换浏览器或站点地址后可从保留的文件重新导入。
+**只在本机查看**时，运行 `npm run dev`，打开终端给出的地址。进入「Poker Rogue → 导入策略成绩」，选择 `$RUN/paired/results.json`，填写可区分模型和版本的实验名称，点击「导入并对比」。可以逐个添加模型。网站校验 1,000 局的字段、版本和种子顺序，重新计算成绩与到达率。结果保存在当前浏览器的本地数据库，可在「我的试验」管理。更换浏览器或站点地址后可从保留的文件重新导入。
 
 **需要纳入仓库展示时**，先在 `content/models/` 确认模型已注册。创建 `content/benchmarks/poker-rogue/runs/<实验ID>/`，放入经检查的 `results.json` 和 `run.yaml`。实验 ID 用小写字母或数字，可用连字符、点分隔，避开 `greedy`、`random`。示例中的模型 ID 和日期应换成实际值。
 

@@ -1,8 +1,9 @@
 import { matchesDataset } from '@llmbench/engine/types'
 import Spatial from './Spatial'
 import { isSpatialReport, projectCards } from '../lib/spatial'
+import { questionLink } from '../lib/questionLinks'
 import LocalGuide from './LocalGuide'
-import { Intro, Badge, BenchmarkCrumb } from './ui'
+import { Intro, BenchmarkCrumb } from './ui'
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import {
   ArrowRight,
@@ -27,7 +28,7 @@ import {
   Spade,
   Gamepad2,
   Music,
-  Terminal,
+  Trophy,
 } from 'lucide-react'
 import {
   assets,
@@ -40,11 +41,10 @@ import {
   publishedResults,
   type Benchmark,
   type Catalog,
-  type Category,
   type Item,
 } from '../lib/data'
 import { complete, useLocal, type Library } from '../lib/local'
-import { Lab, NewExperiment, type Start } from './Experiments'
+import { NewExperiment, type Start } from './Experiments'
 import { ModelLabels, createModelLabels, useModelLabels } from '../lib/model'
 import { asRun, loadBank } from '../lib/live'
 import Reasoning from './Reasoning'
@@ -55,7 +55,10 @@ import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
 import SwitchRunBench from './switchrun/Benchmark'
 import StrudelEar from './strudel/StrudelEar'
-import WebHarness from './harness/WebHarness'
+import Leaderboard from './Leaderboard'
+import type { QuestionScore } from '../lib/leaderboard'
+const Practice = lazy(() => import('./harness/Practice'))
+const WebHarness = lazy(() => import('./harness/WebHarness'))
 
 const PokerChallengePage = lazy(() => import('./poker/ChallengePage'))
 
@@ -145,7 +148,7 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
   )
 }
 
-function Home({ list: catalog }: { list: Benchmark[] }) {
+function Home({ list: catalog, start }: { list: Benchmark[]; start: Start }) {
   const list = projectCards(catalog)
   const [topic, setTopic] = useState(''),
     [search, setSearch] = useState(''),
@@ -187,12 +190,16 @@ function Home({ list: catalog }: { list: Benchmark[] }) {
     .slice(0, 5)
   return (
     <>
-      <Intro title="探索评测" desc="选择你感兴趣的问题，比较不同模型的实际表现。">
+      <Intro title="评测" desc="从题库挑选题目运行测试，或进入专项评测查看方法、成绩和作品。">
         <div className="actions browse-bank">
-          <a href={base + 'harness/?bank=all'}>
+          <a className="primary-link" href={questionLink('all')}>
             <BookOpen />
             浏览题库
           </a>
+          <button onClick={() => start()}>
+            <Plus />
+            新建试验
+          </button>
           <label className="search">
             <Search size={18} />
             <input
@@ -274,8 +281,8 @@ function Home({ list: catalog }: { list: Benchmark[] }) {
         <>
           <div className="row section">
             <h2>最近更新</h2>
-            <a href={base + 'models/'}>
-              查看模型 <ArrowRight />
+            <a href={base + 'leaderboard/'}>
+              查看榜单 <ArrowRight />
             </a>
           </div>
           <div className="feed">
@@ -293,57 +300,6 @@ function Home({ list: catalog }: { list: Benchmark[] }) {
           </div>
         </>
       )}
-    </>
-  )
-}
-function Models({ list }: { list: Benchmark[] }) {
-  const [category, setCategory] = useState<Category | ''>('')
-  const results = publishedResults(list).sort((x, y) => x.r.model.localeCompare(y.r.model))
-  const visible = results.filter(({ b }) => !category || b.category === category)
-  return (
-    <>
-      <Intro title="模型" desc="按实验查看已收录的模型表现，模拟作品和参考实现不计入。" />
-      <div className="filters filter" role="group" aria-label="按评测分类筛选">
-        {(['', ...categoryIds] as const).map((id) => (
-          <button
-            key={id}
-            aria-pressed={category === id}
-            className={category === id ? 'active' : ''}
-            onClick={() => setCategory(id)}
-          >
-            {id ? categories[id].title : '全部'}
-            <span>{results.filter(({ b }) => !id || b.category === id).length}</span>
-          </button>
-        ))}
-      </div>
-      <div className="panel">
-        {!visible.length && (
-          <div className="empty">
-            <h3>{category && categories[category].title}尚无公开成绩</h3>
-            <p>真实测试保存在「我的实验」，仅作者提交的公开实验显示在此处。</p>
-            <a href={base}>
-              选择评测 <ArrowRight />
-            </a>
-          </div>
-        )}
-        {visible.map(({ b, r }) => (
-          <a className="modelrow" key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
-            <Badge name={r.name} />
-            <div>
-              <b>{r.name}</b>
-              {r.tool && <small className="sub">{r.tool}</small>}
-              <small className="sub">
-                {resultTitle(b, r.suite)} · {r.date}
-              </small>
-            </div>
-            <span>
-              <span className="pill">{protocolName[r.protocol]}</span>
-            </span>
-            <b>{runResult(r, true, b)}</b>
-            <ChevronRight />
-          </a>
-        ))}
-      </div>
     </>
   )
 }
@@ -445,13 +401,27 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
     </>
   )
 }
-export default function App({ catalog, page }: { catalog: Catalog; page: string }) {
+export default function App({
+  catalog,
+  page,
+  scores = [],
+}: {
+  catalog: Catalog
+  page: string
+  scores?: QuestionScore[]
+}) {
   const labels = useMemo(() => createModelLabels(catalog), [catalog])
   const list = catalog.benchmarks,
     b = list.find((b) => page === 'benchmarks/' + b.id)
   const [dark, setDark] = useState(false),
     [config, setConfig] = useState<{ b?: Benchmark; ids?: string[]; run?: string } | null>(null)
   const lib = useLocal(list)
+  const section =
+    page === 'models' || page === 'leaderboard'
+      ? 'leaderboard'
+      : page === 'lab' || page === 'harness'
+        ? 'lab'
+        : 'index'
   const [resultView, setResultView] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -482,14 +452,14 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
             {(
               [
                 ['index', '评测', LayoutGrid],
-                ['models', '模型', Box],
-                ['harness', 'Harness', Terminal],
-                ['lab', '我的实验', FlaskConical],
+                ['leaderboard', '榜单', Trophy],
+                ['lab', '我的试验', FlaskConical],
               ] as const
             ).map(([key, title, Icon]) => (
               <a
                 key={key}
-                className={(b ? 'index' : page) === key ? 'on' : ''}
+                className={section === key ? 'on' : ''}
+                aria-current={section === key ? 'page' : undefined}
                 href={base + (key === 'index' ? '' : key + '/')}
               >
                 <Icon />
@@ -501,16 +471,11 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
             <button className="square ghost" aria-label="切换明暗" onClick={toggle}>
               {dark ? <Sun /> : <Moon />}
             </button>
-            <span className="sep" />
-            <button className="primary" onClick={() => start()}>
-              <Plus />
-              新建实验
-            </button>
           </div>
         </div>
       </header>
       <main id="main" className="wrap">
-        {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存实验。</p>}
+        {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存试验。</p>}
         {b?.scoring === 'poker-challenge' ? (
           <Suspense fallback={<p>正在载入挑战…</p>}>
             <PokerChallengePage b={b} lib={lib} />
@@ -525,23 +490,27 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <Spatial list={list} lib={lib} start={start} />
         ) : b ? (
           <Detail b={b} start={start} lib={lib} />
-        ) : page === 'models' ? (
-          <Models list={list} />
-        ) : page === 'harness' ? (
-          <WebHarness lib={lib} />
-        ) : page === 'lab' ? (
-          <Lab list={list} lib={lib} start={start} />
+        ) : section === 'leaderboard' ? (
+          <Leaderboard list={list} scores={scores} />
+        ) : page === 'harness' || page === 'lab' || page === 'questions' ? (
+          <Suspense fallback={<p role="status">正在加载…</p>}>
+            {page === 'harness' ? (
+              <WebHarness lib={lib} />
+            ) : (
+              <Practice page={page} list={list} lib={lib} start={start} />
+            )}
+          </Suspense>
         ) : (
-          <Home list={list} />
+          <Home list={list} start={start} />
         )}
       </main>
       <footer id="foot" className="wrap">
         <span>
-          LLMBench <i>/</i> 个人 AI 评测实验室
+          LLMBench <i>/</i> 模型评测与作品展示
         </span>
         <small>
           <Laptop />
-          实验仅保存在本机
+          试验记录保存在当前浏览器
         </small>
       </footer>
       {active.length > 0 && page !== 'lab' && (
@@ -549,7 +518,7 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
           <div className="row wrap">
             <a href={base + 'lab/'}>
               <Clock3 />
-              {active.length} 项实验回放中 · 查看进度
+              {active.length} 项试验回放中 · 查看进度
               <ChevronRight />
             </a>
           </div>

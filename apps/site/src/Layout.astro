@@ -1,5 +1,5 @@
 ---
-import {loadCatalog} from './lib/catalog'
+import {loadCatalog, loadQuestionScores} from './lib/catalog'
 import {base} from './lib/data'
 import App from './components/App'
 import './style.css'
@@ -10,7 +10,7 @@ const {title,page}=Astro.props
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="LLMBench 个人 AI 评测实验室，探索空间推理与交互创作能力。" />
+<meta name="description" content="在 LLMBench 挑选评测题目、查看模型榜单与作品、管理本地试验。" />
 <meta name="referrer" content="no-referrer" />
 <link rel="icon" href={base+'mark.svg'} />
 <title>{title} · LLMBench</title>
@@ -18,9 +18,14 @@ const {title,page}=Astro.props
 window.process = window.process || { env: {} }
 try { document.documentElement.dataset.theme=localStorage.getItem("llmbench-theme") || "light" } catch {}
 </script>
+{page === 'harness' && <script is:inline>
+  if (new URLSearchParams(location.search).has('bank')) {
+    location.replace('../questions/' + location.search + location.hash)
+  }
+</script>}
 </head>
 <body>
-<App client:load catalog={loadCatalog()} page={page}/>
+<App client:load catalog={loadCatalog()} page={page} scores={page === "leaderboard" || page === "models" ? loadQuestionScores() : undefined}/>
 <noscript>请启用 JavaScript 使用交互式评测。</noscript>
 </body>
 </html>

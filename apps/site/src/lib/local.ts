@@ -107,11 +107,11 @@ export function useLocal(list: Benchmark[]) {
     ensure(table, '浏览器本地存储不可用')
     return table.db.transaction('rw', table, () => operation(table))
   }
-  const changed = '实验已在其他页面更新或删除，请重新打开后重试'
+  const changed = '试验已在其他页面更新或删除，请重新打开后重试'
   const find = (id: string) => store.current?.get(id)
   const add = (record: Local) =>
     write(async (table) => {
-      ensure(!(await table.get(record.id)), '此实验已经存在')
+      ensure(!(await table.get(record.id)), '此试验已经存在')
       await table.add(record)
     })
   const rename = (id: string, name: string) =>
@@ -168,7 +168,7 @@ export function useLocal(list: Benchmark[]) {
         const latest = await table.get(record.id)
         ensure(
           canonical(latest) === canonical(expected.get(record.id)),
-          '预览后实验已变化，请重新选择备份',
+          '预览后试验已变化，请重新选择备份',
         )
         await table.put(record)
       }

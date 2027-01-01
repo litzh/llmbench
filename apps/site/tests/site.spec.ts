@@ -52,7 +52,7 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
 })
 
-test('模型页按评测分类筛选公开实验，详情显示对应分类', async ({ page }) => {
+test('榜单按评测分类筛选公开实验，详情显示对应分类', async ({ page }) => {
   await start(page, 'models/')
   const filter = page.getByRole('group', { name: '按评测分类筛选' })
   const rows = page.locator('.modelrow')
@@ -69,7 +69,7 @@ test('模型页按评测分类筛选公开实验，详情显示对应分类', as
       await expect(page.locator(`.modelrow[href*="/${b.id}/"]`)).toHaveCount(count)
     }
   }
-  await filter.getByRole('button', { name: /全部/ }).click()
+  await filter.getByRole('button', { name: /总榜/ }).click()
   await expect(rows).toHaveCount(total)
   if (total > 0) {
     await page.locator('.modelrow').first().click()
@@ -172,7 +172,7 @@ test('魔金永区分参考作品，展示评测来源，参考实现不计入�
     'href',
     'https://www.bilibili.com/video/BV1hv411i7fS',
   )
-  await page.getByRole('navigation').getByText('模型').click()
+  await page.getByRole('navigation').getByText('榜单').click()
   const results = page.locator('.modelrow[href*="/cast-infinity/"]')
   await expect(results.and(page.locator(`[href$="?run=${refId}"]`))).toHaveCount(0)
 })
@@ -393,8 +393,8 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   )
   await page.getByText('查看结果').click()
   await expect(page.locator('.stat').first()).toContainText('Kimi-K3.2-Flash (high)')
-  if (await page.getByLabel('对比实验 2').count())
-    await page.getByLabel('对比实验 2').selectOption({ label: '仅看本次' })
+  if (await page.getByLabel('对比试验 2').count())
+    await page.getByLabel('对比试验 2').selectOption({ label: '仅看本次' })
   await expect(page.locator('.stat')).toHaveCount(1)
   await page.getByText('逐题浏览').click()
   await page.getByText('测试本题').click()
@@ -409,11 +409,11 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
     '仅 Kimi-K3.2-Flash (high) · 综合三问 · 双视图 答对',
   )
   await expect(page.locator('.buckets')).toContainText('仅 Gemini-Helium · 综合三问 · 双视图 答对')
-  await page.getByLabel('对比实验 2').selectOption({ label: '仅看本次' })
+  await page.getByLabel('对比试验 2').selectOption({ label: '仅看本次' })
   await expect(page.locator('.stat')).toHaveCount(1)
   await page.reload()
-  await expect(page.getByLabel('对比实验 2')).toHaveValue('-')
-  await page.getByLabel('对比实验 2').selectOption({ index: 1 })
+  await expect(page.getByLabel('对比试验 2')).toHaveValue('-')
+  await page.getByLabel('对比试验 2').selectOption({ index: 1 })
   await expect(page.locator('.stat')).toHaveCount(2)
 })
 test('流式 Checkpoint 续轮、导出、删除与重新导入', async ({ page }) => {
@@ -441,13 +441,13 @@ test('流式 Checkpoint 续轮、导出、删除与重新导入', async ({ page 
   await page.getByText('回答与时间线').first().click()
   await expect(page.locator('.timeline')).toContainText('ANSWER: A')
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: '我的实验' }).click()
+  await page.getByRole('link', { name: '我的试验' }).click()
   await page.getByRole('button', { name: '详情' }).click()
   await page.getByText('删除', { exact: true }).click()
   await page.getByText('确认删除').click()
   await expect(page.locator('.record')).toHaveCount(0)
   await page
-    .getByLabel('导入实验')
+    .getByLabel('导入试验')
     .setInputFiles({ name: 'run.json', mimeType: 'application/json', buffer })
   await expect(page.locator('.record')).toHaveCount(1)
   await expect(page.getByText('已校验题库并重新评分。')).toBeVisible()
@@ -460,7 +460,7 @@ test('暂停派题、刷新和续跑不重问已完成题目', async ({ page }) 
   await fill(page, 'slow')
   await page.locator('dialog').getByText('开始测试').click()
   await page.getByText('暂停派题').click()
-  await page.locator('dialog').getByRole('link', { name: '我的实验' }).click()
+  await page.locator('dialog').getByRole('link', { name: '我的试验' }).click()
   await expect(page.locator('.record .pill')).toHaveText('已暂停')
   await page.reload()
   await page.getByText('继续', { exact: true }).click()
@@ -505,7 +505,7 @@ test('CLI 连接兼容网关，非流式结果可导入浏览器', async ({ page
   expect(requests).toHaveLength(withTag('无闭环').length * 2)
   expect(requests[0].stream).toBe(false)
   await start(page, 'lab/')
-  await page.getByLabel('导入实验').setInputFiles(file)
+  await page.getByLabel('导入试验').setInputFiles(file)
   await page.locator('.record a').click()
   await expect(page.locator('.stat').first()).toContainText('test-cli')
   await expect(page.locator('.budget')).toBeVisible()
@@ -590,13 +590,13 @@ test('跨标签页改名保留已完成成绩，运行中的进度写入也保�
   await detail.click()
   await expect(other.locator('.liveStats')).toContainText('0 / 4 题')
   const rename = async (name: string) => {
-    await other.getByLabel('实验名称').fill(name)
+    await other.getByLabel('试验名称').fill(name)
     await other.getByRole('button', { name: '保存名称' }).click()
     await expect(other.locator('.record .name')).toHaveText(name)
   }
   await rename('运行时改名')
   await detail.click()
-  await other.getByLabel('实验名称').fill('最终名称')
+  await other.getByLabel('试验名称').fill('最终名称')
   hold!.resolve()
   await expect(page.getByText('查看结果')).toBeVisible()
   await expect(other.locator('.record .name')).toHaveText('运行时改名')
@@ -605,7 +605,7 @@ test('跨标签页改名保留已完成成绩，运行中的进度写入也保�
   await other.reload()
   await detail.click()
   await expect(other.locator('.liveStats')).toContainText('4 / 4 题')
-  await expect(other.getByLabel('实验名称')).toHaveValue('最终名称')
+  await expect(other.getByLabel('试验名称')).toHaveValue('最终名称')
 })
 
 test('另一个标签页删除实验后，在途请求不会重建记录或继续派题', async ({ page, context }) => {
@@ -619,13 +619,13 @@ test('另一个标签页删除实验后，在途请求不会重建记录或继�
   hold!.resolve()
   await expect(page.locator('dialog')).toContainText('其他页面更新或删除')
   await other.reload()
-  await expect(other.getByText('暂无本地记录')).toBeVisible()
+  await expect(other.getByText('暂无专项记录')).toBeVisible()
   expect(requests).toHaveLength(1)
 })
 
 async function backupPanel(page: Page) {
-  await start(page, 'harness/')
-  await page.getByRole('button', { name: '数据管理', exact: true }).click()
+  await start(page, 'lab/?tab=backup')
+  await expect(page.locator('.wh-backup-layout')).toBeVisible()
 }
 async function pickBackup(page: Page, buffer: Buffer, zip = true) {
   await page.locator('.wh-drop input[type=file]').setInputFiles({
@@ -645,7 +645,7 @@ test('合并前拒绝不兼容的实验，已有坏记录隔离后仍可打开�
   await backupPanel(page)
   for (const record of [raw, { ...raw, kind: 'live', experiment: { id: raw.id }, scored: {} }]) {
     await pickBackup(page, Buffer.from(JSON.stringify(record)), false)
-    await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入实验')
+    await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入试验')
     await expect(page.locator('.wh-merge-preview')).toHaveCount(0)
   }
   await page.evaluate(
@@ -675,7 +675,7 @@ test('合并前拒绝不兼容的实验，已有坏记录隔离后仍可打开�
   await page.getByText('删除隔离记录').click()
   await expect(page.getByText(/已隔离 1 条/)).toHaveCount(0)
   await page.reload()
-  await expect(page.getByText('暂无本地记录')).toBeVisible()
+  await expect(page.getByText('暂无专项记录')).toBeVisible()
   await expect(page.getByText('删除隔离记录')).toHaveCount(0)
 })
 
@@ -686,7 +686,7 @@ test('整库备份按最近进度合并，保留两份的副本可续跑，单�
   const snapshot = async (done: number) => {
     await page.getByText('暂停派题').click()
     hold!.resolve()
-    await page.locator('dialog').getByRole('link', { name: '我的实验' }).click()
+    await page.locator('dialog').getByRole('link', { name: '我的试验' }).click()
     await expect(page.locator('.record .pill')).toHaveText('已暂停')
     await expect(page.locator('.record')).toContainText(done + ' / 4 题')
     await backupPanel(page)
@@ -717,7 +717,7 @@ test('整库备份按最近进度合并，保留两份的副本可续跑，单�
   delete legacy.updated
   // A corrupt entry invalidates the entire preview, including its valid siblings.
   await pickBackup(page, Buffer.from(JSON.stringify([legacy, { id: 'broken' }])), false)
-  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入实验')
+  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('无法导入试验')
   await expect(page.locator('.wh-merge-preview')).toHaveCount(0)
   await pickBackup(page, Buffer.from(JSON.stringify(legacy)), false)
   await expect(page.locator('.wh-merge-preview')).toContainText(/本地 2\/4 题.*导入 1\/4 题/)
@@ -727,12 +727,12 @@ test('整库备份按最近进度合并，保留两份的副本可续跑，单�
   const other = await page.context().newPage()
   await start(other, 'lab/')
   await other.getByRole('button', { name: '详情' }).click()
-  await other.getByLabel('实验名称').fill('预览后改名')
+  await other.getByLabel('试验名称').fill('预览后改名')
   await other.getByRole('button', { name: '保存名称' }).click()
   await expect(other.locator('.record .name')).toHaveText('预览后改名')
   await page.getByLabel('冲突策略').selectOption('overwrite')
   await confirm.click()
-  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('预览后实验已变化')
+  await expect(page.locator('.wh-backup-layout [role=alert]')).toContainText('预览后试验已变化')
   await other.reload()
   await expect(other.locator('.record')).toContainText('2 / 4 题')
   await expect(other.locator('.record .name')).toHaveText('预览后改名')
@@ -804,9 +804,9 @@ test('投影组合题的组别与题号可刷新和分享，旧链接反查题�
   await expect(page).toHaveURL(clean)
 })
 
-test('听音复现从新建实验进入在线试听，仅手工评测接受 HTML 作品', async ({ page }) => {
+test('听音复现从新建试验进入在线试听，仅手工评测接受 HTML 作品', async ({ page }) => {
   await start(page, './')
-  await page.getByRole('button', { name: '新建实验' }).click()
+  await page.getByRole('button', { name: '新建试验' }).click()
   const dialog = page.getByRole('dialog')
   const ear = dialog.getByRole('button', { name: /听音复现/ })
   await expect(ear).toContainText('在线试听')
@@ -865,12 +865,16 @@ test('空间推理跨标签保留手动勾选，不同输入按同一结构配�
   ])
   await page.locator('.spatial-record').first().click()
   await expect(page.locator('.stat').first()).toBeVisible()
+  await page.getByRole('navigation').getByText('我的试验').click()
+  await page.getByRole('link', { name: '对比专项记录' }).click()
+  await expect(page.locator('.lab-table').first()).toContainText('共同题目正确率')
+  await expect(page.locator('.lab-table').last().locator('tbody tr th')).toHaveText(['Q0109', 'Q0116'])
 })
 
-test('新建实验只有一个 MRBench，范围、问题和输入形式可独立选择', async ({ page }) => {
+test('新建试验只有一个 MRBench，范围、问题和输入形式可独立选择', async ({ page }) => {
   requests.length = 0
   await start(page, './')
-  await page.getByRole('button', { name: '新建实验' }).click()
+  await page.getByRole('button', { name: '新建试验' }).click()
   const entries = page.getByRole('dialog').getByRole('button', { name: /MRBench/ })
   await expect(entries).toHaveCount(1)
   await entries.click()

@@ -134,7 +134,20 @@ export function QuestionPreview({
             {error}
           </p>
         ) : scenario ? (
-          <TaskPreview expanded scenario={scenario} capabilities={config.capabilities} />
+          <>
+            <h3>初始提示词与题面</h3>
+            <TaskPreview expanded scenario={scenario} capabilities={config.capabilities} />
+            {!!question?.requirements?.tools?.length && (
+              <div className="wh-ex-actions">
+                <strong>题目专用工具</strong>
+                {question.requirements.tools.map((name) => (
+                  <code className="wh-tag" key={name}>
+                    {name}
+                  </code>
+                ))}
+              </div>
+            )}
+          </>
         ) : (
           <p>正在加载题面…</p>
         )}

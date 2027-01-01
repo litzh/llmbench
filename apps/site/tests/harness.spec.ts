@@ -87,9 +87,8 @@ async function project(page: Page, name: RegExp) {
   await page.getByRole('button', { name }).click()
 }
 
-test('首页进入 Harness，预设项目离线执行、轨迹回放、对照、ZIP 合并与存储错误', async ({ page }) => {
-  await page.goto('./')
-  await page.locator('nav a', { hasText: 'Harness' }).click()
+test('兼容原 Harness 书签，预设项目离线执行、轨迹回放、对照、ZIP 合并与存储错误', async ({ page }) => {
+  await page.goto('harness/')
   await page.locator('astro-island:not([ssr])').waitFor()
   await expect(page.getByRole('textbox', { name: '消息' })).toBeVisible()
   const workers = new Set<string>()
@@ -141,6 +140,16 @@ test('首页进入 Harness，预设项目离线执行、轨迹回放、对照、
   await click(page, '并排对照')
   await expect(page.locator('.wh-compare-col')).toHaveCount(2)
   await click(page, '关闭对照')
+  await page.getByRole('navigation').getByText('我的试验').click()
+  const history = page.locator('.lab-session')
+  await expect(history).toHaveCount(2)
+  await history.first().getByRole('checkbox').check()
+  await history.last().getByRole('checkbox').check()
+  await click(page, '对比会话')
+  await expect(page.locator('dialog .wh-compare-col')).toHaveCount(2)
+  await click(page, '关闭对照')
+  await history.first().getByRole('link').click()
+  await expect(page.locator('.wh-grade-banner.ok')).toBeVisible()
   await click(page, '数据管理')
   const [download] = await Promise.all([
     page.waitForEvent('download'),

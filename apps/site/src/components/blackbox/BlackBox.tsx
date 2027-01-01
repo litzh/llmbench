@@ -1,6 +1,7 @@
+import { questionLink } from '../../lib/questionLinks'
 import LocalGuide from '../LocalGuide'
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Download, FileText, Square } from 'lucide-react'
+import { ArrowUpRight, Bot, Download, FileText, Square } from 'lucide-react'
 import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import { boxPayload, type BoxRecord, type Library } from '../../lib/local'
@@ -187,7 +188,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           r = await lib.saveProgress(r, previous)
           view(r)
         } catch {
-          notify('实验已变化或本地写入失败，已停止后续请求。可下载本次记录。')
+          notify('试验已变化或本地写入失败，已停止后续请求。可下载本次记录。')
           break
         }
         if (result.error?.startsWith('接口请求失败') || result.error?.startsWith('连接失败')) break
@@ -196,7 +197,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       notify(
         signal.aborted
           ? '已停止测试。服务商仍可能对在途请求计费。'
-          : '实验意外中断，请检查浏览器和接口设置。',
+          : '试验意外中断，请检查浏览器和接口设置。',
       )
     } finally {
       select(selection[Math.max(0, r.trials.length - 1)].id)
@@ -235,7 +236,23 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
           ) : (
             <>
               {record && <button onClick={() => readRecord()}>手动试玩</button>}
-              <button className="primary" onClick={() => open('setup')}>
+              {!record && p && (
+                <a
+                  className="bench-action"
+                  title="使用 Web Harness 测试当前范围，可在题库继续选题"
+                  href={questionLink(
+                    'blackbox-all',
+                    (active || tag ? filtered : [p]).map((q) => 'B' + q.id),
+                  )}
+                >
+                  到题库配置 · {active || tag ? filtered.length : 1} 题 <ArrowUpRight size={15} />
+                </a>
+              )}
+              <button
+                className="primary"
+                onClick={() => open('setup')}
+                title="使用 BlackBox 专项协议配置模型测试"
+              >
                 <Bot />
                 模型测试
               </button>
@@ -301,9 +318,9 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
             </button>
             {!running && history.length > 0 && (
               <label className="bx-history">
-                本机实验
+                本机试验
                 <select
-                  aria-label="本机实验"
+                  aria-label="本机试验"
                   value={record?.id ?? ''}
                   onChange={(e) => readRecord(history.find((r) => r.id === e.target.value))}
                 >

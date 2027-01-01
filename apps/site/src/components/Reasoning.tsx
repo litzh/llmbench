@@ -96,9 +96,9 @@ function Stats({ col, ids, index }: { col: Column; ids: string[]; index: number 
       )}
       {open && (
         <Dialog title={run.name} close={() => set(false)}>
-          <p>完整实验 · {run.date}</p>
+          <p>完整试验 · {run.date}</p>
           <dl>
-            <dt>实验 ID</dt>
+            <dt>试验 ID</dt>
             <dd>{run.id}</dd>
             <dt>协议</dt>
             <dd>
@@ -149,7 +149,7 @@ function Summary({
         ))}
       </div>
       <div className="row section">
-        <h2>{columns.length === 2 ? '答题差异' : '实验明细'}</h2>
+        <h2>{columns.length === 2 ? '答题差异' : '试验明细'}</h2>
         <button className="text" onClick={() => browse()}>
           浏览全部
           <ArrowRight />
@@ -388,7 +388,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
         <>
           {browseBank && (
             <a className="text" href={benchUrl(b.id)}>
-              返回实验结果 <ArrowRight />
+              返回试验结果 <ArrowRight />
             </a>
           )}
           {!source && b.suites.length > 1 && (
@@ -408,7 +408,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
           )}
           {source?.local && (
             <div className="banner">
-              本地实验 · {source.config && modelLabel(source.config)} ·{' '}
+              本地试验 · {source.config && modelLabel(source.config)} ·{' '}
               {other ? ids.length + ' 道共同题目' : ids.length + ' 道已完成题目'}
             </div>
           )}
@@ -452,7 +452,7 @@ export default function Reasoning({ b, items, lib, start }: Props) {
             <div className="caseFilters compareSelect">
               {(peers.length ? [source, other] : [source]).map((r, i) => (
                 <select
-                  aria-label={'对比实验 ' + (i + 1)}
+                  aria-label={'对比试验 ' + (i + 1)}
                   key={i}
                   value={r?.id ?? '-'}
                   onChange={(e) => {

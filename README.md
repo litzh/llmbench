@@ -21,13 +21,19 @@ npm run dev
 
 [ModelKit](https://github.com/litzh/modelkit/tree/357555824c2134f6a748f1084bef62c37f6f104f) 提供浏览器和 Node.js 客户端、独立调试工作台和只监听本机的可选服务。进入 ModelKit 仓库后运行 `npm ci` 和 `npm run dev` 即可离线体验。可用浏览器直连或本地预设上游，编辑消息与原始 JSON、检查流式事件、手动回填工具和对比模型。LLMBench 复用同一套请求与解析实现，调试记录独立于正式评测。见[开发与验证](docs/development/README.md#验证-modelkit)。
 
-## 用 Web Harness 跑通用答题
+## 选择题目、查看榜单和管理试验
+
+- [评测](http://127.0.0.1:4321/llmbench/)按项目展示题目、方法、作品和成绩。需要求解器或外部运行环境的项目提供操作说明和结果入口。
+- [榜单](http://127.0.0.1:4321/llmbench/leaderboard/)可切换总榜、正式评测、趣味评测，或指定单个项目。公开成绩按同题或相同专项范围比较。对比分按项目等权汇总，显示参与范围。详见页面内的「排名怎么算」。
+- [我的试验](http://127.0.0.1:4321/llmbench/lab/)集中查看当前浏览器的题库批次、专项记录与历史会话。在「成绩对比」导入结果 ZIP，在「Harness 配置」管理默认设置、预设和模型连接，在「导入与备份」迁移试验记录。个人数据不会自动进入公开榜单。
+
+## 在题库中使用 Web Harness
 
 [Web Harness](https://github.com/litzh/web-harness/tree/15dc0115c70e25b1556f72e698d1bc36caa1dc57) 的独立工作台以自由对话为首页，支持模型直连、本地服务、单步调试、工具干预、历史分支和自定义场景。进入该仓库运行 `npm ci` 和 `npm run serve` 即可[离线体验](http://127.0.0.1:4290/)。LLMBench 负责题库、评测隔离、批次调度、复判和成绩管理。
 
-打开 [Harness 题库](http://127.0.0.1:4321/llmbench/harness/?bank=all)，可按批次、题型、标签或难度浏览 53 题。要快速走完流程，在「载入题组」选择「入门六题」，点击「配置并测试」后选择「离线演示」，无需 API Key。打开「成绩与比较」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
+打开 [题库](http://127.0.0.1:4321/llmbench/questions/?bank=all)，可按批次、题型、标签或难度浏览 53 题。要快速走完流程，在「载入题组」选择「入门六题」，点击「配置并测试」后选择「离线演示」，无需 API Key。打开「我的试验 → 成绩对比」可按题号比较多次作答，导出成绩表或复判用的 ZIP。运行与数据管理见 [Harness 工作台](packages/harness/README.md)，新增题目和版本规则见 [题目编写指南](packages/questions/README.md)。
 
-当前启用 9 道 [MRBench 结构题](http://127.0.0.1:4321/llmbench/harness/?bank=mrbench-all)、42 道 [BlackBox](http://127.0.0.1:4321/llmbench/harness/?bank=blackbox-all) 和 2 道数学样题。可通过标签、难度或多个全局题号筛选。预览中的「打开专项评测」可以查看其他问法或手动试玩。浏览分类不会改变已选题目。
+当前启用 9 道 [MRBench 结构题](http://127.0.0.1:4321/llmbench/questions/?bank=mrbench-all)、42 道 [BlackBox](http://127.0.0.1:4321/llmbench/questions/?bank=blackbox-all) 和 2 道数学样题。可通过标签、难度或多个全局题号筛选。预览中的「打开专项评测」可以查看其他问法或手动试玩。浏览分类不会改变已选题目。BlackBox 和 MRBench 综合三问的双视图模式也支持从专项页将当前范围带到题库。配置页可以先检查每题的提示词、题图和专用工具，点击「开始测试」后才会作答。
 
 自行开发 Agent 或接入自定义任务时，可直接使用 [Harness 核心包](packages/harness/README.md#独立使用)。安装项目依赖和 Chromium 后，执行 `npm run test:harness:standalone` 可在独立目录验证 Node.js 与浏览器中的对话、工具、任务和轨迹回放，无需启动网站或生成题库。
 
@@ -84,7 +90,7 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 每题按固定种子准备 128 个候选输入，不含题面样例。领卷时先排除本局所有查询，再用特征相近的备用输入替换冲突项，保留其余用例的顺序。手动领卷和用完额度自动领卷都遵循同一规则。模型实验保存实际发放的 4 个输入和 64 个复测输入。
 
-[模型测试](http://127.0.0.1:4321/llmbench/benchmarks/blackbox/#test)支持单题、精选题组和全部题目，使用兼容 Chat Completions 的多轮工具接口。领卷或达到查询上限后，运行器拒绝所有后续工具调用。浏览器分别核对预测答案，并在独立 Worker 的 QuickJS 环境中运行模型提交的 JavaScript 函数。程序另测 64 个输入，使用 8 MiB 内存限额和 1 秒执行时限。完整实验可在「我的实验」导出、导入和重新评分。
+[模型测试](http://127.0.0.1:4321/llmbench/benchmarks/blackbox/#test)支持单题、精选题组和全部题目，使用兼容 Chat Completions 的多轮工具接口。领卷或达到查询上限后，运行器拒绝所有后续工具调用。浏览器分别核对预测答案，并在独立 Worker 的 QuickJS 环境中运行模型提交的 JavaScript 函数。程序另测 64 个输入，使用 8 MiB 内存限额和 1 秒执行时限。完整实验可在「我的试验」导出、导入和重新评分。
 
 新增一题只需在 [puzzles](content/benchmarks/blackbox/puzzles/) 放一个带编号的 TypeScript 文件，然后运行 `npm run blackbox:check`。运行 `npm run blackbox:kit` 可将[出题说明和 AI 提示词](content/benchmarks/blackbox/AUTHORING.md)、[数字模板](content/benchmarks/blackbox/templates/puzzle.ts)和 [JSON 模板](content/benchmarks/blackbox/templates/json.ts)合并成一个 Markdown 附件。
 
@@ -98,7 +104,7 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
 3. 空间推理可从「短结构」标签开始，也可以按难度、状态筛选，跨筛选勾选后一起测试。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
 4. 「检测连接」会发送 1～2 次独立的请求，可能计费。空间推理的双视图与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
-5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
+5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的试验」查看或导出。
 
 **密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
 
@@ -216,13 +222,13 @@ answer: "3"
 
 打开 [直接闯关](http://127.0.0.1:4321/llmbench/benchmarks/poker-challenge/)，从 20 个挑战中选择一项。点「离线演示」可观察随机开局和使用同一种子的练习，无需 API Key。点「模型测试」配置支持工具调用的模型。Web Harness 将当前玩家视角、行动结果和笔记发送给模型，由模型直接做每一步决定。
 
-每开一局都计次，包括放弃和固定种子练习。只有随机局击败底注 8 首领才结束挑战，按累计次数升序排名。每个挑战单独计分，次数相同并列。记录仅保存在当前浏览器，可以在「我的实验」导出或导入。详见[规则](content/benchmarks/poker-challenge/README.md)。
+每开一局都计次，包括放弃和固定种子练习。只有随机局击败底注 8 首领才结束挑战，按累计次数升序排名。每个挑战单独计分，次数相同并列。记录仅保存在当前浏览器，可以在「我的试验」导出或导入。详见[规则](content/benchmarks/poker-challenge/README.md)。
 
 默认每次运行最多 240 轮。切换阶段、刷新页面、暂停和续跑不重置挑战次数。需要持续运行时可勾选「持续到通关」，请留意模型服务费用并保持页面打开。
 
 ### Poker Rogue 求解器测试
 
-[Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的实验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
+[Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的试验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
 
 [独立游戏](https://github.com/litzh/poker#开始游戏)可手动闯关、让 AI 接管、批量比较策略及导入回放。LLMBench 直接使用游戏包的 Runner、图鉴和回放组件，负责隔离参赛策略、调度、评测集和成绩管理。正式回放按同一批次的动作生成，无需 Python。
 
@@ -314,7 +320,7 @@ npm run build
 
 ## MRBench 与复现
 
-首页与新建实验只有一个[空间推理入口](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/)。每个结构只有一个全局题号。先按标签或难度筛选，直接测试筛选结果，或勾选题目跨筛选组卷。手动勾选优先。「测试本题」仅运行右侧当前题。问题和输入形式可以在预览区或测试弹窗中切换。
+首页与新建试验只有一个[空间推理入口](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/)。每个结构只有一个全局题号。先按标签或难度筛选，直接测试筛选结果，或勾选题目跨筛选组卷。手动勾选优先。「测试本题」仅运行右侧当前题。问题和输入形式可以在预览区或测试弹窗中切换。
 
 使用本地控制台的「题目工坊 → 新建结构题」可直接搭建、导入或编辑结构，验证并发布后自动进入统一题库。详见[按题管理和迁移说明](docs/architecture/mrbench/README.md)。
 

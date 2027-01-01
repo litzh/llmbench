@@ -50,7 +50,7 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ done: true })
   } catch {
     self.postMessage({
-      error: '实验中断，请检查题库版本、服务地址或网络。已保存的结果可在“我的实验”中查看。',
+      error: '试验中断，请检查题库版本、服务地址或网络。已保存的结果可在“我的试验”中查看。',
     })
   }
 }

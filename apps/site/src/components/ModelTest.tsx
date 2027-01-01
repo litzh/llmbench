@@ -361,7 +361,7 @@ export default function ModelTest({
 
   return (
     <Dialog
-      title={old ? '继续实验' : '模型测试'}
+      title={old ? '继续试验' : '模型测试'}
       close={() => {
         if (!starting) close()
       }}
@@ -662,7 +662,7 @@ export default function ModelTest({
             </div>
             <div className="pairFields">
               <label>
-                实验名称
+                试验名称
                 <input
                   maxLength={60}
                   placeholder="留空自动命名"
@@ -684,7 +684,7 @@ export default function ModelTest({
             </div>
             <small className="protocolNote">
               {old
-                ? '续跑沿用原实验参数和服务地址。选择预设仅填入地址和已保存的密钥。'
+                ? '续跑沿用原试验参数和服务地址。选择预设仅填入地址和已保存的密钥。'
                 : blackbox
                   ? '模型通过工具探索规律。领卷后工具关闭，同一题的多轮请求共用时限。'
                   : checkpoint

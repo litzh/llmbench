@@ -41,6 +41,42 @@ export type DeskView =
   | { page: 'scores'; ids?: string[]; mode?: ChatSetup['mode'] }
   | { page: 'run'; id: string }
 
+function TaskBrief({
+  ex,
+  ids,
+  preview,
+}: {
+  ex: Experiments
+  ids: string[]
+  preview: (id: string) => void
+}) {
+  const questions = ex.catalog?.questions.filter((q) => ids.includes(q.id)) ?? []
+  const tools = [...new Set(questions.flatMap((q) => q.requirements?.tools ?? []))]
+  return (
+    <section className="wh-ex-brief" aria-label="题目与工具">
+      <div className="wh-ex-actions">
+        <strong>Web Harness</strong>
+        <span className="wh-ex-grow" />
+        <button className="text" onClick={() => preview(ids[0])}>
+          预览首题提示词 <Eye size={15} />
+        </button>
+      </div>
+      <p>
+        每题单独载入初始提示词{questions.some((q) => q.hasImages) && '和题图'}
+        ，答题记录与工具环境相互隔离。点击题号可检查题面。
+      </p>
+      {tools.length > 0 && (
+        <div className="wh-ex-actions">
+          <span>按题启用专用工具</span>
+          {tools.map((name) => (
+            <code key={name}>{name}</code>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Plan({
   ex,
   ids,
@@ -162,6 +198,7 @@ function Plan({
               <ChevronRight size={15} />
             </button>
           </div>
+          {ids.length > 0 && <TaskBrief ex={ex} ids={ids} preview={setPreview} />}
           <div className="wh-ex-actions">
             <b>已选题目</b>
             <span className="wh-ex-grow" />
@@ -182,6 +219,9 @@ function Plan({
                     <code>{id}</code>
                     <b>{q?.title || '题目缺失'}</b>
                     {q?.hasImages && <small>图片</small>}
+                    {q?.requirements?.tools?.length && (
+                      <small>{q.requirements.tools.join(' · ')}</small>
+                    )}
                     <Eye size={15} />
                   </button>
                   <button
@@ -265,14 +305,21 @@ export default function ExperimentDesk({
   view,
   navigate,
   toggleSidebar,
+  initialIds = [],
+  onSelection,
 }: {
   ex: Experiments
   view: DeskView
   navigate: (view?: DeskView) => void
-  toggleSidebar: () => void
+  toggleSidebar?: () => void
+  initialIds?: string[]
+  onSelection?: (ids: string[], page: DeskView['page']) => void
 }) {
   const { remote: local, settings: hostSettings } = useAgentHost()
-  const [ids, setIds] = useState<string[]>([])
+  const [ids, setIds] = useState<string[]>(initialIds)
+  useEffect(() => {
+    onSelection?.(ids, view.page)
+  }, [ids, view.page, onSelection])
   const [title, setTitle] = useState('')
   const [setup, setSetup] = useState(() => {
     const defaults = hostSettings.defaults()
@@ -360,55 +407,65 @@ export default function ExperimentDesk({
 
   return (
     <section className="wh-main wh-ex" aria-label="测试工作台">
-      <div className="wh-chat-head">
-        <button className="square ghost" aria-label="展开或收起对话列表" onClick={toggleSidebar}>
-          <PanelLeft size={17} />
-        </button>
-        <h1>{pageTitle}</h1>
-        <div className="wh-chat-actions">
-          {local && (view.page === 'bank' || view.page === 'plan') && (
+      {(toggleSidebar || local || view.page !== 'bank') && (
+        <div className="wh-chat-head">
+          {toggleSidebar && (
             <button
-              className="compact"
-              disabled={busy}
-              onClick={() => go({ page: 'local', section: 'matrix', selected: ids })}
+              className="square ghost"
+              aria-label="展开或收起对话列表"
+              onClick={toggleSidebar}
             >
-              矩阵测试{ids.length ? ' · ' + ids.length : ''}
+              <PanelLeft size={17} />
             </button>
           )}
-          {view.page === 'scores' || view.page === 'bank' ? (
-            <button className="compact" disabled={busy} onClick={() => setImporting(true)}>
-              <Upload size={15} />
-              导入结果
-            </button>
-          ) : view.page === 'plan' ? (
-            <button className="compact" disabled={busy} onClick={() => setSettings('tools')}>
-              <Settings2 size={16} />
-              测试设置
-            </button>
-          ) : (
-            run && (
+          <h1>{pageTitle}</h1>
+          <div className="wh-chat-actions">
+            {local && (view.page === 'bank' || view.page === 'plan') && (
               <button
                 className="compact"
-                disabled={busy || !ex.rows.some((row) => row.runId === run.id)}
-                onClick={() =>
-                  setExportIds(
-                    ex.rows
-                      .filter((row) => row.runId === run.id && row.status !== 'running')
-                      .map((row) => row.id),
-                  )
-                }
+                disabled={busy}
+                onClick={() => go({ page: 'local', section: 'matrix', selected: ids })}
               >
-                <Download size={15} />
-                导出结果
+                矩阵测试{ids.length ? ' · ' + ids.length : ''}
               </button>
-            )
-          )}
-          <button className="ghost compact" disabled={busy} onClick={() => go()}>
-            <ArrowRight size={15} />
-            回到对话
-          </button>
+            )}
+            {view.page === 'scores' || view.page === 'bank' ? (
+              <button className="compact" disabled={busy} onClick={() => setImporting(true)}>
+                <Upload size={15} />
+                导入结果
+              </button>
+            ) : view.page === 'plan' ? (
+              <button className="compact" disabled={busy} onClick={() => setSettings('tools')}>
+                <Settings2 size={16} />
+                测试设置
+              </button>
+            ) : (
+              run && (
+                <button
+                  className="compact"
+                  disabled={busy || !ex.rows.some((row) => row.runId === run.id)}
+                  onClick={() =>
+                    setExportIds(
+                      ex.rows
+                        .filter((row) => row.runId === run.id && row.status !== 'running')
+                        .map((row) => row.id),
+                    )
+                  }
+                >
+                  <Download size={15} />
+                  导出结果
+                </button>
+              )
+            )}
+            {toggleSidebar && (
+              <button className="ghost compact" disabled={busy} onClick={() => go()}>
+                <ArrowRight size={15} />
+                回到对话
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {(error || ex.error || notice) && (
         <div
           className={'wh-ex-banner wh-alert ' + (error || ex.error ? 'bad' : 'info')}
@@ -430,6 +487,7 @@ export default function ExperimentDesk({
       )}
       {view.page === 'bank' && (
         <QuestionBank
+          embedded={!toggleSidebar && !local}
           ex={ex}
           config={setup.config}
           ids={ids}

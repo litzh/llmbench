@@ -39,7 +39,7 @@ export async function preparePlay(
   }
   base.id = await challengeKey(base)
   if (resume)
-    ensure((await challengeKey(resume)) === base.id, '续跑需要与原实验相同的服务地址和模型参数')
+    ensure((await challengeKey(resume)) === base.id, '续跑需要与原试验相同的服务地址和模型参数')
   const raw = await lib.find(resume?.id ?? base.id)
   ensure(!resume || raw, '这份记录已被删除，请刷新页面')
   if (!raw) return { base, game }

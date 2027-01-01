@@ -2,6 +2,7 @@ import { matchesDataset } from '@llmbench/engine/types'
 import { projectCards, spatialBanks } from '../lib/spatial'
 import { useState, type SubmitEvent } from 'react'
 import {
+  BookOpen,
   Box,
   Code2,
   Play,
@@ -12,14 +13,15 @@ import {
   Download,
   FlaskConical as Flask,
 } from 'lucide-react'
-import { benchUrl, download, pct, type Benchmark } from '../lib/data'
+import { base, benchUrl, download, pct, type Benchmark } from '../lib/data'
 import { useModelLabels } from '../lib/model'
+import { questionLink } from '../lib/questionLinks'
 import { boxPayload, complete, type Library, type Local } from '../lib/local'
 import { importRecord, matchesPoker, pokerRecord } from '../lib/live'
 import { summarizePoker } from '@llmbench/poker'
 import { compatible, readable } from '@llmbench/blackbox/version'
 import LiveSetup, { Progress } from './Live'
-import { Dialog, Intro } from './ui'
+import { Dialog } from './ui'
 
 export type Start = (b?: Benchmark, ids?: string[], run?: string) => void
 interface Options {
@@ -44,8 +46,16 @@ export function NewExperiment({
   const [filename, setFilename] = useState('')
   if (!b)
     return (
-      <Dialog title="新建实验" close={close}>
+      <Dialog title="新建试验" close={close}>
         <div className="choices">
+          <button onClick={() => window.location.assign(questionLink('all'))}>
+            <BookOpen />
+            <span>
+              <b>从题库选题</b>
+              <small className="sub">跨项目勾选题目，统一配置并逐题测试</small>
+            </span>
+            <ChevronRight />
+          </button>
           {projectCards(list).map((item) => (
             <button
               key={item.id}
@@ -154,7 +164,7 @@ export function NewExperiment({
             : '导入自包含 HTML，仅保存在当前浏览器。'}
         </p>
         <label>
-          实验名称
+          试验名称
           <input name="title" maxLength={60} placeholder="可选，留空自动命名" />
         </label>
         {!target.poker && (
@@ -203,7 +213,7 @@ function state(r: Local, now: number) {
   if (complete(r, now) === r.ids.length) return '已完成'
   return r.started ? '回放中' : '已暂停'
 }
-export function Lab({ lib, list, start }: Props & { start: Start }) {
+export function Lab({ lib, list }: Props) {
   const { localLabels } = useModelLabels()
   const { records, now } = lib
   const [notice, notify] = useState(''),
@@ -248,20 +258,23 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
   }
   return (
     <>
-      <Intro title="我的实验" desc="记录保存在当前浏览器。可以导出或导入完整的 JSON 实验。">
-        <button onClick={() => start()}>
-          <Play />
-          新建实验
-        </button>
-      </Intro>
-      <div className="row labMenu">
+      <div className="row labMenu lab-row">
+        <h2>
+          专项记录 <small>{records.length}</small>
+        </h2>
+        <span className="push" />
+        {records.length >= 2 && (
+          <a className="bench-action" href={base + 'lab/?tab=compare&type=special'}>
+            对比专项记录
+          </a>
+        )}
         <label className="importRun">
           <Upload />
-          导入实验
+          导入试验
           <input
             type="file"
             accept=".json"
-            aria-label="导入实验"
+            aria-label="导入试验"
             onChange={async (e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
@@ -277,7 +290,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 choose('全部')
                 notify('已校验题库并重新评分。')
               } catch {
-                notify('导入失败，请检查实验是否已存在、题库版本及完成状态。')
+                notify('导入失败，请检查试验是否已存在、题库版本及完成状态。')
               }
             }}
           />
@@ -322,7 +335,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
         {filtered.length === 0 && (
           <div className="empty">
             <Flask />
-            <h3>暂无{filter === '全部' ? '本地' : filter}记录</h3>
+            <h3>暂无{filter === '全部' ? '专项' : filter}记录</h3>
             <p>连接自己的模型，或导入 HTML 作品和策略成绩。</p>
           </div>
         )}
@@ -511,7 +524,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
             }}
           >
             <label>
-              实验名称
+              试验名称
               <input name="title" maxLength={60} required defaultValue={detailLabels.title} />
             </label>
             <button>保存名称</button>

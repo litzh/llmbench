@@ -127,7 +127,7 @@ export async function execute(
     const stored = await lib.find(run.id)
     ensure(
       resume ? stored?.kind === 'live' && canonical(stored.experiment) === canonical(run) : !stored,
-      '实验已在其他页面更新或删除，请刷新后重试',
+      '试验已在其他页面更新或删除，请刷新后重试',
     )
     let previous = resume
     const worker = new Worker(new URL('./experiment.worker.ts', import.meta.url), {
@@ -168,9 +168,9 @@ export async function execute(
       worker.terminate()
     }
   }
-  ensure(navigator.locks, '当前浏览器不支持实验锁，请使用新版浏览器或 CLI。')
+  ensure(navigator.locks, '当前浏览器不支持试验锁，请使用新版浏览器或 CLI。')
   await navigator.locks.request('llmbench-' + run.id, { ifAvailable: true }, async (lock) => {
-    ensure(lock, '其他页面正在运行该实验')
+    ensure(lock, '其他页面正在运行该试验')
     await job()
   })
 }

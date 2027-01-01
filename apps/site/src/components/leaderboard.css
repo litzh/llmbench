@@ -1,0 +1,156 @@
+.board-filters {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.board-filters select {
+  max-width: 100%;
+}
+.board {
+  overflow: hidden;
+}
+.board-head,
+.board-rules {
+  padding: 18px 24px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.board-head {
+  border-bottom: 1px solid var(--line);
+}
+.board-head svg,
+.board tbody b,
+.board-details a {
+  color: var(--accent);
+}
+.board-head h2 {
+  font-size: 18px;
+}
+.board-zero {
+  text-align: center;
+  padding: 45px 15px;
+}
+.board-zero p,
+.board-rules p {
+  color: var(--muted);
+  margin: 8px auto 16px;
+}
+.board-rules {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.board-projects a,
+.board-details a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.board-projects a {
+  padding: 17px 24px;
+}
+.board-projects a + a {
+  border-top: 1px solid var(--line);
+}
+.board-projects a:hover {
+  background: var(--soft);
+}
+.board-projects a span {
+  font-size: 13px;
+  color: var(--accent);
+  flex: none;
+}
+.board-projects small,
+.board-head small,
+.board-details small {
+  color: var(--muted);
+}
+.board table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.board th,
+.board td {
+  text-align: left;
+  padding: 16px 24px;
+}
+.board tr + tr,
+.board tbody {
+  border-top: 1px solid var(--line);
+}
+.board thead {
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 13px;
+}
+.board td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.board-question {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  white-space: normal;
+}
+.board-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.board-details section {
+  padding: 13px 16px;
+}
+.board-details .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.board-details pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow: auto;
+}
+@media (max-width: 830px) {
+  .board th,
+  .board td {
+    padding: 12px 10px;
+  }
+  .board :is(th, td):nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 570px) {
+  .row.board-filters {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .board-filters select {
+    width: 100%;
+  }
+  .board th,
+  .board td {
+    font-size: 13px;
+    padding: 11px 8px;
+  }
+  .board :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .board th {
+    white-space: nowrap;
+  }
+  .board-projects small {
+    display: none;
+  }
+  .board-projects a {
+    padding: 16px;
+    gap: 6px;
+  }
+  .board-head,
+  .board-rules {
+    padding: 15px;
+  }
+  .board-head h2 {
+    font-size: 16px;
+  }
+}

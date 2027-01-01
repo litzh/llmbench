@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import { base, categories, type Benchmark } from '../lib/data'
+import { questionLink } from '../lib/questionLinks'
 
 export function BenchmarkCrumb({ b }: { b: Benchmark }) {
   const category = categories[b.category]
@@ -10,7 +11,7 @@ export function BenchmarkCrumb({ b }: { b: Benchmark }) {
       <ChevronRight />
       {(b.scoring === 'mrbench' || b.scoring === 'blackbox') && (
         <>
-          <a href={base + 'harness/?bank=' + b.scoring + '-all'}>题库</a>
+          <a href={questionLink(b.scoring + '-all')}>题库</a>
           <ChevronRight />
         </>
       )}

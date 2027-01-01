@@ -164,7 +164,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
         if (queue.length > 1) setCompleted((prev) => [...prev, finished])
       }
     } catch (e) {
-      fail(e instanceof Error ? e.message : '实验失败')
+      fail(e instanceof Error ? e.message : '试验失败')
     } finally {
       start(false)
       ref.current = null
@@ -212,7 +212,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
                 {
                   id: old.suite,
                   label:
-                    (original?.ids.length === old.ids.length ? original.title : '原实验选题') +
+                    (original?.ids.length === old.ids.length ? original.title : '原试验选题') +
                     ' · ' +
                     old.ids.length +
                     ' 题',
@@ -228,7 +228,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
   }
   return (
     <Dialog
-      title={busy ? '实验进行中' : '实验记录'}
+      title={busy ? '试验进行中' : '试验记录'}
       close={() => {
         if (!busy) close()
       }}
@@ -291,14 +291,14 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
                   ? batch.index < batch.total
                     ? '后续组未启动，已完成的成绩保存在当前浏览器。'
                     : '已完成，结果保存在当前浏览器。'
-                  : '已保留进度，可从我的实验继续。'}
+                  : '已保留进度，可从我的试验继续。'}
               </p>
               <div className="actions">
                 <a
                   className="actionLink"
                   href={import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'lab/'}
                 >
-                  我的实验
+                  我的试验
                 </a>
                 <button
                   onClick={() =>
