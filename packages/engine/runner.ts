@@ -10,6 +10,7 @@ import { ensure, sha } from '@llmbench/common'
 import { optionsSchema, endpoint, type Options, RequestError } from '@llmbench/model'
 import { request, payload, type History, type Reply } from './chat.ts'
 import { verify } from './score.ts'
+import { observeGeminiCode } from './switchmaze/gemini.ts'
 
 export async function createRun(
   b: Dataset,
@@ -211,6 +212,8 @@ export async function runExperiment(
       let reply: Reply,
         received = false
       try {
+        let codeUsed = false
+        const send = host.send ?? fetch
         reply = await request(
           url,
           host.key,
@@ -220,9 +223,14 @@ export async function runExperiment(
           () => {
             received = true
           },
-          host.send ?? fetch,
+          b.id === 'switchmaze' && o.api === 'gemini'
+            ? observeGeminiCode(send, () => {
+                codeUsed = true
+              })
+            : send,
         )
         if (timer.signal.aborted || clock() >= until) return finish('timeout')
+        if (codeUsed) return finish('tool_call')
       } catch (e) {
         if (signal.aborted) return
         const timed = timer.signal.aborted || clock() >= until

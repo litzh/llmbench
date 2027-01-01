@@ -63,6 +63,7 @@ function score(b: Benchmark, r: Run): [number, number] | undefined {
       if (Number.isFinite(value)) return [b.metrics.order === 'asc' ? -value : value, 0]
     }
   }
+  if (r.maze) return [r.maze.average, r.maze.passRate]
   if (r.total && r.correct != null) return [r.correct / r.total, 0]
 }
 

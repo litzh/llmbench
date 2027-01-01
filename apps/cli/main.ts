@@ -17,6 +17,7 @@ import { ensure, slug } from '@llmbench/common'
 import type { Experiment } from '@llmbench/engine/types'
 import { createRun, runExperiment } from '@llmbench/engine/runner'
 import { verify, score, usage } from '@llmbench/engine/score'
+import { summarizeMaze } from '@llmbench/engine/switchmaze/score'
 
 const string = { type: 'string' } as const,
   bool = { type: 'boolean' } as const
@@ -271,6 +272,7 @@ async function main() {
       const right = new Map(second.ids.map((id) => [pair(id), id]))
       const ids = r.ids.filter((id) => right.has(pair(id)))
       ensure(ids.length, '没有共同题目')
+      const common = scored.maze ? bank.questions.filter((q) => ids.includes(q.id)) : []
       const counts = [0, 0, 0, 0]
       for (const id of ids)
         counts[
@@ -284,6 +286,12 @@ async function main() {
           onlyFirst: counts[1],
           onlySecond: counts[2],
           neither: counts[3],
+          ...(scored.maze
+            ? {
+                first: summarizeMaze(common, scored.results),
+                second: summarizeMaze(common, otherScores.results),
+              }
+            : {}),
         }),
       )
     } else {
@@ -408,6 +416,7 @@ async function main() {
       '题',
       usage(result),
     )
+    if (scored.maze) console.log('Switch Maze', scored.maze)
     if (result.predictions.some((p) => p.status === 'api_error')) process.exitCode = 2
   } finally {
     closeSync(fd)

@@ -23,6 +23,7 @@
     "./rubrics": "./rubrics.ts",
     "./run": "./run.ts",
     "./strudel-ear": "./strudel-ear.ts",
+    "./switchmaze": "./switchmaze.ts",
     "./switchrun": "./switchrun.ts",
     "./switchrun-archive": "./switchrun-archive.ts"
   },

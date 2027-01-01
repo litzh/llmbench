@@ -51,6 +51,7 @@ const config = z.strictObject({
     'manual',
     'exact',
     'mrbench',
+    'switchmaze',
     'poker-rogue',
     'poker-challenge',
     'switchrun',
@@ -78,6 +79,7 @@ const config = z.strictObject({
         title: desc,
         ability: z.array(slug).optional(),
         variant: slug.optional(),
+        ids: z.array(slug).optional(),
         tag: slug.optional(),
         modality: z.enum(['png', 'dsl', 'both']).optional(),
       }),
@@ -108,7 +110,9 @@ export function readBenchmarkSpec(folder: string, id: string): Spec {
     spec.scoring === 'metrics' ? !!spec.metrics : !spec.metrics,
     'metrics 配置仅用于通用指标评测',
   )
-  ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
+  if (spec.scoring === 'switchmaze')
+    ensure(id === 'switchmaze' && spec.dataset && spec.suites?.all, '缺少 Switch Maze 题库或题组')
+  else ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
   return spec
 }
 

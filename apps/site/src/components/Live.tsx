@@ -12,6 +12,7 @@ import ModelTest, { type TestConfig } from './ModelTest'
 
 export function Progress({ record, running = false }: { record: Live; running?: boolean }) {
   const { title, model } = useModelLabels().localLabels(record)
+  const maze = record.scored.maze
   const r = record.experiment,
     u = usage(r),
     done = r.predictions.length,
@@ -39,13 +40,26 @@ export function Progress({ record, running = false }: { record: Live; running?: 
           {done} / {r.ids.length} 题
         </b>
         <small>
-          答对 {correct} 题 · {pct(correct, done)}
+          {maze ? '通过' : '答对'} {correct} 题 · {pct(correct, done)}
         </small>
       </div>
       <div className="meter">
         <div style={{ width: pct(done, r.ids.length) }} />
       </div>
       <div className="summarybox">
+        {maze && (
+          <>
+            <div className="row">
+              平均分<b>{done ? maze.average.toFixed(2) : '—'}</b>
+            </div>
+            <div className="row">
+              不可逆死局
+              <b>
+                {maze.dead} 次 · 其中隐蔽 {maze.hidden} 次
+              </b>
+            </div>
+          </>
+        )}
         <div className="row">
           请求次数<b>{u.requests}</b>
         </div>
@@ -198,13 +212,14 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
         ids,
       })
     const original = b.suites.find((s) => s.id === old?.suite)
+    const defaultScope = b.scoring === 'switchmaze' ? 'sample' : b.suites.at(-1)!.id
     return (
       <ModelTest
         b={b}
         spatial={spatial}
         resume={resume}
         initialScope={
-          old?.suite ?? (ids ? 'selection' : spatial ? 'spatial-all' : b.suites.at(-1)!.id)
+          old?.suite ?? (ids ? 'selection' : spatial ? 'spatial-all' : defaultScope)
         }
         scopes={
           old

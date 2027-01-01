@@ -8,6 +8,7 @@ import type { MetricsSpec, MetricsResult } from '@llmbench/publishing/build'
 import type { SwitchRunData, SwitchRunSummary } from '@llmbench/publishing/switchrun'
 import type { StrudelEarData, StrudelRunSummary } from '@llmbench/publishing/strudel-ear'
 import type { usage } from '@llmbench/engine/score'
+import type { Maze, MazeResult, MazeSummary } from '@llmbench/engine/types'
 import type { HastNode } from 'satteri'
 import type { PokerSummary } from '@llmbench/poker'
 
@@ -22,6 +23,7 @@ export interface Suite {
   ids: string[]
 }
 interface RunBase {
+  maze?: MazeSummary
   config?: import('@llmbench/model').Options
   local?: ScoredRun
   ids?: string[]
@@ -92,6 +94,7 @@ export interface Benchmark {
     | 'exact'
     | 'manual'
     | 'mrbench'
+    | 'switchmaze'
     | 'poker-rogue'
     | 'poker-challenge'
     | 'switchrun'
@@ -118,6 +121,7 @@ export interface Catalog {
 }
 export interface Item {
   tags?: string[]
+  maze?: Maze
   id: string
   title?: string
   ability?: string
@@ -134,6 +138,7 @@ export interface Item {
 export interface Answer {
   parts?: Record<string, boolean>
   difference?: string
+  maze?: MazeResult
   seconds: number
   valid: boolean
   correct: boolean
@@ -150,6 +155,7 @@ export interface Answer {
   }[]
 }
 export interface ScoredRun extends ReviewData {
+  maze?: MazeSummary
   results: Record<string, Answer>
   checkpoint?: {
     budget_curve: { seconds: number; correct: number; accuracy: number }[]
@@ -197,6 +203,8 @@ export function runResult(r: Run, short = false, b?: Benchmark) {
     const [first] = Object.entries(r.metrics)
     if (first) return `${first[0]} ${first[1]}`
   }
+  if (r.maze)
+    return (short ? '' : '均分 ') + r.maze.average.toFixed(2) + ' 分 · ' + r.maze.passed + '/' + r.maze.total
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'
 }

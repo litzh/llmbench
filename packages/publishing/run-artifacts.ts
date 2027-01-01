@@ -121,6 +121,7 @@ export function stageRunArtifacts(scoring: string, stage: string, id: string, op
     case 'strudel-ear':
       return strudel(stage, opts)
     case 'mrbench':
+    case 'switchmaze':
     case 'exact':
       return experiment(stage, opts)
     default:

@@ -1,10 +1,49 @@
 import { z } from 'zod'
 import { digest, sha, slug } from '@llmbench/common'
 import { optionsSchema, usageSchema } from '@llmbench/model'
-import type { Bank, Grade } from 'rotation/types'
+import type * as Rotation from 'rotation/types'
 
-// Keep the original Engine entry point for callers of the legacy dataset format.
-export type { Bank, Grade, Key, Question } from 'rotation/types'
+export interface Maze {
+  name: string
+  rows: string[]
+  limit?: number
+}
+export interface MazeResult {
+  score: number
+  steps: number
+  message: string
+  errorStep?: number
+  deadStep?: number
+  hidden: boolean
+  after: number
+}
+export interface MazeStats {
+  total: number
+  passed: number
+  passRate: number
+  average: number
+  optimal: number
+  dead: number
+  hidden: number
+  continued: number
+}
+export interface MazeSummary extends MazeStats {
+  byDifficulty: Record<string, MazeStats>
+  byMechanic: Record<string, MazeStats>
+}
+export interface Question extends Rotation.Question {
+  maze?: Maze
+}
+export interface Key extends Rotation.Key {
+  maze?: Maze
+}
+export interface Grade extends Rotation.Grade {
+  maze?: MazeResult
+}
+export interface Bank extends Rotation.Bank {
+  questions: Question[]
+  keys: Record<string, Key>
+}
 
 export const ENGINE = 'llmbench-ts/1'
 export interface Suite {
@@ -91,6 +130,7 @@ export interface Answer extends Grade {
   checkpoints?: (Event & Partial<Grade>)[]
 }
 export interface ScoredRun {
+  maze?: MazeSummary
   results: Record<string, Answer>
   checkpoint?: {
     budget_curve: { seconds: number; correct: number; accuracy: number }[]

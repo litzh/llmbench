@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#a9cbc9"/></pattern>
+    <g id="wall"><rect y="6" width="33" height="31" rx="6" fill="#1d5860"/><rect width="33" height="30" rx="6" fill="#428a8b"/><path d="M6 5h21" stroke="#76b7b3" stroke-width="2" stroke-linecap="round"/></g>
+    <g id="row"><use href="#wall"/><use href="#wall" x="36"/><use href="#wall" x="72"/></g>
+    <g id="plate"><circle cx="16" cy="19" r="14" fill="#243951"/><circle cx="16" cy="15" r="13" fill="currentColor" stroke="white" stroke-width="2"/><path d="m18 6-10 10h7l-2 8 10-11h-7Z" fill="white"/></g>
+  </defs>
+  <rect width="560" height="236" fill="#d9f2ef"/><rect width="560" height="236" fill="url(#grid)"/>
+  <g transform="translate(138 23)">
+    <path d="M18 154V85h106v68h72V85h72V18" stroke="#198374" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
+    <use href="#row" x="36"/><use href="#row" x="144"/>
+    <use href="#wall" x="36" y="34"/><use href="#wall" x="180" y="34"/>
+    <use href="#wall" x="144" y="68"/>
+    <use href="#row" x="0" y="102"/><use href="#wall" x="144" y="102"/><use href="#wall" x="252" y="102"/>
+    <use href="#wall" x="72" y="136"/><use href="#wall" x="216" y="136"/><use href="#wall" x="252" y="136"/>
+    <use href="#plate" color="#ff7685" x="108" y="68"/><use href="#plate" color="#579aea" x="180" y="136"/>
+    <rect x="109" y="137" width="30" height="29" rx="6" fill="#ff7f8b" stroke="#ae3647" stroke-width="2"/>
+    <rect x="217" y="69" width="30" height="29" rx="6" fill="#449dff" fill-opacity=".18" stroke="#267dca" stroke-dasharray="5 3" stroke-width="2"/>
+    <path d="M260 32V-3" stroke="#175b51" stroke-width="4" stroke-linecap="round"/><path d="M262 0h25l-7 9 7 9h-25" fill="#06b48c"/>
+    <g transform="translate(0 131)"><rect y="4" width="37" height="34" rx="13" fill="#fff" stroke="#243951" stroke-width="3"/><rect x="5" y="11" width="27" height="17" rx="7" fill="#243951"/><path stroke="#73f6cc" d="M13 18v4m11-4v4" stroke-width="4" stroke-linecap="round"/><circle cx="18" cy="-1" r="5" fill="#ffcb60" stroke="#243951" stroke-width="2"/></g>
+  </g>
+</svg>

@@ -17,6 +17,23 @@ npm run dev
 
 [Switch · Run 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
 
+## Switch Maze 开关迷宫
+
+[开关迷宫](http://127.0.0.1:4321/llmbench/benchmarks/switchmaze/)提供分档成绩、机关筛选、逐题试玩和答卷回放。点击分数可定位第一次进入不可逆死局的步骤。在「逐题浏览」中复制题目或粘贴路线验证。题库固定为 Switch Maze v3.1 的 40 张原图，每档 10 题，每档普通与松发各 5 题。
+
+[模型测试](http://127.0.0.1:4321/llmbench/benchmarks/switchmaze/#test)与 CLI 共用 Strict 单轮运行器。每题独立发送纯文本，不提供工具，不允许写代码，不自动重试。题面不含最短距离或参考解。手工测试请逐题新开会话，勿把仓库或整组数据交给模型。本项目无需 Docker 或本地 Agent 发题服务。
+
+```sh
+npm run bench -- inspect switchmaze
+npm run bench -- run switchmaze --suite sample --model example-model --dry-run
+npm run bench -- run switchmaze --suite all --model example-model --out runs/maze.json
+npm run bench -- score runs/maze.json --out runs/maze-report.json
+```
+
+题组可用 `all`、`sample`、`easy`、`medium`、`hard`、`expert`、`normal`、`release`。单题可加 `--case maze-28`。在「我的试验」导入运行器生成的原始实验 JSON 即会重新评分。完整题组可按下文的 `publish-run` 流程收录。导出的报告包含每题的得分、首个死局步号、后续有效步数、各难度与机关的通过率和均分。
+
+[题库与评测口径](content/benchmarks/switchmaze/README.md)记录了三组历史盲测的来源和例外情况。构建时校验题库摘要并重新判分。详细接口与来源见[判题器说明](packages/engine/switchmaze/README.md)。
+
 ## 调试模型接口
 
 [ModelKit](https://github.com/litzh/modelkit/tree/357555824c2134f6a748f1084bef62c37f6f104f) 提供浏览器和 Node.js 客户端、独立调试工作台和只监听本机的可选服务。进入 ModelKit 仓库后运行 `npm ci` 和 `npm run dev` 即可离线体验。可用浏览器直连或本地预设上游，编辑消息与原始 JSON、检查流式事件、手动回填工具和对比模型。LLMBench 复用同一套请求与解析实现，调试记录独立于正式评测。见[开发与验证](docs/development/README.md#验证-modelkit)。
@@ -100,7 +117,7 @@ Switch · Run 制图和双人对战、BlackBox、MRBench 也可在控制台发�
 
 ## 用自己的模型测试
 
-1. 在[空间推理 · MRBench](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/) 或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
+1. 在[空间推理 · MRBench](http://127.0.0.1:4321/llmbench/benchmarks/mrbench/)、开关迷宫或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
 3. 空间推理可从「短结构」标签开始，也可以按难度、状态筛选，跨筛选勾选后一起测试。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
 4. 「检测连接」会发送 1～2 次独立的请求，可能计费。空间推理的双视图与含图的投影题组使用测试图片，纯 DSL 题组只发送文本，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。

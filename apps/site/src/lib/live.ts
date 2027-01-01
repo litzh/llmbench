@@ -46,6 +46,7 @@ export function asRun(x: Live, name: string): Run {
     correct: results.filter((a) => a.correct).length,
     valid: results.filter((a) => a.valid).length,
     total: results.length,
+    maze: x.scored.maze,
     local: x.scored,
     ids: r.predictions.map((p) => p.id),
   }

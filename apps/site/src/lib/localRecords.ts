@@ -5,6 +5,18 @@ import { parsePoker } from '@llmbench/poker'
 import type { Local } from './local'
 
 const timestamp = z.number().nonnegative().max(8.64e15)
+const mazeCount = z.int().nonnegative()
+const mazeScore = z.number().min(0).max(100)
+const mazeStats = z.object({
+  total: mazeCount,
+  passed: mazeCount,
+  passRate: z.number().min(0).max(1),
+  average: mazeScore,
+  optimal: mazeCount,
+  dead: mazeCount,
+  hidden: mazeCount,
+  continued: mazeCount,
+})
 const base = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -23,6 +35,17 @@ const answers = z.record(
     response: z.string().nullable(),
     predicted: z.array(z.string()).optional(),
     iou: z.number().optional(),
+    maze: z
+      .object({
+        score: mazeScore,
+        steps: mazeCount,
+        message: z.string(),
+        errorStep: mazeCount.optional(),
+        deadStep: mazeCount.optional(),
+        hidden: z.boolean(),
+        after: mazeCount,
+      })
+      .optional(),
     recovered: z.boolean().optional(),
     checkpoints: z
       .array(
@@ -41,6 +64,12 @@ const live = base.extend({
   experiment: experimentSchema,
   scored: z.object({
     results: answers,
+    maze: mazeStats
+      .extend({
+        byDifficulty: z.record(slug, mazeStats),
+        byMechanic: z.record(slug, mazeStats),
+      })
+      .optional(),
     checkpoint: z
       .looseObject({
         budget_curve: z.array(

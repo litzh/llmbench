@@ -14,6 +14,10 @@
     "./score": "./score.ts",
     "./strudel/results": "./strudel/results.ts",
     "./strudel/tracks": "./strudel/tracks.ts",
+    "./switchmaze/game": "./switchmaze/game.ts",
+    "./switchmaze/grade": "./switchmaze/grade.ts",
+    "./switchmaze/score": "./switchmaze/score.ts",
+    "./switchmaze/solver": "./switchmaze/solver.ts",
     "./types": "./types.ts"
   },
   "dependencies": {

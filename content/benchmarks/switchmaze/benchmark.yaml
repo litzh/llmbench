@@ -1,0 +1,34 @@
+id: switchmaze
+title: Switch Maze 开关迷宫
+description: 追踪墙壁与独立开关的状态，只用一行移动序列走出迷宫。考察空间规划和不可逆决策。
+topic: spatial
+category: formal
+execution: browser
+scoring: switchmaze
+dataset:
+  id: maze-v3-1
+  hash: 47a8b1a3bf86d09aa1074b360772377ab81c12e1875afa8b5082cdea96a20464
+suites:
+  all:
+    title: 全部迷宫
+  easy:
+    title: 入门
+    ability: [easy]
+  medium:
+    title: 进阶
+    ability: [medium]
+  hard:
+    title: 困难
+    ability: [hard]
+  expert:
+    title: 专家
+    ability: [expert]
+  normal:
+    title: 普通开关
+    variant: normal
+  release:
+    title: 含松发开关
+    variant: release
+  sample:
+    title: 精选体验
+    ids: [maze-01, maze-06, maze-23, maze-28]
