@@ -212,7 +212,15 @@ answer: "3"
 
 每次收录 Switch · Run 正式成绩时，按[归档步骤](domains/switchrun/README.md#收录正式提交)保存冻结源码。[仓库归档](archive/switchrun/)还按评测集版本保存保密图及作者证明，网页和开发包不包含这些文件。独立测试时只给参测模型开放任务目录和本机开发服务，隔离仓库与外网。
 
-### Poker Rogue 自动玩家挑战
+### Poker Rogue 直接闯关
+
+打开 [直接闯关](http://127.0.0.1:4321/llmbench/benchmarks/poker-challenge/)，从 20 个挑战中选择一项。点「离线演示」可观察随机开局和使用同一种子的练习，无需 API Key。点「模型测试」配置支持工具调用的模型。Web Harness 将当前玩家视角、行动结果和笔记发送给模型，由模型直接做每一步决定。
+
+每开一局都计次，包括放弃和固定种子练习。只有随机局击败底注 8 首领才结束挑战，按累计次数升序排名。每个挑战单独计分，次数相同并列。记录仅保存在当前浏览器，可以在「我的实验」导出或导入。详见[规则](content/benchmarks/poker-challenge/README.md)。
+
+默认每次运行最多 240 轮。切换阶段、刷新页面、暂停和续跑不重置挑战次数。需要持续运行时可勾选「持续到通关」，请留意模型服务费用并保持页面打开。
+
+### Poker Rogue 求解器测试
 
 [Poker Rogue](content/benchmarks/poker-rogue/) 使用 `execution: external`、`scoring: poker-rogue` 和 `output: json`。浏览器可查看成绩、切换到达率曲线、下载逐局 JSON，在「我的实验」导入同组成绩。随机和贪心是参考基线，不计入公开模型。每种策略使用相同的 1,000 个公开种子。详见[评测口径](content/benchmarks/poker-rogue/README.md)和[接口及成绩格式](content/benchmarks/poker-rogue/protocol.md)。
 

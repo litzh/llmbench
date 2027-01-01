@@ -50,7 +50,11 @@ export function NewExperiment({
             <button
               key={item.id}
               onClick={() => {
-                if (item.switchrun || item.scoring === 'blackbox') {
+                if (
+                  item.switchrun ||
+                  item.scoring === 'blackbox' ||
+                  item.scoring === 'poker-challenge'
+                ) {
                   close()
                   window.location.assign(benchUrl(item.id) + '#test')
                 } else if (
@@ -69,15 +73,17 @@ export function NewExperiment({
                 <small className="sub">
                   {item.switchrun
                     ? '开发通用求解器，导入整批对抗成绩'
-                    : item.poker
-                      ? '导入策略成绩 JSON'
-                      : item.scoring === 'manual'
-                        ? '导入本地 HTML 作品'
-                        : item.scoring === 'strudel-ear'
-                          ? '在线试听 · 本地复现与评分'
-                          : item.execution === 'external'
-                            ? '查看评测与成绩'
-                            : '模型测试 · 连接 API'}
+                    : item.scoring === 'poker-challenge'
+                      ? 'Web Harness · 模型直接闯关'
+                      : item.poker
+                        ? '导入策略成绩 JSON'
+                        : item.scoring === 'manual'
+                          ? '导入本地 HTML 作品'
+                          : item.scoring === 'strudel-ear'
+                            ? '在线试听 · 本地复现与评分'
+                            : item.execution === 'external'
+                              ? '查看评测与成绩'
+                              : '模型测试 · 连接 API'}
                 </small>
               </span>
               <ChevronRight />
@@ -192,6 +198,7 @@ function state(r: Local, now: number) {
         : '已中断'
   if (r.kind === 'blackbox') return r.trials.length === r.ids.length ? '已完成' : '已中断'
   if (r.kind === 'html') return 'HTML 作品'
+  if (r.kind === 'poker-challenge') return '直接闯关'
   if (r.kind === 'poker') return '策略成绩'
   if (complete(r, now) === r.ids.length) return '已完成'
   return r.started ? '回放中' : '已暂停'
@@ -219,6 +226,8 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
     if (x.kind === 'blackbox')
       return download('blackbox-' + x.id + '.json', JSON.stringify(boxPayload(x), null, 2))
     if (x.kind === 'html') return download('work.html', x.html, 'text/html')
+    if (x.kind === 'poker-challenge')
+      return download('poker-' + x.progress.challenge + '.json', JSON.stringify(x, null, 2))
     if (x.kind === 'poker') return download('poker-rogue.json', JSON.stringify(x.results, null, 2))
     const done = x.ids.slice(0, complete(x, now))
     download(
@@ -302,7 +311,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
         </section>
       )}
       <div className="filters labFilters">
-        {['全部', '已完成', '已暂停', '已中断', 'HTML 作品', '策略成绩'].map((k) => (
+        {['全部', '已完成', '已暂停', '已中断', 'HTML 作品', '策略成绩', '直接闯关'].map((k) => (
           <button key={k} className={filter === k ? 'active' : ''} onClick={() => choose(k)}>
             {k}
             <span>{records.filter((r) => k === '全部' || state(r, now) === k).length}</span>
@@ -368,9 +377,11 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                     ? [x.experiment.config.protocol, model].filter(Boolean).join(' · ')
                     : x.kind === 'blackbox'
                       ? '黑盒解谜' + (readable(x) ? ' · 题库 ' + x.puzzleSetVersion : '')
-                      : x.kind !== 'replay'
-                        ? '本地导入'
-                        : '回放'}
+                      : x.kind === 'poker-challenge'
+                        ? model
+                        : x.kind !== 'replay'
+                          ? '本地导入'
+                          : '回放'}
                 </small>
               </div>
               <small>
@@ -388,6 +399,17 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                       {done} / {total} 题
                     </b>
                     {model && <small className="sub">{model}</small>}
+                  </>
+                ) : x.kind === 'poker-challenge' ? (
+                  <>
+                    <b>
+                      {x.progress.attempts.at(-1)?.kind === 'random' &&
+                      x.progress.attempts.at(-1)?.status === 'win'
+                        ? '已通关'
+                        : '未通关'}{' '}
+                      · {x.progress.attempts.length} 次
+                    </b>
+                    <small className="sub">{x.turns} 轮</small>
                   </>
                 ) : poker ? (
                   <>
@@ -441,9 +463,14 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                 {done > 0 && current && (
                   <a
                     className="actionLink"
-                    href={benchUrl(x.benchmark) + (x.kind === 'live' ? '?run=' : '?local=') + x.id}
+                    href={
+                      benchUrl(x.benchmark) +
+                      (x.kind === 'live' ? '?run=' : '?local=') +
+                      encodeURIComponent(x.id) +
+                      (x.kind === 'poker-challenge' ? '&case=' + x.progress.challenge : '')
+                    }
                   >
-                    {x.kind === 'blackbox' ? '查看' : '对比'}
+                    {x.kind === 'blackbox' || x.kind === 'poker-challenge' ? '查看' : '对比'}
                   </a>
                 )}
                 <button aria-label="详情" className="square ghost" onClick={() => open(x.id)}>

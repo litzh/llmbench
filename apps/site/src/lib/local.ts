@@ -5,6 +5,7 @@ import { parseLocal } from './localRecords'
 import type { Benchmark, ScoredRun } from './data'
 import type { Experiment } from '@llmbench/engine/types'
 import type { PokerResults } from '@llmbench/poker'
+import type { ChallengeRecord } from './pokerChallenge'
 import type { BoxRecord } from '@llmbench/blackbox/record'
 export type { BoxRecord }
 
@@ -39,7 +40,9 @@ export interface PokerRecord extends Base {
   kind: 'poker'
   results: PokerResults
 }
-export type Local = (BoxRecord | Replay | Artifact | Live | PokerRecord) & { updated?: number }
+export type Local = (BoxRecord | Replay | Artifact | Live | PokerRecord | ChallengeRecord) & {
+  updated?: number
+}
 export function boxPayload({ updated: _, ...record }: BoxRecord & { updated?: number }) {
   return record
 }
@@ -135,13 +138,22 @@ export function useLocal(list: Benchmark[]) {
       await table.delete(raw.id)
     })
   // Only the progress writer can change the journal. A simultaneous rename is independent.
-  function saveProgress<T extends Live | BoxRecord | Replay>(next: T, previous?: T) {
+  function saveProgress<T extends Live | BoxRecord | Replay | ChallengeRecord>(
+    next: T,
+    previous?: T,
+  ) {
     return write(async (table) => {
       const latest = await table.get(next.id)
       if (previous) {
         ensure(latest && latest.kind === previous.kind, changed)
         const data = (x: Local) =>
-          x.kind === 'live' ? x.experiment : x.kind === 'blackbox' ? x.trials : x
+          x.kind === 'live'
+            ? x.experiment
+            : x.kind === 'blackbox'
+              ? x.trials
+              : x.kind === 'poker-challenge'
+                ? { ...x, name: undefined, updated: undefined }
+                : x
         ensure(canonical(data(latest)) === canonical(data(previous)), changed)
       } else ensure(!latest, changed)
       const saved = { ...next, name: latest?.name ?? next.name, updated: revision(latest ?? next) }

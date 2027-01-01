@@ -52,6 +52,7 @@ const config = z.strictObject({
     'exact',
     'mrbench',
     'poker-rogue',
+    'poker-challenge',
     'switchrun',
     'blackbox',
     'strudel-ear',
@@ -99,7 +100,8 @@ export function readBenchmarkSpec(folder: string, id: string): Spec {
       : spec.scoring === 'manual'
         ? spec.execution === 'external' && spec.output === 'html'
         : spec.execution === 'browser' &&
-          spec.output === (spec.scoring === 'blackbox' ? 'json' : 'text'),
+          spec.output ===
+            (spec.scoring === 'blackbox' || spec.scoring === 'poker-challenge' ? 'json' : 'text'),
     '执行方式与输出类型不符',
   )
   ensure(

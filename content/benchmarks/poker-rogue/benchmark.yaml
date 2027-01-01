@@ -1,7 +1,7 @@
 id: poker-rogue
 version: 1
-title: Poker Rogue · 自动玩家挑战
-description: 让模型编写自动玩家，在相同的牌局中比较出牌、购物与构建卡组的决策。
+title: Poker Rogue · 求解器测试
+description: 让模型编写自动玩家，在相同的 1,000 局红牌白注中比较通关率和策略表现。
 topic: agent
 category: fun
 execution: external

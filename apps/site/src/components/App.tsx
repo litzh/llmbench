@@ -3,7 +3,7 @@ import Spatial from './Spatial'
 import { isSpatialReport, projectCards } from '../lib/spatial'
 import LocalGuide from './LocalGuide'
 import { Intro, Badge, BenchmarkCrumb } from './ui'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import {
   ArrowRight,
   BookOpen,
@@ -57,7 +57,10 @@ import SwitchRunBench from './switchrun/Benchmark'
 import StrudelEar from './strudel/StrudelEar'
 import WebHarness from './harness/WebHarness'
 
+const PokerChallengePage = lazy(() => import('./poker/ChallengePage'))
+
 function participation(b: Benchmark) {
+  if (b.scoring === 'poker-challenge') return '按尝试次数排名'
   if (b.scoring === 'blackbox') return '手动试玩 · 模型测试'
   const models = new Set(b.runs.filter((r) => !r.reference).map((r) => r.model)).size
   if (!models) {
@@ -94,7 +97,7 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
         <span className="label">
           {b.switchrun ? (
             <Gamepad2 />
-          ) : b.poker ? (
+          ) : b.poker || b.scoring === 'poker-challenge' ? (
             <Spade />
           ) : b.strudelEar ? (
             <Music />
@@ -103,11 +106,13 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
           ) : (
             <Box />
           )}
-          {b.poker || b.switchrun || b.strudelEar || b.metrics
-            ? '外部执行 · 自动评分'
-            : ext
-              ? '外部执行'
-              : '推理题库'}
+          {b.scoring === 'poker-challenge'
+            ? 'Web Harness · 模型直玩'
+            : b.poker || b.switchrun || b.strudelEar || b.metrics
+              ? '外部执行 · 自动评分'
+              : ext
+                ? '外部执行'
+                : '推理题库'}
         </span>
       </div>
       <div className="caption">
@@ -122,11 +127,13 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
             <FileText />
             {b.switchrun
               ? b.count + ' 张公开图'
-              : b.poker
-                ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
-                : b.strudelEar
-                  ? b.count + ' 首曲目'
-                  : b.count + ' 道题'}
+              : b.scoring === 'poker-challenge'
+                ? b.count + ' 个挑战'
+                : b.poker
+                  ? b.poker.baselines[0].stats.count.toLocaleString('zh-CN') + ' 局 / 策略'
+                  : b.strudelEar
+                    ? b.count + ' 首曲目'
+                    : b.count + ' 道题'}
           </span>
           <span>
             <Layers />
@@ -156,6 +163,7 @@ function Home({ list: catalog }: { list: Benchmark[] }) {
         b.title,
         b.description,
         b.scoring === 'mrbench' ? '心理旋转 投影对照 DSL 方块计数 近似辨别 结构重建' : '',
+        b.scoring === 'poker-challenge' ? '扑克 小丑牌 直接玩游戏 挑战 固定种子' : '',
         b.topic,
         categories[b.category].title,
         b.id,
@@ -386,11 +394,21 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
             : `${b.topic} · ${b.dataset} · ${b.count} 道题 · ${external ? '本地工具执行' : '本地模型测试'}`
         }
       >
-        {archived ? null : external ? (
-          !b.poker && b.scoring !== 'manual' ? null : (
+        {archived ? null : b.poker ? (
+          <div className="actions browse-bank">
+            <a href={benchUrl('poker-challenge')}>
+              让模型直接闯关 <ArrowRight size={17} />
+            </a>
             <button className="primary" onClick={() => start(b)}>
               <Upload />
-              {b.poker ? '导入策略成绩' : '导入我的作品'}
+              导入策略成绩
+            </button>
+          </div>
+        ) : external ? (
+          b.scoring === 'manual' && (
+            <button className="primary" onClick={() => start(b)}>
+              <Upload />
+              导入我的作品
             </button>
           )
         ) : (
@@ -493,7 +511,11 @@ export default function App({ catalog, page }: { catalog: Catalog; page: string 
       </header>
       <main id="main" className="wrap">
         {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存实验。</p>}
-        {b?.scoring === 'blackbox' ? (
+        {b?.scoring === 'poker-challenge' ? (
+          <Suspense fallback={<p>正在载入挑战…</p>}>
+            <PokerChallengePage b={b} lib={lib} />
+          </Suspense>
+        ) : b?.scoring === 'blackbox' ? (
           <BlackBox b={b} lib={lib} />
         ) : b?.switchrun ? (
           <SwitchRunBench b={b} info={b.switchrun} />

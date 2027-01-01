@@ -74,6 +74,10 @@ export async function parseLocal(raw: unknown): Promise<Local> {
       const parsed = await parseRecord(record)
       return updated === undefined ? parsed : { ...parsed, updated: timestamp.parse(updated) }
     }
+    case 'poker-challenge': {
+      const { challengeRecordSchema } = await import('./pokerChallenge')
+      return challengeRecordSchema.parse(raw)
+    }
     case 'poker':
       return { ...base.parse(value), kind: 'poker', results: parsePoker(value.results) }
     case 'html':

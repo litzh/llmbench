@@ -25,6 +25,8 @@ export function createModelLabels({
 
   // Recognize generated experiment titles without rewriting stored records or custom names.
   function localLabels(record: Local): { title: string; model?: string } {
+    if (record.kind === 'poker-challenge')
+      return { title: record.name, model: modelLabel(record.config) }
     if (record.kind === 'live') {
       const { config, suite } = record.experiment
       const group = benchmarks

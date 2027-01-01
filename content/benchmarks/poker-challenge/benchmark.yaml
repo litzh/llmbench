@@ -1,0 +1,9 @@
+id: poker-challenge
+version: 1
+title: Poker Rogue · 直接闯关
+description: 让模型在 Web Harness 里亲自出牌、购物和复盘。挑战 20 种规则，比谁用更少的次数通关。
+topic: game
+category: fun
+execution: browser
+scoring: poker-challenge
+output: json

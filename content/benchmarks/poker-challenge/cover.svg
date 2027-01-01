@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 236" aria-hidden="true">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1" fill="#368678" opacity=".19"/>
+    </pattern>
+    <g id="card">
+      <rect x="-49" y="-67" width="104" height="150" rx="10" fill="#18564a" opacity=".12"/>
+      <rect x="-52" y="-71" width="104" height="149" rx="10" fill="#a1ccbc" stroke="#357967"/>
+      <rect x="-52" y="-74" width="104" height="149" rx="10" fill="#fcfffb" stroke="#357967" stroke-width="1.5"/>
+    </g>
+    <path id="spade" d="M0-28C-12-13-25-9-25 4S-12 23-3 12L-8 25H8L3 12C11 23 25 17 25 4S12-13 0-28"/>
+    <path id="diamond" d="M0-27 20 0 0 27-20 0Z"/>
+    <path id="spark" d="M0-13Q1-1 11 0 1 1 0 13-1 1-11 0-1-1 0-13"/>
+    <g id="chip" stroke="#9b601e" stroke-width="1.5">
+      <circle r="30" fill="#efb759"/>
+      <circle r="26" fill="none" stroke-width="7" stroke="#fff1c5" stroke-dasharray="10.21 10.21"/>
+      <circle r="21" fill="#ffdc89"/>
+      <path d="M-11-8H11V-4C11 10-11 10-11-4ZM0 6V12M-6 12H6M-11-5H-15Q-15 2-9 2M11-5H15Q15 2 9 2" fill="#f8c15f"/>
+    </g>
+  </defs>
+  <rect width="560" height="236" fill="#daf1e9"/>
+  <rect width="560" height="236" fill="url(#dots)"/>
+  <ellipse cx="281" cy="203" rx="133" ry="10" fill="#2a685e" opacity=".10"/>
+  <g fill="#409784"><use href="#spark" x="127" y="114"/><use href="#spark" x="398" y="53"/><use href="#spark" transform="translate(420 62) scale(.5)"/></g>
+  <g text-anchor="middle" font-family="Georgia,serif" font-size="23" font-weight="bold">
+    <g transform="translate(218 118) rotate(-19)" fill="#b64e3b">
+      <use href="#card"/><text x="-37" y="-47">8</text>
+      <use href="#diamond" transform="translate(-37 -34) scale(.3)"/>
+      <use href="#diamond"/>
+    </g>
+    <g transform="translate(317 111) rotate(10)" fill="#154f49">
+      <use href="#card"/><text x="-37" y="-47">A</text>
+      <use href="#spade" transform="translate(-37 -34) scale(.3)"/>
+      <use href="#spade" transform="scale(1.2)"/>
+      <text x="-37" y="-47" transform="rotate(180)">A</text>
+    </g>
+    <use href="#chip" transform="translate(380 167) rotate(9)"/>
+  </g>
+</svg>

@@ -50,7 +50,12 @@ export async function inspectExperiments(incoming: BackupRecord[], list: Benchma
         const record = await parseLocal(raw)
         const b = list.find((item) => item.id === record.benchmark)
         if (record.kind === 'live' && b && matchesDataset(record.experiment, b)) {
-          ensure(b.execution === 'browser' && b.scoring !== 'blackbox', '实验类型错误')
+          ensure(
+            b.execution === 'browser' &&
+              b.scoring !== 'blackbox' &&
+              b.scoring !== 'poker-challenge',
+            '实验类型错误',
+          )
           const run = await verify(record.experiment, b)
           if (!banks.has(b.id)) banks.set(b.id, loadBank(b))
           Object.assign(record, liveRecord(run, await banks.get(b.id)!, record.name))
@@ -64,6 +69,10 @@ export async function inspectExperiments(incoming: BackupRecord[], list: Benchma
             )
         }
         if (record.kind === 'blackbox' && b) ensure(b.scoring === 'blackbox', '实验类型错误')
+        if (record.kind === 'poker-challenge') {
+          const { verifyChallengeRecord } = await import('./pokerChallenge')
+          await verifyChallengeRecord(record, list)
+        }
         if (record.kind === 'poker' && b) ensure(b.poker, '实验类型错误')
         return await wrapExperiment(record)
       } catch {

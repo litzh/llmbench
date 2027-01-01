@@ -16,6 +16,7 @@ import { zipSync } from 'fflate'
 import { markdownToHast } from 'satteri'
 import { z } from 'zod'
 import { compilePrompts, parseRun, runId } from './run.ts'
+import { pokerChallengeBank } from '@llmbench/poker/challenge'
 import { compilePoker, compilePokerResults } from './poker.ts'
 import { compileSwitchRun, compileSwitchRunSubmission } from './switchrun.ts'
 import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
@@ -128,7 +129,8 @@ async function compile(
   const strudel = spec.scoring === 'strudel-ear' ? compileStrudelEar(folder, out) : undefined
   const dataset = spec.dataset?.id ?? 'v' + (trial?.info.version ?? spec.version)
   const box = spec.scoring === 'blackbox' ? await loadBlackbox(join(folder, 'puzzles')) : undefined
-  const bank =
+  const bank: Bank =
+    (spec.scoring === 'poker-challenge' ? pokerChallengeBank() : undefined) ??
     trial?.bank ??
     strudel?.bank ??
     box?.bank ??
@@ -183,6 +185,7 @@ async function compile(
   const runs = []
   for (const key of children(join(folder, 'runs'))) {
     const path = join(folder, 'runs', runId.parse(key))
+    ensure(spec.scoring !== 'poker-challenge', 'Poker 直接闯关只支持浏览器本地实验')
     ensure(spec.scoring !== 'blackbox', '黑盒例题目前仅支持浏览器本地实验')
     const submission = trial && compileSwitchRunSubmission(path, trial.info)
     const { additional_prompts, ...info } = parseRun(

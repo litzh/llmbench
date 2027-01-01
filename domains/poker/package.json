@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./results.ts",
-    "./suite": "./suite.ts"
+    "./suite": "./suite.ts",
+    "./challenge": "./challenge/index.ts"
   },
   "dependencies": {
     "@llmbench/common": "*",
     "poker-rogue-engine": "0.1.0",
+    "web-harness": "0.1.1",
     "zod": "4.6.7"
   }
 }

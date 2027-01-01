@@ -93,6 +93,7 @@ export interface Benchmark {
     | 'manual'
     | 'mrbench'
     | 'poker-rogue'
+    | 'poker-challenge'
     | 'switchrun'
     | 'blackbox'
     | 'strudel-ear'

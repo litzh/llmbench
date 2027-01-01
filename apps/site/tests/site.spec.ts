@@ -29,7 +29,8 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
     /空间推理 · MRBench/,
   ])
   await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
-    /Poker Rogue/,
+    /Poker Rogue · 求解器测试/,
+    /Poker Rogue · 直接闯关/,
     /魔金永/,
     /听音复现/,
   ])
@@ -45,7 +46,7 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   await expect(fun).toHaveCount(0)
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(6)
+  await expect(page.locator('.benchmark')).toHaveCount(7)
   await page.getByRole('button', { name: '卡片视图' }).click()
   await formal.getByRole('link', { name: /Switch · Run/ }).click()
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
@@ -110,6 +111,7 @@ test('窄屏页面不越界', async ({ page }) => {
     'benchmarks/mrbench/',
     'benchmarks/mrbench-hard/',
     'benchmarks/poker-rogue/',
+    'benchmarks/poker-challenge/',
     'benchmarks/cast-infinity/',
   ]) {
     await start(page, path)

@@ -78,6 +78,10 @@ export async function prepareRecord(
   list: Benchmark[],
   complete = true,
 ): Promise<Local> {
+  if ((raw as { kind?: string })?.kind === 'poker-challenge') {
+    const { verifyChallengeRecord } = await import('./pokerChallenge')
+    return verifyChallengeRecord(raw, list)
+  }
   if ((raw as { kind?: string })?.kind === 'blackbox') {
     const target = list.find(
       (b) => b.scoring === 'blackbox' && b.id === (raw as Experiment).benchmark,
@@ -95,7 +99,8 @@ export async function prepareRecord(
     (b) =>
       b.id === (raw as Experiment)?.benchmark &&
       b.execution === 'browser' &&
-      b.scoring !== 'blackbox',
+      b.scoring !== 'blackbox' &&
+      b.scoring !== 'poker-challenge',
   )
   ensure(b, '未知评测')
   const run = await verify(raw, b, complete)
