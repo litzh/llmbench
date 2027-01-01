@@ -531,6 +531,7 @@ async function readGemini<T>(
 ): Promise<FinalReply | ToolReply<T>> {
   const allowed = tools.names.length > 0
   function complete(parts: Record<string, any>[], finishReason: string | null): FinalReply | ToolReply<T> {
+    if (parts.some((p) => p?.executableCode || p?.codeExecutionResult)) return rejected
     const calls = parts.filter((p) => p?.functionCall)
     const text = parts
       .filter((p) => typeof p?.text === 'string' && !p.thought)

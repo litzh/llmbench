@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { Maze } from './switchmaze/game.ts'
+import type { MazeResult, MazeSummary } from './switchmaze/score.ts'
 
 export const ENGINE = 'llmbench-ts/1'
 export const slug = z
@@ -38,6 +40,7 @@ export const optionsSchema = z
   .refine((o) => !(o.thinking === 'disabled' && o.effort), '关闭思考时请使用默认档位')
 export type Options = z.infer<typeof optionsSchema>
 export interface Question {
+  maze?: Maze
   id: string
   type: string
   prompt: string
@@ -63,6 +66,7 @@ export interface Question {
   }
 }
 export interface Key {
+  maze?: Maze
   answer: string
   labels?: string[]
   points?: [number, number, number][]
@@ -138,6 +142,7 @@ export const experimentSchema = z.strictObject({
 })
 export type Experiment = z.infer<typeof experimentSchema>
 export interface Grade {
+  maze?: MazeResult
   correct: boolean
   valid: boolean
   status: string
@@ -153,6 +158,7 @@ export interface Answer extends Grade {
   checkpoints?: (Event & Partial<Grade>)[]
 }
 export interface ScoredRun {
+  maze?: MazeSummary
   results: Record<string, Answer>
   checkpoint?: {
     budget_curve: { seconds: number; correct: number; accuracy: number }[]

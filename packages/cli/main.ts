@@ -1,3 +1,4 @@
+import { summarizeMaze } from '../engine/switchmaze/score.ts'
 import {
   existsSync,
   readFileSync,
@@ -250,6 +251,7 @@ async function main() {
       const otherScores = score(bank, second)
       const ids = r.ids.filter((id) => second.ids.includes(id))
       ensure(ids.length, '没有共同题目')
+      const common = bank.questions.filter((q) => ids.includes(q.id))
       const counts = [0, 0, 0, 0]
       for (const id of ids)
         counts[(scored.results[id].correct ? 0 : 2) + (otherScores.results[id].correct ? 0 : 1)]++
@@ -260,6 +262,12 @@ async function main() {
           onlyFirst: counts[1],
           onlySecond: counts[2],
           neither: counts[3],
+          ...(scored.maze
+            ? {
+                first: summarizeMaze(common, scored.results),
+                second: summarizeMaze(common, otherScores.results),
+              }
+            : {}),
         }),
       )
     } else {
@@ -363,6 +371,7 @@ async function main() {
       '题',
       usage(result),
     )
+    if (scored.maze) console.log('Switch Maze', scored.maze)
     if (result.predictions.some((p) => p.status === 'api_error')) process.exitCode = 2
   } finally {
     closeSync(fd)

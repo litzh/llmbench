@@ -1,6 +1,6 @@
 # LLMBench
 
-个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、多协议适配器（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）、MRBench 生成和评分算法。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
+个人 AI 评测站。浏览器与 Node.js CLI 共用 TypeScript 运行器、多协议适配器（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）、MRBench 生成和评分算法及 Switch Maze 迷宫判题器。站点静态部署到 GitHub Pages，作者通过 Git 发布经过复核的内容。访客导入的实验、HTML 作品和策略成绩只保存在当前浏览器。
 
 ## 运行网站
 
@@ -14,6 +14,23 @@ npm run dev
 打开 [本地首页](http://127.0.0.1:4321/llmbench/)。修改 `content/` 后重启开发服务，重新生成题库和页面。网站地址由 `SITE_URL` 和 `BASE_PATH` 配置，默认使用 `https://litzh.github.io/llmbench/`。
 
 [SwitchRun 通用求解器](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/)支持[本地 AI 测试和正式复测](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#test)、[开发和验收保密地图](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#designer)、[浏览公开地图和回放自己的轨迹](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#maps)、[导入对抗成绩](http://127.0.0.1:4321/llmbench/benchmarks/switchrun/#arena)和[编辑地图](http://127.0.0.1:4321/llmbench/switchrun/?editor=1)。
+
+## Switch Maze 开关迷宫
+
+[开关迷宫](http://127.0.0.1:4321/llmbench/benchmarks/switchmaze/)提供分档成绩、机关筛选、逐题试玩和答卷回放。点击分数可定位第一次进入不可逆死局的步骤。在「逐题浏览」中复制题目或粘贴路线验证。题库固定为 Switch Maze v3.1 的 40 张原图，每档 10 题，每档普通与松发各 5 题。
+
+[模型测试](http://127.0.0.1:4321/llmbench/benchmarks/switchmaze/#test)与 CLI 共用 Strict 单轮运行器。每题独立发送纯文本，不提供工具，不允许写代码，不自动重试。题面不含最短距离或参考解。手工测试请逐题新开会话，勿把仓库或整组数据交给模型。本项目无需 Docker 或本地 Agent 发题服务。
+
+```sh
+npm run bench -- inspect switchmaze
+npm run bench -- run switchmaze --suite sample --model example-model --dry-run
+npm run bench -- run switchmaze --suite all --model example-model --out runs/maze.json
+npm run bench -- score runs/maze.json --out runs/maze-report.json
+```
+
+题组可用 `all`、`sample`、`easy`、`medium`、`hard`、`expert`、`normal`、`release`。单题可加 `--case maze-28`。在「我的实验」导入运行器生成的原始实验 JSON 即会重新评分。完整题组可按下文的 `publish-run` 流程收录。导出的报告包含每题的得分、首个死局步号、后续有效步数、各难度与机关的通过率和均分。
+
+[题库与评测口径](content/benchmarks/switchmaze/README.md)记录了三组历史盲测的来源和例外情况。构建时校验题库摘要并重新判分。详细接口与来源见[判题器说明](packages/engine/switchmaze/README.md)。
 
 ## 用一条链接给 AI 发题
 
@@ -68,10 +85,10 @@ SwitchRun 制图和双人对战、BlackBox、MRBench 也可在控制台发题与
 
 ## 用自己的模型测试
 
-1. 在心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
+1. 在开关迷宫、心理旋转或黑盒解谜页面点击「模型测试」。每次打开都从「新建连接」开始。可以手动选择本地预设，也可以选择接口协议（OpenAI Chat Completions / OpenAI Responses / Google Gemini / Anthropic Messages）并填写服务地址、API Key 和模型 ID。本机回环地址可用 HTTP。
 2. 点击「保存预设」可在同一浏览器和站点下共享接口协议、地址、模型及思考档位、温度、输出上限、流式输出等参数。选择已有预设后可以改名、更新或删除。测试范围、协议、时限、并发等实验设置独立于预设。续跑时沿用原实验参数，并校验服务地址。
 3. 心理旋转可从「精选体验」4 题开始，也可以在逐题页测试单题或筛选出的题目。Strict 每题单轮，Checkpoint 可调用计时和暂存工具。黑盒解谜支持单题、精选题组或全部题目，按顺序执行。思考档位留空时不发送档位参数；部分协议支持高级设置中的 `thinking`。
-4. 「检测连接」会发送 1～2 次独立的请求，可能计费。心理旋转使用测试图片，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
+4. 「检测连接」会发送 1～2 次独立的请求，可能计费。开关迷宫只发送文本，心理旋转使用测试图片，Checkpoint 还会验证工具往返。黑盒使用模拟领卷工具并检查关卷后的终答，检测不消耗题目额度。服务接受请求无法证明它实际使用了指定思考档位。
 5. 核对题数和请求上限后点击「开始测试」。测试期间请保持页面打开。停止会取消浏览器请求，服务商仍可能计费。实验记录可以在「我的实验」查看或导出。
 
 **密钥与网络**　默认不保存密钥。只有勾选「在此浏览器记住密钥」并保存或更新预设后，密钥才会以明文写入此站点的 localStorage。同源脚本可读取，请勿在共享设备上使用。选择预设后取消勾选会立即删除其中保存的密钥，当前表单仍可使用。更换服务地址会清空密钥输入。密钥不随实验记录导出，请勿在服务地址、名称或模型等字段嵌入凭据。浏览器直连要求供应商允许当前来源的 CORS 请求及对应鉴权请求头（Anthropic 协议会自动附带 `anthropic-dangerous-direct-browser-access: true`，Gemini 使用 `x-goog-api-key` 请求头），建议使用临时限额密钥。
@@ -99,7 +116,7 @@ npm run bench -- score runs/sample.json --out runs/report.json
 npm run bench -- compare runs/sample.json runs/another.json
 ```
 
-- 题组可选 `sample`、`rotation`、`quick-png`。默认是声明中的首个题组。`--case` 可以传入该题组内一个或多个逗号分隔的题号。
+- 心理旋转的题组可选 `sample`、`rotation`、`quick-png`。默认是声明中的首个题组。`--case` 可以传入该题组内一个或多个逗号分隔的题号。
 - `--api` 指定接口协议（默认 `openai-chat`），`--base-url` 指定服务地址，`--no-stream` 关闭 SSE，`--no-stream-usage` 兼容不支持流式计量的 OpenAI Chat 服务。
 - `--thinking enabled|disabled`、`--reasoning-effort`、`--temperature` 按需设置。`--max-tokens` 与 `--max-completion-tokens` 二选一。`--rpm` 按请求限流。
 - `--input-price` 和 `--output-price` 以美元每百万 Token 为单位。只有用量完整且提供价格时才显示费用估计。缺失的计量不会按免费计算。

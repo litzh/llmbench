@@ -23,6 +23,7 @@ import { compileStrudelEar, compileStrudelRun } from './strudel-ear.ts'
 import { strudelSuite } from '../engine/strudel/results.ts'
 import { rubricFor, validScores } from '../engine/local/rubrics.ts'
 import { POKER_TASK_VERSION } from '../engine/poker.ts'
+import { mazeBank, mazeSession } from './switchmaze.ts'
 import { loadBlackbox } from './blackbox.ts'
 import { generate } from '../generator/index.ts'
 import {
@@ -116,6 +117,7 @@ const config = z.strictObject({
     'manual',
     'exact',
     'mrbench',
+    'switchmaze',
     'poker-rogue',
     'switchrun',
     'blackbox',
@@ -138,7 +140,12 @@ const config = z.strictObject({
   suites: z
     .record(
       slug,
-      z.strictObject({ title: desc, ability: z.array(slug).optional(), variant: slug.optional() }),
+      z.strictObject({
+        title: desc,
+        ability: z.array(slug).optional(),
+        variant: slug.optional(),
+        ids: z.array(slug).optional(),
+      }),
     )
     .optional(),
 })
@@ -256,6 +263,7 @@ export function metadata(r: Experiment, bank: Bank) {
   const scores = score(bank, r),
     values = Object.values(scores.results)
   return {
+    ...(scores.maze ? { maze: scores.maze } : {}),
     correct: values.filter((g) => g.correct).length,
     valid: values.filter((g) => g.valid).length,
     total: values.length,
@@ -294,7 +302,13 @@ async function compile(
     spec.scoring === 'metrics' ? !!spec.metrics : !spec.metrics,
     'metrics 配置仅用于通用指标评测',
   )
-  ensure(spec.scoring === 'mrbench' || (!spec.dataset && !spec.suites), '手写题自动生成 all 题组')
+  const maze = spec.scoring === 'switchmaze'
+  if (maze)
+    ensure(id === 'switchmaze' && spec.dataset && spec.suites?.all, '缺少 Switch Maze 题库或题组')
+  ensure(
+    spec.scoring === 'mrbench' || maze || (!spec.dataset && !spec.suites),
+    '手写题自动生成 all 题组',
+  )
   const topic = z
     .strictObject({ name: desc })
     .parse(yaml(join(content, 'topics', spec.topic + '.yaml'))).name
@@ -306,6 +320,7 @@ async function compile(
     trial?.bank ??
     strudel?.bank ??
     box?.bank ??
+    (maze ? mazeBank(read(join(folder, 'maps.json'))) : undefined) ??
     (spec.scoring === 'mrbench' ? await diagnostic(folder, spec, out) : plain(folder, spec))
   if (spec.images) {
     ensure(spec.execution === 'external', '参考图附件仅适用于外部执行的评测')
@@ -313,16 +328,20 @@ async function compile(
     for (const q of bank.questions) q.images = images
   }
   const hash = await bankHash(id, dataset, bank)
+  if (maze && spec.dataset?.hash)
+    ensure(hash === spec.dataset.hash, 'Switch Maze 题库摘要不符，请核对版本')
   const suites = []
   for (const [key, filter] of Object.entries(spec.suites ?? { all: { title: '全部' } })) {
     const ids = bank.questions
       .filter(
         (q) =>
+          (!filter.ids || filter.ids.includes(q.id)) &&
           (!filter.ability || filter.ability.includes(q.ability!)) &&
           (!filter.variant || q.variant === filter.variant),
       )
       .map((q) => q.id)
     ensure(ids.length, '空题组 ' + key)
+    if (filter.ids) ensure(ids.length === filter.ids.length, '未知、重复或不符合筛选的题号 ' + key)
     const title = strudel ? strudelSuite(ids).title : filter.title
     suites.push({ id: key, title, ids, hash: await sha(ids) })
   }
@@ -359,7 +378,15 @@ async function compile(
     }
     const reviewTree = review ? markdownToHast(review, { position: false }) : undefined
     const dest = join(out, 'runs', key + '.json')
-    if (submission) {
+    if (maze && existsSync(join(path, 'answers.json'))) {
+      ensure(
+        !existsSync(join(path, 'experiment.json')) && info.dataset_hash === hash,
+        '独立会话需绑定题库摘要且不能混用 API 实验',
+      )
+      const session = mazeSession(read(join(path, 'answers.json')), bank)
+      write(dest, { ...session.detail, review, reviewTree })
+      runs.push({ ...meta, ...session.summary })
+    } else if (submission) {
       ensure(!info.example && !info.reference, 'SwitchRun 内置基准与正式提交分开收录')
       const { results, summary, replays } = submission
       for (const { id, proof } of replays)

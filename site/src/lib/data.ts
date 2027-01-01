@@ -1,3 +1,5 @@
+import type { MazeResult, MazeSummary } from '../../../packages/engine/switchmaze/score.ts'
+import type { Maze } from '../../../packages/engine/switchmaze/game.ts'
 import type { AdditionalPrompt, Execution, JudgeMeta, RecordedUsage } from '../../../packages/cli/run.ts'
 import type { MetricsSpec, MetricsResult } from '../../../packages/cli/build.ts'
 import type { SwitchRunData, SwitchRunSummary } from '../../../packages/cli/switchrun.ts'
@@ -16,6 +18,7 @@ export interface Suite {
   ids: string[]
 }
 interface RunBase {
+  maze?: MazeSummary
   config?: import('../../../packages/engine/types.ts').Options
   local?: ScoredRun
   ids?: string[]
@@ -86,6 +89,7 @@ export interface Benchmark {
     | 'exact'
     | 'manual'
     | 'mrbench'
+    | 'switchmaze'
     | 'poker-rogue'
     | 'switchrun'
     | 'blackbox'
@@ -109,6 +113,7 @@ export interface Catalog {
   benchmarks: Benchmark[]
 }
 export interface Item {
+  maze?: Maze
   id: string
   title?: string
   ability?: string
@@ -122,6 +127,7 @@ export interface Item {
   answer: string | string[] | null
 }
 export interface Answer {
+  maze?: MazeResult
   seconds: number
   valid: boolean
   correct: boolean
@@ -138,6 +144,7 @@ export interface Answer {
   }[]
 }
 export interface ScoredRun extends ReviewData {
+  maze?: MazeSummary
   results: Record<string, Answer>
   checkpoint?: {
     budget_curve: { seconds: number; correct: number; accuracy: number }[]
@@ -183,6 +190,7 @@ export function runResult(r: Run, short = false, b?: Benchmark) {
     const [first] = Object.entries(r.metrics)
     if (first) return `${first[0]} ${first[1]}`
   }
+  if (r.maze) return (short ? '' : '均分 ') + r.maze.average.toFixed(2) + ' 分 · ' + r.maze.passed + '/' + r.maze.total
   if (r.total) return short ? pct(r.correct!, r.total) : r.correct + ' / ' + r.total + ' 正确'
   return short ? '作品' : '查看作品'
 }

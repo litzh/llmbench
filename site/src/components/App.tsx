@@ -48,6 +48,7 @@ import Poker from './Poker'
 import Metrics from './Metrics'
 import BlackBox from './blackbox/BlackBox'
 import { useModelTestLink } from './ModelTest'
+import SwitchMaze from './switchmaze/Benchmark'
 import SwitchRunBench from './switchrun/Benchmark'
 import StrudelEar from './strudel/StrudelEar'
 
@@ -83,7 +84,7 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
           <div className="cover fallback">{ext ? <Code2 /> : <Box />}</div>
         )}
         <span className="label">
-          {b.switchrun ? (
+          {b.switchrun || b.scoring === 'switchmaze' ? (
             <Gamepad2 />
           ) : b.poker ? (
             <Spade />
@@ -329,7 +330,7 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   useEffect(() => {
     loadBank(b)
       .then(({ questions, keys }) =>
-        setItems(questions.map((q) => ({ ...q, answer: keys[q.id].answer }))),
+        setItems(questions.map((q) => ({ ...q, answer: keys[q.id].answer, maze: keys[q.id].maze }))),
       )
       .catch(() => setError(true))
   }, [b])
@@ -385,6 +386,8 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
         <p role="alert">题目加载失败，请刷新页面重试。</p>
       ) : !items.length ? (
         <p>正在加载题目…</p>
+      ) : b.scoring === 'switchmaze' ? (
+        <SwitchMaze b={current} items={items} start={start} />
       ) : b.poker ? (
         <Poker b={b} lib={lib} poker={b.poker} />
       ) : b.metrics ? (

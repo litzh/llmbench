@@ -103,6 +103,7 @@ export default function ModelTest({
   const { modelLabel, localLabels } = useModelLabels()
   const old = resume?.experiment
   const blackbox = b.scoring === 'blackbox'
+  const maze = b.scoring === 'switchmaze'
   const [saved, setSaved] = useState(profiles)
   const [selected, select] = useState('')
   const [label, setLabel] = useState('')
@@ -250,6 +251,11 @@ export default function ModelTest({
   }
   async function config() {
     const c = connection(base, key, o, [label, name])
+    if (maze)
+      ensure(
+        c.options.protocol === 'strict' && c.options.retries === 0,
+        'Switch Maze 仅支持 Strict 单轮作答，无法沿用此配置。请新建实验。',
+      )
     if (old) ensure((await sha(c.url)) === old.endpointHash, '续跑请使用原服务地址')
     return c
   }
@@ -261,7 +267,7 @@ export default function ModelTest({
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
     try {
       const c = await config()
-      show(await probe(c.url, c.key, c.options, blackbox, signal))
+      show(await probe(c.url, c.key, c.options, b.scoring, signal))
     } catch (e) {
       fail(
         signal.aborted
@@ -546,8 +552,8 @@ export default function ModelTest({
             <div className="pairFields">
               <label>
                 评测协议
-                {blackbox ? (
-                  <input readOnly value="黑盒工具调用" />
+                {blackbox || maze ? (
+                  <input readOnly value={maze ? 'Strict' : '黑盒工具调用'} />
                 ) : (
                   <select
                     value={o.protocol}
@@ -587,9 +593,11 @@ export default function ModelTest({
                 ? '续跑沿用原实验参数和服务地址。选择预设仅填入地址和已保存的密钥。'
                 : blackbox
                   ? '模型通过工具探索规律。领卷后工具关闭，同一题的多轮请求共用时限。'
-                  : checkpoint
-                    ? '每题最多 8 次查时或暂存，所有轮次共用时限。'
-                    : '每题独立单轮作答，不提供工具。'}
+                  : maze
+                    ? '每题独立发送一份纯文本，禁止调用工具和编写代码。只收一行移动序列，不自动重试。'
+                    : checkpoint
+                      ? '每题最多 8 次查时或暂存，所有轮次共用时限。'
+                      : '每题独立单轮作答，不提供工具。'}
             </small>
             <details>
               <summary>{blackbox ? '高级设置' : '高级设置与费用'}</summary>
@@ -650,7 +658,7 @@ export default function ModelTest({
                   <>
                     <div className="pairFields">
                       {numberField('每分钟请求数 · 0 不限', 'rpm', 0, 6000)}
-                      {numberField('网络重试次数', 'retries', 0, 5)}
+                      {!maze && numberField('网络重试次数', 'retries', 0, 5)}
                     </div>
                     <div className="pairFields">
                       {numberField('每百万输入 $', 'inputPrice', 0, 100000, true)}
@@ -672,7 +680,9 @@ export default function ModelTest({
               </b>
               <small>
                 {old
-                  ? '中断题可能重复计费，检查点中断时间计入时限。'
+                  ? maze
+                    ? '中断题将重新发出请求，可能重复计费。'
+                    : '中断题可能重复计费，检查点中断时间计入时限。'
                   : apiMeta[o.api].footer}
               </small>
             </div>

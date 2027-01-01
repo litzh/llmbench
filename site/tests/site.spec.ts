@@ -25,6 +25,7 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
     /SwitchRun/,
     /BlackBox/,
     /MRBench/,
+    /Switch Maze/,
   ])
   await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
     /Poker Rogue/,
@@ -33,15 +34,15 @@ test('首页按评测定位分区，支持跨区筛选、切换视图和搜索',
   ])
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
-  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/])
+  await expect(formal.locator('.list .benchmark')).toHaveText([/心理旋转/, /开关迷宫/])
   await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
   const search = page.getByRole('searchbox', { name: '搜索评测' })
   await search.fill('正式评测')
-  await expect(formal.locator('.benchmark')).toHaveCount(1)
+  await expect(formal.locator('.benchmark')).toHaveCount(2)
   await expect(fun).toHaveCount(0)
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(6)
+  await expect(page.locator('.benchmark')).toHaveCount(7)
   await page.getByRole('button', { name: '卡片视图' }).click()
   await formal.getByRole('link', { name: /SwitchRun/ }).click()
   await expect(page.locator('.crumb .pill')).toHaveText('正式评测')

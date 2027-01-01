@@ -1,0 +1,176 @@
+.sm-bench {
+  min-width: 0;
+  padding-bottom: 24px;
+}
+.sm-filter,
+.sm-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0 16px;
+}
+.sm-filter select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.sm-filter .switch + select {
+  margin-left: auto;
+}
+.sm-heading {
+  justify-content: space-between;
+  margin: 26px 0 12px;
+}
+.sm-summary {
+  padding: 20px 22px;
+}
+.sm-summary .sm-heading {
+  margin-top: 0;
+}
+.sm-summary p {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sm-scroll {
+  overflow: auto;
+  max-width: 100%;
+  scroll-padding-inline-start: 190px;
+}
+.sm-scroll table {
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-spacing: 0;
+}
+.sm-scroll :is(th, td) {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sm-scroll th {
+  font-weight: 500;
+}
+.sm-scroll :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.sm-scroll thead th,
+.sm-scroll thead th:first-child {
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.sm-scroll tr:last-child td,
+.sm-scroll tbody tr:last-child th {
+  border-bottom: 0;
+}
+.sm-scroll tbody tr:hover :is(td, th),
+.sm-scroll tbody .sm-selected :is(td, th) {
+  background: color-mix(in srgb, var(--tag) 48%, var(--panel));
+}
+.sm-scroll small {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.sm-scroll button.text {
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 240px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-scroll button.text:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.sm-summary td:not(:last-child) {
+  min-width: 112px;
+}
+.sm-summary td:nth-last-child(2) b {
+  color: var(--accent);
+}
+.sm-bar {
+  height: 5px;
+  background: var(--line);
+  border-radius: 4px;
+  margin: 6px 0;
+}
+.sm-bar i {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+  border-radius: inherit;
+}
+.sm-matrix :is(td, th) {
+  padding: 9px 16px;
+}
+.sm-matrix td button {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.sm-matrix button.pass {
+  background: var(--tag);
+  color: var(--accent);
+}
+.sm-matrix button.lost {
+  background: var(--badbg);
+  color: var(--bad);
+}
+.sm-matrix td button:hover {
+  border-color: currentColor;
+}
+.sm-choose,
+.sm-picker {
+  margin: 12px 0;
+}
+@media (max-width: 720px) {
+  .sm-filter {
+    gap: 8px;
+  }
+  .sm-filter .switch + select {
+    margin-left: 0;
+    width: 100%;
+  }
+  .sm-filter .switch {
+    max-width: 100%;
+  }
+  .sm-filter .switch button {
+    padding-inline: 10px;
+  }
+  .sm-picker .push,
+  .sm-choose .push {
+    margin-left: 0;
+  }
+  .sm-summary {
+    padding: 14px;
+  }
+  .sm-scroll :is(td, th) {
+    padding: 10px 8px;
+  }
+  .sm-scroll button.text {
+    max-width: 142px;
+    white-space: normal;
+    word-break: break-word;
+    text-align: left;
+  }
+  .sm-scroll {
+    scroll-padding-inline-start: 160px;
+  }
+  .sm-scroll th small {
+    font-size: 11px;
+  }
+  .sm-bench .tabs {
+    gap: 20px;
+  }
+}

@@ -304,7 +304,7 @@ export async function publishRun(opts: PublishOptions) {
           ensure(existsSync(path) && lstatSync(path).isFile(), '听音复现缺少正式渲染的音频 ' + name)
           copyFileSync(path, join(stage, 'audio', name))
         }
-      } else if (spec.scoring === 'mrbench' || spec.scoring === 'exact') {
+      } else if (spec.scoring === 'mrbench' || spec.scoring === 'exact' || spec.scoring === 'switchmaze') {
         ensure(
           opts.experimentPath && existsSync(opts.experimentPath),
           '需要提供完整 experiment.json',

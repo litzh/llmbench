@@ -1,3 +1,4 @@
+import { gradeMaze, summarizeMaze } from './switchmaze/score.ts'
 import { reconstruct } from './geometry.ts'
 import {
   ensure,
@@ -25,6 +26,7 @@ function unwrap(value: string) {
   return value
 }
 export function grade(key: Key, raw: string): Grade {
+  if (key.maze) return gradeMaze(key.maze, raw)
   const text = raw.trim()
   if (!text) return invalid('empty_response')
   if (key.points) return reconstruct(key.points, text)
@@ -92,6 +94,7 @@ export function score(bank: Bank, run: Experiment): ScoredRun {
   const results = Object.fromEntries(
     run.predictions.map((p) => [p.id, scoreOne(bank.keys[p.id], p, protocol, timeout)]),
   )
+  if (run.benchmark === 'switchmaze') return { results, maze: summarizeMaze(bank.questions, results) }
   const rows = Object.values(results)
   const n = rows.length
   if (protocol === 'strict' || !n) return { results }
@@ -137,6 +140,8 @@ export function score(bank: Bank, run: Experiment): ScoredRun {
 export async function verify(raw: unknown, b: Dataset, complete = false) {
   const r = experimentSchema.parse(raw)
   ensure(r.hash === b.hash && r.benchmark === b.id, '评测或题库版本不一致')
+  if (b.id === 'switchmaze')
+    ensure(r.config.protocol === 'strict' && r.config.retries === 0, 'Switch Maze 只支持 Strict 单轮测试，不能自动重试')
   const suite = b.suites.find((s) => s.id === r.suite)
   ensure(
     suite &&

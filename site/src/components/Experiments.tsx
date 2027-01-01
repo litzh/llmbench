@@ -276,6 +276,7 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   ? x.ids.length
                   : 1
           const poker = x.kind === 'poker' ? summarizePoker(x.results) : null
+          const maze = x.kind === 'live' ? x.scored.maze : undefined
           const current = list.find(
             (a) =>
               a.id === x.benchmark &&
@@ -337,6 +338,17 @@ export function Lab({ lib, list, start }: Props & { start: Start }) {
                   </>
                 ) : x.kind === 'html' ? (
                   '单个作品'
+                ) : maze ? (
+                  <>
+                    <b>通过率 {pct(maze.passed, done)}</b>
+                    <small className="sub">均分 {done ? maze.average.toFixed(2) : '—'}</small>
+                    <small className="sub">死局 {maze.dead} 次</small>
+                    {done < total && (
+                      <small className="sub">
+                        进度 {done}/{total}
+                      </small>
+                    )}
+                  </>
                 ) : done === total ? (
                   <>
                     <b>{pct(score, total)}</b>
