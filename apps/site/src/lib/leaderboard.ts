@@ -1,5 +1,6 @@
 import type { PublicAttempt, PublicEvaluation } from '@llmbench/publishing/question-results'
 import type { Benchmark, Category, Run } from './data'
+import { isFormalProject } from './formal'
 
 export type PublishedAttempt = PublicAttempt & {
   current: boolean
@@ -68,6 +69,7 @@ function score(b: Benchmark, r: Run): [number, number] | undefined {
 }
 
 export function projectEntry(b: Benchmark, r: Run): Entry | undefined {
+  if (!isFormalProject(b.id) || b.category !== 'formal') return
   if (r.example || r.reference || r.local || b.scoring === 'manual') return
   const result = score(b, r)
   if (!result) return
@@ -125,6 +127,7 @@ const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / values
 export function rankEntries(entries: Entry[]) {
   const tracks = new Map<string, Map<string, Entry>>()
   for (const e of entries) {
+    if (e.category !== 'formal' || !isFormalProject(e.project)) continue
     const group = tracks.get(e.track) ?? new Map<string, Entry>()
     const old = group.get(e.participant)
     if (!old || compare(e, old) < 0 || (compare(e, old) === 0 && e.date > old.date))

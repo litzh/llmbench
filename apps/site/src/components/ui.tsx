@@ -1,17 +1,17 @@
 import { type ReactNode } from 'react'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import { base, categories, type Benchmark } from '../lib/data'
-import { questionLink } from '../lib/questionLinks'
+import { formalProjectUrl, isFormalProject } from '../lib/formal'
 
 export function BenchmarkCrumb({ b }: { b: Benchmark }) {
   const category = categories[b.category]
   return (
     <div className="crumb">
-      <a href={base}>评测</a>
+      <a href={b.category === 'fun' ? base + 'fun/' : base}>{category.title}</a>
       <ChevronRight />
-      {(b.scoring === 'mrbench' || b.scoring === 'blackbox') && (
+      {isFormalProject(b.id) && (
         <>
-          <a href={questionLink(b.scoring + '-all')}>题库</a>
+          <a href={formalProjectUrl(b.id)}>题库</a>
           <ChevronRight />
         </>
       )}
@@ -22,13 +22,20 @@ export function BenchmarkCrumb({ b }: { b: Benchmark }) {
           Switch · Run
         </>
       )}
-      <span className={'pill ' + category.tone}>{category.title}</span>
     </div>
   )
 }
 
 export { Dialog } from 'web-harness/ui/Dialog'
-export function Intro({ title, desc, children }: { title: string; desc: string; children?: ReactNode }) {
+export function Intro({
+  title,
+  desc,
+  children,
+}: {
+  title: string
+  desc: string
+  children?: ReactNode
+}) {
   return (
     <div className="row intro">
       <div>

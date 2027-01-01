@@ -8,10 +8,11 @@ const goto = async (page: Page, path: string) => {
   await page.locator('astro-island:not([ssr])').waitFor()
 }
 
-test('评测、榜单、我的试验是全站入口，题库保留选择，不加载自由对话', async ({ page }) => {
+test('全站导航区分正式与趣味测试，题库保留选择，不加载自由对话', async ({ page }) => {
   await goto(page, './')
   const nav = page.getByRole('navigation')
-  await expect(nav.getByRole('link')).toHaveText(['评测', '榜单', '我的试验'])
+  await expect(nav.getByRole('link')).toHaveText(['正式测试', '趣味测试', '排行榜', '我的试验'])
+  await nav.getByText('我的试验').click()
   await link(page, '浏览题库').click()
   await expect(page).toHaveURL(/questions\//)
   await expect(page.getByLabel('选择 Q0001')).toBeVisible()
@@ -29,12 +30,18 @@ test('评测、榜单、我的试验是全站入口，题库保留选择，不�
   await goto(page, 'questions/?bank=all&pick=Q0001,Q99999999')
   await expect(page.getByRole('alert')).toContainText('重新选择')
   await expect(button(page, '配置并测试')).toBeDisabled()
-  await nav.getByText('榜单').click()
-  await expect(page.getByRole('heading', { name: '总榜' })).toBeVisible()
-  await page.getByRole('button', { name: /趣味评测/ }).click()
-  await expect(page.getByLabel('按评测项目筛选')).not.toContainText('BlackBox')
-  await page.getByLabel('按评测项目筛选').selectOption('poker-challenge')
-  await expect(page.locator('.board-head')).toContainText('直接闯关')
+  await nav.getByText('排行榜').click()
+  await page.locator('astro-island:not([ssr])').waitFor()
+  await expect(page.getByRole('heading', { name: '综合榜' })).toBeVisible()
+  const projects = page.getByRole('group', { name: '按正式测试筛选' })
+  await expect(projects.getByRole('button')).toHaveText([
+    '综合榜',
+    'Switch Maze',
+    'BlackBox',
+    'MRBench',
+  ])
+  await projects.getByRole('button', { name: 'Switch Maze' }).click()
+  await expect(page.locator('.board-head')).toContainText('Switch Maze')
   await page.getByText('排名怎么算').click()
   await expect(page.locator('.board-rules p').last()).toContainText('同分并列')
   await nav.getByText('我的试验').click()
@@ -258,6 +265,7 @@ test('窄屏深色模式下可从新建试验选题、切换各个记录和管�
   await page.setViewportSize({ width: 320, height: 720 })
   await goto(page, './')
   await button(page, '切换明暗').click()
+  await page.getByRole('navigation').getByText('我的试验').click()
   await button(page, '新建试验').click()
   await page.getByRole('button', { name: /从题库选题/ }).click()
   await expect(page.getByLabel('选择 Q0001')).toBeVisible()

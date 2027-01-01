@@ -49,6 +49,9 @@ test('Switch Maze 固定 40 张 v3.1 地图，每个难度两种机关各五题�
   const bad = json('maps')
   bad[1].rows = bad[0].rows
   assert.throws(() => mazeBank(bad), /重复/)
+  const outside = json('maps')
+  outside[0].id = 'maze-41'
+  assert.throws(() => mazeBank(outside), /未分配全局题号/)
 })
 
 test('松发按旧墙通行，可站在新升起的墙上。绕路按效率得分，终点后多余指令无效', () => {

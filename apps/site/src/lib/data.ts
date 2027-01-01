@@ -63,13 +63,13 @@ export interface ReviewData {
 }
 export const categories = {
   formal: {
-    title: '正式评测',
+    title: '正式测试',
     description: '按统一标准自动评分，比较模型在特定能力上的表现。',
-    featured: 'switchrun',
+    featured: 'switchmaze',
     tone: 'teal',
   },
   fun: {
-    title: '趣味评测',
+    title: '趣味测试',
     description: '从游戏策略、三维建模到听音复现，看看不同模型如何解题和创作。',
     featured: 'poker-rogue',
     tone: 'warm',
@@ -167,7 +167,7 @@ export interface Work extends ReviewData {
   additional_prompts?: AdditionalPrompt[]
   results: Record<string, { html: string }>
 }
-export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+export const base = (import.meta.env?.BASE_URL ?? '/llmbench/').replace(/\/?$/, '/')
 export const benchUrl = (id: string) => base + 'benchmarks/' + id + '/'
 export const assets = (b: Benchmark, path: string) => base + 'data/' + b.id + '/' + path
 export const publishedResults = (list: Benchmark[]) =>

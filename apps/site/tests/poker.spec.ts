@@ -33,11 +33,13 @@ test('本地试跑只展示控制台命令，手动指南指向 GitHub', async (
   expect(await local.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
-test('首页、可交互到达率和逐局数据下载，基线不算作参评模型', async ({ page }) => {
-  await page.goto('./')
+test('趣味测试、可交互到达率和逐局数据下载，基线不算作参评模型', async ({ page }) => {
+  await page.goto('fun/')
   await page.locator('astro-island:not([ssr])').waitFor()
   await page.getByRole('button', { name: /智能体编程/ }).click()
-  const topic = catalog.benchmarks.filter((item) => item.topic === benchmark.topic)
+  const topic = catalog.benchmarks.filter(
+    (item) => item.category === 'fun' && item.topic === benchmark.topic,
+  )
   await expect(page.locator('.benchmark')).toHaveCount(topic.length)
   const card = page.locator('a.benchmark[href$="/poker-rogue/"]')
   if (entries.length) {
@@ -73,8 +75,9 @@ test('首页、可交互到达率和逐局数据下载，基线不算作参评�
     'href',
     /protocol\.md$/,
   )
-  await page.getByRole('navigation').getByText('榜单').click()
-  await expect(page.locator('a.modelrow[href*="poker-rogue"]')).toHaveCount(entries.length)
+  await page.getByRole('navigation').getByText('排行榜').click()
+  await expect(page.locator('.board-head')).toBeVisible()
+  await expect(page.locator('a.modelrow[href*="poker-rogue"]')).toHaveCount(0)
 })
 
 test('真实同种子回放按需加载，播放、定位和单策略切换在窄屏可用', async ({ page }) => {

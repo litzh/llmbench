@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ensure } from '@llmbench/common'
 import type { Bank } from '@llmbench/engine/types'
 import { prompt, RELEASES, verify } from '@llmbench/engine/switchmaze/game'
+import { globalMazeId, mazeQuestionCount } from '@llmbench/engine/switchmaze/ids'
 import { solve } from '@llmbench/engine/switchmaze/solver'
 import { levels, gradeMaze, summarizeMaze } from '@llmbench/engine/switchmaze/score'
 
@@ -14,10 +15,11 @@ const entry = z.strictObject({
 })
 
 export function mazeBank(raw: unknown): Bank {
-  const maps = z.array(entry).length(40).parse(raw)
+  const maps = z.array(entry).length(mazeQuestionCount).parse(raw)
   const bank: Bank = { questions: [], keys: {} }
   const seen = new Set<string>()
   for (const { id, difficulty, rows } of maps) {
+    globalMazeId(id)
     const layout = rows.join('\n')
     ensure(!bank.keys[id] && !seen.has(layout), '迷宫题号或地图重复 ' + id)
     seen.add(layout)

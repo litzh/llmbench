@@ -342,11 +342,13 @@ export function QuestionPanel({
   b,
   q,
   number,
+  embedded,
   start,
 }: {
   b: Benchmark
   q: Item
   number?: number
+  embedded?: boolean
   start: Start
 }) {
   const [dialog, show] = useState('')
@@ -354,28 +356,34 @@ export function QuestionPanel({
   return (
     <>
       <section className="panel question">
-        <div className="row">
-          <h3>
-            {number && !['structures-v1', 'authored-v1'].includes(b.dataset) && (
-              <small>#{number}</small>
-            )}
-            {q.title || label(q.ability || '')}{' '}
-            {b.dataset === 'authored-v1' && <span className="pill">{label(q.ability || '')}</span>}
-            {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
-          </h3>
-          {q.image && (
-            <button className="square" aria-label="放大图片" onClick={() => show('原始题图')}>
-              <ZoomIn />
-            </button>
-          )}
-        </div>
-        <p className="verbatim">
-          {b.dataset === 'structures-v1'
-            ? q.prompt.split('\n\n')[0]
-            : q.image || q.modality === 'dsl'
-              ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
-              : q.prompt}
-        </p>
+        {!embedded && (
+          <>
+            <div className="row">
+              <h3>
+                {number && !['structures-v1', 'authored-v1'].includes(b.dataset) && (
+                  <small>#{number}</small>
+                )}
+                {q.title || label(q.ability || '')}{' '}
+                {b.dataset === 'authored-v1' && (
+                  <span className="pill">{label(q.ability || '')}</span>
+                )}
+                {q.difficulty && <span className="pill">{label(q.difficulty)}</span>}
+              </h3>
+              {q.image && (
+                <button className="square" aria-label="放大图片" onClick={() => show('原始题图')}>
+                  <ZoomIn />
+                </button>
+              )}
+            </div>
+            <p className="verbatim">
+              {b.dataset === 'structures-v1'
+                ? q.prompt.split('\n\n')[0]
+                : q.image || q.modality === 'dsl'
+                  ? lines.slice(0, lines[1]?.startsWith('A.') ? 2 : 1).join('\n')
+                  : q.prompt}
+            </p>
+          </>
+        )}
         {q.modality === 'dsl' && (
           <>
             <small>按投影 DSL 重绘，模型只收到文本。可在完整提示词中查看坐标。</small>
@@ -395,16 +403,24 @@ export function QuestionPanel({
         {q.image && <Diagram b={b} q={q} zoom={() => show('原始题图')} />}
         <div className="row">
           <div className="actions">
-            <button className="text" onClick={() => show('原始提示词')}>
-              <FileText />
-              完整提示词
-            </button>
+            {!embedded && (
+              <button className="text" onClick={() => show('原始提示词')}>
+                <FileText />
+                完整提示词
+              </button>
+            )}
+            {embedded && q.image && (
+              <button className="text" onClick={() => show('原始题图')}>
+                <ZoomIn />
+                放大图片
+              </button>
+            )}
             <button className="text" onClick={() => show('参考答案')}>
               <Eye />
               查看答案
             </button>
           </div>
-          {(b.scoring !== 'mrbench' || b.dataset === 'structures-v1') && (
+          {!embedded && (b.scoring !== 'mrbench' || b.dataset === 'structures-v1') && (
             <button className="compact" onClick={() => start(b, [q.id])}>
               <Play />
               测试本题

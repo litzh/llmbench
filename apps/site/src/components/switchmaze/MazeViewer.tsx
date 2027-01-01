@@ -200,7 +200,13 @@ function Board({
   )
 }
 
-type Props = { question: Question; answer?: string; model?: string }
+type Props = {
+  question: Pick<Question, 'maze' | 'id' | 'prompt'>
+  answer?: string
+  model?: string
+  embedded?: boolean
+  inactive?: boolean
+}
 
 export function MazeViewer(props: Props) {
   const { question, model, answer } = props
@@ -210,7 +216,7 @@ export function MazeViewer(props: Props) {
   )
 }
 
-function Viewer({ maze, question, answer, model }: Props & { maze: Maze }) {
+function Viewer({ maze, question, answer, model, embedded, inactive }: Props & { maze: Maze }) {
   const [mode, setMode] = useState(answer === undefined ? '手动试玩' : '答卷回放')
   const [moves, setMoves] = useState('')
   const [blocked, setBlocked] = useState(false)
@@ -241,7 +247,7 @@ function Viewer({ maze, question, answer, model }: Props & { maze: Maze }) {
     setMoves(next)
   }
   useEffect(() => {
-    if (!playing) return
+    if (!playing || inactive) return
     function key(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
@@ -280,7 +286,7 @@ function Viewer({ maze, question, answer, model }: Props & { maze: Maze }) {
             </button>
           ))}
         </div>
-        <CopyText text={question.prompt} label="复制题目" />
+        {!embedded && <CopyText text={question.prompt} label="复制题目" />}
       </div>
       <div className="sm-layout">
         <Board maze={maze} state={state} trail={states.slice(0, current + 1)} dead={dead} />
@@ -407,10 +413,12 @@ function Viewer({ maze, question, answer, model }: Props & { maze: Maze }) {
           )}
         </div>
       </div>
-      <details>
-        <summary>完整题面与规则</summary>
-        <pre>{question.prompt}</pre>
-      </details>
+      {!embedded && (
+        <details>
+          <summary>完整题面与规则</summary>
+          <pre>{question.prompt}</pre>
+        </details>
+      )}
     </section>
   )
 }

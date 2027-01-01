@@ -2,8 +2,15 @@
   flex-wrap: wrap;
   gap: 14px;
 }
-.board-filters select {
-  max-width: 100%;
+.board-link {
+  color: var(--accent);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 500;
+}
+.board-link:hover {
+  text-decoration: underline;
 }
 .board {
   overflow: hidden;
@@ -38,27 +45,11 @@
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
-.board-projects a,
 .board-details a {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.board-projects a {
-  padding: 17px 24px;
-}
-.board-projects a + a {
-  border-top: 1px solid var(--line);
-}
-.board-projects a:hover {
-  background: var(--soft);
-}
-.board-projects a span {
-  font-size: 13px;
-  color: var(--accent);
-  flex: none;
-}
-.board-projects small,
 .board-head small,
 .board-details small {
   color: var(--muted);
@@ -81,6 +72,20 @@
   background: var(--paper);
   color: var(--muted);
   font-size: 13px;
+}
+.board tbody th {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.board thead th:last-child,
+.board tbody td:last-child,
+.board-records .modelrow > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.board-records .modelrow > b small {
+  font-weight: 400;
+  white-space: nowrap;
 }
 .board td:nth-child(2) {
   overflow-wrap: anywhere;
@@ -125,8 +130,28 @@
     flex-direction: column;
     gap: 10px;
   }
-  .board-filters select {
-    width: 100%;
+  .board-filters .filters {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+  }
+  .board-filters .filters button {
+    font-size: 13px;
+    padding: 7px 4px;
+    white-space: nowrap;
+  }
+  .board-link {
+    font-size: 13px;
+  }
+  .board-records .modelrow {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 15px;
+  }
+  .board-records .modelrow > div {
+    overflow-wrap: anywhere;
+  }
+  .board-records .modelrow > b {
+    font-size: 13px;
   }
   .board th,
   .board td {
@@ -138,13 +163,6 @@
   }
   .board th {
     white-space: nowrap;
-  }
-  .board-projects small {
-    display: none;
-  }
-  .board-projects a {
-    padding: 16px;
-    gap: 6px;
   }
   .board-head,
   .board-rules {

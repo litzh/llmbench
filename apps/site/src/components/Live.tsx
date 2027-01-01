@@ -103,10 +103,11 @@ interface Props {
   spatial?: SpatialBanks
   ids?: string[]
   resume?: Live
+  questionCode?: string
   lib: Library
   close: () => void
 }
-export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props) {
+export default function LiveSetup({ b, spatial, ids, resume, lib, close, questionCode }: Props) {
   const old = resume?.experiment
   const [busy, start] = useState(false)
   const [error, fail] = useState('')
@@ -149,7 +150,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
           [
             options.model,
             options.effort,
-            scope.id === 'selection' && !spatial ? '所选题目' : job.suite.title,
+            questionCode ?? (scope.id === 'selection' && !spatial ? '所选题目' : job.suite.title),
           ]
             .filter(Boolean)
             .join(' · ')
@@ -208,7 +209,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
     if (ids)
       scopes.unshift({
         id: 'selection',
-        label: '当前选择 · ' + ids.length + ' 题',
+        label: questionCode ? questionCode + ' · 仅本题' : '当前选择 · ' + ids.length + ' 题',
         ids,
       })
     const original = b.suites.find((s) => s.id === old?.suite)
@@ -218,9 +219,7 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
         b={b}
         spatial={spatial}
         resume={resume}
-        initialScope={
-          old?.suite ?? (ids ? 'selection' : spatial ? 'spatial-all' : defaultScope)
-        }
+        initialScope={old?.suite ?? (ids ? 'selection' : spatial ? 'spatial-all' : defaultScope)}
         scopes={
           old
             ? [
@@ -234,7 +233,9 @@ export default function LiveSetup({ b, spatial, ids, resume, lib, close }: Props
                   ids: old.ids,
                 },
               ]
-            : scopes
+            : questionCode
+              ? scopes.slice(0, 1)
+              : scopes
         }
         close={close}
         run={submit}

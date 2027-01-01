@@ -4,6 +4,7 @@ import type { QuestionCatalog } from '@llmbench/questions'
 import type { PublicProfile } from '@llmbench/publishing/question-results'
 import type { Catalog } from './data'
 import { formatModel } from './model'
+import { isFormalProject } from './formal'
 
 // The CLI replaces public/data while the dev server may still be running.
 // Read the hashes alongside each render so they match the latest question files.
@@ -30,8 +31,8 @@ export function loadQuestionScores(): QuestionScore[] {
   return scores.questions.flatMap(({ id, current }) => {
     const q = questions.get(id)
     if (!current || !q) return []
-    const source = q.source?.split('/')[0]
-    const project = source === 'mrbench-structures' || source === 'blackbox' ? source : 'questions'
+    const project = q.source?.split('/')[0]
+    if (!isFormalProject(project)) return []
     return aggregateQuestion(read<PublishedAttempt[]>('question-results/questions/' + id)).map(
       (row) => ({
         ...row,

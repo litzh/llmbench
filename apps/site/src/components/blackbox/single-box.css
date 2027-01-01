@@ -1,0 +1,42 @@
+.single-box {
+  container-type: inline-size;
+  min-width: 0;
+}
+.single-box .single-box-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.single-box .single-box-bar strong {
+  overflow-wrap: anywhere;
+}
+.single-box .single-box-bar .actions {
+  flex-wrap: wrap;
+}
+.single-box .single-box-bar a {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 4px;
+  color: var(--accent);
+}
+.single-box .single-box-bar button.text {
+  font-size: 13px;
+}
+.single-box.no-next .bx-next {
+  display: none;
+}
+@container (max-width: 660px) {
+  .single-box .bx-controls {
+    flex-wrap: wrap;
+  }
+  .single-box .bx-controls .bx-edit {
+    flex: 1 0 100%;
+  }
+  .single-box .bx-controls > button {
+    flex: 1;
+  }
+  .single-box .bx-input {
+    padding: 14px;
+  }
+}

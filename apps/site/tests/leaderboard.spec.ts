@@ -9,9 +9,9 @@ import {
 import type { Benchmark, Run } from '../src/lib/data'
 
 const base: Benchmark = {
-  id: 'basic',
-  title: '基础题',
-  topic: '数学',
+  id: 'mrbench-structures',
+  title: 'MRBench',
+  topic: '空间推理',
   category: 'formal',
   description: '',
   method: '',
@@ -19,7 +19,7 @@ const base: Benchmark = {
   dataset: 'test',
   hash: 'hash',
   execution: 'browser',
-  scoring: 'exact',
+  scoring: 'mrbench',
   runs: [],
   count: 2,
   suites: [{ id: 'main', title: '两题', ids: ['a', 'b'], hash: 'hash' }],
@@ -83,7 +83,7 @@ test('每题只统计当前版本的复判成绩，同配置多次作答取平�
   expect(scores[0]).toMatchObject({ profile: 'a', date: '2026-05-08', score: 0.75, count: 2 })
   expect(scores[1]).toMatchObject({ profile: 'b', score: 0, count: 1 })
   const entries = scores.map((s) =>
-    questionEntry({ ...s, title: '测试', project: 'basic', effort: '' }, 'same-model'),
+    questionEntry({ ...s, title: '测试', project: 'blackbox', effort: '' }, 'same-model'),
   )
   expect(rankEntries(entries).rows.map((r) => r.score)).toEqual([100, 0])
 })
@@ -129,7 +129,7 @@ test('相同题号按集合比较，不混排协议、题组、题目范围或�
 test('低值优先的指标按升序排，先在项目内平均，再跨项目等权平均，缺席项不计', () => {
   const speed: Benchmark = {
     ...base,
-    id: 'speed',
+    id: 'blackbox',
     execution: 'external',
     scoring: 'metrics',
     metrics: {
@@ -146,11 +146,44 @@ test('低值优先的指标按升序排，先在项目内平均，再跨项目�
       projectEntry(speed, { ...r, protocol: 'external', metrics: { seconds: 2 - i } })!,
     ]
   })
-  const { rows } = rankEntries([...entries, projectEntry({ ...base, id: 'extra' }, run('a', 2))!])
+  const { rows } = rankEntries([
+    ...entries,
+    projectEntry({ ...base, id: 'switchmaze' }, run('a', 2))!,
+  ])
   expect(
     rows.map(({ score, rank, projects, tracks, wins }) => [rank, score, projects, tracks, wins]),
   ).toEqual([
     [1, 50, 2, 3, 2],
     [1, 50, 2, 3, 1],
   ])
+})
+
+test('综合榜与项目成绩仅收录三项正式测试，排除归档版本、趣味项目和基础题', () => {
+  const result = run('a', 2)
+  for (const id of ['switchmaze', 'blackbox', 'mrbench-structures']) {
+    expect(projectEntry({ ...base, id }, result)?.project).toBe(id)
+  }
+  for (const id of [
+    'questions',
+    'mrbench',
+    'mrbench-hard',
+    'mrbench-projection',
+    'switchrun',
+    'poker-rogue',
+    'poker-challenge',
+    'strudel-ear',
+    'cast-infinity',
+  ]) {
+    expect(projectEntry({ ...base, id }, result)).toBeUndefined()
+  }
+  expect(projectEntry({ ...base, category: 'fun' }, result)).toBeUndefined()
+  const [question] = aggregateQuestion([attempt('a', 1)])
+  const entries = ['questions', 'switchrun', 'mrbench-hard', 'switchmaze'].flatMap((project) =>
+    ['a', 'b'].map((profile) =>
+      questionEntry({ ...question, project, profile, title: '单题', effort: '' }, profile),
+    ),
+  )
+  const { standings, rows } = rankEntries(entries)
+  expect(standings.map((s) => s.entry.project)).toEqual(['switchmaze', 'switchmaze'])
+  expect(rows.map((r) => r.projects)).toEqual([1, 1])
 })

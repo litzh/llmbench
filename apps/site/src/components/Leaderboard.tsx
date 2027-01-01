@@ -3,15 +3,12 @@ import { ArrowRight, ChevronRight, Trophy } from 'lucide-react'
 import {
   base,
   benchUrl,
-  categories,
-  categoryIds,
   load,
   pct,
   protocolName,
   publishedResults,
   runResult,
   type Benchmark,
-  type Category,
 } from '../lib/data'
 import {
   projectEntry,
@@ -20,9 +17,13 @@ import {
   type QuestionScore,
   type PublishedAttempt,
 } from '../lib/leaderboard'
-import { projectCards } from '../lib/spatial'
+import {
+  formalProjects,
+  formalProjectUrl,
+  isFormalProject,
+  type FormalProject,
+} from '../lib/formal'
 import { useModelLabels } from '../lib/model'
-import { questionLink } from '../lib/questionLinks'
 import { Badge, Dialog, Intro } from './ui'
 import './leaderboard.css'
 
@@ -86,7 +87,7 @@ function QuestionDetails({ score, close }: { score: QuestionScore; close: () => 
             </section>
           ))
         )}
-        <a href={questionLink('all', [score.id])}>
+        <a href={formalProjectUrl(score.project) + '?case=' + encodeURIComponent(score.id)}>
           在题库中测试这道题 <ArrowRight size={15} />
         </a>
       </div>
@@ -101,83 +102,81 @@ export default function Leaderboard({
   list: Benchmark[]
   scores: QuestionScore[]
 }) {
-  const [category, choose] = useState<Category | ''>('')
-  const [project, select] = useState('')
+  const [project, select] = useState<FormalProject | ''>('')
   const [detail, open] = useState<QuestionScore>()
   const { modelLabel } = useModelLabels()
-  const results = useMemo(
-    () => publishedResults(list).toSorted((a, b) => b.r.date.localeCompare(a.r.date)),
-    [list],
-  )
-  const published = useMemo(
+  useEffect(() => {
+    const initial = new URLSearchParams(location.search).get('project')
+    if (isFormalProject(initial)) select(initial)
+  }, [])
+  function switchProject(id: FormalProject | '') {
+    select(id)
+    const url = new URL(location.href)
+    if (id) url.searchParams.set('project', id)
+    else url.searchParams.delete('project')
+    history.replaceState(history.state, '', url)
+  }
+  const entries = useMemo(
     () => [
-      ...results.flatMap(({ b, r }) => projectEntry(b, r) ?? []),
+      ...publishedResults(list).flatMap(({ b, r }) => projectEntry(b, r) ?? []),
       ...scores.map((q) => questionEntry(q, modelLabel(q))),
     ],
-    [results, scores, modelLabel],
+    [list, scores, modelLabel],
   )
-  const relevant = (id: string, group: Category) =>
-    (!project || project === id) && (!category || category === group)
   const { rows, standings } = useMemo(
-    () => rankEntries(published.filter((e) => relevant(e.project, e.category))),
-    [published, project, category],
+    () => rankEntries(entries.filter((e) => !project || e.project === project)),
+    [entries, project],
   )
-  const positions = new Map(standings.map((s) => [s.entry.run ?? s.entry.question, s]))
-  const visible = results.filter(({ b }) => relevant(b.id, b.category))
-  const questions = scores.filter((q) => relevant(q.project, 'formal'))
-  const count = (group: Category | '') =>
-    results.filter(({ b }) => !group || b.category === group).length +
-    (group === 'fun' ? 0 : scores.length)
-  const projects = projectCards(list).filter((b) => !category || b.category === category)
-  const hasBasic = scores.some((q) => q.project === 'questions')
-  const options = list.filter(
-    (b) =>
-      (!category || category === b.category) &&
-      (projects.includes(b) || results.some((x) => x.b.id === b.id)),
+  // Show exactly the submissions retained by the ranking, including single
+  // participants that have no opponent yet. Duplicate trials stay in reports.
+  const benchmarks = new Map(list.map((b) => [b.id, b]))
+  const visible = standings
+    .flatMap(({ entry, size, rank }) => {
+      const b = benchmarks.get(entry.project)
+      return b && entry.run ? [{ b, r: entry.run, size, rank }] : []
+    })
+    .sort((a, b) => b.r.date.localeCompare(a.r.date))
+  const questions = standings
+    .flatMap(({ entry, size, rank }) => (entry.question ? [{ q: entry.question, size, rank }] : []))
+    .sort((a, b) => a.q.id.localeCompare(b.q.id) || b.q.score - a.q.score)
+  const current = formalProjects.find((p) => p.id === project)
+  const covered = formalProjects.filter((p) =>
+    standings.some((s) => s.size > 1 && s.entry.project === p.id),
   )
-  const group = category ? categories[category].title : '总榜'
-  const heading = project ? (options.find((b) => b.id === project)?.title ?? '基础题') : group
+  const heading = current?.name ?? '综合榜'
   return (
     <>
       <Intro
-        title="榜单"
-        desc="查看已收录的模型成绩与作品。个人试验、模拟数据和参考实现不参与排名。"
+        title="排行榜"
+        desc="只统计三项正式测试的公开成绩。综合榜按有可比成绩的项目等权计分。"
       />
       <div className="row filter board-filters">
-        <div className="filters" role="group" aria-label="按评测分类筛选">
-          {(['', ...categoryIds] as const).map((id) => (
+        <div className="filters" role="group" aria-label="按正式测试筛选">
+          {[{ id: '', name: '综合榜' } as const, ...formalProjects].map(({ id, name }) => (
             <button
               key={id}
-              aria-pressed={id === category}
-              className={id === category ? 'active' : ''}
-              onClick={() => {
-                choose(id)
-                select('')
-              }}
+              aria-pressed={id === project}
+              className={id === project ? 'active' : ''}
+              onClick={() => switchProject(id)}
             >
-              {id ? categories[id].title : '总榜'} <span>{count(id)}</span>
+              {name}
             </button>
           ))}
         </div>
-        <select
-          aria-label="按评测项目筛选"
-          value={project}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">全部项目</option>
-          {options.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.title}
-            </option>
-          ))}
-          {hasBasic && category !== 'fun' && <option value="questions">基础题</option>}
-        </select>
+        {current && rows.length > 0 && (
+          <a className="push board-link" href={formalProjectUrl(current.id)}>
+            进入题库 <ArrowRight size={15} />
+          </a>
+        )}
       </div>
       <section className="panel board">
         <div className="row board-head">
           <Trophy size={19} />
           <h2>{heading}</h2>
-          <small className="push">{rows.length} 个参评模型或配置</small>
+          <small className="push">
+            {!current && covered.length === 1 && '当前仅 ' + covered[0].name + ' 有可比成绩 · '}
+            {rows.length} 个参评配置
+          </small>
         </div>
         {rows.length ? (
           <table>
@@ -213,21 +212,24 @@ export default function Leaderboard({
           </table>
         ) : (
           <div className="board-zero">
-            <h3>{visible.length || questions.length ? '暂无可横向比较的成绩' : '尚无公开成绩'}</h3>
+            <h3>{standings.length ? '暂无可横向比较的成绩' : '尚无公开成绩'}</h3>
             <p>
-              {visible.length || questions.length
+              {standings.length
                 ? '同题或同一测试范围有两份不同模型或配置的成绩后，即可计算对比分。'
-                : '已收录的成绩将在这里显示。你可以先选择评测，或在「我的试验」对比本地记录。'}
+                : current
+                  ? current.name + ' 暂无公开成绩。可以先在题库中单独测试一道题。'
+                  : '三个项目均未收录公开成绩。个人试验保存在当前浏览器，供你自行对比。'}
             </p>
-            <a className="bench-action" href={base}>
-              选择评测 <ArrowRight size={15} />
+            <a className="bench-action" href={current ? formalProjectUrl(current.id) : base}>
+              {current ? '查看 ' + current.name + ' 题库' : '查看正式测试'} <ArrowRight size={15} />
             </a>
           </div>
         )}
         <details className="board-rules">
           <summary>排名怎么算</summary>
           <p>
-            题库按同一道题比较，同一模型配置取当前版本全部复判成绩的平均得分率。专项按同项目、题组、协议和限时比较，同一模型和思考档位取最好成绩。作品仅展示。
+            单题按全局题号比较，同一配置取当前版本所有复判结果的平均得分率。整组测试要求项目、题组、协议和限时相同，同一模型和思考档位取最好成绩。Switch
+            Maze 先比均分，再比通过率。
           </p>
           <p>
             每项按项目指标排序，胜过一名对手得 1 分，并列得 0.5
@@ -235,37 +237,32 @@ export default function Leaderboard({
           </p>
         </details>
       </section>
-      {visible.length + questions.length > 0 ? (
+      {standings.length > 0 && (
         <>
           <div className="row section">
-            <h2>单项成绩与作品</h2>
+            <h2>公开成绩</h2>
+            <small className="push">{standings.length} 条</small>
           </div>
-          <div className="panel">
-            {questions
-              .toSorted((a, b) => a.id.localeCompare(b.id) || b.score - a.score)
-              .map((q) => {
-                const s = positions.get(q)
-                return (
-                  <button
-                    key={q.id + q.profile}
-                    className="modelrow board-question"
-                    onClick={() => open(q)}
-                  >
-                    <Badge name={modelLabel(q)} />
-                    <div>
-                      <b>{modelLabel(q)}</b>
-                      <small className="sub">
-                        {q.id} · {q.title} · 配置 {q.profile.slice(0, 8)} · {q.count} 次
-                      </small>
-                    </div>
-                    <span>{s && s.size > 1 ? '第 ' + s.rank + ' 名' : '题库'}</span>
-                    <b>{pct(q.score)}</b>
-                    <ChevronRight />
-                  </button>
-                )
-              })}
-            {visible.map(({ b, r }) => {
-              const s = positions.get(r)
+          <div className="panel board-records">
+            {questions.map(({ q, rank, size }) => (
+              <button
+                key={q.id + q.profile}
+                className="modelrow board-question"
+                onClick={() => open(q)}
+              >
+                <Badge name={modelLabel(q)} />
+                <div>
+                  <b>{modelLabel(q)}</b>
+                  <small className="sub">
+                    {q.id} · {q.title} · 配置 {q.profile.slice(0, 8)} · {q.count} 次
+                  </small>
+                </div>
+                <span>{size > 1 ? '第 ' + rank + ' 名' : '题库'}</span>
+                <b>{pct(q.score)}</b>
+                <ChevronRight />
+              </button>
+            ))}
+            {visible.map(({ b, r, rank, size }) => {
               const suite = b.suites.find((x) => x.id === r.suite)
               return (
                 <a
@@ -283,31 +280,24 @@ export default function Leaderboard({
                   </div>
                   <span>
                     <span className="pill">{protocolName[r.protocol]}</span>
-                    {s && s.size > 1 && ' 第 ' + s.rank + ' 名'}
+                    {size > 1 && ' 第 ' + rank + ' 名'}
                   </span>
-                  <b>{runResult(r, true, b)}</b>
+                  <b>
+                    {r.maze ? (
+                      <>
+                        {r.maze.average.toFixed(2)} 分
+                        <small className="sub">
+                          通过 {r.maze.passed}/{r.maze.total}
+                        </small>
+                      </>
+                    ) : (
+                      runResult(r, true, b)
+                    )}
+                  </b>
                   <ChevronRight />
                 </a>
               )
             })}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="row section">
-            <h2>评测项目</h2>
-          </div>
-          <div className="panel board-projects">
-            {projects
-              .filter((b) => !project || b.id === project)
-              .map((b) => (
-                <a key={b.id} href={benchUrl(b.id === 'mrbench-structures' ? 'mrbench' : b.id)}>
-                  <b>{b.title}</b>
-                  <small>{b.topic}</small>
-                  <span className="push">{b.scoring === 'manual' ? '查看作品' : '查看评测'}</span>
-                  <ChevronRight size={16} />
-                </a>
-              ))}
           </div>
         </>
       )}

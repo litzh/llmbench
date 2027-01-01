@@ -1,0 +1,12 @@
+---
+import Layout from '../../Layout.astro'
+import { formalProjects } from '../../lib/formal'
+
+export function getStaticPaths() {
+  return formalProjects.map(({ id, name }) => ({
+    params: { id: id === 'mrbench-structures' ? 'mrbench' : id },
+    props: { id, name },
+  }))
+}
+---
+<Layout page={'tests/' + Astro.props.id} title={Astro.props.name} />

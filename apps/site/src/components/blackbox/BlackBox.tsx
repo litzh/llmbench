@@ -6,13 +6,12 @@ import { download, type Benchmark } from '../../lib/data'
 import { useModelLabels } from '../../lib/model'
 import { boxPayload, type BoxRecord, type Library } from '../../lib/local'
 import { boxCollections, puzzleScopes } from '@llmbench/blackbox/puzzles'
-import { gradeAnswers, snapshot, type SavedTrial } from '@llmbench/blackbox/record'
-import { compatible, puzzleSetVersion, selectionVersion } from '@llmbench/blackbox/version'
+import { useBoxRun } from './useBoxRun'
+import { compatible, puzzleSetVersion } from '@llmbench/blackbox/version'
 import { puzzles } from './registry'
-import { hiddenFor, prompt, runPuzzle, type Progress } from '@llmbench/blackbox/protocol'
+import { prompt } from '@llmbench/blackbox/protocol'
 import { BenchmarkCrumb, Dialog, Intro } from '../ui'
 import { Playground } from 'blackbox/ui'
-import { checkCode } from 'blackbox/sandbox/browser'
 import ModelTest, { useModelTestLink, type TestConfig } from '../ModelTest'
 import 'blackbox/ui/style.css'
 
@@ -60,31 +59,45 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     filterTag('')
     pick(next.find((q) => q.id === selected)?.id ?? next[0].id, id)
   }
-  const [record, view] = useState<BoxRecord>()
   const target = useRef<string | null>(null)
   const [modal, open] = useState('')
-  const [notice, notify] = useState('')
-  const [live, watch] = useState<Progress>()
-  const [checking, check] = useState(false)
-  const handle = useRef<AbortController | null>(null)
-  const [elapsed, time] = useState(0)
-  const start = useRef(0)
-  const running = !!live
+  const {
+    run: begin,
+    record,
+    view,
+    notice,
+    notify,
+    live,
+    elapsed,
+    checking,
+    running,
+    stop,
+  } = useBoxRun(b, lib, {
+    select,
+    onComplete(id) {
+      window.history.replaceState(null, '', location.pathname + (id ? '?local=' + id : ''))
+    },
+  })
   const history = lib.records.filter(
     (r): r is BoxRecord =>
       r.kind === 'blackbox' && r.benchmark === b.id && compatible(r, b.puzzleHashes),
   )
-  function readRecord(r?: BoxRecord) {
+  function readRecord(r?: BoxRecord, requested?: string | null) {
+    const id = r?.ids.find((item) => item === requested)
     target.current = null
-    window.history.replaceState(null, '', location.pathname + (r ? '?local=' + r.id : ''))
+    window.history.replaceState(
+      null,
+      '',
+      location.pathname + (r ? '?local=' + r.id + (id ? '&case=' + id : '') : ''),
+    )
     view(r)
     setBatch('')
     setTag('')
     notify('')
-    select(r?.ids[0] ?? puzzles[0].id)
+    select(id ?? r?.ids[0] ?? puzzles[0].id)
   }
   useModelTestLink(true, () => {
-    if (!handle.current) open('setup')
+    if (!running) open('setup')
   })
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -97,27 +110,11 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
     setBatch(group?.id ?? '')
     setTag(tagged.length ? requested : '')
     select(initial.find((q) => q.id === params.get('case'))?.id ?? initial[0].id)
-    return () => {
-      handle.current?.abort()
-    }
   }, [])
   useEffect(() => {
     const r = history.find((item) => item.id === target.current)
-    if (r) readRecord(r)
+    if (r) readRecord(r, new URLSearchParams(location.search).get('case'))
   }, [lib.records])
-  useEffect(() => {
-    if (!running) return
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault()
-    const tick = setInterval(
-      () => time(Math.floor((performance.now() - start.current) / 1000)),
-      500,
-    )
-    window.addEventListener('beforeunload', guard)
-    return () => {
-      clearInterval(tick)
-      window.removeEventListener('beforeunload', guard)
-    }
-  }, [running])
   const filtered = tag ? pool.filter((q) => q.tags.includes(tag)) : pool
   const list = record?.questions ?? filtered
   const intersection =
@@ -132,85 +129,10 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
   const p = list.find((q) => q.id === selected) ?? list[0]
   const scored = list.filter((q) => q.group !== 'tool')
   const scoredTrials = record?.trials.filter((t) => scored.some((q) => q.id === t.id)) ?? []
-  async function run({ url, key, options, scope, name }: TestConfig) {
-    const selection = puzzles.filter((q) => scope.ids.includes(q.id))
-    if (handle.current) return
+  function run(config: TestConfig) {
     open('')
-    notify('')
     target.current = null
-    const controller = new AbortController(),
-      signal = controller.signal
-    handle.current = controller
-    let version
-    try {
-      version = await selectionVersion(
-        selection.map((t) => t.id),
-        b.puzzleHashes,
-      )
-    } catch {
-      handle.current = null
-      notify('题库版本信息不可用，请重新生成题库数据并刷新页面。')
-      return
-    }
-    let r: BoxRecord = {
-      kind: 'blackbox',
-      benchmark: b.id,
-      ...version,
-      created: Date.now(),
-      id: crypto.randomUUID(),
-      model: options.model,
-      timeout: options.timeout,
-      effort: options.effort,
-      name:
-        name || options.model + ' · ' + (selection.length === 1 ? selection[0].title : scope.label),
-      questions: selection.map((q) => snapshot(q, options.timeout)),
-      trials: [],
-    }
-    view(r)
-    try {
-      for (const q of selection) {
-        signal.throwIfAborted()
-        select(q.id)
-        start.current = performance.now()
-        time(0)
-        const result: SavedTrial = await runPuzzle(q, options, url, key, signal, watch)
-        if (result.submission) {
-          result.grading = gradeAnswers(q, result, result.submission.answers)
-          check(true)
-          result.code = await checkCode(hiddenFor(q, result), result.submission.solution, signal)
-          check(false)
-        }
-        signal.throwIfAborted()
-        const previous = r.trials.length ? r : undefined
-        r = { ...r, trials: [...r.trials, result] }
-        view(r)
-        try {
-          r = await lib.saveProgress(r, previous)
-          view(r)
-        } catch {
-          notify('试验已变化或本地写入失败，已停止后续请求。可下载本次记录。')
-          break
-        }
-        if (result.error?.startsWith('接口请求失败') || result.error?.startsWith('连接失败')) break
-      }
-    } catch {
-      notify(
-        signal.aborted
-          ? '已停止测试。服务商仍可能对在途请求计费。'
-          : '试验意外中断，请检查浏览器和接口设置。',
-      )
-    } finally {
-      select(selection[Math.max(0, r.trials.length - 1)].id)
-      if (!r.trials.length) view(undefined)
-      window.history.replaceState(
-        null,
-        '',
-        location.pathname + (r.trials.length ? '?local=' + r.id : ''),
-      )
-      handle.current = null
-      watch(undefined)
-      check(false)
-    }
+    return begin(config)
   }
   return (
     <div className="bx">
@@ -229,7 +151,7 @@ export default function BlackBox({ b, lib }: { b: Benchmark; lib: Library }) {
       >
         <div className="actions">
           {running ? (
-            <button className="danger" onClick={() => handle.current?.abort()}>
+            <button className="danger" onClick={stop}>
               <Square />
               停止测试
             </button>

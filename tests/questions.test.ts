@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,7 @@ import { parse, stringify } from 'yaml'
 import {
   lockQuestionVersions,
   newQuestion,
+  nextQuestionId,
   readQuestions,
   testQuestion,
 } from '@llmbench/publishing/questions'
@@ -71,6 +72,16 @@ async function make(
 }
 
 describe('通用题库构建', () => {
+  it('跳过 Switch Maze 保留的 Q0118–Q0157，拒绝手动占用', async (t) => {
+    const dir = temp(t)
+    assert.equal(nextQuestionId(dir, ['Q0116']), 'Q0117')
+    assert.equal(nextQuestionId(dir, ['Q0117']), 'Q0158')
+    assert.equal(nextQuestionId(dir, ['Q0139']), 'Q0158')
+    assert.equal(nextQuestionId(dir, ['Q0157']), 'Q0158')
+    assert.equal(nextQuestionId(dir, ['Q0158']), 'Q0159')
+    mkdirSync(join(dir, 'questions/Q0118'), { recursive: true })
+    await assert.rejects(readQuestions(dir), /Q0118 为 Switch Maze 保留题号/)
+  })
   it('按目录发现题目和题组，目录不带答案，按需加载验证图像和判分配置', async (t) => {
     const out = temp(t)
     const { catalog, questions } = await readQuestions(source, out)

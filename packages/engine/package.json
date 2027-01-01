@@ -16,6 +16,7 @@
     "./strudel/tracks": "./strudel/tracks.ts",
     "./switchmaze/game": "./switchmaze/game.ts",
     "./switchmaze/grade": "./switchmaze/grade.ts",
+    "./switchmaze/ids": "./switchmaze/ids.ts",
     "./switchmaze/score": "./switchmaze/score.ts",
     "./switchmaze/solver": "./switchmaze/solver.ts",
     "./types": "./types.ts"

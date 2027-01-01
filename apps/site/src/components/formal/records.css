@@ -1,0 +1,58 @@
+.fc-record + .fc-record {
+  border-top: 1px solid var(--line);
+}
+.fc-record-line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  cursor: pointer;
+  padding: 16px 4px;
+  list-style: none;
+}
+.fc-record-line:hover {
+  background: var(--soft);
+}
+.fc-record-line > span {
+  overflow-wrap: anywhere;
+}
+.fc-record-line small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.fc-record-line b {
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 4px 9px;
+}
+.fc-record-ok {
+  color: var(--accent);
+  background: var(--tag);
+}
+.fc-record-miss {
+  color: var(--bad);
+  background: var(--badbg);
+}
+.fc-record-line svg {
+  color: var(--minor);
+}
+.fc-record-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+  color: var(--muted);
+  padding: 46px 16px;
+}
+.fc-record-empty strong {
+  margin-top: 5px;
+  color: var(--ink);
+}
+@media (max-width: 550px) {
+  .fc-record-line {
+    gap: 6px;
+    padding-inline: 0;
+  }
+}

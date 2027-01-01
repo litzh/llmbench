@@ -19,63 +19,91 @@ async function start(page: Page, path: string) {
   await page.goto(path)
   await page.locator('astro-island:not([ssr])').waitFor()
 }
-test('首页按评测定位分区，支持跨区筛选、切换视图和搜索', async ({ page }) => {
+test('首页只列三项正式测试，趣味测试支持主题筛选、切换视图和搜索', async ({ page }) => {
   await start(page, './')
-  const formal = page.getByRole('region', { name: '正式评测' })
-  const fun = page.getByRole('region', { name: '趣味评测' })
-  await expect(formal.getByRole('heading', { level: 3 })).toHaveText([
-    /Switch · Run/,
-    /BlackBox/,
-    /空间推理 · MRBench/,
-    /Switch Maze/,
-  ])
-  await expect(fun.getByRole('heading', { level: 3 })).toHaveText([
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('正式测试')
+  const cards = page.locator('a.fc-card')
+  await expect(cards.locator('h2')).toHaveText(['Switch Maze', 'BlackBox', 'MRBench'])
+  for (const slug of ['switchmaze', 'blackbox', 'mrbench']) {
+    await expect(page.locator('a.fc-card[href$="/tests/' + slug + '/"]')).toHaveCount(1)
+  }
+  await expect(page.locator('a.fc-card[href$="/tests/mrbench/"]')).toContainText(
+    structureIds.length + ' 道题',
+  )
+  await expect(page.locator('.benchmark')).toHaveCount(0)
+  await page.getByRole('navigation').getByText('趣味测试').click()
+  await expect(page).toHaveURL(/\/fun\/$/)
+  await page.locator('astro-island:not([ssr])').waitFor()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('趣味测试')
+  await expect(page.locator('.benchmark')).toHaveCount(5)
+  for (const title of [
     /Poker Rogue · 求解器测试/,
     /Poker Rogue · 直接闯关/,
     /魔金永/,
     /听音复现/,
-  ])
+    /Switch · Run/,
+  ]) {
+    await expect(page.getByRole('heading', { level: 3, name: title })).toBeVisible()
+  }
   await page.getByRole('button', { name: /空间智能/ }).click()
   await page.getByRole('button', { name: '列表视图' }).click()
-  await expect(formal.locator('.list .benchmark')).toHaveText([
-    new RegExp('空间推理.*' + structureIds.length + ' 道题'),
-    /开关迷宫/,
-  ])
-  await expect(fun.locator('.list .benchmark')).toHaveText([/魔金永/])
+  await expect(page.locator('.list .benchmark')).toHaveText([/魔金永/])
   const search = page.getByRole('searchbox', { name: '搜索评测' })
-  await search.fill('正式评测')
-  await expect(formal.locator('.benchmark')).toHaveCount(2)
-  await expect(fun).toHaveCount(0)
+  await search.fill('趣味测试')
+  await expect(page.locator('.list .benchmark')).toHaveText([/魔金永/])
   await search.fill('没有这项评测')
   await page.getByRole('button', { name: '清除筛选' }).click()
-  await expect(page.locator('.benchmark')).toHaveCount(8)
+  await expect(page.locator('.benchmark')).toHaveCount(5)
   await page.getByRole('button', { name: '卡片视图' }).click()
-  await formal.getByRole('link', { name: /Switch · Run/ }).click()
-  await expect(page.locator('.crumb .pill')).toHaveText('正式评测')
+  await page.locator('.grid .benchmark[href$="/switchrun/"]').click()
+  await expect(page.locator('.crumb a')).toHaveText('趣味测试')
+  await expect(page.locator('.crumb a')).toHaveAttribute('href', /\/fun\/$/)
 })
 
-test('榜单按评测分类筛选公开实验，详情显示对应分类', async ({ page }) => {
+test('排行榜只展示正式项目，分项目筛选保留公开成绩和答卷链接', async ({ page }) => {
   await start(page, 'models/')
-  const filter = page.getByRole('group', { name: '按评测分类筛选' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('排行榜')
+  const filter = page.getByRole('group', { name: '按正式测试筛选' })
+  const projects = [
+    ['switchmaze', 'Switch Maze'],
+    ['blackbox', 'BlackBox'],
+    ['mrbench-structures', 'MRBench'],
+  ]
+  await expect(filter.getByRole('button')).toHaveText([
+    '综合榜',
+    ...projects.map(([, name]) => name),
+  ])
   const rows = page.locator('.modelrow')
   const total = await rows.count()
   const catalog: Catalog = JSON.parse(readFileSync('dist/data/catalog.json', 'utf8'))
-  for (const [category, name] of [
-    ['formal', /正式评测/],
-    ['fun', /趣味评测/],
-  ] as const) {
+  let selected = 0
+  for (const [id, name] of projects) {
+    const project = catalog.benchmarks.find((b) => b.id === id)!
+    const runs = project.runs.filter((r) => !r.reference && !r.example && !r.local)
     await filter.getByRole('button', { name }).click()
-    for (const b of catalog.benchmarks) {
-      const count =
-        b.category === category ? b.runs.filter((r) => !r.reference && !r.example).length : 0
-      await expect(page.locator(`.modelrow[href*="/${b.id}/"]`)).toHaveCount(count)
+    await expect(page.locator('.board-head h2')).toHaveText(name)
+    await expect(page).toHaveURL(new RegExp('project=' + id + '$'))
+    const links = page.locator('a.modelrow')
+    const hrefs = await links.evaluateAll((list) => list.map((a) => a.getAttribute('href')))
+    if (runs.length) expect(hrefs.length).toBeGreaterThan(0)
+    expect(new Set(hrefs).size).toBe(hrefs.length)
+    for (const href of hrefs) {
+      const url = new URL(href!, page.url())
+      expect(url.pathname.endsWith('/benchmarks/' + id + '/')).toBe(true)
+      expect(runs.map((r) => r.id)).toContain(url.searchParams.get('run'))
     }
+    const count = await rows.count()
+    if (!count) await expect(page.locator('.board-zero')).toContainText('尚无公开成绩')
+    selected += count
   }
-  await filter.getByRole('button', { name: /总榜/ }).click()
+  expect(selected).toBe(total)
+  await filter.getByRole('button', { name: '综合榜' }).click()
   await expect(rows).toHaveCount(total)
-  if (total > 0) {
-    await page.locator('.modelrow').first().click()
-    await expect(page.locator('.crumb .pill')).toBeVisible()
+  const replay = page.locator('a.modelrow').first()
+  if (await replay.count()) {
+    await replay.click()
+    await expect(page.locator('.crumb a').first()).toHaveText('正式测试')
+    await expect(page.locator('.crumb a').last()).toHaveText('题库')
   }
 })
 
@@ -108,6 +136,7 @@ test('窄屏页面不越界', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 820 })
   for (const path of [
     './',
+    'fun/',
     'models/',
     'lab/',
     'benchmarks/mrbench/',
@@ -159,7 +188,7 @@ test('魔金永只复制题面，可预览和下载参考图', async ({ page }) 
   expect((await download).suggestedFilename()).toBe('cast-infinity-images.zip')
 })
 
-test('魔金永区分参考作品，展示评测来源，参考实现不计入模型榜', async ({ page }) => {
+test('魔金永区分参考作品，展示评测来源，项目不计入排行榜', async ({ page }) => {
   await start(page, 'benchmarks/cast-infinity/')
   const reference = page.locator(`[data-run="${refId}"]`)
   await expect(reference.locator('.workHead h3')).toContainText('GPT-6.3-Astra (max)')
@@ -174,9 +203,9 @@ test('魔金永区分参考作品，展示评测来源，参考实现不计入�
     'href',
     'https://www.bilibili.com/video/BV1hv411i7fS',
   )
-  await page.getByRole('navigation').getByText('榜单').click()
-  const results = page.locator('.modelrow[href*="/cast-infinity/"]')
-  await expect(results.and(page.locator(`[href$="?run=${refId}"]`))).toHaveCount(0)
+  await page.getByRole('navigation').getByText('排行榜').click()
+  await expect(page.locator('.board-head')).toBeVisible()
+  await expect(page.locator('.modelrow[href*="/cast-infinity/"]')).toHaveCount(0)
 })
 
 test('魔金永参考实现沙箱可切换「分层」视图', async ({ page }) => {
@@ -352,8 +381,9 @@ test('单题 Strict、无答案外泄、在 CLI 复算、模型间对比', async
   test.setTimeout(90000)
   requests.length = 0
   await start(page, './')
-  await page.getByRole('searchbox').fill('心理')
-  await page.locator('.benchmark[href$="/mrbench/"]').click()
+  await page.getByRole('searchbox', { name: '搜索正式题目' }).fill(structureIds[0])
+  await page.locator('a[href$="/tests/mrbench/?case=' + structureIds[0] + '"]').click()
+  await page.getByRole('link', { name: /专项工作台/ }).click()
   await page.locator('.numbers, .stat').first().waitFor()
   if (await page.locator('.stat').count()) await page.getByText('完整题库').click()
   await expect(page.locator('.numbers button')).toHaveCount(structureIds.length)
@@ -807,7 +837,7 @@ test('投影组合题的组别与题号可刷新和分享，旧链接反查题�
 })
 
 test('听音复现从新建试验进入在线试听，仅手工评测接受 HTML 作品', async ({ page }) => {
-  await start(page, './')
+  await start(page, 'lab/')
   await page.getByRole('button', { name: '新建试验' }).click()
   const dialog = page.getByRole('dialog')
   const ear = dialog.getByRole('button', { name: /听音复现/ })
@@ -875,7 +905,7 @@ test('空间推理跨标签保留手动勾选，不同输入按同一结构配�
 
 test('新建试验只有一个 MRBench，范围、问题和输入形式可独立选择', async ({ page }) => {
   requests.length = 0
-  await start(page, './')
+  await start(page, 'lab/')
   await page.getByRole('button', { name: '新建试验' }).click()
   const entries = page.getByRole('dialog').getByRole('button', { name: /MRBench/ })
   await expect(entries).toHaveCount(1)
@@ -915,4 +945,27 @@ test('新建试验只有一个 MRBench，范围、问题和输入形式可独立
       .map((id) => bank.find((q: { id: string }) => q.id === id + '-reconstruct-dsl').prompt)
       .sort(),
   )
+})
+
+test('正式 MRBench 单题只发送选中的输入变体并独立记录成绩', async ({ page }) => {
+  requests.length = 0
+  const code = structureIds[0]
+  await start(page, 'tests/mrbench/?case=' + code)
+  await page.getByLabel('选择输入').selectOption('dsl')
+  await page.getByRole('button', { name: '测试本题' }).click()
+  await fill(page, 'mr-prototype')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('开始测试', { exact: true }).click()
+  await expect(dialog.getByText('查看结果')).toBeVisible()
+  const bank = JSON.parse(readFileSync('dist/data/mrbench-structures/questions.json', 'utf8'))
+  const variant = bank.find((q: { id: string }) => q.id === code.toLowerCase() + '-combined-dsl')
+  expect(requests).toHaveLength(1)
+  expect(requests[0].messages).toEqual([{ role: 'user', content: variant.prompt }])
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '测试记录', exact: true }).click()
+  await expect(page.locator('.fc-record')).toHaveCount(1)
+  await page.getByRole('button', { name: '题目', exact: true }).click()
+  await page.getByLabel('选择输入').selectOption('original')
+  await page.getByRole('button', { name: '测试记录', exact: true }).click()
+  await expect(page.locator('.fc-record-empty')).toBeVisible()
 })

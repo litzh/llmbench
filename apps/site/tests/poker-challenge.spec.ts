@@ -37,7 +37,7 @@ test.beforeEach(({ page }) => {
 test.afterEach(() => expect(errors).toEqual([]))
 
 test('两个入口互通，20 道挑战可以离线跑同种子练习和逐步回放', async ({ page }) => {
-  await page.goto('./')
+  await page.goto('fun/')
   await page.locator('astro-island:not([ssr])').waitFor()
   await page.getByRole('searchbox').fill('poker')
   await expect(page.locator('.benchmark')).toHaveCount(2)

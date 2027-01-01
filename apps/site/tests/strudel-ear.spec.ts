@@ -5,8 +5,9 @@ import { strudelSuite, summarizeStrudelRun } from '@llmbench/strudel-ear/results
 import type { StrudelRunDetail } from '@llmbench/publishing/strudel-ear'
 import type { Catalog } from '../src/lib/data'
 
-test('从首页进入听音复现，可在浏览器离线渲染示范曲并拿到 100 分', async ({ page }) => {
+test('从趣味测试进入听音复现，可在浏览器离线渲染示范曲并拿到 100 分', async ({ page }) => {
   await page.goto('./')
+  await page.getByRole('navigation').getByText('趣味测试').click()
   await page.locator('astro-island:not([ssr])').waitFor()
   await page.locator('.benchmark[href$="/strudel-ear/"]').click()
   await page.locator('astro-island:not([ssr])').waitFor()

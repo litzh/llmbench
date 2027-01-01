@@ -1,14 +1,16 @@
 import { matchesDataset } from '@llmbench/engine/types'
 import Spatial from './Spatial'
 import { isSpatialReport, projectCards } from '../lib/spatial'
-import { questionLink } from '../lib/questionLinks'
+import { isFormalProject } from '../lib/formal'
+import { FormalHome } from './formal/Home'
+import FormalBank from './formal/Bank'
+import './formal/formal.css'
 import LocalGuide from './LocalGuide'
 import { Intro, BenchmarkCrumb } from './ui'
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import {
-  ArrowRight,
-  BookOpen,
   ArrowUpRight,
+  ArrowRight,
   Layers,
   Box,
   ChevronRight,
@@ -16,7 +18,6 @@ import {
   FileText,
   Code2,
   FlaskConical,
-  Plus,
   Moon,
   Sun,
   Search,
@@ -35,10 +36,6 @@ import {
   base,
   benchUrl,
   categories,
-  categoryIds,
-  protocolName,
-  runResult,
-  publishedResults,
   type Benchmark,
   type Catalog,
   type Item,
@@ -74,11 +71,6 @@ function participation(b: Benchmark) {
     if (b.execution === 'browser') return '模型测试'
   }
   return models + (models && b.runs.every((r) => r.example) ? ' 个模拟模型' : ' 个模型')
-}
-
-function resultTitle(b: Benchmark, suite: string) {
-  const title = b.strudelEar && b.suites.find((s) => s.id === suite)?.title
-  return title ? b.title + ' · ' + title : b.title
 }
 
 function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
@@ -149,8 +141,8 @@ function BenchmarkCard({ b, query }: { b: Benchmark; query: string }) {
   )
 }
 
-function Home({ list: catalog, start }: { list: Benchmark[]; start: Start }) {
-  const list = projectCards(catalog)
+function Fun({ list: catalog }: { list: Benchmark[] }) {
+  const list = projectCards(catalog).filter((b) => !isFormalProject(b.id))
   const [topic, setTopic] = useState(''),
     [search, setSearch] = useState(''),
     [grid, setGrid] = useState(true)
@@ -186,21 +178,13 @@ function Home({ list: catalog, start }: { list: Benchmark[]; start: Start }) {
         .toLowerCase()
         .includes(query),
   )
-  const recent = publishedResults(catalog)
-    .sort((a, b) => b.r.date.localeCompare(a.r.date))
-    .slice(0, 5)
   return (
     <>
-      <Intro title="评测" desc="从题库挑选题目运行测试，或进入专项评测查看方法、成绩和作品。">
+      <Intro
+        title="趣味测试"
+        desc="游戏、创作与开放式挑战。这些项目保留各自的玩法和成绩，不计入正式排行榜。"
+      >
         <div className="actions browse-bank">
-          <a className="primary-link" href={questionLink('all')}>
-            <BookOpen />
-            浏览题库
-          </a>
-          <button onClick={() => start()}>
-            <Plus />
-            新建试验
-          </button>
           <label className="search">
             <Search size={18} />
             <input
@@ -246,25 +230,11 @@ function Home({ list: catalog, start }: { list: Benchmark[]; start: Start }) {
           </button>
         </div>
       </div>
-      {categoryIds.map((id) => {
-        const { title, description, tone } = categories[id]
-        const items = entries.filter((b) => b.category === id)
-        if (!items.length) return null
-        return (
-          <section className="catalogGroup" key={id} aria-labelledby={'category-' + id}>
-            <div className="catalogHeading">
-              <h2 id={'category-' + id}>{title}</h2>
-              <span className={'pill ' + tone}>{items.length}</span>
-              <p>{description}</p>
-            </div>
-            <div className={'catalog ' + (grid ? 'grid' : 'list')}>
-              {items.map((b) => (
-                <BenchmarkCard key={b.id} b={b} query={query} />
-              ))}
-            </div>
-          </section>
-        )
-      })}
+      <div className={'catalog ' + (grid ? 'grid' : 'list')}>
+        {entries.map((b) => (
+          <BenchmarkCard key={b.id} b={b} query={query} />
+        ))}
+      </div>
       {!entries.length && (
         <div className="empty">
           没有匹配的评测
@@ -278,29 +248,6 @@ function Home({ list: catalog, start }: { list: Benchmark[]; start: Start }) {
           </button>
         </div>
       )}
-      {recent.length > 0 && (
-        <>
-          <div className="row section">
-            <h2>最近更新</h2>
-            <a href={base + 'leaderboard/'}>
-              查看榜单 <ArrowRight />
-            </a>
-          </div>
-          <div className="feed">
-            {recent.map(({ b, r }) => (
-              <a key={b.id + r.id} href={benchUrl(b.id) + '?run=' + r.id}>
-                <time>{r.date.slice(5).replace('-', ' 月 ')} 日</time>
-                <span className="updateType">{protocolName[r.protocol]}</span>
-                <strong>
-                  {r.name} · {resultTitle(b, r.suite)}
-                </strong>
-                <small className="push">{runResult(r, false, b)}</small>
-                <ChevronRight />
-              </a>
-            ))}
-          </div>
-        </>
-      )}
     </>
   )
 }
@@ -312,7 +259,9 @@ function Detail({ b, lib, start }: { b: Benchmark; lib: Library; start: Start })
   useEffect(() => {
     loadBank(b)
       .then(({ questions, keys }) =>
-        setItems(questions.map((q) => ({ ...q, answer: keys[q.id].answer, maze: keys[q.id].maze }))),
+        setItems(
+          questions.map((q) => ({ ...q, answer: keys[q.id].answer, maze: keys[q.id].maze })),
+        ),
       )
       .catch(() => setError(true))
   }, [b])
@@ -415,7 +364,8 @@ export default function App({
 }) {
   const labels = useMemo(() => createModelLabels(catalog), [catalog])
   const list = catalog.benchmarks,
-    b = list.find((b) => page === 'benchmarks/' + b.id)
+    b = list.find((b) => page === 'benchmarks/' + b.id),
+    project = list.find((b) => page === 'tests/' + b.id && isFormalProject(b.id))
   const [dark, setDark] = useState(false),
     [config, setConfig] = useState<{ b?: Benchmark; ids?: string[]; run?: string } | null>(null)
   const lib = useLocal(list)
@@ -424,7 +374,9 @@ export default function App({
       ? 'leaderboard'
       : page === 'lab' || page === 'harness'
         ? 'lab'
-        : 'index'
+        : page === 'fun' || b?.category === 'fun'
+          ? 'fun'
+          : 'index'
   const [resultView, setResultView] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -454,8 +406,9 @@ export default function App({
           <nav>
             {(
               [
-                ['index', '评测', LayoutGrid],
-                ['leaderboard', '榜单', Trophy],
+                ['index', '正式测试', LayoutGrid],
+                ['fun', '趣味测试', Gamepad2],
+                ['leaderboard', '排行榜', Trophy],
                 ['lab', '我的试验', FlaskConical],
               ] as const
             ).map(([key, title, Icon]) => (
@@ -479,7 +432,11 @@ export default function App({
       </header>
       <main id="main" className="wrap">
         {lib.error && <p role="alert">浏览器本地存储不可用，无法持久保存试验。</p>}
-        {b?.scoring === 'poker-challenge' ? (
+        {project ? (
+          <FormalBank b={project} lib={lib} />
+        ) : page === 'fun' ? (
+          <Fun list={list} />
+        ) : b?.scoring === 'poker-challenge' ? (
           <Suspense fallback={<p>正在载入挑战…</p>}>
             <PokerChallengePage b={b} lib={lib} />
           </Suspense>
@@ -504,7 +461,7 @@ export default function App({
             )}
           </Suspense>
         ) : (
-          <Home list={list} start={start} />
+          <FormalHome list={list} />
         )}
       </main>
       <footer id="foot" className="wrap">

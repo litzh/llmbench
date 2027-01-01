@@ -189,26 +189,28 @@ test('回放加载失败或地图标识不符时拒绝播放，仍可查看原�
   await expect(page.locator('.sr-breakdown')).toBeVisible()
 })
 
-test('首页和榜单只链接已收录的正式提交', async ({ page }) => {
-  for (const [url, selector] of [
-    ['./', '.feed a'],
-    ['leaderboard/', 'a.modelrow'],
-  ]) {
+test('Switch · Run 只从趣味测试进入，首页和排行榜不展示提交', async ({ page }) => {
+  for (const url of ['./', 'leaderboard/']) {
     await page.goto(url)
     await page.locator('astro-island:not([ssr])').waitFor()
-    const links = page.locator(selector + '[href*="/switchrun/?run="]')
-    if (!submissions.length) {
-      await expect(links).toHaveCount(0)
-      continue
-    }
+    await expect(page.locator('main a[href*="/benchmarks/switchrun/"]')).toHaveCount(0)
+  }
+  await page.getByRole('navigation').getByText('趣味测试').click()
+  const card = page.locator('.benchmark[href$="/benchmarks/switchrun/"]')
+  await expect(card).toContainText(benchmark.count + ' 张公开图')
+  await card.click()
+  await expectArena(page)
+  if (submissions.length) {
     const run = submissions[0]
-    const link = page.locator(selector + '[href$="/switchrun/?run=' + run.id + '"]')
-    await expect(link).toContainText(submissionName(run))
-    const { private: hidden, public: visible } = run.switchrun
-    await expect(link).toContainText('保密 ' + hidden.solved + '/' + hidden.total)
-    await expect(link).toContainText('公开 ' + visible.solved + '/' + visible.total)
-    await link.click()
-    await expect(page.locator('[data-run="' + run.id + '"]')).toContainText('正式提交')
+    await page.goto(bench + '?run=' + run.id)
+    const submission = page.locator('[data-run="' + run.id + '"]')
+    await expect(submission).toContainText(submissionName(run))
+    await expect(submission).toContainText('正式提交')
+    const stats = submission.locator('.sr-stats > div')
+    const groups = [run.switchrun.private, run.switchrun.public]
+    for (const [i, group] of groups.entries()) {
+      await expect(stats.nth(i)).toContainText(group.solved + ' / ' + group.total)
+    }
   }
 })
 
@@ -430,7 +432,7 @@ test('试跑轨迹按地图自动匹配，逐帧复验，支持异常首帧与�
 
 test('新建试验进入测试步骤，手机端各页和表格不撑宽页面', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 820 })
-  await page.goto('./')
+  await page.goto('lab/')
   await page.locator('astro-island:not([ssr])').waitFor()
   await button(page, '新建试验').click()
   await page.getByRole('button', { name: /Switch · Run/ }).click()

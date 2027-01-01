@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 import { digest, ensure } from '@llmbench/common'
+import { isMazeQuestionNumber } from '@llmbench/engine/switchmaze/ids'
 import { optionsSchema } from '@llmbench/model'
 import { presetForTier, runHarnessCase } from 'web-harness'
 import { createNodeSandbox } from 'web-harness/node'
@@ -74,6 +75,7 @@ export function published(contentDir: string) {
 
 export function questionFiles(contentDir: string, id: string) {
   const dir = join(contentDir, 'questions', questionId.parse(id))
+  ensure(!isMazeQuestionNumber(Number(id.slice(1))), id + ' 为 Switch Maze 保留题号')
   ensure(!lstatSync(dir).isSymbolicLink(), '题库不允许符号链接 ' + dir)
   if (existsSync(join(dir, 'structure.json')))
     return structureFiles(id, readStructure(contentDir, id))
@@ -200,7 +202,8 @@ const staticExample = {
 export function nextQuestionId(contentDir: string, reserved: string[] = []) {
   const dir = join(contentDir, 'questions')
   const used = [...reserved, ...names(dir), ...Object.keys(published(contentDir))]
-  const next = used.reduce((max, id) => Math.max(max, Number(questionId.parse(id).slice(1))), 0) + 1
+  let next = used.reduce((max, id) => Math.max(max, Number(questionId.parse(id).slice(1))), 0) + 1
+  while (isMazeQuestionNumber(next)) next++
   return questionId.parse('Q' + String(next).padStart(4, '0'))
 }
 const customExample = {

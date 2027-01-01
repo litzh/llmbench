@@ -4,8 +4,9 @@ import { expect, test, type Page } from '@playwright/test'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const ready = async (page: Page) => page.locator('astro-island:not([ssr])').waitFor()
 
-test('首页进入题库，按结构与标签筛选，重新加载或跨入口预览均不发起测试', async ({ page }) => {
+test('从我的试验进入题库，按结构与标签筛选，重新加载或跨入口预览均不发起测试', async ({ page }) => {
   await page.goto('./')
+  await page.getByRole('navigation').getByText('我的试验').click()
   await page.getByRole('link', { name: '浏览题库' }).click()
   await expect(page.getByLabel('选择 Q0001')).toBeVisible()
   const groups = page.getByRole('group', { name: '按题组浏览' })

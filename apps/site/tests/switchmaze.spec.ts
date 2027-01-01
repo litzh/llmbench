@@ -70,7 +70,7 @@ test('Switch Maze 单题发送纯文本并支持无密钥导出、重新导入�
       body: 'data: ' + JSON.stringify({ choices }) + '\n\ndata: [DONE]\n\n',
     })
   })
-  await page.goto(base + '?bank=1&case=maze-01')
+  await page.goto('tests/switchmaze/?case=Q0118')
   await buttons(page, '测试本题').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('评测协议')).toHaveValue('Strict')
